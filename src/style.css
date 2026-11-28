@@ -78,6 +78,14 @@
         display: none !important;
     }
 }
+input[type="date"],
+input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+}
 input::-webkit-calendar-picker-indicator {
     opacity: 0;
     transition: opacity 0.2s ease-in-out;

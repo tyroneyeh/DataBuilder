@@ -743,7 +743,7 @@
                         </template>
                     </div>
 
-                    <div v-else class="flex items-center w-full h-full relative justify-end sm:justify-start print:justify-start">
+                    <div v-else class="flex items-center w-full min-w-0 h-full relative justify-end sm:justify-start print:justify-start">
                         <template v-if="!isPrinting && col.type === 'category' && col.id === mainCatColId && rowRunningBudgetMap.has(row)">
                             <div class="absolute left-0 top-0 h-full transition-all duration-500 ease-out opacity-20 dark:opacity-30 rounded pointer-events-none"
                                 :class="[
@@ -766,7 +766,7 @@
                         </span>
 
                         <template v-else>
-                            <div class="relative w-full flex items-center justify-end sm:justify-start print:!text-center">
+                            <div class="relative w-full min-w-0 flex items-center justify-end sm:justify-start print:!text-center">
                                 <input
                                     :ref="(el) => { if (el) inputRefs[`${row.id}-${col.id}`] = el; else delete inputRefs[`${row.id}-${col.id}`] }"
                                     v-model="row[col.id]"
@@ -1125,7 +1125,7 @@
         </div>
 
         <div v-for="(col, index) in columns" :key="'total-' + col.id"
-            class="w-full sm:flex-none flex shrink-0 sm:w-[var(--col-width)] sm:border border-gray-100 sm:border-gray-300 dark:border-gray-600 bg-white sm:bg-gray-100 dark:bg-gray-800 items-center sm:items-start justify-between last:border-b-0 sm:last:border-b"
+            class="w-full sm:flex-none flex shrink-0 sm:w-[var(--col-width)] py-1 sm:py-0 sm:border border-gray-100 sm:border-gray-300 dark:border-gray-600 bg-white sm:bg-gray-100 dark:bg-gray-800 items-center sm:items-start justify-between last:border-b-0 sm:last:border-b"
             :style="{'--col-width': colWidths[index + 1] ? colWidths[index + 1] + 'px' : 'auto'}"
             :class="[
                 isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock' ? 'sm:justify-end' : 'sm:justify-start'
@@ -1133,7 +1133,7 @@
 
             <span v-if="!isPrinting" class="sm:hidden text-gray-500 dark:text-gray-400 font-bold text-sm mr-4 whitespace-nowrap">{{ col.label }}</span>
 
-            <div class="relative w-full" :class="{'text-right': isNumericType(col.type)}">
+            <div class="relative flex-1 min-w-0 w-full" :class="{'text-right': isNumericType(col.type)}">
 
                 <div v-if="isNumericType(col.type) && !isPrinting" class="relative text-blue-700 dark:text-blue-400 font-bold" :data-tooltip="isChartPrivacyMode ? '***' : (columnTotals[col.id] || 0).toLocaleString()">
                     <div v-if="dateRangeOpenState[col.id]"
@@ -1150,7 +1150,7 @@
                             @focus="toggleDateFilter($event, col.id, true)"
                             @click.stop="toggleDateFilter($event, col.id, true)"
                             :placeholder="dateRangeOpenState[col.id] ? 'Min...' : ''"
-                            class="sm:w-full text-sm px-2 py-2 bg-white dark:bg-gray-700 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-right transition-colors shadow-inner pr-8 w-full"
+                            class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-right transition-colors shadow-inner pr-8"
                             :class="dateRangeFilters[col.id]?.start !== '' || dateRangeFilters[col.id]?.end !== '' ? 'text-gray-900 dark:text-white' : 'text-blue-700 dark:text-blue-400'"
                         >
                         <button
@@ -1182,7 +1182,7 @@
                             inputmode="decimal"
                             :value="dateRangeFilters[col.id]?.end || ''"
                             @input="updateDateRange(col.id, 'end', $event.target.value)"
-                            class="w-full text-sm px-2 py-2 bg-white dark:bg-gray-50 dark:bg-gray-900 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner text-left"
+                            class="w-full text-sm px-2 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner text-left"
                             :placeholder="translate('Max') +'...'"
                         >
                     </div>
@@ -1196,7 +1196,7 @@
                         v-model="columnFilters[col.id]"
                         @click.stop="openGlobalMenu($event, null, col)"
                         :placeholder="'🔍 ' + translate('Filter...')"
-                        class="sm:w-full w-full text-sm px-2 py-2 bg-white dark:bg-gray-700 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 transition-colors shadow-inner pr-8"
+                        class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 transition-colors shadow-inner pr-8"
                     >
                     <button
                         tabindex="-1"
@@ -1225,7 +1225,7 @@
                             :value="dateRangeFilters[col.id]?.start || ''"
                             @input="updateDateRange(col.id, 'start', $event.target.value)"
                             @click.stop="toggleDateFilter($event, col.id, true)"
-                            class="text-sm px-2 py-2 bg-white dark:bg-gray-700 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner sm:w-full cursor-pointer"
+                            class="block w-full min-w-0 max-w-full min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner cursor-pointer"
                         >
                         <button
                             v-show="dateRangeFilters[col.id]?.start || dateRangeFilters[col.id]?.end"
@@ -1256,7 +1256,7 @@
                             :min="dateRangeFilters[col.id]?.start || ''"
                             :value="dateRangeFilters[col.id]?.end || ''"
                             @input="updateDateRange(col.id, 'end', $event.target.value)"
-                            class="w-full text-sm px-2 py-2 bg-gray-50 dark:bg-gray-900 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner cursor-pointer"
+                            class="block w-full min-w-0 max-w-full min-h-[38px] text-sm px-2 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner cursor-pointer"
                         >
                     </div>
                     </Teleport>
@@ -1265,7 +1265,7 @@
                 <div v-else-if="col.type === 'photo' && !isPrinting" class="relative">
                     <select
                         v-model="columnFilters[col.id]"
-                        class="w-full text-sm px-2 py-2 bg-white dark:bg-gray-700 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner pr-8 cursor-pointer"
+                        class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner pr-8 cursor-pointer"
                     >
                         <option value="">{{ translate('All') }}</option>
                         <option value="has_photo">🖼️ {{ translate('Photo') }}</option>
@@ -1281,7 +1281,7 @@
 
                 <div v-else-if="col.type === 'checkbox' && !isPrinting" class="relative w-full sm:w-auto"
                     :data-tooltip="`${columnTotals[col.id]} (${getCheckboxProgressPercent(columnTotals[col.id])}%)` || '0 / 0'">
-                    <div class="relative w-full bg-white dark:bg-gray-700 overflow-hidden shadow-inner focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-colors">
+                    <div class="relative w-full min-h-[38px] bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none overflow-hidden shadow-inner focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-colors">
                         <div class="absolute left-0 top-0 h-full transition-all duration-500 ease-out opacity-20 dark:opacity-30 pointer-events-none"
                             :class="getProgressBarColor(getCheckboxProgressPercent(columnTotals[col.id]))"
                             :style="{ width: getCheckboxProgressPercent(columnTotals[col.id]) + '%' }">
@@ -1307,7 +1307,7 @@
                     :data-tooltip="columnTotals[col.id] ? `${columnTotals[col.id]} ★` : '0 ★'">
                     <select
                         v-model="columnFilters[col.id]"
-                        class="w-full text-sm px-2 py-2 bg-white dark:bg-gray-700 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-amber-600 dark:text-amber-400 font-medium transition-colors shadow-inner pr-8 cursor-pointer"
+                        class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-amber-600 dark:text-amber-400 font-medium transition-colors shadow-inner pr-8 cursor-pointer"
                     >
                         <option value="" class="bg-white dark:bg-gray-700">{{ columnTotals[col.id] ? `★ ${columnTotals[col.id]}` : translate('All') }}</option>
                         <option value="5" class="bg-white dark:bg-gray-700">★★★★★ (5)</option>
@@ -1328,7 +1328,7 @@
                 <div v-else-if="col.type === 'mood' && !isPrinting" class="relative w-full sm:w-auto">
                     <select
                         v-model="columnFilters[col.id]"
-                        class="w-full text-sm px-2 py-2 bg-white dark:bg-gray-700 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-pink-600 dark:text-pink-400 font-medium transition-colors shadow-inner pr-8 cursor-pointer"
+                        class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-pink-600 dark:text-pink-400 font-medium transition-colors shadow-inner pr-8 cursor-pointer"
                     >
                         <option value="" class="bg-white dark:bg-gray-700">{{ translate('All') }}</option>
                         <option v-for="m in moodOptions" :key="'flt-mood-' + m.emoji" :value="m.emoji" class="bg-white dark:bg-gray-700">{{ m.emoji }} {{ m.label }}</option>
@@ -1344,7 +1344,7 @@
 
                 <div v-else-if="col.type === 'progress' && !isPrinting" class="relative w-full sm:w-auto"
                     :data-tooltip="`${columnTotals[col.id] || 0}%`">
-                    <div class="relative w-full bg-white dark:bg-gray-700 overflow-hidden shadow-inner focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-colors">
+                    <div class="relative w-full min-h-[38px] bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none overflow-hidden shadow-inner focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-colors">
                         <div class="absolute left-0 top-0 h-full transition-all duration-500 ease-out opacity-20 dark:opacity-30 pointer-events-none"
                             :class="getProgressBarColor(columnTotals[col.id] || 0)"
                             :style="{ width: (columnTotals[col.id] || 0) + '%' }">
@@ -1391,15 +1391,15 @@
         </div>
     </div>
 
-    <div v-if="!isPrinting" class="flex flex-col sm:flex-row w-full">
-        <div class="border-b sm:border border-gray-100 sm:border-gray-300 dark:border-gray-600 p-0 bg-white sm:bg-gray-100 dark:bg-gray-800 flex-1 relative min-w-0">
+    <div v-if="!isPrinting" class="flex flex-col sm:flex-row w-full mt-1 sm:mt-0">
+        <div class="sm:border border-gray-100 sm:border-gray-300 dark:border-gray-600 p-0 bg-white sm:bg-gray-100 dark:bg-gray-800 flex-1 relative min-w-0">
             <div class="flex w-full h-full relative">
                 <input
                     type="text"
                     enterkeyhint="search"
                     v-model="columnFilters['note']"
                     :placeholder="'🔍 ' + translate('Note') + translate('Filter...')"
-                    class="w-full h-full min-h-[44px] px-4 py-2 bg-transparent outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 transition-colors pr-10"
+                    class="w-full h-full min-h-[40px] px-3 sm:px-4 py-2 bg-white dark:bg-gray-700 sm:bg-transparent sm:dark:bg-transparent border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 sm:focus:ring-2 focus:ring-inset focus:ring-indigo-500 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 transition-colors shadow-inner sm:shadow-none pr-10"
                 >
                 <button
                     v-show="columnFilters['note']"
