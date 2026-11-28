@@ -1,5 +1,13 @@
 export const translations = {
     "zh-TW": {
+        "Default checked": "預設勾選",
+        "Default include this month total": "預設帶入本月總計",
+        "Default include TY-DB link": "預設帶入 TY-DB 連結",
+        "Share settings": "分享設定",
+        "Share header": "分享開頭 (Header)",
+        "Share footer": "分享結尾 (Footer)",
+        "Include header": "帶入分享開頭",
+        "Include footer": "帶入分享結尾",
         "Heatmap": "熱力圖",
         "Calendar": "月曆",
         "Action": "動作",
@@ -316,6 +324,14 @@ export const translations = {
         "Auto-play": "自動播放"
     },
     "zh-CN": {
+        "Default checked": "默认勾选",
+        "Default include this month total": "默认带入本月总计",
+        "Default include TY-DB link": "默认带入 TY-DB 链接",
+        "Share settings": "分享设置",
+        "Share header": "分享开头 (Header)",
+        "Share footer": "分享结尾 (Footer)",
+        "Include header": "带入分享开头",
+        "Include footer": "带入分享结尾",
         "Heatmap": "热力图",
         "Calendar": "日历",
         "Action": "操作",
@@ -630,6 +646,14 @@ export const translations = {
         "Auto-play": "自动播放"
     },
     "ja": {
+        "Default checked": "デフォルトでオン",
+        "Default include this month total": "今月の合計をデフォルトで含める",
+        "Default include TY-DB link": "TY-DB リンクをデフォルトで含める",
+        "Share settings": "共有設定",
+        "Share header": "共有ヘッダー",
+        "Share footer": "共有フッター",
+        "Include header": "ヘッダーを含める",
+        "Include footer": "フッターを含める",
         "Heatmap": "ヒートマップ",
         "Calendar": "カレンダー",
         "Action": "操作",
@@ -944,6 +968,14 @@ export const translations = {
         "Auto-play": "自動再生"
     },
     "ko": {
+        "Default checked": "기본 선택",
+        "Default include this month total": "이번 달 합계 기본 포함",
+        "Default include TY-DB link": "TY-DB 링크 기본 포함",
+        "Share settings": "공유 설정",
+        "Share header": "공유 머리글 (Header)",
+        "Share footer": "공유 바닥글 (Footer)",
+        "Include header": "머리글 포함",
+        "Include footer": "바닥글 포함",
         "Heatmap": "히트맵",
         "Calendar": "달력",
         "Action": "작업",
@@ -1258,6 +1290,14 @@ export const translations = {
         "Auto-play": "자동 재생"
     },
     "es": {
+        "Default checked": "Marcado por defecto",
+        "Default include this month total": "Incluir total del mes por defecto",
+        "Default include TY-DB link": "Incluir enlace TY-DB por defecto",
+        "Share settings": "Ajustes de compartir",
+        "Share header": "Encabezado al compartir",
+        "Share footer": "Pie al compartir",
+        "Include header": "Incluir encabezado",
+        "Include footer": "Incluir pie",
         "Heatmap": "Mapa de calor",
         "Calendar": "Calendario",
         "Action": "Acción",
@@ -1572,6 +1612,14 @@ export const translations = {
         "Auto-play": "Reproducción automática"
     },
     "fr": {
+        "Default checked": "Coché par défaut",
+        "Default include this month total": "Inclure le total du mois par défaut",
+        "Default include TY-DB link": "Inclure le lien TY-DB par défaut",
+        "Share settings": "Paramètres de partage",
+        "Share header": "En-tête de partage",
+        "Share footer": "Pied de page de partage",
+        "Include header": "Inclure l’en-tête",
+        "Include footer": "Inclure le pied de page",
         "Heatmap": "Carte thermique",
         "Calendar": "Calendrier",
         "Action": "Action",
@@ -1886,6 +1934,14 @@ export const translations = {
         "Auto-play": "Lecture automatique"
     },
     "de": {
+        "Default checked": "Standardmäßig aktiviert",
+        "Default include this month total": "Monatssumme standardmäßig einfügen",
+        "Default include TY-DB link": "TY-DB-Link standardmäßig einfügen",
+        "Share settings": "Teilen-Einstellungen",
+        "Share header": "Kopfzeile beim Teilen",
+        "Share footer": "Fußzeile beim Teilen",
+        "Include header": "Kopfzeile einfügen",
+        "Include footer": "Fußzeile einfügen",
         "Heatmap": "Heatmap",
         "Calendar": "Kalender",
         "Action": "Aktion",
@@ -2200,6 +2256,14 @@ export const translations = {
         "Auto-play": "Automatisch abspielen"
     },
     "it": {
+        "Default checked": "Selezionato di default",
+        "Default include this month total": "Includi totale mensile di default",
+        "Default include TY-DB link": "Includi link TY-DB di default",
+        "Share settings": "Impostazioni di condivisione",
+        "Share header": "Intestazione condivisione",
+        "Share footer": "Piè di pagina condivisione",
+        "Include header": "Includi intestazione",
+        "Include footer": "Includi piè di pagina",
         "Heatmap": "Mappa di calore",
         "Calendar": "Calendario",
         "Action": "Azione",
@@ -2514,6 +2578,14 @@ export const translations = {
         "Auto-play": "Riproduzione automatica"
     },
     "pt": {
+        "Default checked": "Marcado por padrão",
+        "Default include this month total": "Incluir total do mês por padrão",
+        "Default include TY-DB link": "Incluir link TY-DB por padrão",
+        "Share settings": "Configurações de compartilhamento",
+        "Share header": "Cabeçalho ao compartilhar",
+        "Share footer": "Rodapé ao compartilhar",
+        "Include header": "Incluir cabeçalho",
+        "Include footer": "Incluir rodapé",
         "Heatmap": "Mapa de calor",
         "Calendar": "Calendário",
         "Action": "Ação",
@@ -2828,6 +2900,14 @@ export const translations = {
         "Auto-play": "Reprodução automática"
     },
     "ru": {
+        "Default checked": "Вкл. по умолчанию",
+        "Default include this month total": "Добавлять итог месяца по умолчанию",
+        "Default include TY-DB link": "Добавлять ссылку TY-DB по умолчанию",
+        "Share settings": "Настройки публикации",
+        "Share header": "Заголовок публикации",
+        "Share footer": "Подпись публикации",
+        "Include header": "Добавить заголовок",
+        "Include footer": "Добавить подпись",
         "Heatmap": "Тепловая карта",
         "Calendar": "Календарь",
         "Action": "Действие",
@@ -3142,6 +3222,14 @@ export const translations = {
         "Auto-play": "Автовоспроизведение"
     },
     "id": {
+        "Default checked": "Centang default",
+        "Default include this month total": "Sertakan total bulan ini secara default",
+        "Default include TY-DB link": "Sertakan tautan TY-DB secara default",
+        "Share settings": "Pengaturan berbagi",
+        "Share header": "Header berbagi",
+        "Share footer": "Footer berbagi",
+        "Include header": "Sertakan header",
+        "Include footer": "Sertakan footer",
         "Heatmap": "Peta panas",
         "Calendar": "Kalender",
         "Action": "Tindakan",
@@ -3456,6 +3544,14 @@ export const translations = {
         "Auto-play": "Putar otomatis"
     },
     "vi": {
+        "Default checked": "Mặc định chọn",
+        "Default include this month total": "Mặc định kèm tổng tháng này",
+        "Default include TY-DB link": "Mặc định kèm liên kết TY-DB",
+        "Share settings": "Cài đặt chia sẻ",
+        "Share header": "Phần đầu khi chia sẻ",
+        "Share footer": "Phần cuối khi chia sẻ",
+        "Include header": "Thêm phần đầu",
+        "Include footer": "Thêm phần cuối",
         "Heatmap": "Bản đồ nhiệt",
         "Calendar": "Lịch",
         "Action": "Thao tác",
@@ -3770,6 +3866,14 @@ export const translations = {
         "Auto-play": "Tự động phát"
     },
     "th": {
+        "Default checked": "เลือกไว้เป็นค่าเริ่มต้น",
+        "Default include this month total": "แนบยอดรวมเดือนนี้เป็นค่าเริ่มต้น",
+        "Default include TY-DB link": "แนบลิงก์ TY-DB เป็นค่าเริ่มต้น",
+        "Share settings": "การตั้งค่าการแชร์",
+        "Share header": "ข้อความส่วนหัว (Header)",
+        "Share footer": "ข้อความส่วนท้าย (Footer)",
+        "Include header": "แนบข้อความส่วนหัว",
+        "Include footer": "แนบข้อความส่วนท้าย",
         "Heatmap": "แผนที่ความร้อน",
         "Calendar": "ปฏิทิน",
         "Action": "การดำเนินการ",
@@ -4084,6 +4188,14 @@ export const translations = {
         "Auto-play": "เล่นอัตโนมัติ"
     },
     "ms": {
+        "Default checked": "Ditanda lalai",
+        "Default include this month total": "Sertakan jumlah bulan ini secara lalai",
+        "Default include TY-DB link": "Sertakan pautan TY-DB secara lalai",
+        "Share settings": "Tetapan kongsi",
+        "Share header": "Pengepala kongsi",
+        "Share footer": "Pengaki kongsi",
+        "Include header": "Sertakan pengepala",
+        "Include footer": "Sertakan pengaki",
         "Heatmap": "Peta haba",
         "Calendar": "Kalendar",
         "Action": "Tindakan",
@@ -4398,6 +4510,14 @@ export const translations = {
         "Auto-play": "Main automatik"
     },
     "tr": {
+        "Default checked": "Varsayılan seçili",
+        "Default include this month total": "Bu ayın toplamını varsayılan ekle",
+        "Default include TY-DB link": "TY-DB bağlantısını varsayılan ekle",
+        "Share settings": "Paylaşım ayarları",
+        "Share header": "Paylaşım üst bilgisi",
+        "Share footer": "Paylaşım alt bilgisi",
+        "Include header": "Üst bilgiyi ekle",
+        "Include footer": "Alt bilgiyi ekle",
         "Heatmap": "Isı haritası",
         "Calendar": "Takvim",
         "Action": "İşlem",
@@ -4712,6 +4832,14 @@ export const translations = {
         "Auto-play": "Otomatik oynat"
     },
     "ar": {
+        "Default checked": "محدد افتراضياً",
+        "Default include this month total": "تضمين إجمالي هذا الشهر افتراضياً",
+        "Default include TY-DB link": "تضمين رابط TY-DB افتراضياً",
+        "Share settings": "إعدادات المشاركة",
+        "Share header": "ترويسة المشاركة",
+        "Share footer": "تذييل المشاركة",
+        "Include header": "تضمين الترويسة",
+        "Include footer": "تضمين التذييل",
         "Heatmap": "خريطة حرارية",
         "Calendar": "التقويم",
         "Action": "إجراء",
@@ -5026,6 +5154,14 @@ export const translations = {
         "Auto-play": "تشغيل تلقائي"
     },
     "hi": {
+        "Default checked": "डिफ़ॉल्ट रूप से चयनित",
+        "Default include this month total": "डिफ़ॉल्ट रूप से इस माह का कुल शामिल करें",
+        "Default include TY-DB link": "डिफ़ॉल्ट रूप से TY-DB लिंक शामिल करें",
+        "Share settings": "शेयर सेटिंग्स",
+        "Share header": "शेयर हेडर",
+        "Share footer": "शेयर फ़ुटर",
+        "Include header": "हेडर शामिल करें",
+        "Include footer": "फ़ुटर शामिल करें",
         "Heatmap": "हीटमैप",
         "Calendar": "कैलेंडर",
         "Action": "कार्रवाई",
@@ -5340,6 +5476,14 @@ export const translations = {
         "Auto-play": "स्वतः चलाएँ"
     },
     "pl": {
+        "Default checked": "Domyślnie zaznaczone",
+        "Default include this month total": "Domyślnie dołącz sumę miesiąca",
+        "Default include TY-DB link": "Domyślnie dołącz link TY-DB",
+        "Share settings": "Ustawienia udostępniania",
+        "Share header": "Nagłówek udostępniania",
+        "Share footer": "Stopka udostępniania",
+        "Include header": "Dołącz nagłówek",
+        "Include footer": "Dołącz stopkę",
         "Heatmap": "Mapa ciepła",
         "Calendar": "Kalendarz",
         "Action": "Akcja",
@@ -5654,6 +5798,14 @@ export const translations = {
         "Auto-play": "Autoodtwarzanie"
     },
     "nl": {
+        "Default checked": "Standaard aangevinkt",
+        "Default include this month total": "Maandtotaal standaard opnemen",
+        "Default include TY-DB link": "TY-DB-link standaard opnemen",
+        "Share settings": "Deelinstellingen",
+        "Share header": "Koptekst bij delen",
+        "Share footer": "Voettekst bij delen",
+        "Include header": "Koptekst opnemen",
+        "Include footer": "Voettekst opnemen",
         "Heatmap": "Heatmap",
         "Calendar": "Kalender",
         "Action": "Actie",
@@ -5968,6 +6120,14 @@ export const translations = {
         "Auto-play": "Automatisch afspelen"
     },
     "uk": {
+        "Default checked": "Увімк. за замовчуванням",
+        "Default include this month total": "Додавати підсумок місяця за замовчуванням",
+        "Default include TY-DB link": "Додавати посилання TY-DB за замовчуванням",
+        "Share settings": "Налаштування поширення",
+        "Share header": "Заголовок поширення",
+        "Share footer": "Підпис поширення",
+        "Include header": "Додати заголовок",
+        "Include footer": "Додати підпис",
         "Heatmap": "Теплова карта",
         "Calendar": "Календар",
         "Action": "Дія",
@@ -6282,6 +6442,14 @@ export const translations = {
         "Auto-play": "Автовідтворення"
     },
     "tl": {
+        "Default checked": "Default na naka-check",
+        "Default include this month total": "Isama ang kabuuan ng buwang ito bilang default",
+        "Default include TY-DB link": "Isama ang TY-DB link bilang default",
+        "Share settings": "Mga setting ng pagbabahagi",
+        "Share header": "Header ng pagbabahagi",
+        "Share footer": "Footer ng pagbabahagi",
+        "Include header": "Isama ang header",
+        "Include footer": "Isama ang footer",
         "Heatmap": "Heatmap",
         "Calendar": "Kalendaryo",
         "Action": "Aksyon",
@@ -6596,6 +6764,14 @@ export const translations = {
         "Auto-play": "Auto-play"
     },
     "sv": {
+        "Default checked": "Förvald",
+        "Default include this month total": "Inkludera månadens summa som standard",
+        "Default include TY-DB link": "Inkludera TY-DB-länk som standard",
+        "Share settings": "Delningsinställningar",
+        "Share header": "Sidhuvud vid delning",
+        "Share footer": "Sidfot vid delning",
+        "Include header": "Inkludera sidhuvud",
+        "Include footer": "Inkludera sidfot",
         "Heatmap": "Värmekarta",
         "Calendar": "Kalender",
         "Action": "Åtgärd",
@@ -6910,6 +7086,14 @@ export const translations = {
         "Auto-play": "Spela upp automatiskt"
     },
     "cs": {
+        "Default checked": "Výchozí zaškrtnutí",
+        "Default include this month total": "Výchozí zahrnutí součtu měsíce",
+        "Default include TY-DB link": "Výchozí zahrnutí odkazu TY-DB",
+        "Share settings": "Nastavení sdílení",
+        "Share header": "Záhlaví sdílení",
+        "Share footer": "Zápatí sdílení",
+        "Include header": "Zahrnout záhlaví",
+        "Include footer": "Zahrnout zápatí",
         "Heatmap": "Teplotní mapa",
         "Calendar": "Kalendář",
         "Action": "Akce",
@@ -7224,6 +7408,14 @@ export const translations = {
         "Auto-play": "Automatické přehrávání"
     },
     "ta": {
+        "Default checked": "இயல்புநிலையாக தேர்வு",
+        "Default include this month total": "இம்மாத மொத்தத்தை இயல்புநிலையாக சேர்",
+        "Default include TY-DB link": "TY-DB இணைப்பை இயல்புநிலையாக சேர்",
+        "Share settings": "பகிர்வு அமைப்புகள்",
+        "Share header": "பகிர்வு தலைப்பு",
+        "Share footer": "பகிர்வு அடிக்குறிப்பு",
+        "Include header": "தலைப்பைச் சேர்",
+        "Include footer": "அடிக்குறிப்பைச் சேர்",
         "Heatmap": "வெப்ப வரைபடம்",
         "Calendar": "நாட்காட்டி",
         "Action": "செயல்",

@@ -2060,6 +2060,78 @@
                     </div>
                 </div>
 
+                <div class="mt-4 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-sm font-semibold text-gray-800 dark:text-white">📤 {{ translate('Share settings') }}</h3>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="flex flex-col">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="text-xs font-bold text-gray-500 dark:text-gray-400">{{ translate('Share header') }}</label>
+                                <label class="inline-flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 cursor-pointer select-none">
+                                    <input type="checkbox" v-model="shareSettings.defaultIncludeHeader" class="w-3.5 h-3.5 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer">
+                                    <span>{{ translate('Default checked') }}</span>
+                                </label>
+                            </div>
+                            <div class="relative w-full">
+                                <textarea
+                                    v-model="shareSettings.header"
+                                    rows="2"
+                                    :placeholder="translate('Share header')"
+                                    class="w-full border border-gray-300 dark:border-gray-600 pl-3 pr-8 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 transition-colors shadow-inner resize-y"
+                                ></textarea>
+                                <button
+                                    v-if="shareSettings.header"
+                                    type="button"
+                                    @click="shareSettings.header = ''"
+                                    class="absolute top-2 right-2 text-gray-400 hover:text-red-500 transition-colors focus:outline-none"
+                                    :title="translate('Clear')"
+                                >✖</button>
+                            </div>
+                        </div>
+                        <div class="flex flex-col">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="text-xs font-bold text-gray-500 dark:text-gray-400">{{ translate('Share footer') }}</label>
+                                <label class="inline-flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 cursor-pointer select-none">
+                                    <input type="checkbox" v-model="shareSettings.defaultIncludeFooter" class="w-3.5 h-3.5 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer">
+                                    <span>{{ translate('Default checked') }}</span>
+                                </label>
+                            </div>
+                            <div class="relative w-full">
+                                <textarea
+                                    v-model="shareSettings.footer"
+                                    rows="2"
+                                    :placeholder="translate('Share footer')"
+                                    class="w-full border border-gray-300 dark:border-gray-600 pl-3 pr-8 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 transition-colors shadow-inner resize-y"
+                                ></textarea>
+                                <button
+                                    v-if="shareSettings.footer"
+                                    type="button"
+                                    @click="shareSettings.footer = ''"
+                                    class="absolute top-2 right-2 text-gray-400 hover:text-red-500 transition-colors focus:outline-none"
+                                    :title="translate('Clear')"
+                                >✖</button>
+                            </div>
+                        </div>
+                        <div class="pt-3 border-t border-gray-200 dark:border-gray-700 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-gray-700 dark:text-gray-300">📊 {{ translate('Default include this month total') }}</span>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input type="checkbox" v-model="shareSettings.defaultIncludeMonthlyTotal" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                </label>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-gray-700 dark:text-gray-300">🔗 {{ translate('Default include TY-DB link') }}</span>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input type="checkbox" v-model="shareSettings.defaultIncludeLink" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
             </div>
 
         </div>
@@ -2488,7 +2560,7 @@
        <div v-if="shareModal.isOpen"
     class="fixed inset-0 bg-black/60 z-[20] flex items-center justify-center p-4 transition-opacity"
     @click.self="shareModal.isOpen = false">
-    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-2 transform transition-all flex flex-col items-center relative border border-gray-200 dark:border-gray-700">
+    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-2 transform transition-all flex flex-col items-center relative border border-gray-200 dark:border-gray-700 max-h-[92vh] overflow-y-auto w-full max-w-md">
         <button @click="shareModal.isOpen = false" class="absolute top-3 right-3 sm:top-4 sm:right-4 w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors focus:outline-none">✖</button>
         <h3 class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mb-2">🔗 {{ shareModal.title }}</h3>
         <p class="text-sm text-gray-500 dark:text-gray-400 mb-6 text-center" v-html="shareModal.desc"></p>
@@ -2554,12 +2626,26 @@
                 {{ shareModal.sharedPlatforms?.copy ? '✓' : '📋' }} {{ translate('Copy') }}
             </button>
         </div>
-        <div v-if="shareModal.monthlyTotalText || shareModal.link" class="w-full mt-3 pt-2.5 border-t border-gray-200 dark:border-gray-700 flex flex-col gap-2">
+        <div v-if="shareSettings.header.trim() || shareSettings.footer.trim() || shareModal.monthlyTotalText || shareModal.link" class="w-full mt-3 pt-2.5 border-t border-gray-200 dark:border-gray-700 flex flex-col gap-2">
+            <label v-if="shareSettings.header.trim()" class="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                <input type="checkbox" v-model="shareModal.includeHeader" class="mt-0.5 w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer shrink-0">
+                <span class="leading-snug min-w-0">
+                    <span class="font-bold">⬆️ {{ translate('Include header') }}</span>
+                    <span class="block text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 whitespace-pre-line break-words line-clamp-2">{{ shareSettings.header.trim() }}</span>
+                </span>
+            </label>
+            <label v-if="shareSettings.footer.trim()" class="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                <input type="checkbox" v-model="shareModal.includeFooter" class="mt-0.5 w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer shrink-0">
+                <span class="leading-snug min-w-0">
+                    <span class="font-bold">⬇️ {{ translate('Include footer') }}</span>
+                    <span class="block text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 whitespace-pre-line break-words line-clamp-2">{{ shareSettings.footer.trim() }}</span>
+                </span>
+            </label>
             <label v-if="shareModal.monthlyTotalText" class="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
                 <input type="checkbox" v-model="shareModal.includeMonthlyTotal" class="mt-0.5 w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer shrink-0">
                 <span class="leading-snug">
                     <span class="font-bold">📊 {{ hasDateColumn ? translate('Include this month total') : translate('Include total') }}</span>
-                    <span class="block text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">{{ shareModal.monthlyTotalText }}</span>
+                    <span class="block text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 whitespace-pre-line">{{ shareModal.monthlyTotalText }}</span>
                 </span>
             </label>
             <label v-if="shareModal.link" class="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
@@ -3559,11 +3645,35 @@ export default {
             desc: '',
             photos: [],
             includePhotos: true,
+            includeHeader: false,
+            includeFooter: false,
             monthlyTotalText: '',
             includeMonthlyTotal: false,
             includeLink: false,
             sharedPlatforms: {}
         })
+        const shareSettings = reactive((() => {
+            try {
+                const saved = JSON.parse(localStorage.getItem('ty_share_settings') || '{}')
+                return {
+                    header: typeof saved.header === 'string' ? saved.header : '',
+                    footer: typeof saved.footer === 'string' ? saved.footer : '',
+                    defaultIncludeHeader: Boolean(saved.defaultIncludeHeader),
+                    defaultIncludeFooter: Boolean(saved.defaultIncludeFooter),
+                    defaultIncludeMonthlyTotal: Boolean(saved.defaultIncludeMonthlyTotal),
+                    defaultIncludeLink: Boolean(saved.defaultIncludeLink)
+                }
+            } catch {
+                return {
+                    header: '',
+                    footer: '',
+                    defaultIncludeHeader: false,
+                    defaultIncludeFooter: false,
+                    defaultIncludeMonthlyTotal: false,
+                    defaultIncludeLink: false
+                }
+            }
+        })())
         const canWebShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
         const canWebShareFiles = (() => {
             if (!canWebShare || typeof navigator.canShare !== 'function' || typeof File === 'undefined') return false
@@ -4549,6 +4659,17 @@ export default {
 
         watch(voiceSettings, (newVal) => {
             newVal ? localStorage.setItem('ty_voice_settings', JSON.stringify(newVal)) : localStorage.removeItem('ty_voice_settings')
+        })
+
+        watch(shareSettings, (newVal) => {
+            localStorage.setItem('ty_share_settings', JSON.stringify({
+                header: newVal?.header || '',
+                footer: newVal?.footer || '',
+                defaultIncludeHeader: Boolean(newVal?.defaultIncludeHeader),
+                defaultIncludeFooter: Boolean(newVal?.defaultIncludeFooter),
+                defaultIncludeMonthlyTotal: Boolean(newVal?.defaultIncludeMonthlyTotal),
+                defaultIncludeLink: Boolean(newVal?.defaultIncludeLink)
+            }))
         })
 
         watch(() => {
@@ -11950,33 +12071,45 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             }
         }
 
-        const buildMonthlyTotalSummary = (targetCategory = null, targetCatColId = null) => {
+        const buildMonthlyTotalSummary = (targetCategory = null, targetCatColId = null, targetMonthKey = null) => {
             const numCol = columns.value.find(c => c.id === selectedChartNumColId.value)
                 || columns.value.find(c => isCalcType(c.type))
                 || columns.value.find(c => c.type === 'number')
+                || columns.value.find(c => isNumericType(c.type))
             if (!numCol) return ''
 
             const dateColId = getPrimaryDateColumn()?.id || ''
             const now = new Date()
             const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+            const activeMonthKey = (targetMonthKey && /^\d{4}-\d{2}$/.test(targetMonthKey))
+                ? targetMonthKey
+                : currentMonthKey
+
+            const extractMonthKey = (d) => {
+                if (!d) return ''
+                const m = String(d).trim().replace(/\//g, '-').match(/^(\d{4}-\d{2})/)
+                return m ? m[1] : getDateGroupKey(d, 'month')
+            }
 
             const targetRows = dateColId
-                ? rows.value.filter(r => {
-                    const d = r[dateColId]
-                    return d && getDateGroupKey(d, 'month') === currentMonthKey
-                })
+                ? rows.value.filter(r => extractMonthKey(r[dateColId]) === activeMonthKey)
                 : rows.value
 
-            const catColId = targetCatColId || selectedChartCatColId.value || columns.value.find(c => ['category', 'text'].includes(c.type))?.id
+            const catColId = targetCatColId
+                || selectedChartCatColId.value
+                || columns.value.find(c => c.type === 'category')?.id
+                || columns.value.find(c => c.type === 'text')?.id
             let expenseSum = 0
             let incomeSum = 0
             let plainSum = 0
+            let plainAbsSum = 0
             let catSum = 0
 
             targetRows.forEach(row => {
                 const val = getRowNumericValue(row, numCol)
                 if (!Number.isFinite(val) || val === 0) return
                 plainSum += val
+                plainAbsSum += Math.abs(val)
                 const rawCat = catColId ? row[catColId] : ''
                 const catLabel = rawCat && String(rawCat).trim() !== '' ? String(rawCat).trim() : translate('Uncategorized')
                 if (targetCategory && catColId && String(rawCat ?? '').trim() === targetCategory) {
@@ -11989,32 +12122,66 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 }
             })
 
-            const labelPrefix = dateColId
-                ? translate('This Month Total')
-                : translate('Total')
+            const labelPrefix = !dateColId
+                ? translate('Total')
+                : (activeMonthKey === currentMonthKey
+                    ? translate('This Month Total')
+                    : `${activeMonthKey} ${translate('Total')}`)
 
             if (targetCategory && catColId) {
+                const budgetCfg = categoryBudgets.value?.[targetCategory]
+                const catBudget = (budgetCfg && budgetCfg.type !== 'income') ? calcValue(budgetCfg.amount) : 0
+                const catAbs = Math.abs(catSum)
+                const budgetLine = catBudget > 0
+                    ? `\n${translate('Budget')}: ${formatNumber(catAbs) || '0'} / ${formatNumber(catBudget)} (${((catAbs / catBudget) * 100).toFixed(1)}%)`
+                    : ''
+
                 if (hasIncomeCategories.value) {
-                    const isIncomeCat = categoryBudgets.value[targetCategory]?.type === 'income'
+                    const isIncomeCat = budgetCfg?.type === 'income'
                     const totalCompare = isIncomeCat ? incomeSum : expenseSum
-                    return `${labelPrefix}: ${formatNumber(Math.abs(catSum))} / ${formatNumber(totalCompare)}`
+                    const ratio = totalCompare > 0 ? ` (${((catAbs / totalCompare) * 100).toFixed(1)}%)` : ''
+                    return `${labelPrefix}: ${formatNumber(catAbs) || '0'} / ${formatNumber(totalCompare) || '0'}${ratio}${budgetLine}`
                 }
-                return `${labelPrefix}: ${formatNumber(catSum)} / ${formatNumber(plainSum)}`
+                const totalAbs = Math.abs(plainSum) || plainAbsSum
+                const ratio = totalAbs > 0 ? ` (${((catAbs / totalAbs) * 100).toFixed(1)}%)` : ''
+                return `${labelPrefix}: ${formatNumber(catSum) || '0'} / ${formatNumber(plainSum) || '0'}${ratio}${budgetLine}`
             }
+
+            const totalBudget = Object.values(categoryBudgets.value || {}).reduce((acc, cfg) => {
+                if (cfg && cfg.type !== 'income') {
+                    const amt = calcValue(cfg.amount)
+                    if (amt > 0) return acc + amt
+                }
+                return acc
+            }, 0)
 
             if (hasIncomeCategories.value && catColId) {
                 const net = incomeSum - expenseSum
                 const netSign = net > 0 ? '+' : ''
-                return `${labelPrefix}: ${translate('Expense')} ${formatNumber(expenseSum)} / ${translate('Income')} ${formatNumber(incomeSum)} (${netSign}${formatNumber(net)})`
+                const ratio = incomeSum > 0 ? `${((expenseSum / incomeSum) * 100).toFixed(1)}%, ` : ''
+                const budgetLine = totalBudget > 0
+                    ? `\n${translate('Budget')}: ${formatNumber(expenseSum) || '0'} / ${formatNumber(totalBudget)} (${((expenseSum / totalBudget) * 100).toFixed(1)}%)`
+                    : ''
+                return `${labelPrefix}: ${translate('Expense')} ${formatNumber(expenseSum) || '0'} / ${translate('Income')} ${formatNumber(incomeSum) || '0'} (${ratio}${netSign}${formatNumber(net) || '0'})${budgetLine}`
             }
-            return `${labelPrefix}: ${formatNumber(plainSum)}`
+            const totalAbs = Math.abs(plainSum)
+            const budgetLine = totalBudget > 0
+                ? `\n${translate('Budget')}: ${formatNumber(totalAbs) || '0'} / ${formatNumber(totalBudget)} (${((totalAbs / totalBudget) * 100).toFixed(1)}%)`
+                : ''
+            return `${labelPrefix}: ${formatNumber(plainSum) || '0'}${budgetLine}`
         }
 
         const getComposedShareText = () => {
+            const parts = []
+            const header = shareModal.value.includeHeader ? (shareSettings.header || '').trim() : ''
             const base = (shareModal.value.text || '').trim()
             const monthly = shareModal.value.includeMonthlyTotal ? (shareModal.value.monthlyTotalText || '').trim() : ''
-            if (base && monthly) return `${base}\n${monthly}`
-            return base || monthly
+            const footer = shareModal.value.includeFooter ? (shareSettings.footer || '').trim() : ''
+            if (header) parts.push(header)
+            if (base) parts.push(base)
+            if (monthly) parts.push(monthly)
+            if (footer) parts.push(footer)
+            return parts.join('\n')
         }
 
         const copyShareLink = (includeSummary = true) => {
@@ -12251,9 +12418,11 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                         desc: translate('Scan the QRCode below to load data<br>(Ideal for mobile)'),
                         photos: collectedPhotos,
                         includePhotos: collectedPhotos.length > 0,
+                        includeHeader: Boolean(shareSettings.defaultIncludeHeader && shareSettings.header.trim()),
+                        includeFooter: Boolean(shareSettings.defaultIncludeFooter && shareSettings.footer.trim()),
                         monthlyTotalText: monthlySummary,
-                        includeMonthlyTotal: false,
-                        includeLink: false,
+                        includeMonthlyTotal: Boolean(shareSettings.defaultIncludeMonthlyTotal && monthlySummary),
+                        includeLink: Boolean(shareSettings.defaultIncludeLink && link),
                         sharedPlatforms: {}
                     }
                 })
@@ -12297,11 +12466,16 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 const encoded = encodeURIComponent(compressedBase64)
                 const link = `${window.location.origin}${window.location.pathname}#data:${encoded}`
                 const rowSummary = buildRowShareSummary(row)
-                const rowCatColId = columns.value.find(c => c.id === selectedChartCatColId.value && c.type === 'category')?.id
+                const rowCatColId = columns.value.find(c => c.id === selectedChartCatColId.value && ['category', 'text'].includes(c.type))?.id
                     || columns.value.find(c => c.type === 'category')?.id
-                    || selectedChartCatColId.value
+                    || columns.value.find(c => c.type === 'text')?.id
+                    || null
                 const rowCategory = rowCatColId ? String(row[rowCatColId] ?? '').trim() : ''
-                const monthlySummary = buildMonthlyTotalSummary(rowCategory || null, rowCatColId)
+                const rowDateColId = getPrimaryDateColumn()?.id || ''
+                const rowDateVal = rowDateColId ? row[rowDateColId] : ''
+                const rowMonthMatch = String(rowDateVal || '').trim().replace(/\//g, '-').match(/^(\d{4}-\d{2})/)
+                const rowMonthKey = rowMonthMatch ? rowMonthMatch[1] : (rowDateVal ? getDateGroupKey(rowDateVal, 'month') : null)
+                const monthlySummary = buildMonthlyTotalSummary(rowCategory || null, rowCatColId, rowMonthKey)
 
                 QRCode.toDataURL(link, { width: 250, margin: 2, color: { dark: '#3730A3', light: '#FFFFFF' } }, (err, url) => {
                     if (err) return showConfirm(err, 1)
@@ -12314,9 +12488,11 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                         desc: translate('Scan the QRCode below to load data<br>(Ideal for mobile)'),
                         photos: rowPhotos,
                         includePhotos: rowPhotos.length > 0,
+                        includeHeader: Boolean(shareSettings.defaultIncludeHeader && shareSettings.header.trim()),
+                        includeFooter: Boolean(shareSettings.defaultIncludeFooter && shareSettings.footer.trim()),
                         monthlyTotalText: monthlySummary,
-                        includeMonthlyTotal: false,
-                        includeLink: false,
+                        includeMonthlyTotal: Boolean(shareSettings.defaultIncludeMonthlyTotal && monthlySummary),
+                        includeLink: Boolean(shareSettings.defaultIncludeLink && link),
                         sharedPlatforms: {}
                     }
                 })
@@ -13826,6 +14002,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             isTorchOn,
             isVoiceEnabled,
             voiceSettings,
+            shareSettings,
             speakFeedback,
             playTestSound,
             debugImageUrl,
