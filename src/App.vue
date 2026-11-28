@@ -10036,8 +10036,7 @@ export default {
                             data: absValues,
                             rawValues: values,
                             backgroundColor: bgColors,
-                            borderWidth: 2,
-                            borderColor: isDark.value ? '#1f2937' : '#ffffff'
+                            borderWidth: 0
                         }]
                     },
                     options: {
