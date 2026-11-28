@@ -255,9 +255,109 @@
                 <canvas id="trendChart" class="print:!max-h-[180px] print:!max-w-full print:!w-full"></canvas>
             </div>
         </div>
-        <div v-show="selectedChartDateColId && hasTrendData" class="bg-white dark:bg-gray-800 print:bg-transparent py-4 mx-0 px-2 sm:px-4 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700 mt-2 overflow-x-auto print:overflow-visible print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid" ref="heatmapScrollContainer">
-            <div ref="heatmapCanvasWrapper" class="relative mx-auto print:!max-w-full print:mx-0" :style="heatmapWrapperStyle">
-                <canvas ref="heatmapCanvas"></canvas>
+        <div v-show="selectedChartDateColId && hasTrendData" class="bg-white dark:bg-gray-800 print:bg-transparent py-3 sm:py-4 mx-0 px-2 sm:px-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                <div v-if="heatmapViewMode === 'heatmap'" class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1">
+                    🔥 {{ translate('Heatmap') }}
+                </div>
+                <div v-else class="flex items-center gap-1.5 sm:gap-2">
+                    <button
+                        type="button"
+                        @click="stepCalendarMonth(-1)"
+                        class="print:hidden w-7 h-7 flex items-center justify-center rounded-md bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-200 text-xs font-bold transition-colors active:scale-95"
+                        aria-label="Previous month"
+                    >◀</button>
+                    <span class="text-sm font-bold text-gray-700 dark:text-gray-200 tabular-nums min-w-[72px] text-center">
+                        {{ calendarMonthData.monthLabel }}
+                    </span>
+                    <button
+                        type="button"
+                        @click="stepCalendarMonth(1)"
+                        class="print:hidden w-7 h-7 flex items-center justify-center rounded-md bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-200 text-xs font-bold transition-colors active:scale-95"
+                        aria-label="Next month"
+                    >▶</button>
+                    <span
+                        v-if="calendarMonthData.monthTotal !== 0"
+                        class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums"
+                        :class="chartViewMode === 'income'
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                            : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'"
+                        :title="isChartPrivacyMode ? '***' : calendarMonthData.monthTotal.toLocaleString()"
+                    >
+                        {{ isChartPrivacyMode ? '***' : formatNumber(calendarMonthData.monthTotal) }}
+                    </span>
+                </div>
+                <div class="print:hidden inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none ml-auto">
+                    <button
+                        type="button"
+                        @click="setHeatmapViewMode('heatmap')"
+                        class="px-2.5 py-1 text-xs font-bold rounded-md transition-all whitespace-nowrap flex items-center gap-1"
+                        :class="heatmapViewMode === 'heatmap'
+                            ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                            : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
+                    >🔥 {{ translate('Heatmap') }}</button>
+                    <button
+                        type="button"
+                        @click="setHeatmapViewMode('calendar')"
+                        class="px-2.5 py-1 text-xs font-bold rounded-md transition-all whitespace-nowrap flex items-center gap-1"
+                        :class="heatmapViewMode === 'calendar'
+                            ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                            : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
+                    >📅 {{ translate('Calendar') }}</button>
+                </div>
+            </div>
+
+            <div v-show="heatmapViewMode === 'heatmap'" class="overflow-x-auto print:overflow-visible" ref="heatmapScrollContainer">
+                <div ref="heatmapCanvasWrapper" class="relative mx-auto print:!max-w-full print:mx-0" :style="heatmapWrapperStyle">
+                    <canvas ref="heatmapCanvas"></canvas>
+                </div>
+            </div>
+
+            <div v-show="heatmapViewMode === 'calendar'" class="w-full">
+                <div class="grid grid-cols-7 gap-1 mb-1">
+                    <div
+                        v-for="(wd, idx) in calendarWeekdayHeaders"
+                        :key="idx"
+                        class="text-center text-[11px] sm:text-xs font-semibold py-1"
+                        :class="idx === 0 ? 'text-rose-500/80 dark:text-rose-400/80' : (idx === 6 ? 'text-blue-500/80 dark:text-blue-400/80' : 'text-gray-400 dark:text-gray-500')"
+                    >{{ wd }}</div>
+                </div>
+                <div class="grid grid-cols-7 gap-1">
+                    <button
+                        v-for="cell in calendarMonthData.cells"
+                        :key="cell.dateStr"
+                        type="button"
+                        @click="toggleCalendarDate(cell)"
+                        :disabled="!cell.inMonth"
+                        :style="getCalendarCellStyle(cell)"
+                        :title="cell.inMonth ? `${cell.dateStr}${getWeekdayStr(cell.dateStr)}: ${isChartPrivacyMode ? '***' : (cell.amount ? cell.amount.toLocaleString() : '0')}` : ''"
+                        class="min-h-[46px] sm:min-h-[58px] p-1 sm:p-1.5 rounded-md border flex flex-col justify-between text-left transition-all relative overflow-hidden"
+                        :class="[
+                            !cell.inMonth
+                                ? 'opacity-25 border-transparent bg-gray-50 dark:bg-gray-900/40 cursor-default'
+                                : (cell.isSelected
+                                    ? (chartViewMode === 'income'
+                                        ? 'ring-2 ring-emerald-500 border-emerald-500 dark:border-emerald-400 cursor-pointer'
+                                        : 'ring-2 ring-indigo-500 border-indigo-500 dark:border-indigo-400 cursor-pointer')
+                                    : 'border-gray-100 dark:border-gray-700/80 hover:border-indigo-300 dark:hover:border-indigo-500/70 cursor-pointer active:scale-[0.98]'),
+                            cell.inMonth && cell.amount === 0 ? 'bg-gray-50/70 dark:bg-gray-900/40 print:bg-gray-50' : ''
+                        ]"
+                    >
+                        <span
+                            class="text-[11px] sm:text-xs leading-none font-medium inline-flex items-center justify-center"
+                            :class="cell.isToday
+                                ? 'bg-indigo-600 text-white rounded-full w-4 h-4 sm:w-5 sm:h-5 text-[10px] sm:text-[11px] font-bold'
+                                : (cell.inMonth ? 'text-gray-600 dark:text-gray-300 print:text-gray-700' : 'text-gray-400 dark:text-gray-600')"
+                        >{{ cell.day }}</span>
+                        <span
+                            v-if="cell.inMonth && cell.amount !== 0"
+                            class="w-full text-right text-[10px] sm:text-xs font-bold tabular-nums leading-tight truncate tracking-tight"
+                            :class="chartViewMode === 'income'
+                                ? 'text-emerald-700 dark:text-emerald-300 print:text-emerald-800'
+                                : 'text-indigo-700 dark:text-indigo-300 print:text-indigo-800'"
+                        >{{ isChartPrivacyMode ? '***' : formatNumber(cell.amount) }}</span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -3274,6 +3374,8 @@ export default {
         const heatmapCanvasWrapper = ref(null)
         const heatmapCanvas = ref(null)
         const heatmapWrapperStyle = ref({ width: '100%', height: '178px' })
+        const heatmapViewMode = ref(localStorage.getItem('ty_heatmap_view_mode') === 'calendar' ? 'calendar' : 'heatmap')
+        const calendarViewMonth = ref('')
 
         const ensureCategoryBudgets = () => {
             uniqueCategories.value.forEach((cat, index) => {
@@ -4484,7 +4586,7 @@ export default {
 
         const toggleDarkMode = () => {
             isDark.value = !isDark.value
-            if (heatmapCanvas.value && typeof Chart !== 'undefined' && isChartOpen.value && hasTrendData.value) {
+            if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && typeof Chart !== 'undefined' && isChartOpen.value && hasTrendData.value) {
                 renderHeatmap(heatmapCanvas.value.getContext('2d'))
             }
         }
@@ -10642,6 +10744,169 @@ export default {
             scrollHeatmapToLatest(latestDataRatio, layout.needsScroll)
         }
 
+        const setHeatmapViewMode = async (mode) => {
+            const nextMode = mode === 'calendar' ? 'calendar' : 'heatmap'
+            if (heatmapViewMode.value === nextMode) return
+            heatmapViewMode.value = nextMode
+            localStorage.setItem('ty_heatmap_view_mode', nextMode)
+            if (nextMode === 'heatmap') {
+                await nextTick()
+                if (heatmapCanvas.value && hasTrendData.value) {
+                    renderHeatmap(heatmapCanvas.value.getContext('2d'))
+                }
+            }
+        }
+
+        const calendarWeekdayHeaders = computed(() => {
+            // Re-run whenever language changes
+            void currentLanguage.value
+            return getLocalizedWeekdays()
+        })
+
+        const calendarAvailableMonths = computed(() => {
+            const dateColId = selectedChartDateColId.value
+            if (!dateColId) return []
+            const catColId = selectedChartCatColId.value
+            const months = new Set()
+            coreFilteredRows.value.forEach(row => {
+                const rawDate = row[dateColId]
+                if (!rawDate) return
+                if (catColId) {
+                    const rawCat = row[catColId]
+                    const catLabel = rawCat && String(rawCat).trim() !== ''
+                        ? String(rawCat).trim()
+                        : translate('Uncategorized')
+                    if (hiddenCategoryNames.value.includes(catLabel)) return
+                    const isIncome = categoryBudgets.value[catLabel]?.type === 'income'
+                    if (chartViewMode.value === 'income' ? !isIncome : isIncome) return
+                }
+                const cleanDateStr = String(rawDate).substring(0, 10).replace(/\//g, '-')
+                if (/^\d{4}-\d{2}-\d{2}$/.test(cleanDateStr)) {
+                    months.add(cleanDateStr.substring(0, 7))
+                }
+            })
+            return Array.from(months).sort()
+        })
+
+        watch(calendarAvailableMonths, (months) => {
+            if (months.length === 0) return
+            if (!calendarViewMonth.value || !months.includes(calendarViewMonth.value)) {
+                calendarViewMonth.value = months[months.length - 1]
+            }
+        }, { immediate: true })
+
+        const stepCalendarMonth = (delta) => {
+            const base = calendarMonthData.value.monthLabel
+            const [yStr, mStr] = base.split('-')
+            const d = new Date(Number(yStr), Number(mStr) - 1 + delta, 1)
+            const nextYear = d.getFullYear()
+            const nextMonth = String(d.getMonth() + 1).padStart(2, '0')
+            calendarViewMonth.value = `${nextYear}-${nextMonth}`
+        }
+
+        const calendarMonthData = computed(() => {
+            const now = new Date()
+            const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+            const fallbackMonth = calendarAvailableMonths.value.length > 0
+                ? calendarAvailableMonths.value[calendarAvailableMonths.value.length - 1]
+                : todayStr.substring(0, 7)
+            const activeMonth = /^\d{4}-\d{2}$/.test(calendarViewMonth.value)
+                ? calendarViewMonth.value
+                : fallbackMonth
+            const [yearNum, monthNum] = activeMonth.split('-').map(Number)
+
+            const dateColId = selectedChartDateColId.value
+            const amountColId = selectedChartNumColId.value
+            const catColId = selectedChartCatColId.value
+            const amountColDef = columns.value.find(c => c.id === amountColId)
+            const dailySums = {}
+            let monthTotal = 0
+            let maxAbsVal = 0
+
+            if (dateColId) {
+                coreFilteredRows.value.forEach(row => {
+                    const rawDate = row[dateColId]
+                    if (!rawDate) return
+                    const cleanDateStr = String(rawDate).substring(0, 10).replace(/\//g, '-')
+                    if (!cleanDateStr.startsWith(`${activeMonth}-`)) return
+                    if (catColId) {
+                        const rawCat = row[catColId]
+                        const catLabel = rawCat && String(rawCat).trim() !== ''
+                            ? String(rawCat).trim()
+                            : translate('Uncategorized')
+                        if (hiddenCategoryNames.value.includes(catLabel)) return
+                        const isIncome = categoryBudgets.value[catLabel]?.type === 'income'
+                        if (chartViewMode.value === 'income' ? !isIncome : isIncome) return
+                    }
+                    const amt = amountColDef ? getRowNumericValue(row, amountColDef) : 0
+                    dailySums[cleanDateStr] = (dailySums[cleanDateStr] || 0) + amt
+                })
+            }
+
+            Object.values(dailySums).forEach(val => {
+                monthTotal += val
+                if (Math.abs(val) > maxAbsVal) maxAbsVal = Math.abs(val)
+            })
+
+            const firstOfMonth = new Date(yearNum, monthNum - 1, 1)
+            const lastOfMonth = new Date(yearNum, monthNum, 0)
+            const startGrid = new Date(firstOfMonth)
+            startGrid.setDate(startGrid.getDate() - startGrid.getDay())
+            const endGrid = new Date(lastOfMonth)
+            if (endGrid.getDay() !== 6) {
+                endGrid.setDate(endGrid.getDate() + (6 - endGrid.getDay()))
+            }
+
+            const cells = []
+            for (let d = new Date(startGrid); d <= endGrid; d.setDate(d.getDate() + 1)) {
+                const dY = d.getFullYear()
+                const dM = d.getMonth() + 1
+                const dD = d.getDate()
+                const dateStr = `${dY}-${String(dM).padStart(2, '0')}-${String(dD).padStart(2, '0')}`
+                const inMonth = dY === yearNum && dM === monthNum
+                const amount = inMonth ? (dailySums[dateStr] || 0) : 0
+                const dayKey = `${dateStr}${getWeekdayStr(dateStr)}`
+                cells.push({
+                    dateStr,
+                    day: dD,
+                    inMonth,
+                    amount,
+                    isToday: dateStr === todayStr,
+                    isSelected: inMonth && selectedChartDate.value === dayKey,
+                    heatLevel: maxAbsVal > 0 ? Math.abs(amount) / maxAbsVal : 0
+                })
+            }
+
+            return {
+                monthLabel: activeMonth,
+                monthTotal,
+                cells
+            }
+        })
+
+        const getCalendarCellStyle = (cell) => {
+            if (!cell.inMonth || cell.amount === 0) return undefined
+            const useDark = isDark.value && !isPrinting.value
+            const alpha = useDark
+                ? +(0.16 + cell.heatLevel * 0.32).toFixed(2)
+                : +(0.09 + cell.heatLevel * 0.25).toFixed(2)
+            return {
+                backgroundColor: chartViewMode.value === 'income'
+                    ? `rgba(16, 185, 129, ${alpha})`
+                    : `rgba(99, 102, 241, ${alpha})`
+            }
+        }
+
+        const toggleCalendarDate = (cell) => {
+            if (!cell.inMonth) return
+            const dayKey = `${cell.dateStr}${getWeekdayStr(cell.dateStr)}`
+            if (selectedChartDate.value === dayKey) {
+                selectedChartDate.value = null
+            } else {
+                selectedChartDate.value = dayKey
+            }
+        }
+
         const toggleChartPrivacy = () => {
             isChartPrivacyMode.value = !isChartPrivacyMode.value
             if (isChartPrivacyMode.value) {
@@ -10747,7 +11012,7 @@ export default {
                 trendChart.value = null
             }
 
-            if (heatmapCanvas.value) {
+            if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value) {
                 renderHeatmap(heatmapCanvas.value.getContext('2d'))
             }
         }
@@ -11000,7 +11265,7 @@ export default {
             setTimeout(() => {
                 if (expenseChart.value) expenseChart.value.resize()
                 if (trendChart.value) trendChart.value.resize()
-                if (heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
+                if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
                     renderHeatmap(heatmapCanvas.value.getContext('2d'))
                     heatmapChartInstance.resize()
                 }
@@ -11017,7 +11282,7 @@ export default {
                         nextTick(() => {
                             if (expenseChart.value) expenseChart.value.resize()
                             if (trendChart.value) trendChart.value.resize()
-                            if (heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
+                            if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
                                 renderHeatmap(heatmapCanvas.value.getContext('2d'))
                                 heatmapChartInstance.resize()
                             }
@@ -13141,7 +13406,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
         }
 
         const handleHeatmapResize = debounce(() => {
-            if (isChartOpen.value && hasTrendData.value && heatmapCanvas.value && !isPrinting.value) {
+            if (heatmapViewMode.value === 'heatmap' && isChartOpen.value && hasTrendData.value && heatmapCanvas.value && !isPrinting.value) {
                 renderHeatmap(heatmapCanvas.value.getContext('2d'))
             }
         }, 150)
@@ -13183,7 +13448,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 setTimeout(() => {
                     if (expenseChart.value) expenseChart.value.resize()
                     if (trendChart.value) trendChart.value.resize()
-                    if (heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
+                    if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
                         renderHeatmap(heatmapCanvas.value.getContext('2d'))
                     }
                 }, 10)
@@ -13192,7 +13457,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 isPrinting.value = false
                 if (isDark.value) document.documentElement.classList.add('dark')
                 nextTick(() => {
-                    if (heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
+                    if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
                         renderHeatmap(heatmapCanvas.value.getContext('2d'))
                     }
                 })
@@ -13622,6 +13887,13 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             heatmapCanvasWrapper,
             heatmapCanvas,
             heatmapWrapperStyle,
+            heatmapViewMode,
+            setHeatmapViewMode,
+            calendarWeekdayHeaders,
+            calendarMonthData,
+            stepCalendarMonth,
+            getCalendarCellStyle,
+            toggleCalendarDate,
             isOnline,
             showBadges,
             failedBadges,

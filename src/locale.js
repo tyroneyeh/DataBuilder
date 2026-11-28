@@ -1,5 +1,7 @@
 export const translations = {
     "zh-TW": {
+        "Heatmap": "熱力圖",
+        "Calendar": "月曆",
         "Action": "動作",
         "Add": "新增",
         "Aim at the target and hold for 1 second to automatically take a picture.": "對準目標並停留 1 秒,即可自動拍照.",
@@ -314,6 +316,8 @@ export const translations = {
         "Auto-play": "自動播放"
     },
     "zh-CN": {
+        "Heatmap": "热力图",
+        "Calendar": "日历",
         "Action": "操作",
         "Add": "添加",
         "Aim at the target and hold for 1 second to automatically take a picture.": "对准目标并保持 1 秒,即可自动拍照.",
@@ -626,6 +630,8 @@ export const translations = {
         "Auto-play": "自动播放"
     },
     "ja": {
+        "Heatmap": "ヒートマップ",
+        "Calendar": "カレンダー",
         "Action": "操作",
         "Add": "追加",
         "Aim at the target and hold for 1 second to automatically take a picture.": "対象にカメラを向け、1秒間保持すると自動的に撮影します.",
@@ -938,6 +944,8 @@ export const translations = {
         "Auto-play": "自動再生"
     },
     "ko": {
+        "Heatmap": "히트맵",
+        "Calendar": "달력",
         "Action": "작업",
         "Add": "추가",
         "Aim at the target and hold for 1 second to automatically take a picture.": "대상을 향해 카메라를 맞추고 1초 동안 유지하면 자동으로 사진을 촬영합니다.",
@@ -1250,6 +1258,8 @@ export const translations = {
         "Auto-play": "자동 재생"
     },
     "es": {
+        "Heatmap": "Mapa de calor",
+        "Calendar": "Calendario",
         "Action": "Acción",
         "Add": "Añadir",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Apunta al objetivo y mantén la posición durante 1 segundo para tomar una foto automáticamente.",
@@ -1562,6 +1572,8 @@ export const translations = {
         "Auto-play": "Reproducción automática"
     },
     "fr": {
+        "Heatmap": "Carte thermique",
+        "Calendar": "Calendrier",
         "Action": "Action",
         "Add": "Ajouter",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Visez la cible et maintenez la position pendant 1 seconde pour prendre automatiquement une photo.",
@@ -1874,6 +1886,8 @@ export const translations = {
         "Auto-play": "Lecture automatique"
     },
     "de": {
+        "Heatmap": "Heatmap",
+        "Calendar": "Kalender",
         "Action": "Aktion",
         "Add": "Hinzufügen",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Richten Sie die Kamera auf das Ziel und halten Sie sie 1 Sekunde lang ruhig, um automatisch ein Foto aufzunehmen.",
@@ -2186,6 +2200,8 @@ export const translations = {
         "Auto-play": "Automatisch abspielen"
     },
     "it": {
+        "Heatmap": "Mappa di calore",
+        "Calendar": "Calendario",
         "Action": "Azione",
         "Add": "Aggiungi",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Punta verso il soggetto e mantieni la posizione per 1 secondo per scattare automaticamente una foto.",
@@ -2498,6 +2514,8 @@ export const translations = {
         "Auto-play": "Riproduzione automatica"
     },
     "pt": {
+        "Heatmap": "Mapa de calor",
+        "Calendar": "Calendário",
         "Action": "Ação",
         "Add": "Adicionar",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Aponte para o alvo e mantenha a posição por 1 segundo para tirar uma foto automaticamente.",
@@ -2810,6 +2828,8 @@ export const translations = {
         "Auto-play": "Reprodução automática"
     },
     "ru": {
+        "Heatmap": "Тепловая карта",
+        "Calendar": "Календарь",
         "Action": "Действие",
         "Add": "Добавить",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Наведите камеру на объект и удерживайте её неподвижно в течение 1 секунды, чтобы автоматически сделать снимок.",
@@ -3122,6 +3142,8 @@ export const translations = {
         "Auto-play": "Автовоспроизведение"
     },
     "id": {
+        "Heatmap": "Peta panas",
+        "Calendar": "Kalender",
         "Action": "Tindakan",
         "Add": "Tambah",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Arahkan kamera ke target dan tahan selama 1 detik untuk mengambil foto secara otomatis.",
@@ -3434,6 +3456,8 @@ export const translations = {
         "Auto-play": "Putar otomatis"
     },
     "vi": {
+        "Heatmap": "Bản đồ nhiệt",
+        "Calendar": "Lịch",
         "Action": "Thao tác",
         "Add": "Thêm",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Hướng vào mục tiêu và giữ trong 1 giây để tự động chụp ảnh.",
@@ -3746,6 +3770,8 @@ export const translations = {
         "Auto-play": "Tự động phát"
     },
     "th": {
+        "Heatmap": "แผนที่ความร้อน",
+        "Calendar": "ปฏิทิน",
         "Action": "การดำเนินการ",
         "Add": "เพิ่ม",
         "Aim at the target and hold for 1 second to automatically take a picture.": "เล็งไปที่เป้าหมายแล้วค้างไว้ 1 วินาทีเพื่อถ่ายภาพโดยอัตโนมัติ",
@@ -4058,6 +4084,8 @@ export const translations = {
         "Auto-play": "เล่นอัตโนมัติ"
     },
     "ms": {
+        "Heatmap": "Peta haba",
+        "Calendar": "Kalendar",
         "Action": "Tindakan",
         "Add": "Tambah",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Halakan ke sasaran dan tahan selama 1 saat untuk mengambil gambar secara automatik.",
@@ -4370,6 +4398,8 @@ export const translations = {
         "Auto-play": "Main automatik"
     },
     "tr": {
+        "Heatmap": "Isı haritası",
+        "Calendar": "Takvim",
         "Action": "İşlem",
         "Add": "Ekle",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Hedefe doğrultun ve otomatik fotoğraf çekmek için 1 saniye basılı tutun.",
@@ -4682,6 +4712,8 @@ export const translations = {
         "Auto-play": "Otomatik oynat"
     },
     "ar": {
+        "Heatmap": "خريطة حرارية",
+        "Calendar": "التقويم",
         "Action": "إجراء",
         "Add": "إضافة",
         "Aim at the target and hold for 1 second to automatically take a picture.": "وجّه الكاميرا نحو الهدف وثبّتها لمدة ثانية واحدة لالتقاط صورة تلقائيًا.",
@@ -4994,6 +5026,8 @@ export const translations = {
         "Auto-play": "تشغيل تلقائي"
     },
     "hi": {
+        "Heatmap": "हीटमैप",
+        "Calendar": "कैलेंडर",
         "Action": "कार्रवाई",
         "Add": "जोड़ें",
         "Aim at the target and hold for 1 second to automatically take a picture.": "लक्ष्य पर निशाना लगाएँ और तस्वीर अपने आप लेने के लिए 1 सेकंड तक स्थिर रखें।",
@@ -5306,6 +5340,8 @@ export const translations = {
         "Auto-play": "स्वतः चलाएँ"
     },
     "pl": {
+        "Heatmap": "Mapa ciepła",
+        "Calendar": "Kalendarz",
         "Action": "Akcja",
         "Add": "Dodaj",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Wyceluj w obiekt i przytrzymaj przez 1 sekundę, aby automatycznie zrobić zdjęcie.",
@@ -5618,6 +5654,8 @@ export const translations = {
         "Auto-play": "Autoodtwarzanie"
     },
     "nl": {
+        "Heatmap": "Heatmap",
+        "Calendar": "Kalender",
         "Action": "Actie",
         "Add": "Toevoegen",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Richt op het doel en houd 1 seconde vast om automatisch een foto te maken.",
@@ -5930,6 +5968,8 @@ export const translations = {
         "Auto-play": "Automatisch afspelen"
     },
     "uk": {
+        "Heatmap": "Теплова карта",
+        "Calendar": "Календар",
         "Action": "Дія",
         "Add": "Додати",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Наведіть камеру на об’єкт і утримуйте її нерухомо 1 секунду, щоб автоматично зробити знімок.",
@@ -6242,6 +6282,8 @@ export const translations = {
         "Auto-play": "Автовідтворення"
     },
     "tl": {
+        "Heatmap": "Heatmap",
+        "Calendar": "Kalendaryo",
         "Action": "Aksyon",
         "Add": "Idagdag",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Itutok sa target at hawakan nang 1 segundo upang awtomatikong kumuha ng larawan.",
@@ -6554,6 +6596,8 @@ export const translations = {
         "Auto-play": "Auto-play"
     },
     "sv": {
+        "Heatmap": "Värmekarta",
+        "Calendar": "Kalender",
         "Action": "Åtgärd",
         "Add": "Lägg till",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Rikta mot målet och håll stilla i 1 sekund för att ta en bild automatiskt.",
@@ -6866,6 +6910,8 @@ export const translations = {
         "Auto-play": "Spela upp automatiskt"
     },
     "cs": {
+        "Heatmap": "Teplotní mapa",
+        "Calendar": "Kalendář",
         "Action": "Akce",
         "Add": "Přidat",
         "Aim at the target and hold for 1 second to automatically take a picture.": "Zaměřte se na cíl a podržte zařízení 1 sekundu, aby se automaticky pořídila fotografie.",
@@ -7178,6 +7224,8 @@ export const translations = {
         "Auto-play": "Automatické přehrávání"
     },
     "ta": {
+        "Heatmap": "வெப்ப வரைபடம்",
+        "Calendar": "நாட்காட்டி",
         "Action": "செயல்",
         "Add": "சேர்",
         "Aim at the target and hold for 1 second to automatically take a picture.": "இலக்கை நோக்கிக் காட்டி, தானாகப் படம் எடுக்க 1 விநாடி நிலையாகப் பிடித்திருக்கவும்.",
