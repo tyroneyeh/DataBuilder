@@ -255,8 +255,8 @@
                 <canvas id="trendChart" class="print:!max-h-[180px] print:!max-w-full print:!w-full"></canvas>
             </div>
         </div>
-        <div v-show="selectedChartDateColId && hasTrendData" class="bg-white dark:bg-gray-800 py-4 mx-[-40px] px-0 xl:px-4 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700 mt-2 overflow-x-auto print:overflow-visible print:mx-0 print:px-0 print:shadow-none print:border-none" ref="heatmapScrollContainer">
-            <div class="relative mx-auto w-[1080px] print:!w-full print:mx-0">
+        <div v-show="selectedChartDateColId && hasTrendData" class="bg-white dark:bg-gray-800 print:bg-transparent py-4 mx-0 px-2 sm:px-4 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700 mt-2 overflow-x-auto print:overflow-visible print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid" ref="heatmapScrollContainer">
+            <div ref="heatmapCanvasWrapper" class="relative mx-auto print:!max-w-full print:mx-0" :style="heatmapWrapperStyle">
                 <canvas ref="heatmapCanvas"></canvas>
             </div>
         </div>
@@ -3271,7 +3271,9 @@ export default {
         const lastSyncDate = ref(localStorage.getItem(`${currentStorageKey.value}_last_sync_time`) || '')
         const updatedAt = ref('')
         const heatmapScrollContainer = ref(null)
+        const heatmapCanvasWrapper = ref(null)
         const heatmapCanvas = ref(null)
+        const heatmapWrapperStyle = ref({ width: '100%', height: '178px' })
 
         const ensureCategoryBudgets = () => {
             uniqueCategories.value.forEach((cat, index) => {
@@ -9062,11 +9064,6 @@ export default {
 
                     const existingMatch = [...rows.value, ...createdRows].find(r => isSameRecurringContent(r, candidate, dateCol.id))
                     if (existingMatch) {
-                        latestRow = existingMatch
-                    } else {
-                        candidate.id = generateId()
-                        candidate.isExpanded = false
-                        createdRows.push(candidate)
                         latestRow = candidate
                     }
 
@@ -10298,6 +10295,9 @@ export default {
             return weekdays
         }
 
+        let currentHeatmapWeekCount = 53
+        let lastHeatmapRangeKey = ''
+
         const getOfficialTimeMatrixData = () => {
             const dataMatrix = []
             currentMaxValue = 0
@@ -10320,17 +10320,48 @@ export default {
                     if (chartViewMode.value === 'income' ? !isIncome : isIncome) return
                 }
                 const cleanDateStr = String(rawDate).substring(0, 10).replace(/\//g, '-')
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDateStr)) return
                 const amt = amountColDef ? getRowNumericValue(row, amountColDef) : 0
                 dailySums[cleanDateStr] = (dailySums[cleanDateStr] || 0) + amt
-            });
+            })
+
+            // Derive visible range from coreFilteredRows (respects year/month/column filters without collapsing on single-day click)
+            const coreDatesSet = new Set()
+            coreFilteredRows.value.forEach(row => {
+                const rawDate = row[dateColId]
+                if (!rawDate) return
+                if (catColId) {
+                    const rawCat = row[catColId]
+                    const catLabel = rawCat && String(rawCat).trim() !== ''
+                        ? String(rawCat).trim()
+                        : translate('Uncategorized')
+                    if (hiddenCategoryNames.value.includes(catLabel)) return
+                    const isIncome = categoryBudgets.value[catLabel]?.type === 'income'
+                    if (chartViewMode.value === 'income' ? !isIncome : isIncome) return
+                }
+                const cleanDateStr = String(rawDate).substring(0, 10).replace(/\//g, '-')
+                if (/^\d{4}-\d{2}-\d{2}$/.test(cleanDateStr)) {
+                    coreDatesSet.add(cleanDateStr)
+                }
+            })
 
             const availableDates = Object.keys(dailySums).sort()
-            const targetYear = availableDates.length > 0
-                ? parseInt(availableDates[availableDates.length - 1].substring(0, 4))
+            const coreDates = Array.from(coreDatesSet).sort()
+            const rangeDates = coreDates.length > 0 ? coreDates : availableDates
+            const targetYear = rangeDates.length > 0
+                ? parseInt(rangeDates[rangeDates.length - 1].substring(0, 4), 10)
                 : new Date().getFullYear()
 
-            const startDate = new Date(targetYear, 0, 1)
-            const endDate = new Date(targetYear, 11, 31)
+            const yearDates = rangeDates.filter(d => d.startsWith(`${targetYear}-`))
+            let minMonth = 0
+            let maxMonth = 11
+            if (yearDates.length > 0) {
+                minMonth = Math.max(0, Math.min(11, parseInt(yearDates[0].substring(5, 7), 10) - 1))
+                maxMonth = Math.max(minMonth, Math.min(11, parseInt(yearDates[yearDates.length - 1].substring(5, 7), 10) - 1))
+            }
+
+            const startDate = new Date(targetYear, minMonth, 1)
+            const endDate = new Date(targetYear, maxMonth + 1, 0)
 
             startDate.setDate(startDate.getDate() - startDate.getDay())
             if (endDate.getDay() !== 6) {
@@ -10338,6 +10369,13 @@ export default {
             }
 
             const yLabels = getLocalizedWeekdays().reverse()
+            const lastSunday = new Date(endDate)
+            lastSunday.setDate(lastSunday.getDate() - lastSunday.getDay())
+            const totalDays = Math.round((endDate - startDate) / 86400000) + 1
+            const weekCount = Math.max(1, Math.ceil(totalDays / 7))
+            const halfWeekMs = 3.5 * 86400000
+            const xMin = startDate.getTime() - halfWeekMs
+            const xMax = lastSunday.getTime() + halfWeekMs
 
             for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
                 const dYear = d.getFullYear()
@@ -10358,7 +10396,90 @@ export default {
                 })
             }
 
-            return { dataMatrix, yLabels };
+            let latestDataRatio = 1
+            if (yearDates.length > 0 && endDate > startDate) {
+                const latestParts = yearDates[yearDates.length - 1].split('-').map(Number)
+                const latestDateObj = new Date(latestParts[0], latestParts[1] - 1, latestParts[2])
+                latestDataRatio = Math.max(0, Math.min(1, (latestDateObj - startDate) / (endDate - startDate)))
+            }
+
+            return {
+                dataMatrix,
+                yLabels,
+                weekCount,
+                xMin,
+                xMax,
+                latestDataRatio,
+                rangeKey: `${targetYear}-${minMonth}-${maxMonth}`
+            }
+        }
+
+        const computeHeatmapLayout = (weekCount) => {
+            const safeWeeks = Math.max(1, weekCount)
+            const paddingX = 12
+            const headerAndPaddingY = 26
+            const desktopPitch = 20
+            const compactPitch = 14
+            const idealDesktopWidth = safeWeeks * desktopPitch + paddingX
+
+            if (isPrinting.value) {
+                const printWidth = Math.min(idealDesktopWidth, 680)
+                const printPitch = Math.max(8, Math.min(desktopPitch, (printWidth - paddingX) / safeWeeks))
+                return {
+                    widthCss: idealDesktopWidth > 680 ? '100%' : `${Math.max(100, Math.round(safeWeeks * printPitch + paddingX))}px`,
+                    heightCss: `${Math.round(printPitch * 7 + headerAndPaddingY)}px`,
+                    needsScroll: false
+                }
+            }
+
+            const scrollEl = heatmapScrollContainer.value
+            const availWidth = scrollEl && scrollEl.clientWidth > 0
+                ? Math.max(240, scrollEl.clientWidth - 16)
+                : Math.max(280, window.innerWidth - 32)
+            const isMobileWidth = availWidth < 640
+
+            let targetPitch
+            if (idealDesktopWidth <= availWidth) {
+                targetPitch = desktopPitch
+            } else if (isMobileWidth && (safeWeeks * compactPitch + paddingX) <= availWidth) {
+                targetPitch = Math.max(compactPitch, (availWidth - paddingX) / safeWeeks)
+            } else if (isMobileWidth) {
+                targetPitch = compactPitch
+            } else {
+                targetPitch = Math.min(desktopPitch, (1080 - paddingX) / safeWeeks)
+            }
+
+            const targetWidth = Math.max(100, Math.round(safeWeeks * targetPitch + paddingX))
+            return {
+                widthCss: `${targetWidth}px`,
+                heightCss: `${Math.round(targetPitch * 7 + headerAndPaddingY)}px`,
+                needsScroll: targetWidth > availWidth
+            }
+        }
+
+        const calcHeatmapCellWidth = (chart) => {
+            const area = chart?.chartArea
+            if (!area) return 14
+            const cols = Math.max(1, currentHeatmapWeekCount)
+            const xScale = chart.scales?.x
+            let stepX = area.width / cols
+            if (xScale && Number.isFinite(xScale.min)) {
+                const measuredX = Math.abs(xScale.getPixelForValue(xScale.min + 7 * 86400000) - xScale.getPixelForValue(xScale.min))
+                if (Number.isFinite(measuredX) && measuredX > 0) stepX = measuredX
+            }
+            return Math.max(4, +(stepX - 1).toFixed(2))
+        }
+
+        const calcHeatmapCellHeight = (chart) => {
+            const area = chart?.chartArea
+            if (!area) return 14
+            const yScale = chart.scales?.y
+            let stepY = area.height / 7
+            if (yScale) {
+                const measuredY = Math.abs(yScale.getPixelForValue(1) - yScale.getPixelForValue(0))
+                if (Number.isFinite(measuredY) && measuredY > 0) stepY = measuredY
+            }
+            return Math.max(4, +(stepY - 1).toFixed(2))
         }
 
         const DATE_FNS_LOCALE_MAP = {
@@ -10367,10 +10488,38 @@ export default {
 
         const getDateFnsLocaleSlug = (lang) => DATE_FNS_LOCALE_MAP[lang] || lang
 
-        const renderHeatmap = (canvasCtx) => {
-            const { dataMatrix, yLabels } = getOfficialTimeMatrixData()
+        const scrollHeatmapToLatest = (latestDataRatio, needsScroll) => {
+            if (!needsScroll || !heatmapScrollContainer.value) return
+            setTimeout(() => {
+                const el = heatmapScrollContainer.value
+                if (!el) return
+                const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth)
+                if (maxScroll <= 0) return
+                const target = Math.round(latestDataRatio * el.scrollWidth - el.clientWidth * 0.75)
+                el.scrollLeft = Math.max(0, Math.min(maxScroll, target))
+            }, 60)
+        }
 
-            const textColor = isDark.value ? '#9ca3af' : '#6b7280'
+        const renderHeatmap = (canvasCtx) => {
+            const { dataMatrix, yLabels, weekCount, xMin, xMax, latestDataRatio, rangeKey } = getOfficialTimeMatrixData()
+            currentHeatmapWeekCount = weekCount
+
+            const layout = computeHeatmapLayout(weekCount)
+            heatmapWrapperStyle.value = {
+                width: layout.widthCss,
+                height: layout.heightCss
+            }
+            if (heatmapCanvasWrapper.value) {
+                heatmapCanvasWrapper.value.style.width = layout.widthCss
+                heatmapCanvasWrapper.value.style.height = layout.heightCss
+            }
+
+            const fullRangeKey = `${rangeKey}-${layout.widthCss}`
+            const shouldAutoScroll = fullRangeKey !== lastHeatmapRangeKey && !selectedChartDate.value
+            lastHeatmapRangeKey = fullRangeKey
+
+            const useDark = isDark.value && !isPrinting.value
+            const textColor = useDark ? '#9ca3af' : '#6b7280'
             const dateFnsLocaleKey = getDateFnsLocaleSlug(currentLanguage.value).replace('-', '')
             const safeLocale = window.dateFns?.locale?.[dateFnsLocaleKey]
                 || window.dateFns?.locale?.enUS
@@ -10381,10 +10530,16 @@ export default {
                 heatmapChartInstance.data.datasets[0].hoverBackgroundColor = chartViewMode.value === 'income'
                     ? 'rgba(5, 150, 105, 1)'
                     : 'rgba(79, 70, 229, 1)'
+                heatmapChartInstance.options.scales.x.min = xMin
+                heatmapChartInstance.options.scales.x.max = xMax
                 heatmapChartInstance.options.scales.x.adapters.date.locale = safeLocale
                 heatmapChartInstance.options.scales.x.ticks.color = textColor
                 heatmapChartInstance.options.scales.y.labels = yLabels
+                heatmapChartInstance.resize()
                 heatmapChartInstance.update('none')
+                if (shouldAutoScroll) {
+                    scrollHeatmapToLatest(latestDataRatio, layout.needsScroll)
+                }
                 return
             }
 
@@ -10399,7 +10554,7 @@ export default {
                         data: dataMatrix,
                         backgroundColor: (context) => {
                             const value = Math.abs(context.dataset.data[context.dataIndex]?.v || 0)
-                            if (value === 0) return isDark.value ? 'rgba(31, 41, 55, 1)' : 'rgba(235, 237, 240, 1)'
+                            if (value === 0) return (isDark.value && !isPrinting.value) ? 'rgba(31, 41, 55, 1)' : 'rgba(235, 237, 240, 1)'
                             const maxVal = currentMaxValue || 1;
                             const alpha = 0.2 + (value / maxVal) * 0.8
                             return chartViewMode.value === 'income'
@@ -10411,8 +10566,8 @@ export default {
                         hoverBackgroundColor: chartViewMode.value === 'income'
                             ? 'rgba(5, 150, 105, 1)'
                             : 'rgba(79, 70, 229, 1)',
-                        width: 20,
-                        height: 20
+                        width: ({ chart }) => calcHeatmapCellWidth(chart),
+                        height: ({ chart }) => calcHeatmapCellHeight(chart)
                     }]
                 },
                 options: {
@@ -10420,7 +10575,7 @@ export default {
                     maintainAspectRatio: false,
                     layout: {
                         padding: {
-                            bottom: 10
+                            bottom: 4
                         }
                     },
                     onClick: (event, elements, chart) => {
@@ -10447,7 +10602,9 @@ export default {
                         x: {
                             type: 'time',
                             position: 'top',
-                            offset: true,
+                            offset: false,
+                            min: xMin,
+                            max: xMax,
                             adapters: {
                                 date: {
                                     locale: safeLocale
@@ -10469,6 +10626,7 @@ export default {
                         },
                         y: {
                             type: 'category',
+                            offset: true,
                             labels: yLabels,
                             ticks: {
                                 display: false
@@ -10481,11 +10639,7 @@ export default {
                 }
             })
 
-            setTimeout(() => {
-                if (heatmapScrollContainer.value) {
-                    heatmapScrollContainer.value.scrollLeft = heatmapScrollContainer.value.scrollWidth;
-                }
-            }, 100);
+            scrollHeatmapToLatest(latestDataRatio, layout.needsScroll)
         }
 
         const toggleChartPrivacy = () => {
@@ -10846,6 +11000,10 @@ export default {
             setTimeout(() => {
                 if (expenseChart.value) expenseChart.value.resize()
                 if (trendChart.value) trendChart.value.resize()
+                if (heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
+                    renderHeatmap(heatmapCanvas.value.getContext('2d'))
+                    heatmapChartInstance.resize()
+                }
 
                 requestAnimationFrame(() => {
                 setTimeout(() => {
@@ -10859,6 +11017,10 @@ export default {
                         nextTick(() => {
                             if (expenseChart.value) expenseChart.value.resize()
                             if (trendChart.value) trendChart.value.resize()
+                            if (heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
+                                renderHeatmap(heatmapCanvas.value.getContext('2d'))
+                                heatmapChartInstance.resize()
+                            }
                         })
                     }, 800)
                 }, 100)
@@ -12978,6 +13140,12 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             isOnline.value = false
         }
 
+        const handleHeatmapResize = debounce(() => {
+            if (isChartOpen.value && hasTrendData.value && heatmapCanvas.value && !isPrinting.value) {
+                renderHeatmap(heatmapCanvas.value.getContext('2d'))
+            }
+        }, 150)
+
         onMounted(async () => {
             if (import.meta.env.PROD && globalThis.location.protocol === 'https:' && !document.querySelector('script[src*="cloudflareinsights.com/beacon.min.js"]')) {
                 const cfScript = document.createElement('script')
@@ -13015,12 +13183,21 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 setTimeout(() => {
                     if (expenseChart.value) expenseChart.value.resize()
                     if (trendChart.value) trendChart.value.resize()
+                    if (heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
+                        renderHeatmap(heatmapCanvas.value.getContext('2d'))
+                    }
                 }, 10)
             })
             window.addEventListener('afterprint', () => {
                 isPrinting.value = false
                 if (isDark.value) document.documentElement.classList.add('dark')
+                nextTick(() => {
+                    if (heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
+                        renderHeatmap(heatmapCanvas.value.getContext('2d'))
+                    }
+                })
             })
+            window.addEventListener('resize', handleHeatmapResize)
             window.addEventListener('keydown', handleKeydown)
             window.addEventListener('mouseup', handleMouseUp)
             window.addEventListener('online', handleOnline)
@@ -13112,6 +13289,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             saveScrollPosition.cancel()
             debouncedUpdateChart.cancel()
             syncFilters.cancel()
+            handleHeatmapResize.cancel()
+            window.removeEventListener('resize', handleHeatmapResize)
             window.removeEventListener('keydown', handleKeydown)
             window.removeEventListener('mouseup', handleMouseUp)
             window.removeEventListener('online', handleOnline)
@@ -13440,7 +13619,9 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             onFilterFocusOut,
             handleFilterScroll,
             heatmapScrollContainer,
+            heatmapCanvasWrapper,
             heatmapCanvas,
+            heatmapWrapperStyle,
             isOnline,
             showBadges,
             failedBadges,
