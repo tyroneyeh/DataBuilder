@@ -1,9 +1,10 @@
 {
   "name": "ty-data-builder",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1013",
   "type": "module",
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "dev": "vite",
     "build": "vite build",
     "update": "npx -y npm-check-updates -u && npm install",
