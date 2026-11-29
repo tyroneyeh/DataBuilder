@@ -415,7 +415,7 @@
         :style="!isPrinting && lockedTableMinHeight ? { minHeight: lockedTableMinHeight + 'px' } : undefined"
         class="[overflow-anchor:none] mb-2 border-none sm:border border-gray-300 dark:border-gray-700 sm:rounded shadow-none sm:shadow-sm bg-gray-50 dark:bg-gray-800/50 sm:bg-transparent dark:sm:bg-transparent transition-colors duration-300 max-h-[80vh] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden overflow-y-auto overflow-x-hidden sm:overflow-x-auto print:overflow-visible print:block print:h-auto print:max-h-none"
     >
-    <table :key="currentStorageKey" class="w-full min-w-full border-collapse relative print:w-full block sm:table print:table" @click="openGlobalMenu">
+    <table :key="currentStorageKey" :style="{ '--mobile-label-w': mobileCardLabelWidth }" class="w-full min-w-full border-collapse relative print:w-full block sm:table print:table" @click="openGlobalMenu">
         <thead class="hidden sm:table-header-group print:table-header-group bg-gray-100 dark:bg-gray-700 print:bg-gray-100 transition-colors">
             <tr class="print:break-inside-avoid">
                 <th class="print-nowrap sticky top-0 left-0 z-20 print:static bg-gray-200 dark:bg-gray-800 print:bg-gray-100 border border-gray-300 dark:border-gray-600 print:px-1.5 print:w-px text-center text-gray-600 dark:text-gray-300 font-semibold shadow-[2px_0_4px_rgba(0,0,0,0.05)] print:shadow-none" :data-tooltip="translate('Total')">#<span v-if="!isPrinting">{{ filteredRows.length }}</span></th>
@@ -539,15 +539,16 @@
 
                     <label v-if="!isPrinting"
                         @click.stop="handleMobileLabelClick($event, row, col)"
-                        class="sm:hidden text-gray-500 dark:text-gray-400 font-bold text-sm mr-4 whitespace-nowrap flex-shrink-0 transition-colors"
+                        :title="col.label"
+                        class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 flex items-center gap-1 text-gray-500 dark:text-gray-400 font-bold text-sm transition-colors"
                         :class="{'cursor-pointer hover:text-blue-600 dark:hover:text-blue-400': ['category', 'number'].includes(col.type) || isCellTextExpandable(col.type)}"
                     >
-                        {{ col.label }}
-                        <span v-if="['category', 'number'].includes(col.type)" class="text-xs ml-1 opacity-50">▼</span>
-                        <span v-else-if="isCellTextExpandable(col.type)" class="text-xs ml-1 opacity-50">⤢</span>
+                        <span class="truncate">{{ col.label }}</span>
+                        <span v-if="['category', 'number'].includes(col.type)" class="text-xs opacity-50 shrink-0">▼</span>
+                        <span v-else-if="isCellTextExpandable(col.type)" class="text-xs opacity-50 shrink-0">⤢</span>
                     </label>
 
-                    <div v-if="col.type === 'checkbox'" class="flex items-center justify-end sm:justify-center print:justify-center w-full py-1">
+                    <div v-if="col.type === 'checkbox'" class="flex items-center justify-end sm:justify-center print:justify-center flex-1 min-w-0 sm:w-full py-1">
                         <input v-if="!isPrinting"
                             :ref="(el) => { if (el) inputRefs[`${row.id}-${col.id}`] = el; else delete inputRefs[`${row.id}-${col.id}`] }"
                             type="checkbox"
@@ -562,14 +563,14 @@
                     </div>
 
                     <div v-else-if="isCalcType(col.type)"
-                        class="w-auto sm:w-full print:w-full p-2 mr-6 print:text-black print:bg-transparent rounded text-right sm:text-right print:text-right text-base print:py-0 print:px-0 print:text-sm print:!text-center"
+                        class="flex-1 min-w-0 sm:w-full print:w-full p-2 print:text-black print:bg-transparent rounded text-right sm:text-right print:text-right text-base print:py-0 print:px-0 print:text-sm print:!text-center"
                         :class="col.type === 'minus' ? 'text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50/50 dark:bg-emerald-900/30' : (col.type === 'divide' ? 'text-violet-700 dark:text-violet-300 font-semibold bg-violet-50/50 dark:bg-violet-900/30' : 'text-blue-700 dark:text-blue-300 font-semibold bg-blue-50/50 dark:bg-blue-900/30')"
                         :data-tooltip="getRowNumericValue(row, col).toLocaleString()"
                         @click="speakFeedback($event.target.innerText)">
                         {{ formatNumber(getRowNumericValue(row, col)) }}
                     </div>
                     <div v-else-if="col.type === 'translate'"
-                        class="relative w-full print:w-full rounded bg-indigo-50/50 dark:bg-indigo-900/30 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
+                        class="relative flex-1 min-w-0 sm:w-full print:w-full rounded bg-indigo-50/50 dark:bg-indigo-900/30 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
                         <span v-if="isPrinting" class="w-full text-right sm:text-left text-gray-800 text-sm whitespace-pre-wrap print:!text-center">
                             {{ row[col.id] || '' }}
                         </span>
@@ -603,7 +604,7 @@
                         </template>
                     </div>
                     <div v-else-if="col.type === 'ai'"
-                        class="relative w-full print:w-full rounded bg-purple-50/50 dark:bg-purple-900/30 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
+                        class="relative flex-1 min-w-0 sm:w-full print:w-full rounded bg-purple-50/50 dark:bg-purple-900/30 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
                         <span v-if="isPrinting" class="w-full text-right sm:text-left text-gray-800 text-sm whitespace-pre-wrap print:!text-center">
                             {{ row[col.id] || '' }}
                         </span>
@@ -637,14 +638,14 @@
                         </template>
                     </div>
                     <div v-else-if="col.type === 'exchange'"
-                        class="w-auto sm:w-full print:w-full p-2 mr-6 print:text-black print:bg-transparent rounded text-right sm:text-right print:text-right text-base print:py-0 print:px-0 print:text-sm print:!text-center text-amber-700 dark:text-amber-300 font-semibold bg-amber-50/50 dark:bg-amber-900/30 cursor-pointer"
+                        class="flex-1 min-w-0 sm:w-full print:w-full p-2 print:text-black print:bg-transparent rounded text-right sm:text-right print:text-right text-base print:py-0 print:px-0 print:text-sm print:!text-center text-amber-700 dark:text-amber-300 font-semibold bg-amber-50/50 dark:bg-amber-900/30 cursor-pointer"
                         :data-tooltip="getExchangeCellTooltip(row, col)"
                         @click="speakFeedback($event.target.innerText)">
                         <span v-if="exchangeLoadingBases[(col.fromCurrency || '').toLowerCase()] && !getEffectiveExchangeRate(col)" class="text-xs text-amber-500 animate-pulse">⏳</span>
                         <span v-else>{{ formatNumber(getRowNumericValue(row, col)) }}</span>
                     </div>
                     <div v-else-if="col.type === 'stock'"
-                        class="w-auto sm:w-full print:w-full p-2 mr-6 print:text-black print:bg-transparent rounded text-right sm:text-right print:text-right text-base print:py-0 print:px-0 print:text-sm print:!text-center font-semibold bg-emerald-50/50 dark:bg-emerald-900/30 cursor-pointer"
+                        class="flex-1 min-w-0 sm:w-full print:w-full p-2 print:text-black print:bg-transparent rounded text-right sm:text-right print:text-right text-base print:py-0 print:px-0 print:text-sm print:!text-center font-semibold bg-emerald-50/50 dark:bg-emerald-900/30 cursor-pointer"
                         :class="(getStockQuoteForRow(row, col)?.change ?? 0) > 0 ? 'text-red-600 dark:text-red-400' : ((getStockQuoteForRow(row, col)?.change ?? 0) < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-700 dark:text-gray-200')"
                         :data-tooltip="getStockCellTooltip(row, col)"
                         @click="speakFeedback(getStockSpeakText(row, col))">
@@ -655,7 +656,7 @@
                         </template>
                     </div>
                     <div v-else-if="col.type === 'updatedAt'"
-                        class="relative w-full print:w-full rounded bg-cyan-50/50 dark:bg-cyan-900/20 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
+                        class="relative flex-1 min-w-0 sm:w-full print:w-full rounded bg-cyan-50/50 dark:bg-cyan-900/20 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
                         <span v-if="isPrinting" class="w-full text-right sm:text-left text-gray-800 text-sm font-mono whitespace-nowrap print:!text-center">
                             {{ row[col.id] || '' }}
                         </span>
@@ -674,7 +675,7 @@
                         >
                     </div>
                     <div v-else-if="col.type === 'location'"
-                        class="relative w-full print:w-full rounded bg-rose-50/40 dark:bg-rose-900/20 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
+                        class="relative flex-1 min-w-0 sm:w-full print:w-full rounded bg-rose-50/40 dark:bg-rose-900/20 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
                         <span v-if="isPrinting" class="w-full text-right sm:text-left text-gray-800 text-sm whitespace-pre-wrap print:!text-center">
                             {{ row[col.id] || '' }}
                         </span>
@@ -716,7 +717,7 @@
                         </template>
                     </div>
                     <div v-else-if="col.type === 'weather'"
-                        class="relative w-full print:w-full rounded bg-sky-50/50 dark:bg-sky-900/20 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
+                        class="relative flex-1 min-w-0 sm:w-full print:w-full rounded bg-sky-50/50 dark:bg-sky-900/20 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
                         <span v-if="isPrinting" class="w-full text-right sm:text-left text-gray-800 text-sm whitespace-pre-wrap print:!text-center">
                             {{ row[col.id] || '' }}
                         </span>
@@ -747,7 +748,7 @@
                             </template>
                         </template>
                     </div>
-                    <div v-else-if="col.type === 'rating'" class="flex items-center justify-end sm:justify-center print:justify-center w-full py-1 px-1 gap-0.5 select-none">
+                    <div v-else-if="col.type === 'rating'" class="flex items-center justify-end sm:justify-center print:justify-center flex-1 min-w-0 sm:w-full py-1 px-1 gap-0.5 select-none">
                         <template v-if="isPrinting">
                             <span class="text-sm text-gray-800">{{ '★'.repeat(Math.min(5, Math.max(0, Math.round(Number(row[col.id]) || 0)))) + '☆'.repeat(5 - Math.min(5, Math.max(0, Math.round(Number(row[col.id]) || 0)))) }}</span>
                         </template>
@@ -763,7 +764,7 @@
                             >★</button>
                         </template>
                     </div>
-                    <div v-else-if="col.type === 'mood'" class="flex items-center justify-end sm:justify-center print:justify-center w-full py-1 px-1 select-none">
+                    <div v-else-if="col.type === 'mood'" class="flex items-center justify-end sm:justify-center print:justify-center flex-1 min-w-0 sm:w-full py-1 px-1 select-none">
                         <span v-if="isPrinting" class="text-sm text-gray-800 whitespace-nowrap">
                             {{ getMoodDisplay(row[col.id]) }}
                         </span>
@@ -787,7 +788,7 @@
                             </template>
                         </button>
                     </div>
-                    <div v-else-if="col.type === 'progress'" class="flex items-center justify-end sm:justify-start print:justify-center w-full gap-2 px-2 py-1">
+                    <div v-else-if="col.type === 'progress'" class="flex items-center justify-end sm:justify-start print:justify-center flex-1 min-w-0 sm:w-full gap-2 px-2 py-1">
                         <template v-if="isPrinting">
                             <span class="text-sm font-medium text-gray-800">{{ clampProgress(row[col.id]) }}%</span>
                         </template>
@@ -814,7 +815,7 @@
                             </span>
                         </template>
                     </div>
-                    <div v-else-if="col.type === 'tags'" class="flex flex-wrap items-center justify-end sm:justify-start print:justify-start w-full gap-1 px-1.5 py-1 min-h-[36px]">
+                    <div v-else-if="col.type === 'tags'" class="flex flex-wrap items-center justify-end sm:justify-start print:justify-start flex-1 min-w-0 sm:w-full gap-1 px-1.5 py-1 min-h-[36px]">
                         <template v-if="isPrinting">
                             <span class="text-sm text-gray-800">{{ normalizeTags(row[col.id]).join(', ') }}</span>
                         </template>
@@ -840,7 +841,7 @@
                             >
                         </template>
                     </div>
-                    <div v-else-if="col.type === 'color'" class="flex items-center justify-end sm:justify-start print:justify-center w-full gap-1.5 px-1.5 py-1">
+                    <div v-else-if="col.type === 'color'" class="flex items-center justify-end sm:justify-start print:justify-center flex-1 min-w-0 sm:w-full gap-1.5 px-1.5 py-1">
                         <span
                             class="inline-block w-5 h-5 rounded border border-gray-300 dark:border-gray-600 shrink-0 relative overflow-hidden shadow-sm"
                             :style="{ backgroundColor: isValidHexColor(row[col.id]) ? row[col.id] : '#3b82f6' }"
@@ -867,7 +868,7 @@
                             @keydown="focusNextInput($event, row.id, col.id)"
                         >
                     </div>
-                    <div v-else-if="col.type === 'photo'" class="flex items-center sm:justify-center print:justify-start w-full gap-2 overflow-x-auto max-w-full" :class="{'justify-end': !row[col.id]?.length}">
+                    <div v-else-if="col.type === 'photo'" class="flex items-center sm:justify-center print:justify-start flex-1 min-w-0 sm:w-full gap-2 overflow-x-auto max-w-full" :class="{'justify-end': !row[col.id]?.length}">
 
                         <template v-if="row[col.id]?.length">
 
@@ -888,7 +889,7 @@
                         </template>
                     </div>
 
-                    <div v-else class="flex items-center w-full min-w-0 h-full relative justify-end sm:justify-start print:justify-start">
+                    <div v-else class="flex items-center flex-1 min-w-0 sm:w-full h-full relative justify-end sm:justify-start print:justify-start">
                         <template v-if="!isPrinting && col.type === 'category' && col.id === mainCatColId && rowRunningBudgetMap.has(row)">
                             <div class="absolute left-0 top-0 h-full transition-all duration-500 ease-out opacity-20 dark:opacity-30 rounded pointer-events-none"
                                 :class="[
@@ -1260,7 +1261,7 @@
     </div>
 </div>
 
-<div ref="filterContainer" @scroll="handleFilterScroll" @focusin="onFilterFocusIn" @focusout="onFilterFocusOut" class="font-semibold text-gray-700 dark:text-gray-200 print:hidden mt-4 sm:mt-0 bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent rounded-lg border border-gray-200 dark:border-gray-700 sm:border-none shadow-sm sm:shadow-none p-2 sm:p-0 flex flex-col w-full overflow-x-auto">
+<div ref="filterContainer" :style="{ '--mobile-label-w': mobileCardLabelWidth }" @scroll="handleFilterScroll" @focusin="onFilterFocusIn" @focusout="onFilterFocusOut" class="font-semibold text-gray-700 dark:text-gray-200 print:hidden mt-4 sm:mt-0 bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent rounded-lg border border-gray-200 dark:border-gray-700 sm:border-none shadow-sm sm:shadow-none p-2 sm:p-0 flex flex-col w-full overflow-x-auto">
     <div class="flex flex-col items-center sm:flex-row w-full print:flex-row">
 
         <div class="px-2 sm:px-0 py-1.5 bg-gray-100 sm:bg-gray-200 dark:bg-gray-700 dark:sm:bg-gray-800 border-b sm:border-t-2 border-gray-200 sm:border-gray-300 dark:border-gray-600 flex items-center justify-between sm:block sm:text-center shadow-[2px_0_4px_rgba(0,0,0,0.05)] rounded-t-lg sm:rounded-none shrink-0 w-full sm:w-[var(--col-width)]"
@@ -1277,7 +1278,7 @@
                 isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock' ? 'sm:justify-end' : 'sm:justify-start'
             ]">
 
-            <span v-if="!isPrinting" class="sm:hidden text-gray-500 dark:text-gray-400 font-bold text-sm mr-4 whitespace-nowrap">{{ col.label }}</span>
+            <span v-if="!isPrinting" :title="col.label" class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 truncate text-gray-500 dark:text-gray-400 font-bold text-sm">{{ col.label }}</span>
 
             <div class="relative flex-1 min-w-0 w-full" :class="{'text-right': isNumericType(col.type)}">
 
@@ -3093,6 +3094,31 @@ export default {
         }
         const CELL_TEXT_EXPANDABLE_TYPES = new Set(['text', 'translate', 'ai', 'location', 'weather', 'url', 'tel', 'email', 'updatedAt'])
         const isCellTextExpandable = (type) => CELL_TEXT_EXPANDABLE_TYPES.has(type)
+        let mobileLabelMeasureCtx = null
+        const mobileCardLabelWidth = computed(() => {
+            const cols = columns.value || []
+            if (!cols.length) return '56px'
+            if (!mobileLabelMeasureCtx && typeof document !== 'undefined') {
+                mobileLabelMeasureCtx = document.createElement('canvas').getContext('2d')
+            }
+            const fontFamily = (typeof window !== 'undefined' && document?.body)
+                ? (window.getComputedStyle(document.body).fontFamily || 'sans-serif')
+                : 'sans-serif'
+            if (mobileLabelMeasureCtx) {
+                mobileLabelMeasureCtx.font = `700 14px ${fontFamily}`
+            }
+            let maxPx = 36
+            cols.forEach(col => {
+                const text = String(col?.label ?? '').trim()
+                const textW = mobileLabelMeasureCtx
+                    ? mobileLabelMeasureCtx.measureText(text).width
+                    : Array.from(text).reduce((sum, ch) => sum + (/[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 14 : 8.5), 0)
+                const hasIcon = ['category', 'number'].includes(col?.type) || isCellTextExpandable(col?.type)
+                const totalW = Math.ceil(textW) + (hasIcon ? 18 : 0) + 4
+                if (totalW > maxPx) maxPx = totalW
+            })
+            return `min(${maxPx}px, 45%)`
+        })
         const cellTextInputRef = ref(null)
         const isCellTextSpeaking = ref(false)
         const cellTextModal = ref({
@@ -14312,6 +14338,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             closeAiPromptModal,
             saveAiPromptModal,
             isCellTextExpandable,
+            mobileCardLabelWidth,
             cellTextInputRef,
             isCellTextSpeaking,
             cellTextModal,
