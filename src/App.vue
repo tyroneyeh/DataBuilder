@@ -10559,7 +10559,18 @@ export default {
         const updateDoughnut = (ctx, labels, values) => {
             const bgColors = labels.map((label, idx) => getCategoryColor(label, idx))
             const absValues = values.map(v => Math.abs(v))
+            const doughnutSignature = JSON.stringify({
+                labels,
+                values,
+                bgColors,
+                isDark: isDark.value,
+                privacy: isChartPrivacyMode.value,
+                mode: chartViewMode.value
+            })
             if (expenseChart.value) {
+                if (expenseChart.value.$lastSignature === doughnutSignature) {
+                    return
+                }
                 const currentLabels = expenseChart.value.data.labels || [];
                 const isLabelsChanged = currentLabels.length !== labels.length || !currentLabels.every((val, index) => val === labels[index])
 
@@ -10567,6 +10578,7 @@ export default {
                 expenseChart.value.data.datasets[0].data = absValues
                 expenseChart.value.data.datasets[0].rawValues = values
                 expenseChart.value.data.datasets[0].backgroundColor = bgColors
+                expenseChart.value.$lastSignature = doughnutSignature
 
                 expenseChart.value.update(isLabelsChanged ? undefined : 'active')
             } else {
@@ -10615,6 +10627,7 @@ export default {
                     },
                     plugins: [centerTextPlugin, slicePercentagePlugin, htmlLegendPlugin]
                 }))
+                expenseChart.value.$lastSignature = doughnutSignature
             }
         }
 
@@ -10730,11 +10743,29 @@ export default {
                 }
             }
 
+            const trendSignature = JSON.stringify({
+                type: chartJsType,
+                isLine,
+                isDark: isDark.value,
+                privacy: isChartPrivacyMode.value,
+                selectedDate: selectedChartDate.value,
+                labels,
+                datasets: datasets.map(ds => ({
+                    label: ds.label,
+                    hidden: Boolean(ds.hidden),
+                    color: ds.borderColor,
+                    data: ds.data
+                }))
+            })
+
             if (trendChart.value && trendChart.value.config.type !== chartJsType) {
                 trendChart.value.destroy()
                 trendChart.value = null
             }
             if (trendChart.value) {
+                if (trendChart.value.$lastSignature === trendSignature) {
+                    return
+                }
                 trendChart.value.data.labels = labels
                 trendChart.value.data.datasets = datasets
                 trendChart.value.options.scales.x.stacked = !isLine
@@ -10742,6 +10773,7 @@ export default {
                 trendChart.value.options.scales.y.ticks.color = isDark.value ? '#9ca3af' : '#6b7280'
                 trendChart.value.options.scales.y.grid.color = isDark.value ? '#374151' : '#e5e7eb'
                 trendChart.value.options.scales.x.ticks.color = isDark.value ? '#9ca3af' : '#6b7280'
+                trendChart.value.$lastSignature = trendSignature
                 trendChart.value.update()
             } else {
                 trendChart.value = markRaw(new Chart(ctx, {
@@ -10830,6 +10862,7 @@ export default {
                         }
                     }
                 }))
+                trendChart.value.$lastSignature = trendSignature
             }
         }
 
