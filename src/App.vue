@@ -371,8 +371,9 @@
                         :disabled="!cell.inMonth"
                         :style="getCalendarCellStyle(cell)"
                         :title="getCalendarCellTooltip(cell)"
-                        class="min-h-[52px] sm:min-h-[64px] p-1 sm:p-1.5 rounded-md border flex flex-col justify-between text-left transition-all relative overflow-hidden"
+                        class="p-1 sm:p-1.5 rounded-md border flex flex-col justify-between text-left transition-all relative overflow-hidden"
                         :class="[
+                            calendarMonthData.isDualMode && calendarMonthData.monthIncome > 0 ? 'min-h-[52px] sm:min-h-[64px]' : 'min-h-[42px] sm:min-h-[50px]',
                             !cell.inMonth
                                 ? 'opacity-25 border-transparent bg-gray-50 dark:bg-gray-900/40 cursor-default'
                                 : (cell.isSelected
@@ -382,7 +383,7 @@
                         ]"
                     >
                         <span
-                            class="text-[11px] sm:text-xs leading-none font-medium inline-flex items-center justify-center"
+                            class="mx-auto text-[11px] sm:text-xs leading-none font-medium inline-flex items-center justify-center"
                             :class="cell.isToday
                                 ? 'bg-indigo-600 text-white rounded-full w-4 h-4 sm:w-5 sm:h-5 text-[10px] sm:text-[11px] font-bold'
                                 : (cell.inMonth ? 'text-gray-600 dark:text-gray-300 print:text-gray-700' : 'text-gray-400 dark:text-gray-600')"
