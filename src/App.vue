@@ -269,7 +269,7 @@
                         {{ translate('Recorded {count} days').replace('{count}', heatmapRecordedDays) }}
                     </span>
                 </div>
-                <div v-else class="flex items-center gap-1.5 sm:gap-2">
+                <div v-else class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <button
                         type="button"
                         @click="stepCalendarMonth(-1)"
@@ -285,12 +285,37 @@
                         class="print:hidden w-7 h-7 flex items-center justify-center rounded-md bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-200 text-xs font-bold transition-colors active:scale-95"
                         aria-label="Next month"
                     >▶</button>
+                    <template v-if="calendarMonthData.isDualMode">
+                        <span
+                            v-if="calendarMonthData.monthIncome > 0"
+                            class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+                            :title="`${translate('Income')}: ${isChartPrivacyMode ? '***' : calendarMonthData.monthIncome.toLocaleString()}`"
+                        >
+                            +{{ isChartPrivacyMode ? '***' : formatNumber(calendarMonthData.monthIncome) }}
+                        </span>
+                        <span
+                            v-if="calendarMonthData.monthExpense > 0"
+                            class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-rose-50 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300"
+                            :title="`${translate('Expense')}: ${isChartPrivacyMode ? '***' : calendarMonthData.monthExpense.toLocaleString()}`"
+                        >
+                            -{{ isChartPrivacyMode ? '***' : formatNumber(calendarMonthData.monthExpense) }}
+                        </span>
+                        <span
+                            v-if="calendarMonthData.monthIncome > 0 && calendarMonthData.monthExpense > 0"
+                            class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums"
+                            :class="calendarMonthData.monthNet > 0
+                                ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
+                                : (calendarMonthData.monthNet < 0
+                                    ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                                    : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300')"
+                            :title="isChartPrivacyMode ? '***' : `= ${calendarMonthData.monthNet > 0 ? '+' : ''}${calendarMonthData.monthNet.toLocaleString()}`"
+                        >
+                            = {{ isChartPrivacyMode ? '***' : `${calendarMonthData.monthNet > 0 ? '+' : ''}${formatNumber(calendarMonthData.monthNet) || '0'}` }}
+                        </span>
+                    </template>
                     <span
-                        v-if="calendarMonthData.monthTotal !== 0"
-                        class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums"
-                        :class="chartViewMode === 'income'
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                            : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'"
+                        v-else-if="calendarMonthData.monthTotal !== 0"
+                        class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
                         :title="isChartPrivacyMode ? '***' : calendarMonthData.monthTotal.toLocaleString()"
                     >
                         {{ isChartPrivacyMode ? '***' : formatNumber(calendarMonthData.monthTotal) }}
@@ -345,17 +370,15 @@
                         @click="toggleCalendarDate(cell)"
                         :disabled="!cell.inMonth"
                         :style="getCalendarCellStyle(cell)"
-                        :title="cell.inMonth ? `${cell.dateStr}${getWeekdayStr(cell.dateStr)}: ${isChartPrivacyMode ? '***' : (cell.amount ? cell.amount.toLocaleString() : '0')}` : ''"
-                        class="min-h-[46px] sm:min-h-[58px] p-1 sm:p-1.5 rounded-md border flex flex-col justify-between text-left transition-all relative overflow-hidden"
+                        :title="getCalendarCellTooltip(cell)"
+                        class="min-h-[52px] sm:min-h-[64px] p-1 sm:p-1.5 rounded-md border flex flex-col justify-between text-left transition-all relative overflow-hidden"
                         :class="[
                             !cell.inMonth
                                 ? 'opacity-25 border-transparent bg-gray-50 dark:bg-gray-900/40 cursor-default'
                                 : (cell.isSelected
-                                    ? (chartViewMode === 'income'
-                                        ? 'ring-2 ring-emerald-500 border-emerald-500 dark:border-emerald-400 cursor-pointer'
-                                        : 'ring-2 ring-indigo-500 border-indigo-500 dark:border-indigo-400 cursor-pointer')
+                                    ? 'ring-2 ring-indigo-500 border-indigo-500 dark:border-indigo-400 cursor-pointer'
                                     : 'border-gray-100 dark:border-gray-700/80 hover:border-indigo-300 dark:hover:border-indigo-500/70 cursor-pointer active:scale-[0.98]'),
-                            cell.inMonth && cell.amount === 0 ? 'bg-gray-50/70 dark:bg-gray-900/40 print:bg-gray-50' : ''
+                            cell.inMonth && !cell.hasValue ? 'bg-gray-50/70 dark:bg-gray-900/40 print:bg-gray-50' : ''
                         ]"
                     >
                         <span
@@ -364,12 +387,19 @@
                                 ? 'bg-indigo-600 text-white rounded-full w-4 h-4 sm:w-5 sm:h-5 text-[10px] sm:text-[11px] font-bold'
                                 : (cell.inMonth ? 'text-gray-600 dark:text-gray-300 print:text-gray-700' : 'text-gray-400 dark:text-gray-600')"
                         >{{ cell.day }}</span>
+                        <div v-if="cell.inMonth && calendarMonthData.isDualMode && (cell.income > 0 || cell.expense > 0)" class="w-full flex flex-col items-end gap-0.5 mt-0.5 leading-none">
+                            <span
+                                v-if="cell.income > 0"
+                                class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-emerald-600 dark:text-emerald-400 print:text-emerald-700"
+                            >+{{ isChartPrivacyMode ? '***' : formatNumber(cell.income) }}</span>
+                            <span
+                                v-if="cell.expense > 0"
+                                class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-rose-600 dark:text-rose-400 print:text-rose-700"
+                            >-{{ isChartPrivacyMode ? '***' : formatNumber(cell.expense) }}</span>
+                        </div>
                         <span
-                            v-if="cell.inMonth && cell.amount !== 0"
-                            class="w-full text-right text-[10px] sm:text-xs font-bold tabular-nums leading-tight truncate tracking-tight"
-                            :class="chartViewMode === 'income'
-                                ? 'text-emerald-700 dark:text-emerald-300 print:text-emerald-800'
-                                : 'text-indigo-700 dark:text-indigo-300 print:text-indigo-800'"
+                            v-else-if="cell.inMonth && !calendarMonthData.isDualMode && cell.amount !== 0"
+                            class="w-full text-right text-[10px] sm:text-xs font-bold tabular-nums leading-tight truncate tracking-tight text-indigo-700 dark:text-indigo-300 print:text-indigo-800"
                         >{{ isChartPrivacyMode ? '***' : formatNumber(cell.amount) }}</span>
                     </button>
                 </div>
@@ -11001,8 +11031,6 @@ export default {
                         ? String(rawCat).trim()
                         : translate('Uncategorized')
                     if (hiddenCategoryNames.value.includes(catLabel)) return
-                    const isIncome = categoryBudgets.value[catLabel]?.type === 'income'
-                    if (chartViewMode.value === 'income' ? !isIncome : isIncome) return
                 }
                 const cleanDateStr = String(rawDate).substring(0, 10).replace(/\//g, '-')
                 if (/^\d{4}-\d{2}-\d{2}$/.test(cleanDateStr)) {
@@ -11043,9 +11071,17 @@ export default {
             const amountColId = selectedChartNumColId.value
             const catColId = selectedChartCatColId.value
             const amountColDef = columns.value.find(c => c.id === amountColId)
+            const isDualMode = Boolean(hasIncomeCategories.value && catColId)
             const dailySums = {}
+            const dailyExpense = {}
+            const dailyIncome = {}
+            const activeDateSet = new Set()
             let monthTotal = 0
+            let monthExpense = 0
+            let monthIncome = 0
             let maxAbsVal = 0
+            let maxExpenseVal = 0
+            let maxIncomeVal = 0
 
             if (dateColId) {
                 coreFilteredRows.value.forEach(row => {
@@ -11053,24 +11089,45 @@ export default {
                     if (!rawDate) return
                     const cleanDateStr = String(rawDate).substring(0, 10).replace(/\//g, '-')
                     if (!cleanDateStr.startsWith(`${activeMonth}-`)) return
+                    let isIncome = false
                     if (catColId) {
                         const rawCat = row[catColId]
                         const catLabel = rawCat && String(rawCat).trim() !== ''
                             ? String(rawCat).trim()
                             : translate('Uncategorized')
                         if (hiddenCategoryNames.value.includes(catLabel)) return
-                        const isIncome = categoryBudgets.value[catLabel]?.type === 'income'
-                        if (chartViewMode.value === 'income' ? !isIncome : isIncome) return
+                        isIncome = categoryBudgets.value[catLabel]?.type === 'income'
                     }
                     const amt = amountColDef ? getRowNumericValue(row, amountColDef) : 0
-                    dailySums[cleanDateStr] = (dailySums[cleanDateStr] || 0) + amt
+                    if (amt === 0) return
+                    activeDateSet.add(cleanDateStr)
+                    if (isDualMode) {
+                        if (isIncome) {
+                            dailyIncome[cleanDateStr] = (dailyIncome[cleanDateStr] || 0) + Math.abs(amt)
+                        } else {
+                            dailyExpense[cleanDateStr] = (dailyExpense[cleanDateStr] || 0) + Math.abs(amt)
+                        }
+                    } else {
+                        dailySums[cleanDateStr] = (dailySums[cleanDateStr] || 0) + amt
+                    }
                 })
             }
 
-            Object.values(dailySums).forEach(val => {
-                monthTotal += val
-                if (Math.abs(val) > maxAbsVal) maxAbsVal = Math.abs(val)
-            })
+            if (isDualMode) {
+                Object.values(dailyExpense).forEach(val => {
+                    monthExpense += val
+                    if (val > maxExpenseVal) maxExpenseVal = val
+                })
+                Object.values(dailyIncome).forEach(val => {
+                    monthIncome += val
+                    if (val > maxIncomeVal) maxIncomeVal = val
+                })
+            } else {
+                Object.values(dailySums).forEach(val => {
+                    monthTotal += val
+                    if (Math.abs(val) > maxAbsVal) maxAbsVal = Math.abs(val)
+                })
+            }
 
             const firstOfMonth = new Date(yearNum, monthNum - 1, 1)
             const lastOfMonth = new Date(yearNum, monthNum, 0)
@@ -11089,37 +11146,90 @@ export default {
                 const dateStr = `${dY}-${String(dM).padStart(2, '0')}-${String(dD).padStart(2, '0')}`
                 const inMonth = dY === yearNum && dM === monthNum
                 const amount = inMonth ? (dailySums[dateStr] || 0) : 0
+                const expense = inMonth ? (dailyExpense[dateStr] || 0) : 0
+                const income = inMonth ? (dailyIncome[dateStr] || 0) : 0
+                const hasValue = isDualMode ? (expense > 0 || income > 0) : amount !== 0
                 const dayKey = `${dateStr}${getWeekdayStr(dateStr)}`
                 cells.push({
                     dateStr,
                     day: dD,
                     inMonth,
                     amount,
+                    expense,
+                    income,
+                    hasValue,
                     isToday: dateStr === todayStr,
                     isSelected: inMonth && selectedChartDate.value === dayKey,
-                    heatLevel: maxAbsVal > 0 ? Math.abs(amount) / maxAbsVal : 0
+                    heatLevel: maxAbsVal > 0 ? Math.abs(amount) / maxAbsVal : 0,
+                    expenseHeat: maxExpenseVal > 0 ? expense / maxExpenseVal : 0,
+                    incomeHeat: maxIncomeVal > 0 ? income / maxIncomeVal : 0
                 })
             }
 
             return {
                 monthLabel: activeMonth,
+                isDualMode,
                 monthTotal,
-                recordedDays: Object.keys(dailySums).length,
+                monthExpense,
+                monthIncome,
+                monthNet: monthIncome - monthExpense,
+                recordedDays: activeDateSet.size,
                 cells
             }
         })
 
         const getCalendarCellStyle = (cell) => {
-            if (!cell.inMonth || cell.amount === 0) return undefined
+            if (!cell.inMonth || !cell.hasValue) return undefined
             const useDark = isDark.value && !isPrinting.value
-            const alpha = useDark
-                ? +(0.16 + cell.heatLevel * 0.32).toFixed(2)
-                : +(0.09 + cell.heatLevel * 0.25).toFixed(2)
-            return {
-                backgroundColor: chartViewMode.value === 'income'
-                    ? `rgba(16, 185, 129, ${alpha})`
-                    : `rgba(99, 102, 241, ${alpha})`
+            const calcAlpha = (level) => useDark
+                ? +(0.14 + level * 0.28).toFixed(2)
+                : +(0.07 + level * 0.2).toFixed(2)
+
+            if (calendarMonthData.value.isDualMode) {
+                if (cell.income > 0 && cell.expense > 0) {
+                    const total = cell.income + cell.expense
+                    const rawPct = (cell.income / total) * 100
+                    const splitPct = +Math.min(96, Math.max(4, rawPct)).toFixed(1)
+                    const stopA = Math.max(0, +(splitPct - 1).toFixed(1))
+                    const stopB = Math.min(100, +(splitPct + 1).toFixed(1))
+                    const incA = calcAlpha(cell.incomeHeat)
+                    const expA = calcAlpha(cell.expenseHeat)
+                    return {
+                        background: `linear-gradient(90deg, rgba(16, 185, 129, ${incA}) 0%, rgba(16, 185, 129, ${incA}) ${stopA}%, rgba(244, 63, 94, ${expA}) ${stopB}%, rgba(244, 63, 94, ${expA}) 100%)`
+                    }
+                }
+                if (cell.income > 0) {
+                    return { backgroundColor: `rgba(16, 185, 129, ${calcAlpha(cell.incomeHeat)})` }
+                }
+                return { backgroundColor: `rgba(244, 63, 94, ${calcAlpha(cell.expenseHeat)})` }
             }
+
+            return {
+                backgroundColor: `rgba(99, 102, 241, ${calcAlpha(cell.heatLevel)})`
+            }
+        }
+
+        const getCalendarCellTooltip = (cell) => {
+            if (!cell.inMonth) return ''
+            const header = `${cell.dateStr}${getWeekdayStr(cell.dateStr)}`
+            if (calendarMonthData.value.isDualMode) {
+                if (!cell.hasValue) return `${header}: 0`
+                const parts = []
+                if (cell.income > 0) {
+                    parts.push(`${translate('Income')} +${isChartPrivacyMode.value ? '***' : cell.income.toLocaleString()}`)
+                }
+                if (cell.expense > 0) {
+                    parts.push(`${translate('Expense')} -${isChartPrivacyMode.value ? '***' : cell.expense.toLocaleString()}`)
+                }
+                let netSuffix = ''
+                if (cell.income > 0 && cell.expense > 0) {
+                    const net = cell.income - cell.expense
+                    const netText = isChartPrivacyMode.value ? '***' : `${net > 0 ? '+' : ''}${net.toLocaleString()}`
+                    netSuffix = ` (${netText})`
+                }
+                return `${header} · ${parts.join(' / ')}${netSuffix}`
+            }
+            return `${header}: ${isChartPrivacyMode.value ? '***' : (cell.amount ? cell.amount.toLocaleString() : '0')}`
         }
 
         const toggleCalendarDate = (cell) => {
@@ -14299,6 +14409,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             calendarMonthData,
             stepCalendarMonth,
             getCalendarCellStyle,
+            getCalendarCellTooltip,
             toggleCalendarDate,
             isOnline,
             showBadges,
