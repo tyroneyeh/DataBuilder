@@ -119,7 +119,7 @@
                     ➕ {{ translate('Income') }}
                 </div>
             </div>
-            <div class="relative w-full mx-auto pb-2" :class="isPrinting ? 'h-[250px] max-w-[250px]' : 'h-[300px] md:h-[400px]'">
+            <div class="relative w-full mx-auto pb-2" :class="isPrinting ? 'h-[250px] max-w-[460px]' : 'h-[300px] md:h-[400px]'">
                 <canvas id="expenseChart" class="z-10"></canvas>
             </div>
             <div class="w-full flex flex-col" :class="isPrinting ? 'overflow-visible h-auto max-h-none' : 'overflow-y-auto ' + (customLegendItems.length > 9 ? 'h-100' : '')">
@@ -10150,19 +10150,23 @@ export default {
                 const centerX = (left + right) / 2
                 const centerY = (top + bottom) / 2
 
-                const isDarkMode = isDark.value
+                const isDarkMode = isDark.value && !isPrinting.value
+                const meta = chart.getDatasetMeta(0)
+                const innerRadius = meta?.data?.[0]?.innerRadius || Math.min(right - left, bottom - top) * 0.3
+                const maxInnerW = Math.max(40, innerRadius * 1.65)
 
-                const labelFontSize = (height / 240).toFixed(2)
-                ctx.font = `500 ${labelFontSize}em sans-serif`
+                const labelPx = Math.max(11, Math.min(15, Math.round(innerRadius * 0.2)))
+                ctx.font = `500 ${labelPx}px sans-serif`
                 ctx.fillStyle = isDarkMode ? '#d1d5db' : '#9ca3af'
                 const labelText = columns.value.find(c => c.id === selectedChartNumColId.value)?.label || ''
-                ctx.fillText(labelText, centerX, centerY - 20)
-                const fontSize = (height / 110).toFixed(2)
-                ctx.font = `bold ${fontSize}em sans-serif`
+                ctx.fillText(labelText, centerX, centerY - Math.round(innerRadius * 0.24), maxInnerW)
+
+                const valPx = Math.max(15, Math.min(28, Math.round(innerRadius * 0.36)))
+                ctx.font = `bold ${valPx}px sans-serif`
                 ctx.fillStyle = cachedTotalSum < 0
                     ? (isDarkMode ? '#f87171' : '#dc2626')
                     : (isDarkMode ? '#f3f4f6' : '#1f2937')
-                ctx.fillText(isChartPrivacyMode.value ? '***' : formatNumber(cachedTotalSum), centerX, centerY + 15)
+                ctx.fillText(isChartPrivacyMode.value ? '***' : formatNumber(cachedTotalSum), centerX, centerY + Math.round(innerRadius * 0.16), maxInnerW)
                 ctx.restore()
             },
             afterEvent(chart, args) {
@@ -10205,28 +10209,182 @@ export default {
             afterDatasetsDraw(chart) {
                 const { ctx, data } = chart
                 const dataset = data.datasets[0]
-                const total = dataset.data.reduce((sum, val) => sum + val, 0)
-                if (total === 0) return
                 const meta = chart.getDatasetMeta(0)
+                if (!dataset || !meta?.data?.length) return
 
-                ctx.save()
-                ctx.font = 'bold 12px sans-serif'
-                ctx.fillStyle = '#ffffff'
-                ctx.textAlign = 'center'
-                ctx.textBaseline = 'middle'
-                ctx.shadowColor = 'rgba(0, 0, 0, 0.5)'
-                ctx.shadowBlur = 3
-                ctx.shadowOffsetX = 1
-                ctx.shadowOffsetY = 1
+                let visibleTotal = 0
+                dataset.data.forEach((val, index) => {
+                    if (chart.getDataVisibility(index) && val > 0) {
+                        visibleTotal += val
+                    }
+                })
+                if (visibleTotal === 0) return
+
+                const firstArc = meta.data.find((_, idx) => chart.getDataVisibility(idx) && dataset.data[idx] > 0)
+                if (!firstArc || !firstArc.outerRadius) return
+
+                const cx = firstArc.x
+                const cy = firstArc.y
+                const outerRadius = firstArc.outerRadius
+                const chartW = chart.width
+                const chartH = chart.height
+                const isCompact = chartW < 420
+                const radialLen = isCompact ? 8 : 13
+                const horizLen = isCompact ? 8 : 12
+                const labelGap = 4
+                const edgeMargin = 4
+
+                const useDark = isDark.value && !isPrinting.value
+                const labelColor = useDark ? '#e5e7eb' : '#374151'
+                const pctColor = useDark ? '#9ca3af' : '#6b7280'
+                const minPctThreshold = 2
+
+                const leftItems = []
+                const rightItems = []
 
                 dataset.data.forEach((value, index) => {
-                    const percentage = (value / total * 100)
-                    if (percentage < 4) return
-                    const percentageText = percentage.toFixed(1) + '%'
+                    if (!chart.getDataVisibility(index) || value <= 0) return
+                    const percentage = (value / visibleTotal) * 100
+                    if (percentage < minPctThreshold) return
                     const arc = meta.data[index]
-                    const centerPoint = arc.tooltipPosition()
-                    ctx.fillText(percentageText, centerPoint.x, centerPoint.y)
+                    if (!arc) return
+
+                    const midAngle = (arc.startAngle + arc.endAngle) / 2
+                    const cos = Math.cos(midAngle)
+                    const sin = Math.sin(midAngle)
+                    const isRight = cos >= 0
+                    const x0 = cx + cos * (outerRadius + 2)
+                    const y0 = cy + sin * (outerRadius + 2)
+                    const x1 = cx + cos * (outerRadius + radialLen)
+                    const y1 = cy + sin * (outerRadius + radialLen)
+
+                    const item = {
+                        label: String(data.labels?.[index] ?? ''),
+                        pctText: `${percentage.toFixed(1)}%`,
+                        color: Array.isArray(dataset.backgroundColor)
+                            ? dataset.backgroundColor[index]
+                            : (dataset.backgroundColor || '#6366f1'),
+                        x0, y0, x1, y1,
+                        y: y1,
+                        isRight
+                    }
+                    if (isRight) rightItems.push(item)
+                    else leftItems.push(item)
                 })
+
+                const truncateText = (text, maxWidth) => {
+                    if (!text || maxWidth <= 6) return ''
+                    if (ctx.measureText(text).width <= maxWidth) return text
+                    const chars = Array.from(text)
+                    while (chars.length > 1 && ctx.measureText(chars.join('') + '…').width > maxWidth) {
+                        chars.pop()
+                    }
+                    return chars.length > 0 ? chars.join('') + '…' : ''
+                }
+
+                const drawSide = (items, isRight) => {
+                    if (!items.length) return
+                    items.sort((a, b) => a.y - b.y)
+
+                    const colX = isRight
+                        ? Math.min(chartW - 44, cx + outerRadius + radialLen + horizLen)
+                        : Math.max(44, cx - outerRadius - radialLen - horizLen)
+                    const availTextWidth = isRight
+                        ? Math.max(24, chartW - colX - labelGap - edgeMargin)
+                        : Math.max(24, colX - labelGap - edgeMargin)
+
+                    const useTwoLines = availTextWidth < 88 && items.length <= 7
+                    const minGap = useTwoLines ? 25 : 16
+                    const padTop = useTwoLines ? 14 : 10
+                    const padBottom = useTwoLines ? 14 : 10
+                    const minY = padTop
+                    const maxY = chartH - padBottom
+
+                    for (let i = 1; i < items.length; i++) {
+                        if (items[i].y < items[i - 1].y + minGap) {
+                            items[i].y = items[i - 1].y + minGap
+                        }
+                    }
+                    if (items[items.length - 1].y > maxY) {
+                        items[items.length - 1].y = maxY
+                        for (let i = items.length - 2; i >= 0; i--) {
+                            if (items[i].y > items[i + 1].y - minGap) {
+                                items[i].y = items[i + 1].y - minGap
+                            }
+                        }
+                    }
+                    items.forEach(item => {
+                        item.y = Math.max(minY, Math.min(maxY, item.y))
+                    })
+
+                    const nameFontSize = isCompact ? 11 : 12
+                    const pctFontSize = isCompact ? 10 : 11
+
+                    items.forEach(item => {
+                        const elbowX = isRight
+                            ? Math.min(colX - 4, Math.max(item.x1, item.x0 + 3))
+                            : Math.max(colX + 4, Math.min(item.x1, item.x0 - 3))
+
+                        ctx.beginPath()
+                        ctx.moveTo(item.x0, item.y0)
+                        ctx.lineTo(elbowX, item.y)
+                        ctx.lineTo(colX, item.y)
+                        ctx.strokeStyle = item.color
+                        ctx.lineWidth = 1.35
+                        ctx.lineCap = 'round'
+                        ctx.lineJoin = 'round'
+                        ctx.stroke()
+
+                        ctx.beginPath()
+                        ctx.arc(item.x0, item.y0, 2, 0, Math.PI * 2)
+                        ctx.fillStyle = item.color
+                        ctx.fill()
+
+                        const textX = isRight ? colX + labelGap : colX - labelGap
+                        ctx.textAlign = isRight ? 'left' : 'right'
+
+                        if (useTwoLines) {
+                            ctx.font = `600 ${nameFontSize}px sans-serif`
+                            ctx.fillStyle = labelColor
+                            ctx.textBaseline = 'bottom'
+                            const shortLabel = truncateText(item.label, availTextWidth)
+                            ctx.fillText(shortLabel, textX, item.y + 1)
+
+                            ctx.font = `500 ${pctFontSize}px sans-serif`
+                            ctx.fillStyle = pctColor
+                            ctx.textBaseline = 'top'
+                            ctx.fillText(item.pctText, textX, item.y + 2)
+                        } else {
+                            ctx.font = `500 ${pctFontSize}px sans-serif`
+                            const pctWidth = ctx.measureText(item.pctText).width
+                            const gapBetween = 4
+                            ctx.font = `600 ${nameFontSize}px sans-serif`
+                            const maxNameWidth = Math.max(12, availTextWidth - pctWidth - gapBetween)
+                            const shortLabel = truncateText(item.label, maxNameWidth)
+                            const nameWidth = ctx.measureText(shortLabel).width
+
+                            ctx.textBaseline = 'middle'
+                            if (isRight) {
+                                ctx.fillStyle = labelColor
+                                ctx.fillText(shortLabel, textX, item.y)
+                                ctx.font = `500 ${pctFontSize}px sans-serif`
+                                ctx.fillStyle = pctColor
+                                ctx.fillText(item.pctText, textX + nameWidth + gapBetween, item.y)
+                            } else {
+                                ctx.font = `500 ${pctFontSize}px sans-serif`
+                                ctx.fillStyle = pctColor
+                                ctx.fillText(item.pctText, textX, item.y)
+                                ctx.font = `600 ${nameFontSize}px sans-serif`
+                                ctx.fillStyle = labelColor
+                                ctx.fillText(shortLabel, textX - pctWidth - gapBetween, item.y)
+                            }
+                        }
+                    })
+                }
+
+                ctx.save()
+                drawSide(leftItems, false)
+                drawSide(rightItems, true)
                 ctx.restore()
             }
         }
@@ -10397,6 +10555,13 @@ export default {
                         responsive: true,
                         maintainAspectRatio: false,
                         cutout: '65%',
+                        layout: {
+                            padding: ({ chart }) => {
+                                const w = chart?.width || 360
+                                const padX = w < 380 ? 78 : (w < 480 ? 96 : 118)
+                                return { top: 24, bottom: 24, left: padX, right: padX }
+                            }
+                        },
                         plugins: {
                             legend: { display: false },
                             tooltip: {
