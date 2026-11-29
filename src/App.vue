@@ -10741,9 +10741,10 @@ export default {
                 if (Math.abs(sum) > currentMaxValue) currentMaxValue = Math.abs(sum)
                 const dayOfWeek = d.getDay()
                 const y = yLabels[6 - dayOfWeek]
+                const weekSunday = new Date(dYear, d.getMonth(), d.getDate() - dayOfWeek)
 
                 dataMatrix.push({
-                    x: dateStr,
+                    x: weekSunday.getTime(),
                     y: y,
                     v: sum,
                     date: dateStr
@@ -10968,8 +10969,6 @@ export default {
                             },
                             time: {
                                 unit: 'month',
-                                round: 'week',
-                                isoWeekday: 0,
                                 displayFormats: {
                                     month: 'MMM'
                                 }
