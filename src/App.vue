@@ -540,12 +540,13 @@
                     <label v-if="!isPrinting"
                         @click.stop="handleMobileLabelClick($event, row, col)"
                         :title="col.label"
-                        class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 flex items-center gap-1 text-gray-500 dark:text-gray-400 font-bold text-sm transition-colors"
+                        class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 flex items-center justify-end gap-1 text-right text-gray-500 dark:text-gray-400 font-bold text-sm transition-colors"
                         :class="{'cursor-pointer hover:text-blue-600 dark:hover:text-blue-400': ['category', 'number'].includes(col.type) || isCellTextExpandable(col.type)}"
                     >
                         <span class="truncate">{{ col.label }}</span>
-                        <span v-if="['category', 'number'].includes(col.type)" class="text-xs opacity-50 shrink-0">▼</span>
-                        <span v-else-if="isCellTextExpandable(col.type)" class="text-xs opacity-50 shrink-0">⤢</span>
+                        <span v-if="['category', 'number'].includes(col.type)" class="w-3 text-center text-xs opacity-50 shrink-0">▼</span>
+                        <span v-else-if="isCellTextExpandable(col.type)" class="w-3 text-center text-xs opacity-50 shrink-0">⤢</span>
+                        <span v-else class="w-3 shrink-0" aria-hidden="true"></span>
                     </label>
 
                     <div v-if="col.type === 'checkbox'" class="flex items-center justify-end sm:justify-center print:justify-center flex-1 min-w-0 sm:w-full py-1">
@@ -1278,7 +1279,7 @@
                 isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock' ? 'sm:justify-end' : 'sm:justify-start'
             ]">
 
-            <span v-if="!isPrinting" :title="col.label" class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 truncate text-gray-500 dark:text-gray-400 font-bold text-sm">{{ col.label }}</span>
+            <span v-if="!isPrinting" :title="col.label" class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 truncate text-right text-gray-500 dark:text-gray-400 font-bold text-sm">{{ col.label }}</span>
 
             <div class="relative flex-1 min-w-0 w-full" :class="{'text-right': isNumericType(col.type)}">
 
@@ -3113,8 +3114,7 @@ export default {
                 const textW = mobileLabelMeasureCtx
                     ? mobileLabelMeasureCtx.measureText(text).width
                     : Array.from(text).reduce((sum, ch) => sum + (/[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 14 : 8.5), 0)
-                const hasIcon = ['category', 'number'].includes(col?.type) || isCellTextExpandable(col?.type)
-                const totalW = Math.ceil(textW) + (hasIcon ? 18 : 0) + 4
+                const totalW = Math.ceil(textW) + 18 + 4
                 if (totalW > maxPx) maxPx = totalW
             })
             return `min(${maxPx}px, 45%)`
