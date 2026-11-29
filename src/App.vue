@@ -7969,6 +7969,13 @@ export default {
             }
             let lastError = null
             for (const model of GEMINI_MODELS) {
+                const generationConfig = {
+                    temperature: 0.3,
+                    maxOutputTokens: 2048
+                }
+                if (model.startsWith('gemini-2.5')) {
+                    generationConfig.thinkingConfig = { thinkingBudget: 0 }
+                }
                 const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
                     method: 'POST',
                     headers: {
@@ -7985,16 +7992,14 @@ export default {
                                 parts: [{ text: promptText }]
                             }
                         ],
-                        generationConfig: {
-                            temperature: 0.3,
-                            maxOutputTokens: 512
-                        }
+                        generationConfig
                     })
                 })
                 const data = await res.json().catch(() => ({}))
                 if (res.ok) {
                     const rawText = data?.candidates?.[0]?.content?.parts
-                        ?.map(p => p?.text || '')
+                        ?.filter(p => !p?.thought)
+                        .map(p => p?.text || '')
                         .join('') || ''
                     const cleaned = cleanAiOutput(rawText)
                     if (cleaned) return { text: cleaned, engine: 'gemini' }
