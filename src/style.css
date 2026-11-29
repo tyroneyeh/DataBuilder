@@ -66,6 +66,10 @@
         white-space: normal !important;
         word-break: break-word !important;
     }
+    td.print-nowrap, th.print-nowrap {
+        white-space: nowrap !important;
+        word-break: normal !important;
+    }
     input, textarea, span, div {
         color: #000000 !important;
         -webkit-text-fill-color: #000000 !important;
