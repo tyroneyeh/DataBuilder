@@ -257,8 +257,17 @@
         </div>
         <div v-show="selectedChartDateColId && hasTrendData" class="bg-white dark:bg-gray-800 print:bg-transparent py-3 sm:py-4 mx-0 px-2 sm:px-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
-                <div v-if="heatmapViewMode === 'heatmap'" class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1">
-                    🔥 {{ translate('Heatmap') }}
+                <div v-if="heatmapViewMode === 'heatmap'" class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1.5">
+                    <span>🔥 {{ translate('Heatmap') }}</span>
+                    <span
+                        v-if="heatmapRecordedDays > 0"
+                        class="text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums"
+                        :class="chartViewMode === 'income'
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                            : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'"
+                    >
+                        {{ translate('Recorded {count} days').replace('{count}', heatmapRecordedDays) }}
+                    </span>
                 </div>
                 <div v-else class="flex items-center gap-1.5 sm:gap-2">
                     <button
@@ -285,6 +294,12 @@
                         :title="isChartPrivacyMode ? '***' : calendarMonthData.monthTotal.toLocaleString()"
                     >
                         {{ isChartPrivacyMode ? '***' : formatNumber(calendarMonthData.monthTotal) }}
+                    </span>
+                    <span
+                        v-if="calendarMonthData.recordedDays > 0"
+                        class="text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300"
+                    >
+                        {{ translate('{count} days').replace('{count}', calendarMonthData.recordedDays) }}
                     </span>
                 </div>
                 <div class="print:hidden inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none ml-auto">
@@ -2122,6 +2137,13 @@
                                 </label>
                             </div>
                             <div class="flex items-center justify-between">
+                                <span class="text-sm text-gray-700 dark:text-gray-300">🗓️ {{ translate('Default include recorded days') }}</span>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input type="checkbox" v-model="shareSettings.defaultIncludeRecordedDays" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                </label>
+                            </div>
+                            <div class="flex items-center justify-between">
                                 <span class="text-sm text-gray-700 dark:text-gray-300">🔗 {{ translate('Default include TY-DB link') }}</span>
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" v-model="shareSettings.defaultIncludeLink" class="sr-only peer">
@@ -2626,7 +2648,7 @@
                 {{ shareModal.sharedPlatforms?.copy ? '✓' : '📋' }} {{ translate('Copy') }}
             </button>
         </div>
-        <div v-if="shareSettings.header.trim() || shareSettings.footer.trim() || shareModal.monthlyTotalText || shareModal.link" class="w-full mt-3 pt-2.5 border-t border-gray-200 dark:border-gray-700 flex flex-col gap-2">
+        <div v-if="shareSettings.header.trim() || shareSettings.footer.trim() || shareModal.monthlyTotalText || shareModal.recordedDaysText || shareModal.link" class="w-full mt-3 pt-2.5 border-t border-gray-200 dark:border-gray-700 flex flex-col gap-2">
             <label v-if="shareSettings.header.trim()" class="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
                 <input type="checkbox" v-model="shareModal.includeHeader" class="mt-0.5 w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer shrink-0">
                 <span class="leading-snug min-w-0">
@@ -2646,6 +2668,13 @@
                 <span class="leading-snug">
                     <span class="font-bold">📊 {{ hasDateColumn ? translate('Include this month total') : translate('Include total') }}</span>
                     <span class="block text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 whitespace-pre-line">{{ shareModal.monthlyTotalText }}</span>
+                </span>
+            </label>
+            <label v-if="shareModal.recordedDaysText" class="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                <input type="checkbox" v-model="shareModal.includeRecordedDays" class="mt-0.5 w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer shrink-0">
+                <span class="leading-snug">
+                    <span class="font-bold">🗓️ {{ translate('Include recorded days') }}</span>
+                    <span class="block text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">{{ shareModal.recordedDaysText }}</span>
                 </span>
             </label>
             <label v-if="shareModal.link" class="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
@@ -3461,6 +3490,7 @@ export default {
         const heatmapCanvas = ref(null)
         const heatmapWrapperStyle = ref({ width: '100%', height: '178px' })
         const heatmapViewMode = ref(localStorage.getItem('ty_heatmap_view_mode') === 'calendar' ? 'calendar' : 'heatmap')
+        const heatmapRecordedDays = ref(0)
         const calendarViewMonth = ref('')
 
         const ensureCategoryBudgets = () => {
@@ -3649,6 +3679,8 @@ export default {
             includeFooter: false,
             monthlyTotalText: '',
             includeMonthlyTotal: false,
+            recordedDaysText: '',
+            includeRecordedDays: false,
             includeLink: false,
             sharedPlatforms: {}
         })
@@ -3661,6 +3693,7 @@ export default {
                     defaultIncludeHeader: Boolean(saved.defaultIncludeHeader),
                     defaultIncludeFooter: Boolean(saved.defaultIncludeFooter),
                     defaultIncludeMonthlyTotal: Boolean(saved.defaultIncludeMonthlyTotal),
+                    defaultIncludeRecordedDays: Boolean(saved.defaultIncludeRecordedDays),
                     defaultIncludeLink: Boolean(saved.defaultIncludeLink)
                 }
             } catch {
@@ -3670,6 +3703,7 @@ export default {
                     defaultIncludeHeader: false,
                     defaultIncludeFooter: false,
                     defaultIncludeMonthlyTotal: false,
+                    defaultIncludeRecordedDays: false,
                     defaultIncludeLink: false
                 }
             }
@@ -4668,6 +4702,7 @@ export default {
                 defaultIncludeHeader: Boolean(newVal?.defaultIncludeHeader),
                 defaultIncludeFooter: Boolean(newVal?.defaultIncludeFooter),
                 defaultIncludeMonthlyTotal: Boolean(newVal?.defaultIncludeMonthlyTotal),
+                defaultIncludeRecordedDays: Boolean(newVal?.defaultIncludeRecordedDays),
                 defaultIncludeLink: Boolean(newVal?.defaultIncludeLink)
             }))
         })
@@ -10633,6 +10668,7 @@ export default {
                 xMin,
                 xMax,
                 latestDataRatio,
+                recordedDays: yearDates.length,
                 rangeKey: `${targetYear}-${minMonth}-${maxMonth}`
             }
         }
@@ -10724,8 +10760,9 @@ export default {
         }
 
         const renderHeatmap = (canvasCtx) => {
-            const { dataMatrix, yLabels, weekCount, xMin, xMax, latestDataRatio, rangeKey } = getOfficialTimeMatrixData()
+            const { dataMatrix, yLabels, weekCount, xMin, xMax, latestDataRatio, recordedDays, rangeKey } = getOfficialTimeMatrixData()
             currentHeatmapWeekCount = weekCount
+            heatmapRecordedDays.value = recordedDays
 
             const layout = computeHeatmapLayout(weekCount)
             heatmapWrapperStyle.value = {
@@ -11001,6 +11038,7 @@ export default {
             return {
                 monthLabel: activeMonth,
                 monthTotal,
+                recordedDays: Object.keys(dailySums).length,
                 cells
             }
         })
@@ -12171,15 +12209,31 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             return `${labelPrefix}: ${formatNumber(plainSum) || '0'}${budgetLine}`
         }
 
+        const buildRecordedDaysSummary = () => {
+            const dateColId = getPrimaryDateColumn()?.id || ''
+            if (!dateColId) return ''
+            const uniqueDates = new Set()
+            rows.value.forEach(row => {
+                const rawDate = row[dateColId]
+                if (!rawDate) return
+                const m = String(rawDate).trim().replace(/\//g, '-').match(/^(\d{4}-\d{2}-\d{2})/)
+                if (m) uniqueDates.add(m[1])
+            })
+            if (uniqueDates.size === 0) return ''
+            return translate('Recorded {count} days').replace('{count}', uniqueDates.size)
+        }
+
         const getComposedShareText = () => {
             const parts = []
             const header = shareModal.value.includeHeader ? (shareSettings.header || '').trim() : ''
             const base = (shareModal.value.text || '').trim()
             const monthly = shareModal.value.includeMonthlyTotal ? (shareModal.value.monthlyTotalText || '').trim() : ''
+            const recordedDays = shareModal.value.includeRecordedDays ? (shareModal.value.recordedDaysText || '').trim() : ''
             const footer = shareModal.value.includeFooter ? (shareSettings.footer || '').trim() : ''
             if (header) parts.push(header)
             if (base) parts.push(base)
             if (monthly) parts.push(monthly)
+            if (recordedDays) parts.push(recordedDays)
             if (footer) parts.push(footer)
             return parts.join('\n')
         }
@@ -12407,6 +12461,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 }
 
                 const monthlySummary = buildMonthlyTotalSummary()
+                const recordedDaysSummary = buildRecordedDaysSummary()
                 QRCode.toDataURL(link, { width: 250, margin: 2, color: { dark: '#3730A3', light: '#FFFFFF' } }, (err, url) => {
                     if (err) return showConfirm(err, 1)
                     shareModal.value = {
@@ -12422,6 +12477,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                         includeFooter: Boolean(shareSettings.defaultIncludeFooter && shareSettings.footer.trim()),
                         monthlyTotalText: monthlySummary,
                         includeMonthlyTotal: Boolean(shareSettings.defaultIncludeMonthlyTotal && monthlySummary),
+                        recordedDaysText: recordedDaysSummary,
+                        includeRecordedDays: Boolean(shareSettings.defaultIncludeRecordedDays && recordedDaysSummary),
                         includeLink: Boolean(shareSettings.defaultIncludeLink && link),
                         sharedPlatforms: {}
                     }
@@ -12476,6 +12533,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 const rowMonthMatch = String(rowDateVal || '').trim().replace(/\//g, '-').match(/^(\d{4}-\d{2})/)
                 const rowMonthKey = rowMonthMatch ? rowMonthMatch[1] : (rowDateVal ? getDateGroupKey(rowDateVal, 'month') : null)
                 const monthlySummary = buildMonthlyTotalSummary(rowCategory || null, rowCatColId, rowMonthKey)
+                const recordedDaysSummary = buildRecordedDaysSummary()
 
                 QRCode.toDataURL(link, { width: 250, margin: 2, color: { dark: '#3730A3', light: '#FFFFFF' } }, (err, url) => {
                     if (err) return showConfirm(err, 1)
@@ -12492,6 +12550,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                         includeFooter: Boolean(shareSettings.defaultIncludeFooter && shareSettings.footer.trim()),
                         monthlyTotalText: monthlySummary,
                         includeMonthlyTotal: Boolean(shareSettings.defaultIncludeMonthlyTotal && monthlySummary),
+                        recordedDaysText: recordedDaysSummary,
+                        includeRecordedDays: Boolean(shareSettings.defaultIncludeRecordedDays && recordedDaysSummary),
                         includeLink: Boolean(shareSettings.defaultIncludeLink && link),
                         sharedPlatforms: {}
                     }
@@ -14065,6 +14125,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             heatmapCanvas,
             heatmapWrapperStyle,
             heatmapViewMode,
+            heatmapRecordedDays,
             setHeatmapViewMode,
             calendarWeekdayHeaders,
             calendarMonthData,

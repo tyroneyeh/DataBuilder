@@ -1,5 +1,9 @@
 export const translations = {
     "zh-TW": {
+        "Recorded {count} days": "已記錄 {count} 天",
+        "{count} days": "{count} 天",
+        "Include recorded days": "帶入已記錄天數",
+        "Default include recorded days": "預設帶入已記錄天數",
         "Default checked": "預設勾選",
         "Default include this month total": "預設帶入本月總計",
         "Default include TY-DB link": "預設帶入 TY-DB 連結",
@@ -324,6 +328,10 @@ export const translations = {
         "Auto-play": "自動播放"
     },
     "zh-CN": {
+        "Recorded {count} days": "已记录 {count} 天",
+        "{count} days": "{count} 天",
+        "Include recorded days": "带入已记录天数",
+        "Default include recorded days": "默认带入已记录天数",
         "Default checked": "默认勾选",
         "Default include this month total": "默认带入本月总计",
         "Default include TY-DB link": "默认带入 TY-DB 链接",
@@ -646,6 +654,10 @@ export const translations = {
         "Auto-play": "自动播放"
     },
     "ja": {
+        "Recorded {count} days": "{count} 日記録済み",
+        "{count} days": "{count} 日",
+        "Include recorded days": "記録日数を含める",
+        "Default include recorded days": "記録日数をデフォルトで含める",
         "Default checked": "デフォルトでオン",
         "Default include this month total": "今月の合計をデフォルトで含める",
         "Default include TY-DB link": "TY-DB リンクをデフォルトで含める",
@@ -968,6 +980,10 @@ export const translations = {
         "Auto-play": "自動再生"
     },
     "ko": {
+        "Recorded {count} days": "{count}일 기록됨",
+        "{count} days": "{count}일",
+        "Include recorded days": "기록 일수 포함",
+        "Default include recorded days": "기록 일수 기본 포함",
         "Default checked": "기본 선택",
         "Default include this month total": "이번 달 합계 기본 포함",
         "Default include TY-DB link": "TY-DB 링크 기본 포함",
@@ -1290,6 +1306,10 @@ export const translations = {
         "Auto-play": "자동 재생"
     },
     "es": {
+        "Recorded {count} days": "{count} días registrados",
+        "{count} days": "{count} días",
+        "Include recorded days": "Incluir días registrados",
+        "Default include recorded days": "Incluir días registrados por defecto",
         "Default checked": "Marcado por defecto",
         "Default include this month total": "Incluir total del mes por defecto",
         "Default include TY-DB link": "Incluir enlace TY-DB por defecto",
@@ -1612,6 +1632,10 @@ export const translations = {
         "Auto-play": "Reproducción automática"
     },
     "fr": {
+        "Recorded {count} days": "{count} jours enregistrés",
+        "{count} days": "{count} jours",
+        "Include recorded days": "Inclure les jours enregistrés",
+        "Default include recorded days": "Inclure les jours enregistrés par défaut",
         "Default checked": "Coché par défaut",
         "Default include this month total": "Inclure le total du mois par défaut",
         "Default include TY-DB link": "Inclure le lien TY-DB par défaut",
@@ -1934,6 +1958,10 @@ export const translations = {
         "Auto-play": "Lecture automatique"
     },
     "de": {
+        "Recorded {count} days": "{count} Tage erfasst",
+        "{count} days": "{count} Tage",
+        "Include recorded days": "Erfasste Tage einfügen",
+        "Default include recorded days": "Erfasste Tage standardmäßig einfügen",
         "Default checked": "Standardmäßig aktiviert",
         "Default include this month total": "Monatssumme standardmäßig einfügen",
         "Default include TY-DB link": "TY-DB-Link standardmäßig einfügen",
@@ -2256,6 +2284,10 @@ export const translations = {
         "Auto-play": "Automatisch abspielen"
     },
     "it": {
+        "Recorded {count} days": "{count} giorni registrati",
+        "{count} days": "{count} giorni",
+        "Include recorded days": "Includi giorni registrati",
+        "Default include recorded days": "Includi giorni registrati di default",
         "Default checked": "Selezionato di default",
         "Default include this month total": "Includi totale mensile di default",
         "Default include TY-DB link": "Includi link TY-DB di default",
@@ -2578,6 +2610,10 @@ export const translations = {
         "Auto-play": "Riproduzione automatica"
     },
     "pt": {
+        "Recorded {count} days": "{count} dias registrados",
+        "{count} days": "{count} dias",
+        "Include recorded days": "Incluir dias registrados",
+        "Default include recorded days": "Incluir dias registrados por padrão",
         "Default checked": "Marcado por padrão",
         "Default include this month total": "Incluir total do mês por padrão",
         "Default include TY-DB link": "Incluir link TY-DB por padrão",
@@ -2900,6 +2936,10 @@ export const translations = {
         "Auto-play": "Reprodução automática"
     },
     "ru": {
+        "Recorded {count} days": "Записано дней: {count}",
+        "{count} days": "{count} дн.",
+        "Include recorded days": "Добавить число дней",
+        "Default include recorded days": "Добавлять число дней по умолчанию",
         "Default checked": "Вкл. по умолчанию",
         "Default include this month total": "Добавлять итог месяца по умолчанию",
         "Default include TY-DB link": "Добавлять ссылку TY-DB по умолчанию",
@@ -3222,6 +3262,10 @@ export const translations = {
         "Auto-play": "Автовоспроизведение"
     },
     "id": {
+        "Recorded {count} days": "{count} hari tercatat",
+        "{count} days": "{count} hari",
+        "Include recorded days": "Sertakan jumlah hari tercatat",
+        "Default include recorded days": "Sertakan hari tercatat secara default",
         "Default checked": "Centang default",
         "Default include this month total": "Sertakan total bulan ini secara default",
         "Default include TY-DB link": "Sertakan tautan TY-DB secara default",
@@ -3544,6 +3588,10 @@ export const translations = {
         "Auto-play": "Putar otomatis"
     },
     "vi": {
+        "Recorded {count} days": "Đã ghi {count} ngày",
+        "{count} days": "{count} ngày",
+        "Include recorded days": "Kèm số ngày đã ghi",
+        "Default include recorded days": "Mặc định kèm số ngày đã ghi",
         "Default checked": "Mặc định chọn",
         "Default include this month total": "Mặc định kèm tổng tháng này",
         "Default include TY-DB link": "Mặc định kèm liên kết TY-DB",
@@ -3866,6 +3914,10 @@ export const translations = {
         "Auto-play": "Tự động phát"
     },
     "th": {
+        "Recorded {count} days": "บันทึกแล้ว {count} วัน",
+        "{count} days": "{count} วัน",
+        "Include recorded days": "แนบจำนวนวันที่บันทึก",
+        "Default include recorded days": "แนบจำนวนวันที่บันทึกเป็นค่าเริ่มต้น",
         "Default checked": "เลือกไว้เป็นค่าเริ่มต้น",
         "Default include this month total": "แนบยอดรวมเดือนนี้เป็นค่าเริ่มต้น",
         "Default include TY-DB link": "แนบลิงก์ TY-DB เป็นค่าเริ่มต้น",
@@ -4188,6 +4240,10 @@ export const translations = {
         "Auto-play": "เล่นอัตโนมัติ"
     },
     "ms": {
+        "Recorded {count} days": "{count} hari direkodkan",
+        "{count} days": "{count} hari",
+        "Include recorded days": "Sertakan hari direkodkan",
+        "Default include recorded days": "Sertakan hari direkodkan secara lalai",
         "Default checked": "Ditanda lalai",
         "Default include this month total": "Sertakan jumlah bulan ini secara lalai",
         "Default include TY-DB link": "Sertakan pautan TY-DB secara lalai",
@@ -4510,6 +4566,10 @@ export const translations = {
         "Auto-play": "Main automatik"
     },
     "tr": {
+        "Recorded {count} days": "{count} gün kaydedildi",
+        "{count} days": "{count} gün",
+        "Include recorded days": "Kaydedilen günleri ekle",
+        "Default include recorded days": "Kaydedilen günleri varsayılan ekle",
         "Default checked": "Varsayılan seçili",
         "Default include this month total": "Bu ayın toplamını varsayılan ekle",
         "Default include TY-DB link": "TY-DB bağlantısını varsayılan ekle",
@@ -4832,6 +4892,10 @@ export const translations = {
         "Auto-play": "Otomatik oynat"
     },
     "ar": {
+        "Recorded {count} days": "تم تسجيل {count} يوماً",
+        "{count} days": "{count} يوم",
+        "Include recorded days": "تضمين عدد الأيام المسجلة",
+        "Default include recorded days": "تضمين الأيام المسجلة افتراضياً",
         "Default checked": "محدد افتراضياً",
         "Default include this month total": "تضمين إجمالي هذا الشهر افتراضياً",
         "Default include TY-DB link": "تضمين رابط TY-DB افتراضياً",
@@ -5154,6 +5218,10 @@ export const translations = {
         "Auto-play": "تشغيل تلقائي"
     },
     "hi": {
+        "Recorded {count} days": "{count} दिन दर्ज",
+        "{count} days": "{count} दिन",
+        "Include recorded days": "दर्ज दिन शामिल करें",
+        "Default include recorded days": "डिफ़ॉल्ट रूप से दर्ज दिन शामिल करें",
         "Default checked": "डिफ़ॉल्ट रूप से चयनित",
         "Default include this month total": "डिफ़ॉल्ट रूप से इस माह का कुल शामिल करें",
         "Default include TY-DB link": "डिफ़ॉल्ट रूप से TY-DB लिंक शामिल करें",
@@ -5476,6 +5544,10 @@ export const translations = {
         "Auto-play": "स्वतः चलाएँ"
     },
     "pl": {
+        "Recorded {count} days": "Zapisano {count} dni",
+        "{count} days": "{count} dni",
+        "Include recorded days": "Dołącz liczbę zapisanych dni",
+        "Default include recorded days": "Domyślnie dołącz zapisane dni",
         "Default checked": "Domyślnie zaznaczone",
         "Default include this month total": "Domyślnie dołącz sumę miesiąca",
         "Default include TY-DB link": "Domyślnie dołącz link TY-DB",
@@ -5798,6 +5870,10 @@ export const translations = {
         "Auto-play": "Autoodtwarzanie"
     },
     "nl": {
+        "Recorded {count} days": "{count} dagen vastgelegd",
+        "{count} days": "{count} dagen",
+        "Include recorded days": "Vastgelegde dagen opnemen",
+        "Default include recorded days": "Vastgelegde dagen standaard opnemen",
         "Default checked": "Standaard aangevinkt",
         "Default include this month total": "Maandtotaal standaard opnemen",
         "Default include TY-DB link": "TY-DB-link standaard opnemen",
@@ -6120,6 +6196,10 @@ export const translations = {
         "Auto-play": "Automatisch afspelen"
     },
     "uk": {
+        "Recorded {count} days": "Записано днів: {count}",
+        "{count} days": "{count} дн.",
+        "Include recorded days": "Додати кількість днів",
+        "Default include recorded days": "Додавати кількість днів за замовчуванням",
         "Default checked": "Увімк. за замовчуванням",
         "Default include this month total": "Додавати підсумок місяця за замовчуванням",
         "Default include TY-DB link": "Додавати посилання TY-DB за замовчуванням",
@@ -6442,6 +6522,10 @@ export const translations = {
         "Auto-play": "Автовідтворення"
     },
     "tl": {
+        "Recorded {count} days": "{count} araw na naitala",
+        "{count} days": "{count} araw",
+        "Include recorded days": "Isama ang mga naitalang araw",
+        "Default include recorded days": "Isama ang mga naitalang araw bilang default",
         "Default checked": "Default na naka-check",
         "Default include this month total": "Isama ang kabuuan ng buwang ito bilang default",
         "Default include TY-DB link": "Isama ang TY-DB link bilang default",
@@ -6764,6 +6848,10 @@ export const translations = {
         "Auto-play": "Auto-play"
     },
     "sv": {
+        "Recorded {count} days": "{count} dagar registrerade",
+        "{count} days": "{count} dagar",
+        "Include recorded days": "Inkludera registrerade dagar",
+        "Default include recorded days": "Inkludera registrerade dagar som standard",
         "Default checked": "Förvald",
         "Default include this month total": "Inkludera månadens summa som standard",
         "Default include TY-DB link": "Inkludera TY-DB-länk som standard",
@@ -7086,6 +7174,10 @@ export const translations = {
         "Auto-play": "Spela upp automatiskt"
     },
     "cs": {
+        "Recorded {count} days": "Zaznamenáno {count} dní",
+        "{count} days": "{count} dní",
+        "Include recorded days": "Zahrnout počet dní",
+        "Default include recorded days": "Výchozí zahrnutí počtu dní",
         "Default checked": "Výchozí zaškrtnutí",
         "Default include this month total": "Výchozí zahrnutí součtu měsíce",
         "Default include TY-DB link": "Výchozí zahrnutí odkazu TY-DB",
@@ -7408,6 +7500,10 @@ export const translations = {
         "Auto-play": "Automatické přehrávání"
     },
     "ta": {
+        "Recorded {count} days": "{count} நாட்கள் பதிவு",
+        "{count} days": "{count} நாட்கள்",
+        "Include recorded days": "பதிவு செய்த நாட்களைச் சேர்",
+        "Default include recorded days": "பதிவு செய்த நாட்களை இயல்புநிலையாக சேர்",
         "Default checked": "இயல்புநிலையாக தேர்வு",
         "Default include this month total": "இம்மாத மொத்தத்தை இயல்புநிலையாக சேர்",
         "Default include TY-DB link": "TY-DB இணைப்பை இயல்புநிலையாக சேர்",
