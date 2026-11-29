@@ -8590,6 +8590,35 @@ export default {
             return {todayDate: localDate.toISOString().slice(0, 10), currentTime: localDate.toISOString().slice(11, 16)}
         }
 
+        const jumpTableToBottom = async () => {
+            const total = filteredRows.value.length
+            const newStart = Math.max(0, total - 50)
+            const safeItemHeight = Math.max(40, averageRowHeight)
+            let pTop = 0
+            for (let i = 0; i < newStart; i++) {
+                const r = filteredRows.value[i]
+                pTop += (r && heightCache[r.id]) || safeItemHeight
+            }
+            if (scrollRAF) {
+                cancelAnimationFrame(scrollRAF)
+                scrollRAF = null
+            }
+            windowStart.value = newStart
+            windowEnd.value = total
+            paddingTop.value = pTop
+            paddingBottom.value = 0
+
+            await nextTick()
+            if (scrollRAF) {
+                cancelAnimationFrame(scrollRAF)
+                scrollRAF = null
+            }
+            if (tableContainer.value) {
+                tableContainer.value.scrollTop = tableContainer.value.scrollHeight
+                checkScrollState()
+            }
+        }
+
         const scrollToPosition = async (direction) => {
             if (!tableContainer.value) return
             if (direction === 'top') {
@@ -8597,8 +8626,7 @@ export default {
                 return
             }
 
-            await nextTick()
-            tableContainer.value.scrollTop = tableContainer.value.scrollHeight
+            await jumpTableToBottom()
         }
 
         const addRow = async () => {
@@ -8639,18 +8667,12 @@ export default {
             }
             onDataEdited()
             if (isAppending) {
-                const total = rows.value.length
-                windowEnd.value = total
-                windowStart.value = Math.max(0, total - 50)
-
-                if (tableContainer.value) {
-                    tableContainer.value.scrollTop = tableContainer.value.scrollHeight
-                }
+                await jumpTableToBottom()
             } else {
                 windowEnd.value += 1
+                await nextTick()
             }
 
-            await nextTick()
             const firstInputCol = columns.value.find(col => editableTypes.has(col.type))
             if (firstInputCol) {
                 const targetInput = inputRefs.value[`${newRowId}-${firstInputCol.id}`]
@@ -8658,6 +8680,9 @@ export default {
                     targetInput.focus({ preventScroll: true })
                     if (scrollTimer) clearTimeout(scrollTimer)
                     scrollTimer = setTimeout(() => {
+                        if (isAppending && tableContainer.value) {
+                            tableContainer.value.scrollTop = tableContainer.value.scrollHeight
+                        }
                         targetInput.scrollIntoView({ behavior: 'instant', block: 'center' })
                         if (firstInputCol.type === 'category') {
                             const reactiveRow = rows.value.find(r => r.id === newRowId)
