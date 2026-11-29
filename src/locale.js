@@ -1,5 +1,13 @@
 export const translations = {
     "zh-TW": {
+        "This Year": "今年",
+        "This Year Total": "今年總計",
+        "Today": "今日",
+        "This Week": "這週",
+        "This Month": "這個月",
+        "Today Total": "今日總計",
+        "This Week Total": "這週總計",
+        "Default include total": "預設帶入總計",
         "Recorded {count} days": "已記錄 {count} 天",
         "{count} days": "{count} 天",
         "Include recorded days": "帶入已記錄天數",
@@ -328,6 +336,14 @@ export const translations = {
         "Auto-play": "自動播放"
     },
     "zh-CN": {
+        "This Year": "今年",
+        "This Year Total": "今年总计",
+        "Today": "今日",
+        "This Week": "本周",
+        "This Month": "本月",
+        "Today Total": "今日总计",
+        "This Week Total": "本周总计",
+        "Default include total": "默认带入总计",
         "Recorded {count} days": "已记录 {count} 天",
         "{count} days": "{count} 天",
         "Include recorded days": "带入已记录天数",
@@ -654,6 +670,14 @@ export const translations = {
         "Auto-play": "自动播放"
     },
     "ja": {
+        "This Year": "今年",
+        "This Year Total": "今年の合計",
+        "Today": "今日",
+        "This Week": "今週",
+        "This Month": "今月",
+        "Today Total": "今日の合計",
+        "This Week Total": "今週の合計",
+        "Default include total": "合計をデフォルトで含める",
         "Recorded {count} days": "{count} 日記録済み",
         "{count} days": "{count} 日",
         "Include recorded days": "記録日数を含める",
@@ -980,6 +1004,14 @@ export const translations = {
         "Auto-play": "自動再生"
     },
     "ko": {
+        "This Year": "올해",
+        "This Year Total": "올해 합계",
+        "Today": "오늘",
+        "This Week": "이번 주",
+        "This Month": "이번 달",
+        "Today Total": "오늘 합계",
+        "This Week Total": "이번 주 합계",
+        "Default include total": "합계 기본 포함",
         "Recorded {count} days": "{count}일 기록됨",
         "{count} days": "{count}일",
         "Include recorded days": "기록 일수 포함",
@@ -1306,6 +1338,14 @@ export const translations = {
         "Auto-play": "자동 재생"
     },
     "es": {
+        "This Year": "Este año",
+        "This Year Total": "Total de este año",
+        "Today": "Hoy",
+        "This Week": "Esta semana",
+        "This Month": "Este mes",
+        "Today Total": "Total de hoy",
+        "This Week Total": "Total de esta semana",
+        "Default include total": "Incluir total por defecto",
         "Recorded {count} days": "{count} días registrados",
         "{count} days": "{count} días",
         "Include recorded days": "Incluir días registrados",
@@ -1632,6 +1672,14 @@ export const translations = {
         "Auto-play": "Reproducción automática"
     },
     "fr": {
+        "This Year": "Cette année",
+        "This Year Total": "Total de l’année",
+        "Today": "Aujourd’hui",
+        "This Week": "Cette semaine",
+        "This Month": "Ce mois-ci",
+        "Today Total": "Total du jour",
+        "This Week Total": "Total de la semaine",
+        "Default include total": "Inclure le total par défaut",
         "Recorded {count} days": "{count} jours enregistrés",
         "{count} days": "{count} jours",
         "Include recorded days": "Inclure les jours enregistrés",
@@ -1958,6 +2006,14 @@ export const translations = {
         "Auto-play": "Lecture automatique"
     },
     "de": {
+        "This Year": "Dieses Jahr",
+        "This Year Total": "Jahressumme",
+        "Today": "Heute",
+        "This Week": "Diese Woche",
+        "This Month": "Dieser Monat",
+        "Today Total": "Tagessumme",
+        "This Week Total": "Wochensumme",
+        "Default include total": "Summe standardmäßig einfügen",
         "Recorded {count} days": "{count} Tage erfasst",
         "{count} days": "{count} Tage",
         "Include recorded days": "Erfasste Tage einfügen",
@@ -2284,6 +2340,14 @@ export const translations = {
         "Auto-play": "Automatisch abspielen"
     },
     "it": {
+        "This Year": "Quest’anno",
+        "This Year Total": "Totale dell’anno",
+        "Today": "Oggi",
+        "This Week": "Questa settimana",
+        "This Month": "Questo mese",
+        "Today Total": "Totale di oggi",
+        "This Week Total": "Totale della settimana",
+        "Default include total": "Includi totale di default",
         "Recorded {count} days": "{count} giorni registrati",
         "{count} days": "{count} giorni",
         "Include recorded days": "Includi giorni registrati",
@@ -2610,6 +2674,14 @@ export const translations = {
         "Auto-play": "Riproduzione automatica"
     },
     "pt": {
+        "This Year": "Este ano",
+        "This Year Total": "Total do ano",
+        "Today": "Hoje",
+        "This Week": "Esta semana",
+        "This Month": "Este mês",
+        "Today Total": "Total de hoje",
+        "This Week Total": "Total da semana",
+        "Default include total": "Incluir total por padrão",
         "Recorded {count} days": "{count} dias registrados",
         "{count} days": "{count} dias",
         "Include recorded days": "Incluir dias registrados",
@@ -2936,6 +3008,14 @@ export const translations = {
         "Auto-play": "Reprodução automática"
     },
     "ru": {
+        "This Year": "Этот год",
+        "This Year Total": "Итого за год",
+        "Today": "Сегодня",
+        "This Week": "Эта неделя",
+        "This Month": "Этот месяц",
+        "Today Total": "Итого за сегодня",
+        "This Week Total": "Итого за неделю",
+        "Default include total": "Добавлять итог по умолчанию",
         "Recorded {count} days": "Записано дней: {count}",
         "{count} days": "{count} дн.",
         "Include recorded days": "Добавить число дней",
@@ -3262,6 +3342,14 @@ export const translations = {
         "Auto-play": "Автовоспроизведение"
     },
     "id": {
+        "This Year": "Tahun ini",
+        "This Year Total": "Total Tahun Ini",
+        "Today": "Hari ini",
+        "This Week": "Minggu ini",
+        "This Month": "Bulan ini",
+        "Today Total": "Total Hari Ini",
+        "This Week Total": "Total Minggu Ini",
+        "Default include total": "Sertakan total secara default",
         "Recorded {count} days": "{count} hari tercatat",
         "{count} days": "{count} hari",
         "Include recorded days": "Sertakan jumlah hari tercatat",
@@ -3588,6 +3676,14 @@ export const translations = {
         "Auto-play": "Putar otomatis"
     },
     "vi": {
+        "This Year": "Năm nay",
+        "This Year Total": "Tổng năm nay",
+        "Today": "Hôm nay",
+        "This Week": "Tuần này",
+        "This Month": "Tháng này",
+        "Today Total": "Tổng hôm nay",
+        "This Week Total": "Tổng tuần này",
+        "Default include total": "Mặc định kèm tổng cộng",
         "Recorded {count} days": "Đã ghi {count} ngày",
         "{count} days": "{count} ngày",
         "Include recorded days": "Kèm số ngày đã ghi",
@@ -3914,6 +4010,14 @@ export const translations = {
         "Auto-play": "Tự động phát"
     },
     "th": {
+        "This Year": "ปีนี้",
+        "This Year Total": "ยอดรวมปีนี้",
+        "Today": "วันนี้",
+        "This Week": "สัปดาห์นี้",
+        "This Month": "เดือนนี้",
+        "Today Total": "ยอดรวมวันนี้",
+        "This Week Total": "ยอดรวมสัปดาห์นี้",
+        "Default include total": "แนบยอดรวมเป็นค่าเริ่มต้น",
         "Recorded {count} days": "บันทึกแล้ว {count} วัน",
         "{count} days": "{count} วัน",
         "Include recorded days": "แนบจำนวนวันที่บันทึก",
@@ -4240,6 +4344,14 @@ export const translations = {
         "Auto-play": "เล่นอัตโนมัติ"
     },
     "ms": {
+        "This Year": "Tahun ini",
+        "This Year Total": "Jumlah Tahun Ini",
+        "Today": "Hari ini",
+        "This Week": "Minggu ini",
+        "This Month": "Bulan ini",
+        "Today Total": "Jumlah Hari Ini",
+        "This Week Total": "Jumlah Minggu Ini",
+        "Default include total": "Sertakan jumlah secara lalai",
         "Recorded {count} days": "{count} hari direkodkan",
         "{count} days": "{count} hari",
         "Include recorded days": "Sertakan hari direkodkan",
@@ -4566,6 +4678,14 @@ export const translations = {
         "Auto-play": "Main automatik"
     },
     "tr": {
+        "This Year": "Bu yıl",
+        "This Year Total": "Bu Yılın Toplamı",
+        "Today": "Bugün",
+        "This Week": "Bu hafta",
+        "This Month": "Bu ay",
+        "Today Total": "Bugünün Toplamı",
+        "This Week Total": "Bu Haftanın Toplamı",
+        "Default include total": "Toplamı varsayılan ekle",
         "Recorded {count} days": "{count} gün kaydedildi",
         "{count} days": "{count} gün",
         "Include recorded days": "Kaydedilen günleri ekle",
@@ -4892,6 +5012,14 @@ export const translations = {
         "Auto-play": "Otomatik oynat"
     },
     "ar": {
+        "This Year": "هذه السنة",
+        "This Year Total": "إجمالي هذه السنة",
+        "Today": "اليوم",
+        "This Week": "هذا الأسبوع",
+        "This Month": "هذا الشهر",
+        "Today Total": "إجمالي اليوم",
+        "This Week Total": "إجمالي هذا الأسبوع",
+        "Default include total": "تضمين الإجمالي افتراضياً",
         "Recorded {count} days": "تم تسجيل {count} يوماً",
         "{count} days": "{count} يوم",
         "Include recorded days": "تضمين عدد الأيام المسجلة",
@@ -5218,6 +5346,14 @@ export const translations = {
         "Auto-play": "تشغيل تلقائي"
     },
     "hi": {
+        "This Year": "इस साल",
+        "This Year Total": "इस साल का कुल",
+        "Today": "आज",
+        "This Week": "इस सप्ताह",
+        "This Month": "इस महीने",
+        "Today Total": "आज का कुल",
+        "This Week Total": "इस सप्ताह का कुल",
+        "Default include total": "डिफ़ॉल्ट रूप से कुल शामिल करें",
         "Recorded {count} days": "{count} दिन दर्ज",
         "{count} days": "{count} दिन",
         "Include recorded days": "दर्ज दिन शामिल करें",
@@ -5544,6 +5680,14 @@ export const translations = {
         "Auto-play": "स्वतः चलाएँ"
     },
     "pl": {
+        "This Year": "Ten rok",
+        "This Year Total": "Suma roku",
+        "Today": "Dziś",
+        "This Week": "Ten tydzień",
+        "This Month": "Ten miesiąc",
+        "Today Total": "Suma dziś",
+        "This Week Total": "Suma tygodnia",
+        "Default include total": "Domyślnie dołącz sumę",
         "Recorded {count} days": "Zapisano {count} dni",
         "{count} days": "{count} dni",
         "Include recorded days": "Dołącz liczbę zapisanych dni",
@@ -5870,6 +6014,14 @@ export const translations = {
         "Auto-play": "Autoodtwarzanie"
     },
     "nl": {
+        "This Year": "Dit jaar",
+        "This Year Total": "Totaal dit jaar",
+        "Today": "Vandaag",
+        "This Week": "Deze week",
+        "This Month": "Deze maand",
+        "Today Total": "Totaal vandaag",
+        "This Week Total": "Totaal deze week",
+        "Default include total": "Totaal standaard opnemen",
         "Recorded {count} days": "{count} dagen vastgelegd",
         "{count} days": "{count} dagen",
         "Include recorded days": "Vastgelegde dagen opnemen",
@@ -6196,6 +6348,14 @@ export const translations = {
         "Auto-play": "Automatisch afspelen"
     },
     "uk": {
+        "This Year": "Цей рік",
+        "This Year Total": "Разом за рік",
+        "Today": "Сьогодні",
+        "This Week": "Цей тиждень",
+        "This Month": "Цей місяць",
+        "Today Total": "Разом за сьогодні",
+        "This Week Total": "Разом за тиждень",
+        "Default include total": "Додавати підсумок за замовчуванням",
         "Recorded {count} days": "Записано днів: {count}",
         "{count} days": "{count} дн.",
         "Include recorded days": "Додати кількість днів",
@@ -6522,6 +6682,14 @@ export const translations = {
         "Auto-play": "Автовідтворення"
     },
     "tl": {
+        "This Year": "Ngayong taon",
+        "This Year Total": "Kabuuan Ngayong Taon",
+        "Today": "Ngayon",
+        "This Week": "Ngayong linggo",
+        "This Month": "Ngayong buwan",
+        "Today Total": "Kabuuan Ngayon",
+        "This Week Total": "Kabuuan Ngayong Linggo",
+        "Default include total": "Isama ang kabuuan bilang default",
         "Recorded {count} days": "{count} araw na naitala",
         "{count} days": "{count} araw",
         "Include recorded days": "Isama ang mga naitalang araw",
@@ -6848,6 +7016,14 @@ export const translations = {
         "Auto-play": "Auto-play"
     },
     "sv": {
+        "This Year": "I år",
+        "This Year Total": "Årets summa",
+        "Today": "Idag",
+        "This Week": "Denna vecka",
+        "This Month": "Denna månad",
+        "Today Total": "Dagens summa",
+        "This Week Total": "Veckans summa",
+        "Default include total": "Inkludera summa som standard",
         "Recorded {count} days": "{count} dagar registrerade",
         "{count} days": "{count} dagar",
         "Include recorded days": "Inkludera registrerade dagar",
@@ -7174,6 +7350,14 @@ export const translations = {
         "Auto-play": "Spela upp automatiskt"
     },
     "cs": {
+        "This Year": "Tento rok",
+        "This Year Total": "Součet roku",
+        "Today": "Dnes",
+        "This Week": "Tento týden",
+        "This Month": "Tento měsíc",
+        "Today Total": "Součet dnes",
+        "This Week Total": "Součet týdne",
+        "Default include total": "Výchozí zahrnutí součtu",
         "Recorded {count} days": "Zaznamenáno {count} dní",
         "{count} days": "{count} dní",
         "Include recorded days": "Zahrnout počet dní",
@@ -7500,6 +7684,14 @@ export const translations = {
         "Auto-play": "Automatické přehrávání"
     },
     "ta": {
+        "This Year": "இந்த ஆண்டு",
+        "This Year Total": "இந்த ஆண்டு மொத்தம்",
+        "Today": "இன்று",
+        "This Week": "இந்த வாரம்",
+        "This Month": "இந்த மாதம்",
+        "Today Total": "இன்றைய மொத்தம்",
+        "This Week Total": "இந்த வார மொத்தம்",
+        "Default include total": "மொத்தத்தை இயல்புநிலையாக சேர்",
         "Recorded {count} days": "{count} நாட்கள் பதிவு",
         "{count} days": "{count} நாட்கள்",
         "Include recorded days": "பதிவு செய்த நாட்களைச் சேர்",

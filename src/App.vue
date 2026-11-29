@@ -2129,8 +2129,22 @@
                             </div>
                         </div>
                         <div class="pt-3 border-t border-gray-200 dark:border-gray-700 space-y-3">
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm text-gray-700 dark:text-gray-300">📊 {{ translate('Default include this month total') }}</span>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-sm text-gray-700 dark:text-gray-300">📊 {{ translate('Default include total') }}</span>
+                                    <div v-if="hasDateColumn" class="inline-flex flex-wrap gap-1 select-none">
+                                        <button
+                                            v-for="opt in [{ key: 'day', label: translate('Today') }, { key: 'week', label: translate('This Week') }, { key: 'month', label: translate('This Month') }, { key: 'year', label: translate('This Year') }]"
+                                            :key="opt.key"
+                                            type="button"
+                                            @click="toggleDefaultShareTotalPeriod(opt.key)"
+                                            class="px-2 py-0.5 text-[11px] font-bold rounded-full border transition-all whitespace-nowrap active:scale-95"
+                                            :class="shareSettings.defaultTotalPeriods.includes(opt.key)
+                                                ? 'bg-indigo-600 text-white border-indigo-600 dark:bg-indigo-500 dark:border-indigo-500 shadow-sm'
+                                                : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700/70 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
+                                        >{{ opt.label }}</button>
+                                    </div>
+                                </div>
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" v-model="shareSettings.defaultIncludeMonthlyTotal" class="sr-only peer">
                                     <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
@@ -2663,13 +2677,27 @@
                     <span class="block text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 whitespace-pre-line break-words line-clamp-2">{{ shareSettings.footer.trim() }}</span>
                 </span>
             </label>
-            <label v-if="shareModal.monthlyTotalText" class="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+            <div v-if="shareModal.monthlyTotalText" class="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300 select-none">
                 <input type="checkbox" v-model="shareModal.includeMonthlyTotal" class="mt-0.5 w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer shrink-0">
-                <span class="leading-snug">
-                    <span class="font-bold">📊 {{ hasDateColumn ? translate('Include this month total') : translate('Include total') }}</span>
-                    <span class="block text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 whitespace-pre-line">{{ shareModal.monthlyTotalText }}</span>
-                </span>
-            </label>
+                <div class="leading-snug flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span @click="shareModal.includeMonthlyTotal = !shareModal.includeMonthlyTotal" class="font-bold cursor-pointer">📊 {{ translate('Include total') }}</span>
+                        <div v-if="hasDateColumn" class="inline-flex flex-wrap gap-1">
+                            <button
+                                v-for="opt in [{ key: 'day', label: translate('Today') }, { key: 'week', label: translate('This Week') }, { key: 'month', label: translate('This Month') }, { key: 'year', label: translate('This Year') }]"
+                                :key="opt.key"
+                                type="button"
+                                @click.stop="toggleShareModalTotalPeriod(opt.key)"
+                                class="px-2 py-0.5 text-[11px] font-bold rounded-full border transition-all whitespace-nowrap active:scale-95"
+                                :class="shareModal.totalPeriods.includes(opt.key)
+                                    ? 'bg-indigo-600 text-white border-indigo-600 dark:bg-indigo-500 dark:border-indigo-500 shadow-sm'
+                                    : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700/70 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
+                            >{{ opt.label }}</button>
+                        </div>
+                    </div>
+                    <span @click="shareModal.includeMonthlyTotal = !shareModal.includeMonthlyTotal" class="block text-[11px] text-gray-500 dark:text-gray-400 mt-1 whitespace-pre-line cursor-pointer">{{ shareModal.monthlyTotalText }}</span>
+                </div>
+            </div>
             <label v-if="shareModal.recordedDaysText" class="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
                 <input type="checkbox" v-model="shareModal.includeRecordedDays" class="mt-0.5 w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer shrink-0">
                 <span class="leading-snug">
@@ -3666,6 +3694,14 @@ export default {
         const filterMatchMode = ref({})
         const activeFilterCol = ref(null)
         const draftFilterText = ref('')
+        const SHARE_TOTAL_PERIOD_ORDER = ['day', 'week', 'month', 'year']
+        const normalizeShareTotalPeriods = (input, fallback = ['month']) => {
+            const list = Array.isArray(input) ? input : (typeof input === 'string' ? [input] : [])
+            const set = new Set(list.filter(p => SHARE_TOTAL_PERIOD_ORDER.includes(p)))
+            const ordered = SHARE_TOTAL_PERIOD_ORDER.filter(p => set.has(p))
+            return ordered.length > 0 ? ordered : [...fallback]
+        }
+
         const shareModal = ref({
             isOpen: false,
             qrUrl: '',
@@ -3679,6 +3715,8 @@ export default {
             includeFooter: false,
             monthlyTotalText: '',
             includeMonthlyTotal: false,
+            totalPeriods: ['month'],
+            totalContext: null,
             recordedDaysText: '',
             includeRecordedDays: false,
             includeLink: false,
@@ -3693,6 +3731,7 @@ export default {
                     defaultIncludeHeader: Boolean(saved.defaultIncludeHeader),
                     defaultIncludeFooter: Boolean(saved.defaultIncludeFooter),
                     defaultIncludeMonthlyTotal: Boolean(saved.defaultIncludeMonthlyTotal),
+                    defaultTotalPeriods: normalizeShareTotalPeriods(saved.defaultTotalPeriods ?? saved.defaultTotalPeriod),
                     defaultIncludeRecordedDays: Boolean(saved.defaultIncludeRecordedDays),
                     defaultIncludeLink: Boolean(saved.defaultIncludeLink)
                 }
@@ -3703,6 +3742,7 @@ export default {
                     defaultIncludeHeader: false,
                     defaultIncludeFooter: false,
                     defaultIncludeMonthlyTotal: false,
+                    defaultTotalPeriods: ['month'],
                     defaultIncludeRecordedDays: false,
                     defaultIncludeLink: false
                 }
@@ -4702,6 +4742,7 @@ export default {
                 defaultIncludeHeader: Boolean(newVal?.defaultIncludeHeader),
                 defaultIncludeFooter: Boolean(newVal?.defaultIncludeFooter),
                 defaultIncludeMonthlyTotal: Boolean(newVal?.defaultIncludeMonthlyTotal),
+                defaultTotalPeriods: normalizeShareTotalPeriods(newVal?.defaultTotalPeriods),
                 defaultIncludeRecordedDays: Boolean(newVal?.defaultIncludeRecordedDays),
                 defaultIncludeLink: Boolean(newVal?.defaultIncludeLink)
             }))
@@ -12134,7 +12175,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             }
         }
 
-        const buildMonthlyTotalSummary = (targetCategory = null, targetCatColId = null, targetMonthKey = null) => {
+        const buildMonthlyTotalSummary = (targetCategory = null, targetCatColId = null, targetDateStr = null, periods = ['month']) => {
             const numCol = columns.value.find(c => c.id === selectedChartNumColId.value)
                 || columns.value.find(c => isCalcType(c.type))
                 || columns.value.find(c => c.type === 'number')
@@ -12142,96 +12183,192 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             if (!numCol) return ''
 
             const dateColId = getPrimaryDateColumn()?.id || ''
-            const now = new Date()
-            const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-            const activeMonthKey = (targetMonthKey && /^\d{4}-\d{2}$/.test(targetMonthKey))
-                ? targetMonthKey
-                : currentMonthKey
+            const { todayDate } = getDate()
+            const currentMonthKey = todayDate.slice(0, 7)
+            const currentYearKey = todayDate.slice(0, 4)
+            const activePeriods = normalizeShareTotalPeriods(periods)
 
-            const extractMonthKey = (d) => {
+            const extractYmd = (d) => {
                 if (!d) return ''
-                const m = String(d).trim().replace(/\//g, '-').match(/^(\d{4}-\d{2})/)
-                return m ? m[1] : getDateGroupKey(d, 'month')
+                const parsed = parseYmd(String(d).trim().replace(/\//g, '-'))
+                if (parsed) return formatYmd(parsed.year, parsed.month, parsed.day)
+                const dt = new Date(d)
+                if (isNaN(dt.getTime())) return ''
+                return formatYmd(dt.getFullYear(), dt.getMonth() + 1, dt.getDate())
             }
 
-            const targetRows = dateColId
-                ? rows.value.filter(r => extractMonthKey(r[dateColId]) === activeMonthKey)
-                : rows.value
+            const refYmd = extractYmd(targetDateStr) || todayDate
+            const refParts = parseYmd(refYmd) || parseYmd(todayDate)
+            const refDateObj = new Date(refParts.year, refParts.month - 1, refParts.day)
+            const refMonthKey = refYmd.slice(0, 7)
+            const refYearKey = refYmd.slice(0, 4)
+
+            const weekStartObj = new Date(refDateObj)
+            weekStartObj.setDate(weekStartObj.getDate() - weekStartObj.getDay())
+            const weekEndObj = new Date(weekStartObj)
+            weekEndObj.setDate(weekStartObj.getDate() + 6)
+            const weekStartYmd = formatYmd(weekStartObj.getFullYear(), weekStartObj.getMonth() + 1, weekStartObj.getDate())
+            const weekEndYmd = formatYmd(weekEndObj.getFullYear(), weekEndObj.getMonth() + 1, weekEndObj.getDate())
 
             const catColId = targetCatColId
                 || selectedChartCatColId.value
                 || columns.value.find(c => c.type === 'category')?.id
                 || columns.value.find(c => c.type === 'text')?.id
-            let expenseSum = 0
-            let incomeSum = 0
-            let plainSum = 0
-            let plainAbsSum = 0
-            let catSum = 0
 
-            targetRows.forEach(row => {
-                const val = getRowNumericValue(row, numCol)
-                if (!Number.isFinite(val) || val === 0) return
-                plainSum += val
-                plainAbsSum += Math.abs(val)
-                const rawCat = catColId ? row[catColId] : ''
-                const catLabel = rawCat && String(rawCat).trim() !== '' ? String(rawCat).trim() : translate('Uncategorized')
-                if (targetCategory && catColId && String(rawCat ?? '').trim() === targetCategory) {
-                    catSum += val
+            const aggregateRows = (rowList) => {
+                let expenseSum = 0
+                let incomeSum = 0
+                let plainSum = 0
+                let plainAbsSum = 0
+                let catSum = 0
+
+                rowList.forEach(row => {
+                    const val = getRowNumericValue(row, numCol)
+                    if (!Number.isFinite(val) || val === 0) return
+                    plainSum += val
+                    plainAbsSum += Math.abs(val)
+                    const rawCat = catColId ? row[catColId] : ''
+                    const catLabel = rawCat && String(rawCat).trim() !== '' ? String(rawCat).trim() : translate('Uncategorized')
+                    if (targetCategory && catColId && String(rawCat ?? '').trim() === targetCategory) {
+                        catSum += val
+                    }
+                    if (hasIncomeCategories.value && catColId) {
+                        const budgetConfig = categoryBudgets.value[catLabel]
+                        if (budgetConfig?.type === 'income') incomeSum += Math.abs(val)
+                        else expenseSum += Math.abs(val)
+                    }
+                })
+                return { expenseSum, incomeSum, plainSum, plainAbsSum, catSum }
+            }
+
+            const formatPeriodLine = (labelPrefix, stats) => {
+                if (targetCategory && catColId) {
+                    const budgetCfg = categoryBudgets.value?.[targetCategory]
+                    const catAbs = Math.abs(stats.catSum)
+                    if (hasIncomeCategories.value) {
+                        const isIncomeCat = budgetCfg?.type === 'income'
+                        const totalCompare = isIncomeCat ? stats.incomeSum : stats.expenseSum
+                        const ratio = totalCompare > 0 ? ` (${((catAbs / totalCompare) * 100).toFixed(1)}%)` : ''
+                        return `${labelPrefix}: ${formatNumber(catAbs) || '0'} / ${formatNumber(totalCompare) || '0'}${ratio}`
+                    }
+                    const totalAbs = Math.abs(stats.plainSum) || stats.plainAbsSum
+                    const ratio = totalAbs > 0 ? ` (${((catAbs / totalAbs) * 100).toFixed(1)}%)` : ''
+                    return `${labelPrefix}: ${formatNumber(stats.catSum) || '0'} / ${formatNumber(stats.plainSum) || '0'}${ratio}`
                 }
+
                 if (hasIncomeCategories.value && catColId) {
-                    const budgetConfig = categoryBudgets.value[catLabel]
-                    if (budgetConfig?.type === 'income') incomeSum += Math.abs(val)
-                    else expenseSum += Math.abs(val)
+                    const net = stats.incomeSum - stats.expenseSum
+                    const netSign = net > 0 ? '+' : ''
+                    const ratio = stats.incomeSum > 0 ? `${((stats.expenseSum / stats.incomeSum) * 100).toFixed(1)}%, ` : ''
+                    return `${labelPrefix}: ${translate('Expense')} ${formatNumber(stats.expenseSum) || '0'} / ${translate('Income')} ${formatNumber(stats.incomeSum) || '0'} (${ratio}${netSign}${formatNumber(net) || '0'})`
                 }
-            })
+                return `${labelPrefix}: ${formatNumber(stats.plainSum) || '0'}`
+            }
 
-            const labelPrefix = !dateColId
-                ? translate('Total')
-                : (activeMonthKey === currentMonthKey
-                    ? translate('This Month Total')
-                    : `${activeMonthKey} ${translate('Total')}`)
+            const lines = []
+            let monthStats = null
+
+            if (!dateColId) {
+                const allStats = aggregateRows(rows.value)
+                monthStats = allStats
+                lines.push(formatPeriodLine(translate('Total'), allStats))
+            } else {
+                const rowsWithYmd = rows.value.map(r => ({ row: r, ymd: extractYmd(r[dateColId]) }))
+                const getStatsForPeriod = (p) => {
+                    const filtered = rowsWithYmd.filter(({ ymd }) => {
+                        if (!ymd) return false
+                        if (p === 'day') return ymd === refYmd
+                        if (p === 'week') return ymd >= weekStartYmd && ymd <= weekEndYmd
+                        if (p === 'year') return ymd.startsWith(`${refYearKey}-`)
+                        return ymd.startsWith(`${refMonthKey}-`)
+                    }).map(item => item.row)
+                    return aggregateRows(filtered)
+                }
+
+                activePeriods.forEach(p => {
+                    const stats = getStatsForPeriod(p)
+                    if (p === 'month') monthStats = stats
+                    let labelPrefix
+                    if (p === 'day') {
+                        labelPrefix = refYmd === todayDate ? translate('Today Total') : `${refYmd} ${translate('Total')}`
+                    } else if (p === 'week') {
+                        labelPrefix = (todayDate >= weekStartYmd && todayDate <= weekEndYmd)
+                            ? translate('This Week Total')
+                            : `${weekStartYmd.slice(5)}~${weekEndYmd.slice(5)} ${translate('Total')}`
+                    } else if (p === 'year') {
+                        labelPrefix = refYearKey === currentYearKey
+                            ? translate('This Year Total')
+                            : `${refYearKey} ${translate('Total')}`
+                    } else {
+                        labelPrefix = refMonthKey === currentMonthKey
+                            ? translate('This Month Total')
+                            : `${refMonthKey} ${translate('Total')}`
+                    }
+                    lines.push(formatPeriodLine(labelPrefix, stats))
+                })
+
+                if (!monthStats) {
+                    monthStats = getStatsForPeriod('month')
+                }
+            }
 
             if (targetCategory && catColId) {
                 const budgetCfg = categoryBudgets.value?.[targetCategory]
                 const catBudget = (budgetCfg && budgetCfg.type !== 'income') ? calcValue(budgetCfg.amount) : 0
-                const catAbs = Math.abs(catSum)
-                const budgetLine = catBudget > 0
-                    ? `\n${translate('Budget')}: ${formatNumber(catAbs) || '0'} / ${formatNumber(catBudget)} (${((catAbs / catBudget) * 100).toFixed(1)}%)`
-                    : ''
-
-                if (hasIncomeCategories.value) {
-                    const isIncomeCat = budgetCfg?.type === 'income'
-                    const totalCompare = isIncomeCat ? incomeSum : expenseSum
-                    const ratio = totalCompare > 0 ? ` (${((catAbs / totalCompare) * 100).toFixed(1)}%)` : ''
-                    return `${labelPrefix}: ${formatNumber(catAbs) || '0'} / ${formatNumber(totalCompare) || '0'}${ratio}${budgetLine}`
+                if (catBudget > 0) {
+                    const monthCatAbs = Math.abs(monthStats.catSum)
+                    lines.push(`${translate('Budget')}: ${formatNumber(monthCatAbs) || '0'} / ${formatNumber(catBudget)} (${((monthCatAbs / catBudget) * 100).toFixed(1)}%)`)
                 }
-                const totalAbs = Math.abs(plainSum) || plainAbsSum
-                const ratio = totalAbs > 0 ? ` (${((catAbs / totalAbs) * 100).toFixed(1)}%)` : ''
-                return `${labelPrefix}: ${formatNumber(catSum) || '0'} / ${formatNumber(plainSum) || '0'}${ratio}${budgetLine}`
+            } else {
+                const totalBudget = Object.values(categoryBudgets.value || {}).reduce((acc, cfg) => {
+                    if (cfg && cfg.type !== 'income') {
+                        const amt = calcValue(cfg.amount)
+                        if (amt > 0) return acc + amt
+                    }
+                    return acc
+                }, 0)
+                if (totalBudget > 0) {
+                    const used = (hasIncomeCategories.value && catColId) ? monthStats.expenseSum : Math.abs(monthStats.plainSum)
+                    lines.push(`${translate('Budget')}: ${formatNumber(used) || '0'} / ${formatNumber(totalBudget)} (${((used / totalBudget) * 100).toFixed(1)}%)`)
+                }
             }
 
-            const totalBudget = Object.values(categoryBudgets.value || {}).reduce((acc, cfg) => {
-                if (cfg && cfg.type !== 'income') {
-                    const amt = calcValue(cfg.amount)
-                    if (amt > 0) return acc + amt
-                }
-                return acc
-            }, 0)
+            return lines.join('\n')
+        }
 
-            if (hasIncomeCategories.value && catColId) {
-                const net = incomeSum - expenseSum
-                const netSign = net > 0 ? '+' : ''
-                const ratio = incomeSum > 0 ? `${((expenseSum / incomeSum) * 100).toFixed(1)}%, ` : ''
-                const budgetLine = totalBudget > 0
-                    ? `\n${translate('Budget')}: ${formatNumber(expenseSum) || '0'} / ${formatNumber(totalBudget)} (${((expenseSum / totalBudget) * 100).toFixed(1)}%)`
-                    : ''
-                return `${labelPrefix}: ${translate('Expense')} ${formatNumber(expenseSum) || '0'} / ${translate('Income')} ${formatNumber(incomeSum) || '0'} (${ratio}${netSign}${formatNumber(net) || '0'})${budgetLine}`
+        const toggleDefaultShareTotalPeriod = (period) => {
+            if (!SHARE_TOTAL_PERIOD_ORDER.includes(period)) return
+            const current = normalizeShareTotalPeriods(shareSettings.defaultTotalPeriods)
+            if (current.includes(period)) {
+                if (current.length <= 1) return
+                shareSettings.defaultTotalPeriods = current.filter(p => p !== period)
+            } else {
+                shareSettings.defaultTotalPeriods = normalizeShareTotalPeriods([...current, period])
             }
-            const totalAbs = Math.abs(plainSum)
-            const budgetLine = totalBudget > 0
-                ? `\n${translate('Budget')}: ${formatNumber(totalAbs) || '0'} / ${formatNumber(totalBudget)} (${((totalAbs / totalBudget) * 100).toFixed(1)}%)`
-                : ''
-            return `${labelPrefix}: ${formatNumber(plainSum) || '0'}${budgetLine}`
+        }
+
+        const toggleShareModalTotalPeriod = (period) => {
+            if (!SHARE_TOTAL_PERIOD_ORDER.includes(period)) return
+            const current = normalizeShareTotalPeriods(shareModal.value.totalPeriods)
+            let nextPeriods
+            if (current.includes(period)) {
+                if (current.length <= 1) {
+                    shareModal.value.includeMonthlyTotal = !shareModal.value.includeMonthlyTotal
+                    return
+                }
+                nextPeriods = current.filter(p => p !== period)
+            } else {
+                nextPeriods = normalizeShareTotalPeriods([...current, period])
+            }
+            const ctx = shareModal.value.totalContext || {}
+            shareModal.value.totalPeriods = nextPeriods
+            shareModal.value.monthlyTotalText = buildMonthlyTotalSummary(
+                ctx.targetCategory || null,
+                ctx.targetCatColId || null,
+                ctx.targetDateStr || null,
+                nextPeriods
+            )
+            shareModal.value.includeMonthlyTotal = true
         }
 
         const buildRecordedDaysSummary = () => {
@@ -12485,7 +12622,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     link = `${window.location.origin}${window.location.pathname}#data:${encoded}`
                 }
 
-                const monthlySummary = buildMonthlyTotalSummary()
+                const defaultPeriods = normalizeShareTotalPeriods(shareSettings.defaultTotalPeriods)
+                const monthlySummary = buildMonthlyTotalSummary(null, null, null, defaultPeriods)
                 const recordedDaysSummary = buildRecordedDaysSummary()
                 QRCode.toDataURL(link, { width: 250, margin: 2, color: { dark: '#3730A3', light: '#FFFFFF' } }, (err, url) => {
                     if (err) return showConfirm(err, 1)
@@ -12502,6 +12640,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                         includeFooter: Boolean(shareSettings.defaultIncludeFooter && shareSettings.footer.trim()),
                         monthlyTotalText: monthlySummary,
                         includeMonthlyTotal: Boolean(shareSettings.defaultIncludeMonthlyTotal && monthlySummary),
+                        totalPeriods: defaultPeriods,
+                        totalContext: { targetCategory: null, targetCatColId: null, targetDateStr: null },
                         recordedDaysText: recordedDaysSummary,
                         includeRecordedDays: Boolean(shareSettings.defaultIncludeRecordedDays && recordedDaysSummary),
                         includeLink: Boolean(shareSettings.defaultIncludeLink && link),
@@ -12554,10 +12694,9 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     || null
                 const rowCategory = rowCatColId ? String(row[rowCatColId] ?? '').trim() : ''
                 const rowDateColId = getPrimaryDateColumn()?.id || ''
-                const rowDateVal = rowDateColId ? row[rowDateColId] : ''
-                const rowMonthMatch = String(rowDateVal || '').trim().replace(/\//g, '-').match(/^(\d{4}-\d{2})/)
-                const rowMonthKey = rowMonthMatch ? rowMonthMatch[1] : (rowDateVal ? getDateGroupKey(rowDateVal, 'month') : null)
-                const monthlySummary = buildMonthlyTotalSummary(rowCategory || null, rowCatColId, rowMonthKey)
+                const rowDateVal = rowDateColId ? String(row[rowDateColId] ?? '').trim() : ''
+                const defaultPeriods = normalizeShareTotalPeriods(shareSettings.defaultTotalPeriods)
+                const monthlySummary = buildMonthlyTotalSummary(rowCategory || null, rowCatColId, rowDateVal || null, defaultPeriods)
                 const recordedDaysSummary = buildRecordedDaysSummary()
 
                 QRCode.toDataURL(link, { width: 250, margin: 2, color: { dark: '#3730A3', light: '#FFFFFF' } }, (err, url) => {
@@ -12575,6 +12714,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                         includeFooter: Boolean(shareSettings.defaultIncludeFooter && shareSettings.footer.trim()),
                         monthlyTotalText: monthlySummary,
                         includeMonthlyTotal: Boolean(shareSettings.defaultIncludeMonthlyTotal && monthlySummary),
+                        totalPeriods: defaultPeriods,
+                        totalContext: { targetCategory: rowCategory || null, targetCatColId: rowCatColId, targetDateStr: rowDateVal || null },
                         recordedDaysText: recordedDaysSummary,
                         includeRecordedDays: Boolean(shareSettings.defaultIncludeRecordedDays && recordedDaysSummary),
                         includeLink: Boolean(shareSettings.defaultIncludeLink && link),
@@ -14050,6 +14191,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             canWebShareFiles,
             shareToPlatform,
             shareRow,
+            toggleDefaultShareTotalPeriod,
+            toggleShareModalTotalPeriod,
             copyShareLink,
             copySharePhoto,
             copyQuickAddLink,
