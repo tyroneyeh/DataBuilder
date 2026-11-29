@@ -119,7 +119,7 @@
                     ➕ {{ translate('Income') }}
                 </div>
             </div>
-            <div class="relative w-full mx-auto pb-2" :class="isPrinting ? 'h-[250px] max-w-[460px]' : 'h-[300px] md:h-[400px]'">
+            <div class="relative w-full mx-auto pb-2" :class="isPrinting ? 'h-[250px] max-w-[460px]' : 'h-[240px] sm:h-[300px] md:h-[400px]'">
                 <canvas id="expenseChart" class="z-10"></canvas>
             </div>
             <div class="w-full flex flex-col" :class="isPrinting ? 'overflow-visible h-auto max-h-none' : 'overflow-y-auto ' + (customLegendItems.length > 9 ? 'h-100' : '')">
@@ -10320,9 +10320,9 @@ export default {
                         : Math.max(24, colX - labelGap - edgeMargin)
 
                     const useTwoLines = availTextWidth < 88 && items.length <= 7
-                    const minGap = useTwoLines ? 25 : 16
-                    const padTop = useTwoLines ? 14 : 10
-                    const padBottom = useTwoLines ? 14 : 10
+                    const minGap = useTwoLines ? 22 : 16
+                    const padTop = useTwoLines ? 13 : 10
+                    const padBottom = useTwoLines ? 13 : 10
                     const minY = padTop
                     const maxY = chartH - padBottom
 
@@ -10370,16 +10370,15 @@ export default {
                         ctx.textAlign = isRight ? 'left' : 'right'
 
                         if (useTwoLines) {
+                            ctx.textBaseline = 'middle'
                             ctx.font = `600 ${nameFontSize}px sans-serif`
                             ctx.fillStyle = labelColor
-                            ctx.textBaseline = 'bottom'
                             const shortLabel = truncateText(item.label, availTextWidth)
-                            ctx.fillText(shortLabel, textX, item.y + 1)
+                            ctx.fillText(shortLabel, textX, item.y - 5.5)
 
                             ctx.font = `500 ${pctFontSize}px sans-serif`
                             ctx.fillStyle = pctColor
-                            ctx.textBaseline = 'top'
-                            ctx.fillText(item.pctText, textX, item.y + 2)
+                            ctx.fillText(item.pctText, textX, item.y + 6)
                         } else {
                             ctx.font = `500 ${pctFontSize}px sans-serif`
                             const pctWidth = ctx.measureText(item.pctText).width
@@ -10584,8 +10583,9 @@ export default {
                         layout: {
                             padding: ({ chart }) => {
                                 const w = chart?.width || 360
-                                const padX = w < 380 ? 78 : (w < 480 ? 96 : 118)
-                                return { top: 24, bottom: 24, left: padX, right: padX }
+                                const padX = w < 380 ? 76 : (w < 480 ? 96 : 118)
+                                const padY = w < 380 ? 18 : 24
+                                return { top: padY, bottom: padY, left: padX, right: padX }
                             }
                         },
                         plugins: {
