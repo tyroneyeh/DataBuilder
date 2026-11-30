@@ -2520,6 +2520,16 @@
             @keydown.escape="closeCellTextModal"
             class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 resize-y flex-1"
         ></textarea>
+        <div v-if="cellTextModalPhotos.length" class="mt-3 flex flex-wrap gap-2 overflow-y-auto">
+            <img
+                v-for="(src, idx) in cellTextModalPhotos"
+                :key="idx"
+                :src="src"
+                @click="viewPhoto(cellTextModalPhotos, idx)"
+                class="object-cover rounded border border-gray-200 dark:border-gray-600 cursor-pointer shadow-sm"
+                alt=""
+            >
+        </div>
         <div class="flex items-center justify-between mt-4">
             <span class="text-xs text-gray-400 dark:text-gray-500 font-mono">{{ cellTextModal.value.length }}</span>
             <div class="flex space-x-3">
@@ -3029,6 +3039,19 @@ export default {
         const cellTextModalRowIndex = computed(() => {
             const index = filteredRows.value.findIndex(r => r.id === cellTextModal.value.rowId)
             return index === -1 ? null : index + 1
+        })
+        const cellTextModalPhotos = computed(() => {
+            const row = rows.value.find(r => r.id === cellTextModal.value.rowId)
+            if (!row) return []
+            const photos = []
+            columns.value.forEach(col => {
+                if (col.type !== 'photo') return
+                const list = Array.isArray(row[col.id]) ? row[col.id] : []
+                list.forEach(src => {
+                    if (src) photos.push(String(src))
+                })
+            })
+            return photos
         })
         const openCellTextModal = async (row, col) => {
             if (!row || !col || !isCellTextExpandable(col.type)) return
@@ -14527,6 +14550,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             isCellTextSpeaking,
             cellTextModal,
             cellTextModalRowIndex,
+            cellTextModalPhotos,
             openCellTextModal,
             closeCellTextModal,
             speakCellTextModal,
