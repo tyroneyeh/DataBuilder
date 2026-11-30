@@ -394,7 +394,7 @@
             </div>
 
             <div v-show="isHeatmapChartOpen && heatmapViewMode === 'calendar'" class="w-full">
-                <div class="grid grid-cols-7 gap-1 mb-1">
+                <div class="grid grid-cols-7 mb-1">
                     <div
                         v-for="(wd, idx) in calendarWeekdayHeaders"
                         :key="idx"
@@ -402,7 +402,7 @@
                         :class="idx === 0 ? 'text-rose-500/80 dark:text-rose-400/80' : (idx === 6 ? 'text-blue-500/80 dark:text-blue-400/80' : 'text-gray-400 dark:text-gray-500')"
                     >{{ wd }}</div>
                 </div>
-                <div class="grid grid-cols-7 gap-1">
+                <div class="grid grid-cols-7">
                     <button
                         v-for="cell in calendarMonthData.cells"
                         :key="cell.dateStr"
