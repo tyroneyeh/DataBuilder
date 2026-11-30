@@ -9100,13 +9100,19 @@ export default {
                         if (event.key === 'Enter') {
                             addRow()
                             await nextTick()
-                            const newRowId = rows.value[rows.value.length - 1].id
-                            const firstCol = columns.value.find(c => editableTypes.has(c.type))
+                            const newRowIndex = filteredRows.value.length - 1
+                            const newRowId = filteredRows.value[newRowIndex]?.id || rows.value[rows.value.length - 1].id
+                            const firstColIdx = columns.value.findIndex(c => editableTypes.has(c.type))
+                            const firstCol = firstColIdx !== -1 ? columns.value[firstColIdx] : null
                             if (firstCol) {
+                                if (newRowIndex !== -1) {
+                                    startCell.value = { row: newRowIndex, col: firstColIdx }
+                                    endCell.value = { row: newRowIndex, col: firstColIdx }
+                                }
                                 const nextInput = inputRefs.value[`${newRowId}-${firstCol.id}`]
                                 if (nextInput) {
                                     nextInput.focus()
-                                    nextInput.select()
+                                    nextInput.select?.()
                                 }
                             }
                             return
@@ -9118,11 +9124,16 @@ export default {
 
                     const nextCol = columns.value[nextIndex]
                     if (editableTypes.has(nextCol.type)) {
+                        const currentRowIndex = filteredRows.value.findIndex(r => r.id === rowId)
+                        if (currentRowIndex !== -1) {
+                            startCell.value = { row: currentRowIndex, col: nextIndex }
+                            endCell.value = { row: currentRowIndex, col: nextIndex }
+                        }
                         const nextInput = inputRefs.value[`${rowId}-${nextCol.id}`]
                         if (nextInput) {
                             nextInput.focus()
                             await nextTick()
-                            nextInput.select()
+                            nextInput.select?.()
                         }
                         break
                     }
