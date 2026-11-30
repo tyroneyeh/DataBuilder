@@ -1,21 +1,33 @@
 const VERSION_CHECK_TIMEOUT_MS = 3000
 const CACHE_PREFIX = 'ty-data-builder-'
-const CACHE_NAME = `${CACHE_PREFIX}v1`
-const INDEX_URL = new URL('./index.html', self.location.href).href
+const CACHE_NAME = `${CACHE_PREFIX}v2`
+const APP_SHELL_URL = new URL('./', self.location.href).href
 
-async function fetchWithTimeout(request, timeoutMs) {
+const ALLOWED_CACHE_ORIGINS = new Set([
+    self.location.origin,
+    'https://cdn.jsdelivr.net'
+])
+
+async function fetchWithTimeout(url, timeoutMs) {
     const controller = new AbortController()
     const timerId = setTimeout(() => controller.abort(), timeoutMs)
     try {
-        return await fetch(request, { signal: controller.signal, cache: 'no-cache' })
+        return await fetch(url, {
+            signal: controller.signal,
+            cache: 'no-cache',
+            credentials: 'same-origin'
+        })
     } finally {
         clearTimeout(timerId)
     }
 }
 
-async function putInCache(request, response) {
+async function putInCache(key, response) {
+    if (!response || !response.ok || (response.type !== 'basic' && response.type !== 'cors')) {
+        return
+    }
     const cache = await caches.open(CACHE_NAME)
-    await cache.put(request, response)
+    await cache.put(key, response)
 }
 
 async function notifyClientsNewVersion() {
@@ -41,45 +53,94 @@ async function navigationChanged(cachedResponse, newResponse) {
     return oldHtml !== newHtml
 }
 
-async function staleWhileRevalidateNavigation(event) {
+function isImmutableAsset(url) {
+    return (
+        (url.origin === self.location.origin && url.pathname.startsWith('/assets/')) ||
+        url.origin === 'https://cdn.jsdelivr.net'
+    )
+}
+
+async function cacheFirstAsset(request) {
+    const cache = await caches.open(CACHE_NAME)
+    const cached = await cache.match(request)
+    if (cached) return cached
+
+    try {
+        const response = await fetch(request)
+        await putInCache(request, response.clone())
+        return response
+    } catch {
+        return Response.error()
+    }
+}
+
+async function staleWhileRevalidateAsset(event) {
     const { request } = event
-    const cachedResponse = await caches.match(INDEX_URL)
-    const cachedForCheck = cachedResponse && cachedResponse.type !== 'opaqueredirect'
-        ? cachedResponse.clone()
-        : null
-    const cached = cachedResponse && cachedResponse.type !== 'opaqueredirect' && !cachedResponse.redirected
-        ? cachedResponse
-        : null
+    const cache = await caches.open(CACHE_NAME)
+    const cached = await cache.match(request)
+
+    const networkPromise = fetch(request)
+        .then(async (response) => {
+            await putInCache(request, response.clone())
+            return response
+        })
+        .catch(() => null)
+
+    if (cached) {
+        event.waitUntil(networkPromise)
+        return cached
+    }
+    return (await networkPromise) || Response.error()
+}
+
+async function staleWhileRevalidateNavigation(event) {
+    const cache = await caches.open(CACHE_NAME)
+    const cachedResponse = await cache.match(APP_SHELL_URL)
+    const cachedForCheck = cachedResponse ? cachedResponse.clone() : null
 
     const backgroundCheck = (async () => {
         try {
-            const response = await fetchWithTimeout(request, VERSION_CHECK_TIMEOUT_MS)
-            if (!response || !response.ok || (response.type !== 'basic' && response.type !== 'cors')) {
+            const response = await fetchWithTimeout(APP_SHELL_URL, VERSION_CHECK_TIMEOUT_MS)
+            if (!response || !response.ok || response.type !== 'basic') {
                 return response
             }
+            const responseToCache = response.redirected
+                ? new Response(await response.clone().arrayBuffer(), {
+                    status: response.status,
+                    statusText: response.statusText,
+                    headers: response.headers
+                })
+                : response.clone()
 
-            if (!response.redirected) {
-                await putInCache(INDEX_URL, response.clone())
-            }
+            await putInCache(APP_SHELL_URL, responseToCache)
+
             if (cachedForCheck && await navigationChanged(cachedForCheck, response)) {
                 await notifyClientsNewVersion()
             }
-            return response
+            return responseToCache
         } catch {
             return null
         }
     })()
 
-    if (cached) {
+    if (cachedResponse) {
         event.waitUntil(backgroundCheck)
-        return cached
+        return cachedResponse
     }
 
-    const response = await backgroundCheck
-    return response || Response.error()
+    return (await backgroundCheck) || Response.error()
 }
 
+self.addEventListener('install', (event) => {
+    event.waitUntil(
+        caches.open(CACHE_NAME).then((cache) => cache.add(APP_SHELL_URL))
+    )
+})
+
 self.addEventListener('message', (event) => {
+    if (event.origin && event.origin !== self.location.origin) {
+        return
+    }
     if (event.data?.type === 'SKIP_WAITING') {
         self.skipWaiting()
     }
@@ -90,7 +151,7 @@ self.addEventListener('activate', (event) => {
         const cacheNames = await caches.keys()
         await Promise.all(
             cacheNames
-                .filter((name) => name.startsWith(CACHE_PREFIX))
+                .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
                 .map((name) => caches.delete(name))
         )
         await self.clients.claim()
@@ -99,7 +160,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     const { request } = event
-    if (request.method !== 'GET' || request.mode !== 'navigate' || request.redirect !== 'follow') return
+    if (request.method !== 'GET') return
 
     let url
     try {
@@ -108,6 +169,22 @@ self.addEventListener('fetch', (event) => {
         return
     }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return
+    if (request.mode === 'navigate') {
+        if (url.origin !== self.location.origin) return
+        event.respondWith(staleWhileRevalidateNavigation(event))
+        return
+    }
+    if (
+        request.headers.has('Authorization') ||
+        url.pathname.startsWith('/api/') ||
+        !ALLOWED_CACHE_ORIGINS.has(url.origin)
+    ) {
+        return
+    }
 
-    event.respondWith(staleWhileRevalidateNavigation(event))
+    if (isImmutableAsset(url)) {
+        event.respondWith(cacheFirstAsset(request))
+    } else {
+        event.respondWith(staleWhileRevalidateAsset(event))
+    }
 })
