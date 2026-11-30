@@ -73,16 +73,19 @@
             </div>
         </div>
     </div>
-    <div ref="chartContainer" v-show="canOpenSummary && isChartOpen" class="w-full mt-2"
+    <div ref="chartContainer" v-show="canOpenSummary && isChartOpen" class="w-full mt-2 mb-2"
         :style="!isPrinting && lockedChartMinHeight ? { minHeight: lockedChartMinHeight + 'px' } : undefined">
-        <div v-if="!isPrinting" v-show="summarySettings.showFilters" class="w-full flex flex-col justify-center items-center mx-auto bg-gray-50 dark:bg-gray-700/30 p-3 sm:py-2.5 sm:px-4 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5 mt-2">
-            <div class="w-full flex flex-wrap gap-2 items-center justify-center border-gray-200/80 dark:border-gray-600/60">
+        <div v-if="!isPrinting" class="w-full flex flex-col mx-auto bg-gray-50 dark:bg-gray-700/30 p-2 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5">
+            <div v-if="!isPrinting"
+                @click="toggleChartSection('filter')"
+                class="flex items-center justify-between cursor-pointer select-none"
+            >
                 <div v-if="hasDateColumn && yearFilters.length > 1" class="flex flex-wrap gap-1.5 items-center justify-center sm:border-r border-gray-200 dark:border-gray-600 sm:pr-3">
                     <span class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium flex items-center mr-1">📅 {{ translate('Year') }}:</span>
                     <button
                         v-for="y in yearFilters" :key="y.year"
-                        @click="toggleFilter('year', y.year)"
-                        class="px-3 py-1 text-xs font-bold rounded-full transition-all duration-200 border select-none active:scale-95"
+                        @click.stop="toggleFilter('year', y.year)"
+                        class="px-2 py-1 text-xs font-bold rounded-full transition-all duration-200 border select-none active:scale-95"
                         :class="y.active ? 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-700 shadow-sm' : 'bg-white text-gray-400 border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 opacity-50 grayscale'"
                     >
                         {{ y.year }}
@@ -92,14 +95,18 @@
                     <span class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium flex items-center mr-1">📅 {{ translate('Month') }}:</span>
                     <button
                         v-for="m in monthFilters" :key="m.month"
-                        @click="toggleFilter('month', m.month)"
-                        class="px-3 py-1 text-xs font-bold rounded-full transition-all duration-200 border select-none active:scale-95"
+                        @click.stop="toggleFilter('month', m.month)"
+                        class="px-2 py-1 text-xs font-bold rounded-full transition-all duration-200 border select-none active:scale-95"
                         :class="m.active ? 'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-300 dark:border-indigo-700 shadow-sm' : 'bg-white text-gray-400 border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 opacity-50 grayscale'"
                     >
-                        {{ m.month }}
+                        {{ m.month.toString().padStart(2, '0') }}
                     </button>
                 </div>
-
+                <span class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
+                    <span class="transform transition-transform duration-300" :class="isPieChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+                </span>
+            </div>
+            <div v-show="summarySettings.showFilters && !isFilterOpen" class="w-full flex flex-wrap gap-2 items-center justify-center border-gray-200/80 dark:border-gray-600/60">
                 <div v-if="!isSummaryCountMode" class="flex items-center justify-between w-full sm:w-auto sm:border-r border-gray-200 dark:border-gray-600 sm:pr-4">
                     <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">🏷️ {{ translate('Label') }}:</span>
                     <select v-model="selectedChartCatColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
@@ -118,13 +125,11 @@
                     </select>
                 </div>
             </div>
-            
         </div>
-        <div v-show="summarySettings.showPieChart && !isSummaryCountMode" class="w-full bg-white dark:bg-gray-800 print:bg-transparent rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm p-2 print:p-0 print:shadow-none print:border-none print:break-inside-avoid">
+        <div v-show="summarySettings.showPieChart && !isSummaryCountMode" class="w-full bg-white dark:bg-gray-800 print:bg-transparent rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm p-2 mt-2 print:p-0 print:shadow-none print:border-none print:break-inside-avoid">
             <div v-if="!isPrinting"
                 @click="toggleChartSection('pie')"
                 class="flex items-center justify-between cursor-pointer select-none"
-                :class="isPieChartOpen ? 'mb-1' : ''"
             >
                 <span class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1.5">🥧 {{ translate('Pie Chart') }}</span>
                 <span class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
@@ -3134,6 +3139,7 @@ export default {
         const fileInput = ref(null)
 
         const isChartOpen = ref(localStorage.getItem('ty_chart_open'))
+        const isFilterOpen = ref(localStorage.getItem('ty_filter_open'))
         const isPieChartOpen = ref(localStorage.getItem('ty_chart_pie_open') !== '0')
         const isTrendChartOpen = ref(localStorage.getItem('ty_chart_trend_open') !== '0')
         const isHeatmapChartOpen = ref(localStorage.getItem('ty_chart_heatmap_open') !== '0')
@@ -11428,6 +11434,11 @@ export default {
         }
 
         const toggleChartSection = (section) => {
+            if (section === 'filter') {
+                isFilterOpen.value = !isFilterOpen.value
+                isFilterOpen.value ? localStorage.removeItem('ty_filter_open') : localStorage.setItem('ty_filter_open', '0')
+                return
+            }
             if (section === 'pie') {
                 isPieChartOpen.value = !isPieChartOpen.value
                 isPieChartOpen.value ? localStorage.removeItem('ty_chart_pie_open') : localStorage.setItem('ty_chart_pie_open', '0')
@@ -14468,6 +14479,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             isSummaryCountMode,
             hasHeatmapData,
             isChartOpen,
+            isFilterOpen,
             isPieChartOpen,
             isTrendChartOpen,
             isHeatmapChartOpen,
