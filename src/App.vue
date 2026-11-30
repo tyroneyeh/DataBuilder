@@ -85,8 +85,9 @@
                     <button
                         v-for="y in yearFilters" :key="y.year"
                         @click.stop="toggleFilter('year', y.year)"
+                        :title="y.isSum ? `${y.year}: ${formatNumber(y.value)}` : `${y.year}: ${translate('{count} items').replace('{count}', formatNumber(y.value))}`"
                         class="px-2 py-1 text-xs font-bold rounded-full transition-all duration-200 border select-none active:scale-95"
-                        :class="y.active ? 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-700 shadow-sm' : 'bg-white text-gray-400 border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 opacity-50 grayscale'"
+                        :class="y.active ? yearHeatClasses[y.heat] + ' shadow-sm' : 'bg-white text-gray-400 border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 opacity-50 grayscale'"
                     >
                         {{ y.year }}
                     </button>
@@ -96,8 +97,9 @@
                     <button
                         v-for="m in monthFilters" :key="m.month"
                         @click.stop="toggleFilter('month', m.month)"
+                        :title="m.isSum ? `${m.month.toString().padStart(2, '0')}: ${formatNumber(m.value)}` : `${m.month.toString().padStart(2, '0')}: ${translate('{count} items').replace('{count}', formatNumber(m.value))}`"
                         class="px-2 py-1 text-xs font-bold rounded-full transition-all duration-200 border select-none active:scale-95"
-                        :class="m.active ? 'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-300 dark:border-indigo-700 shadow-sm' : 'bg-white text-gray-400 border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 opacity-50 grayscale'"
+                        :class="m.active ? monthHeatClasses[m.heat] + ' shadow-sm' : 'bg-white text-gray-400 border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 opacity-50 grayscale'"
                     >
                         {{ m.month.toString().padStart(2, '0') }}
                     </button>
@@ -4089,6 +4091,7 @@ export default {
             if (selectedChartCatColId.value) localStorage.setItem(`${currentStorageKey.value}_chartCatColId`, selectedChartCatColId.value)
             if (selectedChartNumColId.value) localStorage.setItem(`${currentStorageKey.value}_chartNumColId`, selectedChartNumColId.value)
             selectedChartDateColId.value ? localStorage.setItem(`${currentStorageKey.value}_chartDateColId`, selectedChartDateColId.value) : localStorage.removeItem(`${currentStorageKey.value}_chartDateColId`)
+            refreshYearFilters()
             if (isChartOpen.value) {
                 debouncedUpdateChart.cancel()
                 debouncedUpdateChart()
@@ -11653,17 +11656,46 @@ export default {
             }
         }
 
+        const yearHeatClasses = [
+            'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-700',
+            'bg-emerald-200 text-emerald-800 border-emerald-300 dark:bg-emerald-800/60 dark:text-emerald-200 dark:border-emerald-600',
+            'bg-emerald-300 text-emerald-900 border-emerald-400 dark:bg-emerald-700/70 dark:text-emerald-100 dark:border-emerald-500',
+            'bg-emerald-500 text-white border-emerald-600 dark:bg-emerald-600/80 dark:border-emerald-500',
+            'bg-emerald-700 text-white border-emerald-800 dark:bg-emerald-500 dark:border-emerald-400',
+        ]
+        const monthHeatClasses = [
+            'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-300 dark:border-indigo-700',
+            'bg-indigo-200 text-indigo-800 border-indigo-300 dark:bg-indigo-800/60 dark:text-indigo-200 dark:border-indigo-600',
+            'bg-indigo-300 text-indigo-900 border-indigo-400 dark:bg-indigo-700/70 dark:text-indigo-100 dark:border-indigo-500',
+            'bg-indigo-500 text-white border-indigo-600 dark:bg-indigo-600/80 dark:border-indigo-500',
+            'bg-indigo-700 text-white border-indigo-800 dark:bg-indigo-500 dark:border-indigo-400',
+        ]
+        const heatLevel = (count, min, max) => {
+            if (max <= 0) return 0
+            if (max <= min) return 2
+            return Math.min(4, Math.max(0, Math.round(((count - min) / (max - min)) * 4)))
+        }
         const refreshYearFilters = (reset = false) => {
             const yearsInData = new Set()
             const monthsInData = new Set()
+            const yearValueMap = new Map()
+            const monthValueMap = new Map()
+            const numColDef = columns.value.find(c => c.id === selectedChartNumColId.value)
+            const useSum = Boolean(numColDef)
             const dateCols = columns.value.filter(c => c.type === 'date')
             rows.value.forEach(row => {
+                if (!row) return
+                const rowValue = useSum ? Math.abs(getRowNumericValue(row, numColDef)) : 1
                 dateCols.forEach(col => {
                     if (row[col.id]) {
                         const d = new Date(row[col.id])
                         if (!isNaN(d.getTime())) {
-                            yearsInData.add(d.getFullYear())
-                            monthsInData.add(d.getMonth() + 1)
+                            const y = d.getFullYear()
+                            const m = d.getMonth() + 1
+                            yearsInData.add(y)
+                            monthsInData.add(m)
+                            yearValueMap.set(y, (yearValueMap.get(y) || 0) + rowValue)
+                            monthValueMap.set(m, (monthValueMap.get(m) || 0) + rowValue)
                         }
                     }
                 })
@@ -11671,13 +11703,22 @@ export default {
             const prevYears = reset ? [] : yearFilters.value
             const prevMonths = reset ? [] : monthFilters.value
             const sortedYears = Array.from(yearsInData).sort((a, b) => a - b)
+            const yearValues = Array.from(yearValueMap.values())
+            const monthValues = Array.from(monthValueMap.values())
+            const minYearValue = yearValues.length ? Math.min(...yearValues) : 0
+            const maxYearValue = yearValues.length ? Math.max(...yearValues) : 0
+            const minMonthValue = monthValues.length ? Math.min(...monthValues) : 0
+            const maxMonthValue = monthValues.length ? Math.max(...monthValues) : 0
+            const roundValue = v => Math.round(v * 100) / 100
             yearFilters.value = sortedYears.map(y => {
                 const existing = prevYears.find(f => f.year === y)
-                return { year: y, active: existing ? existing.active : true }
+                const value = roundValue(yearValueMap.get(y) || 0)
+                return { year: y, active: existing ? existing.active : true, value, isSum: useSum, heat: heatLevel(value, minYearValue, maxYearValue) }
             })
             monthFilters.value = Array.from(monthsInData).sort((a, b) => a - b).map(m => {
                 const existing = prevMonths.find(f => f.month === m)
-                return { month: m, active: existing ? existing.active : true }
+                const value = roundValue(monthValueMap.get(m) || 0)
+                return { month: m, active: existing ? existing.active : true, value, isSum: useSum, heat: heatLevel(value, minMonthValue, maxMonthValue) }
             })
         }
 
@@ -14496,6 +14537,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             hasTrendData,
             monthFilters,
             yearFilters,
+            yearHeatClasses,
+            monthHeatClasses,
             toggleFilter,
             confirmModal,
             confirmCancelBtnRef,
