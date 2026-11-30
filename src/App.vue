@@ -2748,173 +2748,31 @@
 </template>
 
 <script>
-import { translations } from './locale.js'
 import { ref, reactive, shallowRef, triggerRef, computed, watch, nextTick, markRaw, toRaw, onMounted, onUnmounted } from 'vue'
 import { Workbox } from 'workbox-window'
-
-const loadedScripts = new Map()
-const loadScript = (src) => {
-    if (loadedScripts.has(src)) {
-        return loadedScripts.get(src)
-    }
-    const promise = new Promise((resolve, reject) => {
-        const existing = document.querySelector(`script[src="${src}"]`)
-        if (existing && existing.dataset.loaded === 'true') {
-            return resolve()
-        }
-        const script = document.createElement('script')
-        script.src = src
-        script.onload = () => {
-            script.dataset.loaded = 'true'
-            resolve()
-        }
-        script.onerror = (err) => {
-            loadedScripts.delete(src)
-            script.remove()
-            reject(err)
-        }
-        document.head.appendChild(script)
-    })
-    loadedScripts.set(src, promise)
-    return promise
-}
-
-const lowerLang = navigator.language.toLowerCase()
-
-let initialLang = 'en'
-
-const exactMatch = Object.keys(translations).find(key => key.toLowerCase() === lowerLang)
-const fuzzyMatch = Object.keys(translations).find(key => lowerLang.startsWith(key.toLowerCase().split('-')[0]))
-
-if (exactMatch) {
-    initialLang = exactMatch
-} else if (fuzzyMatch) {
-    initialLang = fuzzyMatch
-}
-
-const currentLanguage = ref(localStorage.getItem('lang') || initialLang)
-document.documentElement.lang = currentLanguage.value
-// const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
-
-const translate = (key, params = null) => {
-    const dict = translations[currentLanguage.value]
-    let text = (dict && dict[key]) ? dict[key] : key
-    if (params) {
-        if (Array.isArray(params)) {
-            params.forEach((val, i) => {
-                text = text.replace(new RegExp(String.raw`\{${i}\}`, 'g'), val)
-            })
-        } else if (typeof params === 'object') {
-            Object.keys(params).forEach(k => {
-                text = text.replace(new RegExp(String.raw`\{${k}\}`, 'g'), params[k])
-            })
-        }
-    }
-    return text
-}
-
-const debounce = (func, delay) => {
-    let timer = null
-    const debounced = (...args) => {
-        clearTimeout(timer)
-        timer = setTimeout(() => {
-            func(...args)
-        }, delay)
-    }
-    debounced.cancel = () => {
-        clearTimeout(timer)
-        timer = null
-    }
-    return debounced
-}
-
-class SimpleDB {
-    constructor(storeName = 'ty-db', dbName = 'ty-db') {
-        this.dbName = dbName
-        this.storeName = storeName
-        this.db = null
-    }
-
-    async _openDB(version) {
-        return new Promise((resolve, reject) => {
-            const req = indexedDB.open(this.dbName, version)
-
-            req.onupgradeneeded = () => {
-                const db = req.result
-                if (!db.objectStoreNames.contains(this.storeName)) {
-                    db.createObjectStore(this.storeName, {keyPath: 'key'})
-                }
-            }
-
-            req.onsuccess = () => resolve(req.result)
-            req.onerror = () => reject(req.error)
-        })
-    }
-
-    async init() {
-        if (this.db) return this.db
-
-        let version = 1
-        try {
-            const tmp = await this._openDB()
-            version = tmp.version
-            const hasStore = tmp.objectStoreNames.contains(this.storeName)
-            tmp.close()
-            if (!hasStore) version += 1
-        } catch {}
-
-        this.db = await this._openDB(version)
-        return this.db
-    }
-
-    async get(key) {
-        const db = await this.init()
-        return new Promise((resolve, reject) => {
-            const tx = db.transaction(this.storeName, 'readwrite')
-            const store = tx.objectStore(this.storeName)
-            const req = store.get(key)
-
-            req.onsuccess = () => {
-                const item = req.result
-                if (!item) return resolve(null)
-                resolve(item.value)
-            }
-
-            req.onerror = () => reject(req.error)
-        })
-    }
-
-    async set(key, value) {
-        const db = await this.init()
-        return new Promise((resolve, reject) => {
-            const tx = db.transaction(this.storeName, 'readwrite')
-            const store = tx.objectStore(this.storeName)
-
-            const req = store.put({
-                key,
-                value
-            })
-
-            req.onsuccess = () => resolve(true)
-            req.onerror = () => reject(req.error)
-        })
-    }
-
-    async remove(key) {
-        const db = await this.init()
-        return new Promise((resolve, reject) => {
-            const tx = db.transaction(this.storeName, 'readwrite')
-            const store = tx.objectStore(this.storeName)
-            const req = store.delete(key)
-
-            req.onsuccess = () => resolve(true)
-            req.onerror = () => reject(req.error)
-        })
-    }
-
-}
-
-const defaultColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#14b8a6', '#f43f5e', '#84cc16']
+import { loadScript, currentLanguage, translate, debounce, SimpleDB, defaultColors } from './utils.js'
+import {
+    translateTargetLangOptions,
+    EXCHANGE_CACHE_KEY,
+    EXCHANGE_CACHE_TTL_MS,
+    currencyOptions,
+    defaultCurrencyByLang,
+    STOCK_CACHE_KEY,
+    STOCK_CACHE_TTL_MS,
+    CELL_TEXT_EXPANDABLE_TYPES,
+    CALC_TYPES,
+    editableTypes,
+    moodOptions,
+    recurringOptions,
+    SHARE_TOTAL_PERIOD_ORDER,
+    MAX_HISTORY,
+    WORKSPACE_STORAGE_SUFFIXES,
+    SHEET_UPDATED_AT_META_KEY,
+    AI_SYSTEM_INSTRUCTION,
+    GEMINI_MODELS,
+    BROWSER_AI_SUPPORTED_LANGS,
+    DATE_FNS_LOCALE_MAP
+} from './constants.js'
 
 export default {
     setup() {
@@ -2987,64 +2845,8 @@ export default {
         const newColType = ref('text')
         const translateSourceCol = ref('')
         const newColTargetLang = ref(currentLanguage.value || 'en')
-        const translateTargetLangOptions = [
-            { value: 'en', label: 'English (en)' },
-            { value: 'zh-TW', label: '繁體中文 (zh-TW)' },
-            { value: 'zh-CN', label: '简体中文 (zh-CN)' },
-            { value: 'ja', label: '日本語 (ja)' },
-            { value: 'ko', label: '한국어 (ko)' },
-            { value: 'fr', label: 'Français (fr)' },
-            { value: 'de', label: 'Deutsch (de)' },
-            { value: 'nl', label: 'Nederlands (nl)' },
-            { value: 'hi', label: 'हिन्दी (hi)' },
-            { value: 'tl', label: 'Tagalog (tl)' },
-            { value: 'vi', label: 'Tiếng Việt (vi)' },
-            { value: 'th', label: 'ภาษาไทย (th)' },
-            { value: 'id', label: 'Bahasa Indonesia (id)' },
-            { value: 'ms', label: 'Bahasa Melayu (ms)' },
-            { value: 'ru', label: 'Русский (ru)' },
-            { value: 'pt', label: 'Português (pt)' },
-            { value: 'es', label: 'Español (es)' },
-            { value: 'it', label: 'Italiano (it)' },
-            { value: 'pl', label: 'Polski (pl)' },
-            { value: 'tr', label: 'Türkçe (tr)' },
-            { value: 'sv', label: 'Svenska (sv)' },
-            { value: 'cs', label: 'Čeština (cs)' },
-            { value: 'ta', label: 'தமிழ் (ta)' },
-            { value: 'uk', label: 'Українська (uk)' },
-            { value: 'ar', label: 'العربية (ar)' }
-        ]
         const translatingCells = ref({})
         const translatePendingGesture = ref({})
-        const EXCHANGE_CACHE_KEY = 'ty_exchange_rates_cache'
-        const EXCHANGE_CACHE_TTL_MS = 6 * 60 * 60 * 1000
-        const currencyOptions = [
-            { code: 'TWD', label: 'TWD (NT$)' },
-            { code: 'USD', label: 'USD ($)' },
-            { code: 'JPY', label: 'JPY (¥)' },
-            { code: 'KRW', label: 'KRW (₩)' },
-            { code: 'EUR', label: 'EUR (€)' },
-            { code: 'CNY', label: 'CNY (¥)' },
-            { code: 'HKD', label: 'HKD (HK$)' },
-            { code: 'GBP', label: 'GBP (£)' },
-            { code: 'THB', label: 'THB (฿)' },
-            { code: 'SGD', label: 'SGD (S$)' },
-            { code: 'AUD', label: 'AUD (A$)' },
-            { code: 'CAD', label: 'CAD (C$)' },
-            { code: 'VND', label: 'VND (₫)' },
-            { code: 'MYR', label: 'MYR (RM)' },
-            { code: 'IDR', label: 'IDR (Rp)' },
-            { code: 'PHP', label: 'PHP (₱)' },
-            { code: 'CHF', label: 'CHF' },
-            { code: 'NZD', label: 'NZD (NZ$)' },
-            { code: 'INR', label: 'INR (₹)' }
-        ]
-        const defaultCurrencyByLang = {
-            'zh-TW': 'TWD', 'zh-CN': 'CNY', 'ja': 'JPY', 'ko': 'KRW',
-            'fr': 'EUR', 'de': 'EUR', 'es': 'EUR', 'it': 'EUR', 'nl': 'EUR', 'pt': 'EUR',
-            'th': 'THB', 'vi': 'VND', 'id': 'IDR', 'ms': 'MYR', 'tl': 'PHP',
-            'hi': 'INR', 'ta': 'INR', 'en': 'USD'
-        }
         const defaultToCur = defaultCurrencyByLang[currentLanguage.value] || 'USD'
         const exchangeSourceCol = ref('')
         const exchangeFromCurrency = ref(defaultToCur === 'USD' ? 'JPY' : 'USD')
@@ -3061,8 +2863,6 @@ export default {
         const exchangeRates = ref(loadCachedExchangeRates())
         const exchangeLoadingBases = ref({})
         const exchangeFetchPromises = new Map()
-        const STOCK_CACHE_KEY = 'ty_tw_stock_quotes_cache'
-        const STOCK_CACHE_TTL_MS = 5 * 60 * 1000
         const stockSourceCol = ref('')
         const weatherSourceCol = ref('')
         const aiSourceCol = ref('')
@@ -3094,7 +2894,6 @@ export default {
             aiPromptModal.value.isOpen = false
             aiPromptModal.value.error = ''
         }
-        const CELL_TEXT_EXPANDABLE_TYPES = new Set(['text', 'translate', 'ai', 'location', 'weather', 'url', 'tel', 'email', 'updatedAt'])
         const isCellTextExpandable = (type) => CELL_TEXT_EXPANDABLE_TYPES.has(type)
         let mobileLabelMeasureCtx = null
         const mobileCardLabelWidth = computed(() => {
@@ -3285,7 +3084,6 @@ export default {
         })
         const confirmCancelBtnRef = ref(null)
         const confirmOkBtnRef = ref(null)
-        const CALC_TYPES = new Set(['multiply', 'multiply3', 'minus', 'add', 'divide'])
         const isCalcType = (type) => CALC_TYPES.has(type)
         const isNumericType = (type) => type === 'number' || type === 'exchange' || type === 'stock' || CALC_TYPES.has(type)
         const getSafeUrl = (raw) => {
@@ -3349,16 +3147,6 @@ export default {
             row[colId] = Number(row[colId]) === star ? 0 : star
             onDataEdited('rows')
         }
-        const moodOptions = computed(() => [
-            { emoji: '🤩', key: 'Excited', label: translate('Excited') },
-            { emoji: '😄', key: 'Happy', label: translate('Happy') },
-            { emoji: '🙂', key: 'Calm', label: translate('Calm') },
-            { emoji: '😴', key: 'Tired', label: translate('Tired') },
-            { emoji: '🤔', key: 'Thoughtful', label: translate('Thoughtful') },
-            { emoji: '😔', key: 'Sad', label: translate('Sad') },
-            { emoji: '😰', key: 'Anxious', label: translate('Anxious') },
-            { emoji: '😡', key: 'Angry', label: translate('Angry') }
-        ])
         const moodPicker = ref({
             isOpen: false,
             rowId: null,
@@ -3505,7 +3293,6 @@ export default {
         const expenseChart = shallowRef(null)
         const trendChart = shallowRef(null)
 
-        const editableTypes = new Set(['text', 'translate', 'ai', 'password', 'url', 'tel', 'email', 'location', 'weather', 'tags', 'color', 'date', 'time', 'updatedAt', 'number', 'checkbox', 'category'])
         const windowStart = ref(0)
         const windowEnd = ref(50)
         const bottomSentinel = ref(null)
@@ -3751,7 +3538,6 @@ export default {
         const filterMatchMode = ref({})
         const activeFilterCol = ref(null)
         const draftFilterText = ref('')
-        const SHARE_TOTAL_PERIOD_ORDER = ['day', 'week', 'month', 'year']
         const normalizeShareTotalPeriods = (input, fallback = ['month']) => {
             const list = Array.isArray(input) ? input : (typeof input === 'string' ? [input] : [])
             const set = new Set(list.filter(p => SHARE_TOTAL_PERIOD_ORDER.includes(p)))
@@ -3945,7 +3731,6 @@ export default {
         let pendingTokenReject = null
         let heatmapChartInstance = null
 
-        const MAX_HISTORY = 30
         let historyStack = []
         const historyIndex = ref(-1)
         const historyLength = ref(0)
@@ -6024,8 +5809,6 @@ export default {
             checkAndAutoSync()
         }
 
-        const WORKSPACE_STORAGE_SUFFIXES = ['_chartCatColId', '_chartNumColId', '_chartDateColId', '_scrollTop', '_last_sync_time']
-
         const saveCurrentWorkspaceNow = async (targetKey = currentStorageKey.value) => {
             if (!targetKey) return
             debouncedSave.cancel()
@@ -6588,8 +6371,6 @@ export default {
 
             return { rows: fetchedRows }
         }
-
-        const SHEET_UPDATED_AT_META_KEY = 'ty_db_updated_at'
 
         const getGoogleSheetMeta = async (url) => {
             const match = url.match(/\/d\/([a-zA-Z0-9-_]+)/)
@@ -7826,9 +7607,6 @@ export default {
         const isBrowserTranslatorSupported = hasBuiltInBrowserTranslator()
         const canTranslateCells = computed(() => isBrowserTranslatorSupported || canGoogleSheetsTranslate.value)
         const isSheetsTranslating = ref(false)
-        const AI_SYSTEM_INSTRUCTION = 'You are a helpful assistant filling in a single spreadsheet cell. Follow the user instruction accurately using the target column value and row context. Reply concisely in plain text without markdown formatting, code fences, or unnecessary preamble.'
-        const GEMINI_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash']
-        const BROWSER_AI_SUPPORTED_LANGS = new Set(['de', 'en', 'es', 'fr', 'ja'])
         const getBrowserAiLanguageOptions = () => {
             const primary = String(currentLanguage.value || 'en').split('-')[0].toLowerCase()
             const lang = BROWSER_AI_SUPPORTED_LANGS.has(primary) ? primary : 'en'
@@ -9256,16 +9034,6 @@ export default {
                 }, 150)
             }
         }
-
-        const recurringOptions = computed(() => [
-            { value: '', label: translate('None') },
-            { value: 'daily', label: translate('Daily') },
-            { value: 'weekly', label: translate('Weekly') },
-            { value: 'monthly', label: translate('Monthly') },
-            { value: 'quarterly', label: translate('Quarterly') },
-            { value: 'halfyear', label: translate('Half-Yearly') },
-            { value: 'yearly', label: translate('Yearly') }
-        ])
 
         const getRecurringLabel = (frequency) => {
             const opt = recurringOptions.value.find(o => o.value === frequency)
@@ -11077,10 +10845,6 @@ export default {
                 if (Number.isFinite(measuredY) && measuredY > 0) stepY = measuredY
             }
             return Math.max(4, +(stepY - 1).toFixed(2))
-        }
-
-        const DATE_FNS_LOCALE_MAP = {
-            en: 'en-US'
         }
 
         const getDateFnsLocaleSlug = (lang) => DATE_FNS_LOCALE_MAP[lang] || lang

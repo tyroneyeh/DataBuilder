@@ -1,0 +1,101 @@
+import { computed } from 'vue'
+import { translate } from './utils.js'
+
+export const translateTargetLangOptions = [
+    { value: 'en', label: 'English (en)' },
+    { value: 'zh-TW', label: '繁體中文 (zh-TW)' },
+    { value: 'zh-CN', label: '简体中文 (zh-CN)' },
+    { value: 'ja', label: '日本語 (ja)' },
+    { value: 'ko', label: '한국어 (ko)' },
+    { value: 'fr', label: 'Français (fr)' },
+    { value: 'de', label: 'Deutsch (de)' },
+    { value: 'nl', label: 'Nederlands (nl)' },
+    { value: 'hi', label: 'हिन्दी (hi)' },
+    { value: 'tl', label: 'Tagalog (tl)' },
+    { value: 'vi', label: 'Tiếng Việt (vi)' },
+    { value: 'th', label: 'ภาษาไทย (th)' },
+    { value: 'id', label: 'Bahasa Indonesia (id)' },
+    { value: 'ms', label: 'Bahasa Melayu (ms)' },
+    { value: 'ru', label: 'Русский (ru)' },
+    { value: 'pt', label: 'Português (pt)' },
+    { value: 'es', label: 'Español (es)' },
+    { value: 'it', label: 'Italiano (it)' },
+    { value: 'pl', label: 'Polski (pl)' },
+    { value: 'tr', label: 'Türkçe (tr)' },
+    { value: 'sv', label: 'Svenska (sv)' },
+    { value: 'cs', label: 'Čeština (cs)' },
+    { value: 'ta', label: 'தமிழ் (ta)' },
+    { value: 'uk', label: 'Українська (uk)' },
+    { value: 'ar', label: 'العربية (ar)' }
+]
+
+export const EXCHANGE_CACHE_KEY = 'ty_exchange_rates_cache'
+export const EXCHANGE_CACHE_TTL_MS = 6 * 60 * 60 * 1000
+
+export const currencyOptions = [
+    { code: 'TWD', label: 'TWD (NT$)' },
+    { code: 'USD', label: 'USD ($)' },
+    { code: 'JPY', label: 'JPY (¥)' },
+    { code: 'KRW', label: 'KRW (₩)' },
+    { code: 'EUR', label: 'EUR (€)' },
+    { code: 'CNY', label: 'CNY (¥)' },
+    { code: 'HKD', label: 'HKD (HK$)' },
+    { code: 'GBP', label: 'GBP (£)' },
+    { code: 'THB', label: 'THB (฿)' },
+    { code: 'SGD', label: 'SGD (S$)' },
+    { code: 'AUD', label: 'AUD (A$)' },
+    { code: 'CAD', label: 'CAD (C$)' },
+    { code: 'VND', label: 'VND (₫)' },
+    { code: 'MYR', label: 'MYR (RM)' },
+    { code: 'IDR', label: 'IDR (Rp)' },
+    { code: 'PHP', label: 'PHP (₱)' },
+    { code: 'CHF', label: 'CHF' },
+    { code: 'NZD', label: 'NZD (NZ$)' },
+    { code: 'INR', label: 'INR (₹)' }
+]
+
+export const defaultCurrencyByLang = {
+    'zh-TW': 'TWD', 'zh-CN': 'CNY', 'ja': 'JPY', 'ko': 'KRW',
+    'fr': 'EUR', 'de': 'EUR', 'es': 'EUR', 'it': 'EUR', 'nl': 'EUR', 'pt': 'EUR',
+    'th': 'THB', 'vi': 'VND', 'id': 'IDR', 'ms': 'MYR', 'tl': 'PHP',
+    'hi': 'INR', 'ta': 'INR', 'en': 'USD'
+}
+
+export const STOCK_CACHE_KEY = 'ty_tw_stock_quotes_cache'
+export const STOCK_CACHE_TTL_MS = 5 * 60 * 1000
+
+export const CELL_TEXT_EXPANDABLE_TYPES = new Set(['text', 'translate', 'ai', 'location', 'weather', 'url', 'tel', 'email', 'updatedAt'])
+export const CALC_TYPES = new Set(['multiply', 'multiply3', 'minus', 'add', 'divide'])
+export const editableTypes = new Set(['text', 'translate', 'ai', 'password', 'url', 'tel', 'email', 'location', 'weather', 'tags', 'color', 'date', 'time', 'updatedAt', 'number', 'checkbox', 'category'])
+
+export const moodOptions = computed(() => [
+    { emoji: '🤩', key: 'Excited', label: translate('Excited') },
+    { emoji: '😄', key: 'Happy', label: translate('Happy') },
+    { emoji: '🙂', key: 'Calm', label: translate('Calm') },
+    { emoji: '😴', key: 'Tired', label: translate('Tired') },
+    { emoji: '🤔', key: 'Thoughtful', label: translate('Thoughtful') },
+    { emoji: '😔', key: 'Sad', label: translate('Sad') },
+    { emoji: '😰', key: 'Anxious', label: translate('Anxious') },
+    { emoji: '😡', key: 'Angry', label: translate('Angry') }
+])
+
+export const recurringOptions = computed(() => [
+    { value: '', label: translate('None') },
+    { value: 'daily', label: translate('Daily') },
+    { value: 'weekly', label: translate('Weekly') },
+    { value: 'monthly', label: translate('Monthly') },
+    { value: 'quarterly', label: translate('Quarterly') },
+    { value: 'halfyear', label: translate('Half-Yearly') },
+    { value: 'yearly', label: translate('Yearly') }
+])
+
+export const SHARE_TOTAL_PERIOD_ORDER = ['day', 'week', 'month', 'year']
+export const MAX_HISTORY = 30
+export const WORKSPACE_STORAGE_SUFFIXES = ['_chartCatColId', '_chartNumColId', '_chartDateColId', '_scrollTop', '_last_sync_time']
+export const SHEET_UPDATED_AT_META_KEY = 'ty_db_updated_at'
+export const AI_SYSTEM_INSTRUCTION = 'You are a helpful assistant filling in a single spreadsheet cell. Follow the user instruction accurately using the target column value and row context. Reply concisely in plain text without markdown formatting, code fences, or unnecessary preamble.'
+export const GEMINI_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash']
+export const BROWSER_AI_SUPPORTED_LANGS = new Set(['de', 'en', 'es', 'fr', 'ja'])
+export const DATE_FNS_LOCALE_MAP = {
+    en: 'en-US'
+}
