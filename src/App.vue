@@ -78,9 +78,9 @@
         <div v-if="!isPrinting" class="w-full flex flex-col mx-auto bg-gray-50 dark:bg-gray-700/30 p-2 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5">
             <div v-if="!isPrinting"
                 @click="toggleChartSection('filter')"
-                class="flex items-center justify-between cursor-pointer select-none"
+                class="flex items-center justify-end cursor-pointer select-none"
             >
-                <div v-if="hasDateColumn && yearFilters.length > 1" class="flex flex-wrap gap-1.5 items-center justify-center sm:border-r border-gray-200 dark:border-gray-600 sm:pr-3">
+                <div v-if="hasDateColumn && yearFilters.length > 1" class="flex flex-wrap gap-1.5 items-center justify-center sm:border-r border-gray-200 dark:border-gray-600 pr-2">
                     <span class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium flex items-center mr-1">📅 {{ translate('Year') }}:</span>
                     <button
                         v-for="y in yearFilters" :key="y.year"
@@ -91,7 +91,7 @@
                         {{ y.year }}
                     </button>
                 </div>
-                <div v-if="hasDateColumn" class="flex flex-wrap gap-1.5 items-center justify-center">
+                <div v-if="hasDateColumn" class="flex flex-wrap gap-1.5 items-center justify-center pr-2">
                     <span class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium flex items-center mr-1">📅 {{ translate('Month') }}:</span>
                     <button
                         v-for="m in monthFilters" :key="m.month"
