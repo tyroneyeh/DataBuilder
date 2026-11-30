@@ -115,7 +115,15 @@
                         </option>
                     </select>
                 </div>
-
+                <div class="flex items-center justify-between w-full sm:w-auto">
+                    <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">📈 {{ translate('Timeline') }}:</span>
+                    <select v-model="selectedChartDateColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
+                        <option value="">{{ translate('None') }}</option>
+                        <option v-for="col in columns.filter(c => c.type === 'date')" :key="col.id" :value="col.id">
+                            {{ col.label }}
+                        </option>
+                    </select>
+                </div>
                 <div v-if="!isSummaryCountMode" class="flex items-center justify-between w-full sm:w-auto">
                     <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">💰 {{ translate('Value') }}:</span>
                     <select v-model="selectedChartNumColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
@@ -226,17 +234,9 @@
                 </span>
             </div>
             <div v-show="isTrendChartOpen">
-                <div v-if="!isPrinting" class="w-full flex flex-col sm:flex-row sm:flex-wrap justify-between items-center bg-gray-50 dark:bg-gray-700/30 p-2.5 sm:py-2 sm:px-3 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5"
+                <div v-if="!isPrinting" class="w-full flex flex-col sm:flex-row sm:flex-wrap justify-end items-center bg-gray-50 dark:bg-gray-700/30 p-2.5 sm:py-2 sm:px-3 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5"
                     :class="selectedChartDateColId && hasTrendData ? 'mb-4' : ''">
-                    <div class="flex items-center justify-between w-full sm:w-auto">
-                        <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">📈 {{ translate('Timeline') }}:</span>
-                        <select v-model="selectedChartDateColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
-                            <option value="">{{ translate('None') }}</option>
-                            <option v-for="col in columns.filter(c => c.type === 'date')" :key="col.id" :value="col.id">
-                                {{ col.label }}
-                            </option>
-                        </select>
-                    </div>
+
                     <div v-if="selectedChartDateColId && hasTrendData" class="flex flex-col sm:flex-row items-center gap-2.5 w-full sm:w-auto">
                         <div class="flex bg-gray-200 dark:bg-gray-800 p-1 rounded-lg relative w-48 cursor-pointer select-none mx-auto sm:mx-0 shadow-inner">
                             <div class="absolute top-1 bottom-1 left-1 w-[calc(33.333%-2.67px)] bg-white dark:bg-gray-600 rounded-md shadow transition-transform duration-300 ease-out"
