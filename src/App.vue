@@ -6660,7 +6660,9 @@ export default {
                     } else if (c.type === 'tags') {
                         rowArray.push(normalizeTags(row[c.id]).join(', '))
                     } else if (c.type === 'photo') {
-                        rowArray.push(row[c.id]?.length || '')
+                        const val = row[c.id]
+                        const count = Array.isArray(val) ? val.length : (val ? 1 : 0)
+                        rowArray.push(count || '')
                     } else if (c.type === 'translate' && c.sourceCol) {
                         const existingVal = String(row[c.id] ?? '').trim()
                         const rawSrc = row[c.sourceCol]
