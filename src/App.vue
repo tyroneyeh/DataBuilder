@@ -2204,7 +2204,7 @@
                         <div class="pt-3 border-t border-gray-200 dark:border-gray-700 space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span class="text-sm text-gray-700 dark:text-gray-300">📊 {{ translate('Default include total') }}</span>
+                                    <span class="text-sm text-gray-700 dark:text-gray-300">📊 {{ translate('Include total') }}</span>
                                     <div v-if="hasDateColumn" class="inline-flex flex-wrap gap-1 select-none">
                                         <button
                                             v-for="opt in [{ key: 'day', label: translate('Today') }, { key: 'week', label: translate('This Week') }, { key: 'month', label: translate('This Month') }, { key: 'year', label: translate('This Year') }]"
@@ -2224,14 +2224,14 @@
                                 </label>
                             </div>
                             <div class="flex items-center justify-between">
-                                <span class="text-sm text-gray-700 dark:text-gray-300">🗓️ {{ translate('Default include recorded days') }}</span>
+                                <span class="text-sm text-gray-700 dark:text-gray-300">🗓️ {{ translate('Include recorded days') }}</span>
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" v-model="shareSettings.defaultIncludeRecordedDays" class="sr-only peer">
                                     <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
                                 </label>
                             </div>
                             <div class="flex items-center justify-between">
-                                <span class="text-sm text-gray-700 dark:text-gray-300">🔗 {{ translate('Default include TY-DB link') }}</span>
+                                <span class="text-sm text-gray-700 dark:text-gray-300">🔗 {{ translate('Include TY-DB link') }}</span>
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" v-model="shareSettings.defaultIncludeLink" class="sr-only peer">
                                     <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
