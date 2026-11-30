@@ -75,29 +75,63 @@
     </div>
     <div ref="chartContainer" v-show="canOpenSummary && isChartOpen" class="w-full mt-2"
         :style="!isPrinting && lockedChartMinHeight ? { minHeight: lockedChartMinHeight + 'px' } : undefined">
-        <div v-if="hasDateColumn" class="w-full bg-white dark:bg-gray-800 rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm flex flex-wrap gap-2 items-center justify-center pb-2">
-            <div v-if="hasDateColumn && yearFilters.length > 1" class="bg-white dark:bg-gray-800 p-2 rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm flex flex-wrap gap-2 items-center justify-center">
-                <span class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center mr-2">📅 {{ translate('Year') }}:</span>
-                <button
-                    v-for="y in yearFilters" :key="y.year"
-                    @click="toggleFilter('year', y.year)"
-                    class="px-3 py-1 text-xs font-bold rounded-full transition-all duration-200 border select-none active:scale-95"
-                    :class="y.active ? 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-700 shadow-sm' : 'bg-gray-50 text-gray-400 border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 opacity-50 grayscale'"
-                >
-                    {{ y.year }}
-                </button>
+        <div v-if="!isPrinting" class="w-full flex flex-col justify-center items-center mx-auto bg-gray-50 dark:bg-gray-700/30 p-3 sm:py-2.5 sm:px-4 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5 mt-2">
+            <div v-if="hasDateColumn" class="w-full flex flex-wrap gap-2 items-center justify-center border-gray-200/80 dark:border-gray-600/60">
+                <div v-if="yearFilters.length > 1" class="flex flex-wrap gap-1.5 items-center justify-center sm:border-r border-gray-200 dark:border-gray-600 sm:pr-3">
+                    <span class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium flex items-center mr-1">📅 {{ translate('Year') }}:</span>
+                    <button
+                        v-for="y in yearFilters" :key="y.year"
+                        @click="toggleFilter('year', y.year)"
+                        class="px-3 py-1 text-xs font-bold rounded-full transition-all duration-200 border select-none active:scale-95"
+                        :class="y.active ? 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-700 shadow-sm' : 'bg-white text-gray-400 border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 opacity-50 grayscale'"
+                    >
+                        {{ y.year }}
+                    </button>
+                </div>
+                <div class="flex flex-wrap gap-1.5 items-center justify-center">
+                    <span class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium flex items-center mr-1">📅 {{ translate('Month') }}:</span>
+                    <button
+                        v-for="m in monthFilters" :key="m.month"
+                        @click="toggleFilter('month', m.month)"
+                        class="px-3 py-1 text-xs font-bold rounded-full transition-all duration-200 border select-none active:scale-95"
+                        :class="m.active ? 'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-300 dark:border-indigo-700 shadow-sm' : 'bg-white text-gray-400 border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 opacity-50 grayscale'"
+                    >
+                        {{ m.month }}
+                    </button>
+                </div>
+
+                <div class="flex items-center justify-between w-full sm:w-auto sm:border-r border-gray-200 dark:border-gray-600 sm:pr-4">
+                    <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">🏷️ {{ translate('Label') }}:</span>
+                    <select v-model="selectedChartCatColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
+                        <option v-for="col in columns.filter(c => ['text', 'category'].includes(c.type))" :key="col.id" :value="col.id">
+                            {{ col.label }}
+                        </option>
+                    </select>
+                </div>
+
+                <div class="flex items-center justify-between w-full sm:w-auto">
+                    <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">💰 {{ translate('Value') }}:</span>
+                    <select v-model="selectedChartNumColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
+                        <option v-for="col in columns.filter(c => isNumericType(c.type))" :key="col.id" :value="col.id">
+                            {{ col.label }}
+                        </option>
+                    </select>
+                </div>
             </div>
-            <span class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center mr-2">📅 {{ translate('Month') }}:</span>
-            <button
-                v-for="m in monthFilters" :key="m.month"
-                @click="toggleFilter('month', m.month)"
-                class="px-3 py-1 text-xs font-bold rounded-full transition-all duration-200 border select-none active:scale-95"
-                :class="m.active ? 'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-300 dark:border-indigo-700 shadow-sm' : 'bg-gray-50 text-gray-400 border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 opacity-50 grayscale'"
-            >
-                {{ m.month }}
-            </button>
+            
         </div>
-        <div class="flex w-full my-2 mx-auto" :class="isPrinting ? 'flex-col max-w-full gap-4' : 'flex-col md:flex-row max-w-[95%] md:max-w-[70%]'">
+        <div class="w-full bg-white dark:bg-gray-800 print:bg-transparent rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm p-2 print:p-0 print:shadow-none print:border-none print:break-inside-avoid">
+            <div v-if="!isPrinting"
+                @click="toggleChartSection('pie')"
+                class="flex items-center justify-between cursor-pointer select-none"
+                :class="isPieChartOpen ? 'mb-1' : ''"
+            >
+                <span class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1.5">🥧 {{ translate('Pie Chart') }}</span>
+                <span class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
+                    <span class="transform transition-transform duration-300" :class="isPieChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+                </span>
+            </div>
+            <div v-show="isPieChartOpen" class="flex w-full my-2 mx-auto" :class="isPrinting ? 'flex-col max-w-full gap-4' : 'flex-col md:flex-row max-w-[95%] md:max-w-[70%]'">
             <div v-if="chartViewModes.length > 1" class="flex bg-gray-200 dark:bg-gray-800 p-1 rounded-lg relative h-10 cursor-pointer select-none mx-auto shadow-inner mb-4 print:hidden"
                 :class="chartViewModes.length === 3 ? 'w-60' : 'w-40'">
                 <div class="absolute top-1 bottom-1 left-1 bg-white dark:bg-gray-600 rounded-md shadow transition-transform duration-300 ease-out"
@@ -175,88 +209,84 @@
             </div>
 
         </div>
-        <div v-if="!isPrinting" class="w-full flex flex-col sm:w-auto sm:flex-row justify-center items-center mx-auto bg-gray-50 dark:bg-gray-700/30 p-3 sm:py-2 sm:px-4 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-3 ">
-
-            <div class="flex items-center justify-between w-full sm:w-auto sm:border-r border-gray-200 dark:border-gray-600 sm:pr-4">
-                <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">🏷️ {{ translate('Label') }}:</span>
-                <select v-model="selectedChartCatColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
-                    <option v-for="col in columns.filter(c => ['text', 'category'].includes(c.type))" :key="col.id" :value="col.id">
-                        {{ col.label }}
-                    </option>
-                </select>
+        </div>
+        
+        <div v-show="hasDateColumn && (!isPrinting || (selectedChartDateColId && hasTrendData))" class="w-full bg-white dark:bg-gray-800 p-2 print:shadow-none print:border-none rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm mt-2 print:break-inside-avoid">
+            <div @click="toggleChartSection('trend')"
+                class="flex items-center justify-between cursor-pointer select-none"
+                :class="isTrendChartOpen ? 'mb-3 print:mb-2' : ''">
+                <h4 class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center">📈 {{ translate('Trend') }}</h4>
+                <span v-if="!isPrinting" class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
+                    <span class="transform transition-transform duration-300" :class="isTrendChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+                </span>
             </div>
+            <div v-show="isTrendChartOpen">
+                <div v-if="!isPrinting" class="w-full flex flex-col sm:flex-row sm:flex-wrap justify-between items-center bg-gray-50 dark:bg-gray-700/30 p-2.5 sm:py-2 sm:px-3 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5"
+                    :class="selectedChartDateColId && hasTrendData ? 'mb-4' : ''">
+                    <div class="flex items-center justify-between w-full sm:w-auto">
+                        <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">📈 {{ translate('Timeline') }}:</span>
+                        <select v-model="selectedChartDateColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
+                            <option value="">{{ translate('None') }}</option>
+                            <option v-for="col in columns.filter(c => c.type === 'date')" :key="col.id" :value="col.id">
+                                {{ col.label }}
+                            </option>
+                        </select>
+                    </div>
+                    <div v-if="selectedChartDateColId && hasTrendData" class="flex flex-col sm:flex-row items-center gap-2.5 w-full sm:w-auto">
+                        <div class="flex bg-gray-200 dark:bg-gray-800 p-1 rounded-lg relative w-48 cursor-pointer select-none mx-auto sm:mx-0 shadow-inner">
+                            <div class="absolute top-1 bottom-1 left-1 w-[calc(33.333%-2.67px)] bg-white dark:bg-gray-600 rounded-md shadow transition-transform duration-300 ease-out"
+                                :class="trendChartType === 'bar' ? 'translate-x-0' : (trendChartType === 'line' ? 'translate-x-full' : 'translate-x-[200%]')"></div>
 
-            <div v-if="hasDateColumn" class="flex items-center justify-between w-full sm:w-auto sm:border-r border-gray-200 dark:border-gray-600 sm:px-4">
-                <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">📈 {{ translate('Timeline') }}:</span>
-                <select v-model="selectedChartDateColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
-                    <option value="">{{ translate('None') }}</option>
-                    <option v-for="col in columns.filter(c => c.type === 'date')" :key="col.id" :value="col.id">
-                        {{ col.label }}
-                    </option>
-                </select>
-            </div>
-
-            <div class="flex items-center justify-between w-full sm:w-auto sm:pl-4">
-                <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">💰 {{ translate('Value') }}:</span>
-                <select v-model="selectedChartNumColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
-                    <option v-for="col in columns.filter(c => isNumericType(c.type))" :key="col.id" :value="col.id">
-                        {{ col.label }}
-                    </option>
-                </select>
-            </div>
-
-            <div class="flex bg-gray-200 dark:bg-gray-800 p-1 rounded-lg relative w-48 cursor-pointer select-none mx-auto sm:mx-0 shadow-inner" v-if="hasDateColumn">
-                <div class="absolute top-1 bottom-1 left-1 w-[calc(33.333%-2.67px)] bg-white dark:bg-gray-600 rounded-md shadow transition-transform duration-300 ease-out"
-                    :class="trendChartType === 'bar' ? 'translate-x-0' : (trendChartType === 'line' ? 'translate-x-full' : 'translate-x-[200%]')"></div>
-
-                <div @click="toggleTrendChartType('bar')" class="flex-1 flex justify-center items-center z-10 text-xs font-bold transition-colors duration-300 text-nowrap"
-                    :class="trendChartType === 'bar' ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'">📊 {{ translate('Bar') }}</div>
-                <div @click="toggleTrendChartType('line')" class="flex-1 flex justify-center items-center z-10 text-xs font-bold transition-colors duration-300 text-nowrap"
-                    :class="trendChartType === 'line' ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'">📈 {{ translate('Line') }}</div>
-                <div @click="toggleTrendChartType('total')" class="flex-1 flex justify-center items-center z-10 text-xs font-bold transition-colors duration-300 text-nowrap"
-                    :class="trendChartType === 'total' ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'">∑ {{ translate('Total') }}</div>
-            </div>
-            <div class="flex justify-end ml-2 space-x-1 text-nowrap" v-if="hasDateColumn">
-                <button @click="debouncedUpdateChart('day')"
-                        :class="timeUnit === 'day' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
-                        class="px-3 py-1 text-xs rounded-md transition-colors">
-                    {{ translate('Daily') }}
-                </button>
-                <button @click="debouncedUpdateChart('week')"
-                        :class="timeUnit === 'week' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
-                        class="px-3 py-1 text-xs rounded-md transition-colors">
-                    {{ translate('Weekly') }}
-                </button>
-                <button v-if="monthFilters.length > 1" @click="debouncedUpdateChart('month')"
-                        :class="timeUnit === 'month' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
-                        class="px-3 py-1 text-xs rounded-md transition-colors">
-                    {{ translate('Monthly') }}
-                </button>
-                <button v-if="monthFilters.length > 3" @click="debouncedUpdateChart('quarter')"
-                        :class="timeUnit === 'quarter' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
-                        class="px-3 py-1 text-xs rounded-md transition-colors">
-                    {{ translate('Quarterly') }}
-                </button>
-                <button v-if="monthFilters.length > 5" @click="debouncedUpdateChart('halfyear')"
-                        :class="timeUnit === 'halfyear' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
-                        class="px-3 py-1 text-xs rounded-md transition-colors">
-                    {{ translate('Half-Yearly') }}
-                </button>
-                <button v-if="yearFilters.length > 1" @click="debouncedUpdateChart('year')"
-                        :class="timeUnit === 'year' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
-                        class="px-3 py-1 text-xs rounded-md transition-colors">
-                    {{ translate('Yearly') }}
-                </button>
+                            <div @click="toggleTrendChartType('bar')" class="flex-1 flex justify-center items-center z-10 text-xs font-bold transition-colors duration-300 text-nowrap"
+                                :class="trendChartType === 'bar' ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'">📊 {{ translate('Bar') }}</div>
+                            <div @click="toggleTrendChartType('line')" class="flex-1 flex justify-center items-center z-10 text-xs font-bold transition-colors duration-300 text-nowrap"
+                                :class="trendChartType === 'line' ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'">📈 {{ translate('Line') }}</div>
+                            <div @click="toggleTrendChartType('total')" class="flex-1 flex justify-center items-center z-10 text-xs font-bold transition-colors duration-300 text-nowrap"
+                                :class="trendChartType === 'total' ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'">∑ {{ translate('Total') }}</div>
+                        </div>
+                        <div class="flex flex-wrap justify-center sm:justify-end gap-1 text-nowrap">
+                            <button @click="debouncedUpdateChart('day')"
+                                    :class="timeUnit === 'day' ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                    class="px-3 py-1 text-xs rounded-md transition-colors">
+                                {{ translate('Daily') }}
+                            </button>
+                            <button @click="debouncedUpdateChart('week')"
+                                    :class="timeUnit === 'week' ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                    class="px-3 py-1 text-xs rounded-md transition-colors">
+                                {{ translate('Weekly') }}
+                            </button>
+                            <button v-if="monthFilters.length > 1" @click="debouncedUpdateChart('month')"
+                                    :class="timeUnit === 'month' ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                    class="px-3 py-1 text-xs rounded-md transition-colors">
+                                {{ translate('Monthly') }}
+                            </button>
+                            <button v-if="monthFilters.length > 3" @click="debouncedUpdateChart('quarter')"
+                                    :class="timeUnit === 'quarter' ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                    class="px-3 py-1 text-xs rounded-md transition-colors">
+                                {{ translate('Quarterly') }}
+                            </button>
+                            <button v-if="monthFilters.length > 5" @click="debouncedUpdateChart('halfyear')"
+                                    :class="timeUnit === 'halfyear' ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                    class="px-3 py-1 text-xs rounded-md transition-colors">
+                                {{ translate('Half-Yearly') }}
+                            </button>
+                            <button v-if="yearFilters.length > 1" @click="debouncedUpdateChart('year')"
+                                    :class="timeUnit === 'year' ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                    class="px-3 py-1 text-xs rounded-md transition-colors">
+                                {{ translate('Yearly') }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div v-show="selectedChartDateColId && hasTrendData" class="relative w-full h-64 print:h-[180px] print:w-[100%] print:mx-auto">
+                    <canvas id="trendChart" class="print:!max-h-[180px] print:!max-w-full print:!w-full"></canvas>
+                </div>
             </div>
         </div>
-        <div v-show="selectedChartDateColId && hasTrendData" class="w-full bg-white dark:bg-gray-800 p-6 print:p-2 print:shadow-none print:border-none rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm mt-2 print:break-inside-avoid">
-            <h4 class="text-gray-500 dark:text-gray-400 text-sm font-bold mb-4 print:mb-2 flex items-center">📈 {{ translate('Trend') }}</h4>
-            <div class="relative w-full h-64 print:h-[180px] print:w-[100%] print:mx-auto">
-                <canvas id="trendChart" class="print:!max-h-[180px] print:!max-w-full print:!w-full"></canvas>
-            </div>
-        </div>
-        <div v-show="selectedChartDateColId && hasTrendData" class="bg-white dark:bg-gray-800 print:bg-transparent py-3 sm:py-4 mx-0 px-2 sm:px-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+        <div v-show="selectedChartDateColId && hasTrendData" class="bg-white dark:bg-gray-800 print:bg-transparent mx-0 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
+            <div @click="toggleChartSection('heatmap')"
+                class="flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none"
+                :class="isHeatmapChartOpen ? 'mb-2' : ''">
                 <div v-if="heatmapViewMode === 'heatmap'" class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1.5">
                     <span>🔥 {{ translate('Heatmap') }}</span>
                     <span
@@ -272,7 +302,7 @@
                 <div v-else class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <button
                         type="button"
-                        @click="stepCalendarMonth(-1)"
+                        @click.stop="stepCalendarMonth(-1)"
                         class="print:hidden w-7 h-7 flex items-center justify-center rounded-md bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-200 text-xs font-bold transition-colors active:scale-95"
                         aria-label="Previous month"
                     >◀</button>
@@ -281,7 +311,7 @@
                     </span>
                     <button
                         type="button"
-                        @click="stepCalendarMonth(1)"
+                        @click.stop="stepCalendarMonth(1)"
                         class="print:hidden w-7 h-7 flex items-center justify-center rounded-md bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-200 text-xs font-bold transition-colors active:scale-95"
                         aria-label="Next month"
                     >▶</button>
@@ -327,33 +357,38 @@
                         {{ translate('{count} days').replace('{count}', calendarMonthData.recordedDays) }}
                     </span>
                 </div>
-                <div class="print:hidden inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none ml-auto">
-                    <button
-                        type="button"
-                        @click="setHeatmapViewMode('heatmap')"
-                        class="px-2.5 py-1 text-xs font-bold rounded-md transition-all whitespace-nowrap flex items-center gap-1"
-                        :class="heatmapViewMode === 'heatmap'
-                            ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
-                            : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
-                    >🔥 {{ translate('Heatmap') }}</button>
-                    <button
-                        type="button"
-                        @click="setHeatmapViewMode('calendar')"
-                        class="px-2.5 py-1 text-xs font-bold rounded-md transition-all whitespace-nowrap flex items-center gap-1"
-                        :class="heatmapViewMode === 'calendar'
-                            ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
-                            : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
-                    >📅 {{ translate('Calendar') }}</button>
+                <div class="print:hidden flex items-center gap-1.5 ml-auto">
+                    <div class="inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none">
+                        <button
+                            type="button"
+                            @click.stop="setHeatmapViewMode('heatmap')"
+                            class="px-2.5 py-1 text-xs font-bold rounded-md transition-all whitespace-nowrap flex items-center gap-1"
+                            :class="heatmapViewMode === 'heatmap'
+                                ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
+                        >🔥 {{ translate('Heatmap') }}</button>
+                        <button
+                            type="button"
+                            @click.stop="setHeatmapViewMode('calendar')"
+                            class="px-2.5 py-1 text-xs font-bold rounded-md transition-all whitespace-nowrap flex items-center gap-1"
+                            :class="heatmapViewMode === 'calendar'
+                                ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
+                        >📅 {{ translate('Calendar') }}</button>
+                    </div>
+                    <span class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
+                        <span class="transform transition-transform duration-300" :class="isHeatmapChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+                    </span>
                 </div>
             </div>
 
-            <div v-show="heatmapViewMode === 'heatmap'" class="overflow-x-auto print:overflow-visible" ref="heatmapScrollContainer">
+            <div v-show="isHeatmapChartOpen && heatmapViewMode === 'heatmap'" class="overflow-x-auto print:overflow-visible" ref="heatmapScrollContainer">
                 <div ref="heatmapCanvasWrapper" class="relative mx-auto print:!max-w-full print:mx-0" :style="heatmapWrapperStyle">
                     <canvas ref="heatmapCanvas"></canvas>
                 </div>
             </div>
 
-            <div v-show="heatmapViewMode === 'calendar'" class="w-full">
+            <div v-show="isHeatmapChartOpen && heatmapViewMode === 'calendar'" class="w-full">
                 <div class="grid grid-cols-7 gap-1 mb-1">
                     <div
                         v-for="(wd, idx) in calendarWeekdayHeaders"
@@ -3063,6 +3098,9 @@ export default {
         const fileInput = ref(null)
 
         const isChartOpen = ref(localStorage.getItem('ty_chart_open'))
+        const isPieChartOpen = ref(localStorage.getItem('ty_chart_pie_open') !== '0')
+        const isTrendChartOpen = ref(localStorage.getItem('ty_chart_trend_open') !== '0')
+        const isHeatmapChartOpen = ref(localStorage.getItem('ty_chart_heatmap_open') !== '0')
         const isChartPrivacyMode = ref(localStorage.getItem('ty_chart_privacy') === '1')
         const customLegendItems = ref([])
         const hiddenCategoryNames = ref([])
@@ -11246,6 +11284,38 @@ export default {
             }
         }
 
+        const toggleChartSection = (section) => {
+            if (section === 'pie') {
+                isPieChartOpen.value = !isPieChartOpen.value
+                isPieChartOpen.value ? localStorage.removeItem('ty_chart_pie_open') : localStorage.setItem('ty_chart_pie_open', '0')
+                if (isPieChartOpen.value) {
+                    nextTick(() => {
+                        if (expenseChart.value) expenseChart.value.resize()
+                        else debouncedUpdateChart()
+                    })
+                }
+            } else if (section === 'trend') {
+                isTrendChartOpen.value = !isTrendChartOpen.value
+                isTrendChartOpen.value ? localStorage.removeItem('ty_chart_trend_open') : localStorage.setItem('ty_chart_trend_open', '0')
+                if (isTrendChartOpen.value) {
+                    nextTick(() => {
+                        if (trendChart.value) trendChart.value.resize()
+                        else debouncedUpdateChart()
+                    })
+                }
+            } else if (section === 'heatmap') {
+                isHeatmapChartOpen.value = !isHeatmapChartOpen.value
+                isHeatmapChartOpen.value ? localStorage.removeItem('ty_chart_heatmap_open') : localStorage.setItem('ty_chart_heatmap_open', '0')
+                if (isHeatmapChartOpen.value && heatmapViewMode.value === 'heatmap') {
+                    nextTick(() => {
+                        if (heatmapCanvas.value && typeof Chart !== 'undefined') {
+                            renderHeatmap(heatmapCanvas.value.getContext('2d'))
+                        }
+                    })
+                }
+            }
+        }
+
         const toggleChartPrivacy = () => {
             isChartPrivacyMode.value = !isChartPrivacyMode.value
             if (isChartPrivacyMode.value) {
@@ -14220,6 +14290,10 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             toggleChart,
             canOpenSummary,
             isChartOpen,
+            isPieChartOpen,
+            isTrendChartOpen,
+            isHeatmapChartOpen,
+            toggleChartSection,
             isChartPrivacyMode,
             toggleChartPrivacy,
             customLegendItems,
