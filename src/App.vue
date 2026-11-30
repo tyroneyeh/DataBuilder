@@ -14292,15 +14292,30 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             }
 
             if ('serviceWorker' in navigator && import.meta.env.PROD) {
+                let hasPromptedUpdate = false
+                const promptReload = async (onConfirm) => {
+                    if (hasPromptedUpdate) return
+                    hasPromptedUpdate = true
+                    if (await showConfirm(translate('A new version is available. Do you want to reload?'))) {
+                        onConfirm()
+                    }
+                }
                 const registerSW = () => {
                     const wb = new Workbox('./sw.js')
-                    wb.addEventListener('waiting', async () => {
-                        if (await showConfirm(translate('A new version is available. Do you want to reload?'))) {
+                    wb.addEventListener('waiting', () => {
+                        promptReload(() => {
+                            wb.addEventListener('controlling', () => {
+                                globalThis.location.reload()
+                            })
                             wb.messageSkipWaiting()
-                        }
+                        })
                     })
-                    wb.addEventListener('controlling', () => {
-                        globalThis.location.reload()
+                    wb.addEventListener('message', (event) => {
+                        if (event.data?.type === 'NEW_VERSION_AVAILABLE') {
+                            promptReload(() => {
+                                globalThis.location.reload()
+                            })
+                        }
                     })
                     wb.register()
                         .then(() => console.log('ServiceWorker registered successfully'))
