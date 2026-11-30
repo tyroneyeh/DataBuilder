@@ -53,7 +53,7 @@
 
 </div>
 
-<div class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-8 print:border-none print:shadow-none" v-show="hasNumberColumn">
+<div class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-8 print:border-none print:shadow-none" v-show="hasNumberColumn || isSummaryCountMode">
     <div v-if="!isPrinting"
         @click="toggleChart"
         class="px-2 text-lg font-bold text-gray-700 dark:text-gray-300 flex justify-between items-center transition-colors select-none"
@@ -100,7 +100,7 @@
                     </button>
                 </div>
 
-                <div class="flex items-center justify-between w-full sm:w-auto sm:border-r border-gray-200 dark:border-gray-600 sm:pr-4">
+                <div v-if="!isSummaryCountMode" class="flex items-center justify-between w-full sm:w-auto sm:border-r border-gray-200 dark:border-gray-600 sm:pr-4">
                     <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">🏷️ {{ translate('Label') }}:</span>
                     <select v-model="selectedChartCatColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
                         <option v-for="col in columns.filter(c => ['text', 'category'].includes(c.type))" :key="col.id" :value="col.id">
@@ -109,7 +109,7 @@
                     </select>
                 </div>
 
-                <div class="flex items-center justify-between w-full sm:w-auto">
+                <div v-if="!isSummaryCountMode" class="flex items-center justify-between w-full sm:w-auto">
                     <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">💰 {{ translate('Value') }}:</span>
                     <select v-model="selectedChartNumColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
                         <option v-for="col in columns.filter(c => isNumericType(c.type))" :key="col.id" :value="col.id">
@@ -120,7 +120,7 @@
             </div>
             
         </div>
-        <div v-show="summarySettings.showPieChart" class="w-full bg-white dark:bg-gray-800 print:bg-transparent rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm p-2 print:p-0 print:shadow-none print:border-none print:break-inside-avoid">
+        <div v-show="summarySettings.showPieChart && !isSummaryCountMode" class="w-full bg-white dark:bg-gray-800 print:bg-transparent rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm p-2 print:p-0 print:shadow-none print:border-none print:break-inside-avoid">
             <div v-if="!isPrinting"
                 @click="toggleChartSection('pie')"
                 class="flex items-center justify-between cursor-pointer select-none"
@@ -211,7 +211,7 @@
         </div>
         </div>
         
-        <div v-show="summarySettings.showTrendChart && hasDateColumn && (!isPrinting || (selectedChartDateColId && hasTrendData))" class="w-full bg-white dark:bg-gray-800 p-2 print:shadow-none print:border-none rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm mt-2 print:break-inside-avoid">
+        <div v-show="summarySettings.showTrendChart && !isSummaryCountMode && hasDateColumn && (!isPrinting || (selectedChartDateColId && hasTrendData))" class="w-full bg-white dark:bg-gray-800 p-2 print:shadow-none print:border-none rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm mt-2 print:break-inside-avoid">
             <div @click="toggleChartSection('trend')"
                 class="flex items-center justify-between cursor-pointer select-none"
                 :class="isTrendChartOpen ? 'mb-3 print:mb-2' : ''">
@@ -283,7 +283,7 @@
                 </div>
             </div>
         </div>
-        <div v-show="summarySettings.showHeatmapChart && selectedChartDateColId && hasTrendData" class="bg-white dark:bg-gray-800 print:bg-transparent mx-0 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
+        <div v-show="summarySettings.showHeatmapChart && selectedChartDateColId && hasHeatmapData" class="bg-white dark:bg-gray-800 print:bg-transparent mx-0 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
             <div @click="toggleChartSection('heatmap')"
                 class="flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none"
                 :class="isHeatmapChartOpen ? 'mb-2' : ''">
@@ -3162,6 +3162,7 @@ export default {
         const selectedChartNumColId = ref(null)
         const selectedChartDateColId = ref('')
         const hasTrendData = ref(false)
+        const hasHeatmapData = ref(false)
         const trendChartType = ref('line')
         const chartViewMode = ref('expense')
         const yearFilters = ref([])
@@ -4743,7 +4744,7 @@ export default {
 
         const toggleDarkMode = () => {
             isDark.value = !isDark.value
-            if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && typeof Chart !== 'undefined' && isChartOpen.value && hasTrendData.value) {
+            if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && typeof Chart !== 'undefined' && isChartOpen.value && hasHeatmapData.value) {
                 renderHeatmap(heatmapCanvas.value.getContext('2d'))
             }
         }
@@ -5913,6 +5914,7 @@ export default {
             await loadData(1)
 
             isInitializing = false
+            refreshYearFilters(true)
             resetHistory()
             await refreshBrowserAiAvailability()
             processRecurringRows(true)
@@ -6070,6 +6072,7 @@ export default {
             await nextTick()
             await loadData(0)
             isInitializing = false
+            refreshYearFilters(true)
             resetHistory()
             syncAllTranslateColumns()
 
@@ -8647,8 +8650,6 @@ export default {
                 else if (!isCalcType(col.type)) newRow[col.id] = col.type === 'number' ? null : ''
             })
 
-            Object.keys(columnFilters.value).forEach(key => columnFilters.value[key] = '')
-
             if (activeMenuRow.value && activeMenuRow.value.id) {
                 const index = rows.value.findIndex(r => r.id === activeMenuRow.value.id)
                 if (index !== -1) {
@@ -9883,7 +9884,7 @@ export default {
             }
         }
 
-        const canOpenSummary = computed(() => {
+        const hasNumericSummary = computed(() => {
             if (!hasNumberColumn.value || rows.value.length === 0) return false
             const hasLabelCol = columns.value.some(c => ['text', 'category'].includes(c.type))
             if (!hasLabelCol) return false
@@ -9894,6 +9895,15 @@ export default {
             )
             return hasNumericData || hasBudgetCategories.value
         })
+
+        const isSummaryCountMode = computed(() => {
+            if (hasNumericSummary.value || rows.value.length === 0) return false
+            const dateCols = columns.value.filter(c => c.type === 'date')
+            if (!dateCols.length) return false
+            return rows.value.some(row => dateCols.some(col => row[col.id]))
+        })
+
+        const canOpenSummary = computed(() => hasNumericSummary.value || isSummaryCountMode.value)
 
         const toggleChart = () => {
             if (!canOpenSummary.value) return
@@ -10788,10 +10798,11 @@ export default {
             const amountColId = selectedChartNumColId.value
             const catColId = selectedChartCatColId.value
             const amountColDef = columns.value.find(c => c.id === amountColId)
+            const countMode = isSummaryCountMode.value
             chartBaseRows.value.forEach(row => {
                 const rawDate = row[dateColId]
                 if (!rawDate) return
-                if (catColId) {
+                if (catColId && !countMode) {
                     const rawCat = row[catColId]
                     const catLabel = rawCat && String(rawCat).trim() !== ''
                         ? String(rawCat).trim()
@@ -10802,7 +10813,7 @@ export default {
                 }
                 const cleanDateStr = String(rawDate).substring(0, 10).replace(/\//g, '-')
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDateStr)) return
-                const amt = amountColDef ? getRowNumericValue(row, amountColDef) : 0
+                const amt = countMode ? 1 : (amountColDef ? getRowNumericValue(row, amountColDef) : 0)
                 dailySums[cleanDateStr] = (dailySums[cleanDateStr] || 0) + amt
             })
 
@@ -10811,7 +10822,7 @@ export default {
             coreFilteredRows.value.forEach(row => {
                 const rawDate = row[dateColId]
                 if (!rawDate) return
-                if (catColId) {
+                if (catColId && !countMode) {
                     const rawCat = row[catColId]
                     const catLabel = rawCat && String(rawCat).trim() !== ''
                         ? String(rawCat).trim()
@@ -10979,6 +10990,52 @@ export default {
             }, 60)
         }
 
+        const renderHeatmapExternalTooltip = ({ chart, tooltip }) => {
+            let el = document.getElementById('ty-heatmap-tooltip')
+            if (!el) {
+                el = document.createElement('div')
+                el.id = 'ty-heatmap-tooltip'
+                Object.assign(el.style, {
+                    position: 'fixed',
+                    zIndex: '9999',
+                    pointerEvents: 'none',
+                    background: 'rgba(0, 0, 0, 0.8)',
+                    color: '#fff',
+                    padding: '6px 8px',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    lineHeight: '1.4',
+                    whiteSpace: 'pre',
+                    opacity: '0',
+                    transition: 'opacity 0.12s ease'
+                })
+                document.body.appendChild(el)
+                window.addEventListener('scroll', () => { el.style.opacity = '0' }, { passive: true, capture: true })
+            }
+            if (!tooltip || tooltip.opacity === 0 || !chart?.canvas?.isConnected) {
+                el.style.opacity = '0'
+                return
+            }
+            const lines = (tooltip.body || []).flatMap(b => b.lines || [])
+            if (!lines.length) {
+                el.style.opacity = '0'
+                return
+            }
+            el.textContent = lines.join('\n')
+            const rect = chart.canvas.getBoundingClientRect()
+            const caretX = rect.left + tooltip.caretX
+            const caretY = rect.top + tooltip.caretY
+            const w = el.offsetWidth
+            const h = el.offsetHeight
+            const margin = 6
+            const left = Math.max(margin, Math.min(window.innerWidth - w - margin, caretX - w / 2))
+            let top = caretY - h - 10
+            if (top < margin) top = caretY + 14
+            el.style.left = `${Math.round(left)}px`
+            el.style.top = `${Math.round(top)}px`
+            el.style.opacity = '1'
+        }
+
         const renderHeatmap = (canvasCtx) => {
             const { dataMatrix, yLabels, weekCount, xMin, xMax, latestDataRatio, recordedDays, rangeKey } = getOfficialTimeMatrixData()
             currentHeatmapWeekCount = weekCount
@@ -11069,10 +11126,15 @@ export default {
                     plugins: {
                         legend: { display: false },
                         tooltip: {
+                            enabled: false,
+                            external: renderHeatmapExternalTooltip,
                             callbacks: {
                                 title: () => '',
                                 label: (context) => {
                                     const item = context.raw;
+                                    if (isSummaryCountMode.value) {
+                                        return `${item.date}${getWeekdayStr(item.date)}: ${translate('{count} items').replace('{count}', item.v)}`
+                                    }
                                     return `${item.date}${getWeekdayStr(item.date)}: ${isChartPrivacyMode.value ? '***' : formatNumber(item.v)}`
                                 }
                             }
@@ -11127,7 +11189,7 @@ export default {
             localStorage.setItem('ty_heatmap_view_mode', nextMode)
             if (nextMode === 'heatmap') {
                 await nextTick()
-                if (heatmapCanvas.value && hasTrendData.value) {
+                if (heatmapCanvas.value && hasHeatmapData.value) {
                     renderHeatmap(heatmapCanvas.value.getContext('2d'))
                 }
             }
@@ -11147,7 +11209,7 @@ export default {
             coreFilteredRows.value.forEach(row => {
                 const rawDate = row[dateColId]
                 if (!rawDate) return
-                if (catColId) {
+                if (catColId && !isSummaryCountMode.value) {
                     const rawCat = row[catColId]
                     const catLabel = rawCat && String(rawCat).trim() !== ''
                         ? String(rawCat).trim()
@@ -11193,7 +11255,8 @@ export default {
             const amountColId = selectedChartNumColId.value
             const catColId = selectedChartCatColId.value
             const amountColDef = columns.value.find(c => c.id === amountColId)
-            const isDualMode = Boolean(hasIncomeCategories.value && catColId)
+            const countMode = isSummaryCountMode.value
+            const isDualMode = Boolean(!countMode && hasIncomeCategories.value && catColId)
             const dailySums = {}
             const dailyExpense = {}
             const dailyIncome = {}
@@ -11212,7 +11275,7 @@ export default {
                     const cleanDateStr = String(rawDate).substring(0, 10).replace(/\//g, '-')
                     if (!cleanDateStr.startsWith(`${activeMonth}-`)) return
                     let isIncome = false
-                    if (catColId) {
+                    if (catColId && !countMode) {
                         const rawCat = row[catColId]
                         const catLabel = rawCat && String(rawCat).trim() !== ''
                             ? String(rawCat).trim()
@@ -11220,7 +11283,7 @@ export default {
                         if (hiddenCategoryNames.value.includes(catLabel)) return
                         isIncome = categoryBudgets.value[catLabel]?.type === 'income'
                     }
-                    const amt = amountColDef ? getRowNumericValue(row, amountColDef) : 0
+                    const amt = countMode ? 1 : (amountColDef ? getRowNumericValue(row, amountColDef) : 0)
                     if (amt === 0) return
                     activeDateSet.add(cleanDateStr)
                     if (isDualMode) {
@@ -11433,6 +11496,35 @@ export default {
                     }
                 }
             }
+            if (isSummaryCountMode.value) {
+                const dateCols = columns.value.filter(c => c.type === 'date')
+                if (!dateCols.some(c => c.id === selectedChartDateColId.value)) {
+                    selectedChartDateColId.value = dateCols[0]?.id || ''
+                }
+                if (expenseChart.value) {
+                    expenseChart.value.destroy()
+                    expenseChart.value = null
+                }
+                if (trendChart.value) {
+                    trendChart.value.destroy()
+                    trendChart.value = null
+                }
+                hasTrendData.value = false
+                hasHeatmapData.value = Boolean(selectedChartDateColId.value)
+                if (!hasHeatmapData.value) return
+                await loadScript('https://cdn.jsdelivr.net/npm/chart.js')
+                const countLocale = getDateFnsLocaleSlug(currentLanguage.value)
+                await Promise.all([
+                    loadScript('https://cdn.jsdelivr.net/npm/chartjs-chart-matrix@3').catch(() => {}),
+                    loadScript('https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js').catch(() => {}),
+                    loadScript(`https://cdn.jsdelivr.net/npm/date-fns@3/locale/${countLocale}/cdn.min.js`).catch(() => {})
+                ])
+                await nextTick()
+                if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value) {
+                    renderHeatmap(heatmapCanvas.value.getContext('2d'))
+                }
+                return
+            }
             const ctxDoughnut = document.getElementById('expenseChart')
             const ctxLine = document.getElementById('trendChart')
             const categoryData = getChartData()
@@ -11487,11 +11579,13 @@ export default {
                     trendChart.value = null
                 }
                 hasTrendData.value = false
+                hasHeatmapData.value = false
                 return
             }
             const trendObj = getTrendChartData(topCategories)
             const nextHasTrendData = Boolean(trendObj && Object.keys(trendObj.trendData).length > 0 && selectedChartDateColId.value)
             hasTrendData.value = nextHasTrendData
+            hasHeatmapData.value = nextHasTrendData
             if (nextHasTrendData) {
                 const sortedLabels = Object.keys(trendObj.trendData).sort((a, b) => a.localeCompare(b))
                 await nextTick()
@@ -11548,7 +11642,7 @@ export default {
             }
         }
 
-        const refreshYearFilters = () => {
+        const refreshYearFilters = (reset = false) => {
             const yearsInData = new Set()
             const monthsInData = new Set()
             const dateCols = columns.value.filter(c => c.type === 'date')
@@ -11563,13 +11657,15 @@ export default {
                     }
                 })
             })
+            const prevYears = reset ? [] : yearFilters.value
+            const prevMonths = reset ? [] : monthFilters.value
             const sortedYears = Array.from(yearsInData).sort((a, b) => a - b)
             yearFilters.value = sortedYears.map(y => {
-                const existing = yearFilters.value.find(f => f.year === y)
+                const existing = prevYears.find(f => f.year === y)
                 return { year: y, active: existing ? existing.active : true }
             })
-            monthFilters.value = Array.from(monthsInData).map(m => {
-                const existing = monthFilters.value.find(f => f.month === m)
+            monthFilters.value = Array.from(monthsInData).sort((a, b) => a - b).map(m => {
+                const existing = prevMonths.find(f => f.month === m)
                 return { month: m, active: existing ? existing.active : true }
             })
         }
@@ -11754,7 +11850,7 @@ export default {
             setTimeout(() => {
                 if (expenseChart.value) expenseChart.value.resize()
                 if (trendChart.value) trendChart.value.resize()
-                if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
+                if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasHeatmapData.value) {
                     renderHeatmap(heatmapCanvas.value.getContext('2d'))
                     heatmapChartInstance.resize()
                 }
@@ -11771,7 +11867,7 @@ export default {
                         nextTick(() => {
                             if (expenseChart.value) expenseChart.value.resize()
                             if (trendChart.value) trendChart.value.resize()
-                            if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
+                            if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasHeatmapData.value) {
                                 renderHeatmap(heatmapCanvas.value.getContext('2d'))
                                 heatmapChartInstance.resize()
                             }
@@ -14072,7 +14168,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
         }
 
         const handleHeatmapResize = debounce(() => {
-            if (heatmapViewMode.value === 'heatmap' && isChartOpen.value && hasTrendData.value && heatmapCanvas.value && !isPrinting.value) {
+            if (heatmapViewMode.value === 'heatmap' && isChartOpen.value && hasHeatmapData.value && heatmapCanvas.value && !isPrinting.value) {
                 renderHeatmap(heatmapCanvas.value.getContext('2d'))
             }
         }, 150)
@@ -14114,7 +14210,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 setTimeout(() => {
                     if (expenseChart.value) expenseChart.value.resize()
                     if (trendChart.value) trendChart.value.resize()
-                    if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
+                    if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasHeatmapData.value) {
                         renderHeatmap(heatmapCanvas.value.getContext('2d'))
                     }
                 }, 10)
@@ -14123,7 +14219,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 isPrinting.value = false
                 if (isDark.value) document.documentElement.classList.add('dark')
                 nextTick(() => {
-                    if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasTrendData.value) {
+                    if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasHeatmapData.value) {
                         renderHeatmap(heatmapCanvas.value.getContext('2d'))
                     }
                 })
@@ -14369,6 +14465,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             getUniqueValues,
             toggleChart,
             canOpenSummary,
+            isSummaryCountMode,
+            hasHeatmapData,
             isChartOpen,
             isPieChartOpen,
             isTrendChartOpen,
