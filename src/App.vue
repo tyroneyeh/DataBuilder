@@ -3139,7 +3139,7 @@ export default {
         const fileInput = ref(null)
 
         const isChartOpen = ref(localStorage.getItem('ty_chart_open'))
-        const isFilterOpen = ref(localStorage.getItem('ty_filter_open'))
+        const isFilterOpen = ref(localStorage.getItem('ty_filter_open') !== '0')
         const isPieChartOpen = ref(localStorage.getItem('ty_chart_pie_open') !== '0')
         const isTrendChartOpen = ref(localStorage.getItem('ty_chart_trend_open') !== '0')
         const isHeatmapChartOpen = ref(localStorage.getItem('ty_chart_heatmap_open') !== '0')
