@@ -6659,6 +6659,8 @@ export default {
                         rowArray.push(getRowNumericValue(row, c))
                     } else if (c.type === 'tags') {
                         rowArray.push(normalizeTags(row[c.id]).join(', '))
+                    } else if (c.type === 'photo') {
+                        rowArray.push('')
                     } else if (c.type === 'translate' && c.sourceCol) {
                         const existingVal = String(row[c.id] ?? '').trim()
                         const rawSrc = row[c.sourceCol]
