@@ -2475,12 +2475,29 @@
     class="fixed inset-0 bg-black/50 z-20 flex items-center justify-center p-4"
     @click.self="closeCellTextModal">
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-5 transform transition-all flex flex-col max-h-[85vh]">
-        <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 mb-3">
             <h3 class="text-base font-bold text-gray-900 dark:text-white flex items-center min-w-0">
+                <span v-if="cellTextModalRowIndex !== null" class="shrink-0 mr-1.5 text-xs font-semibold text-gray-400 dark:text-gray-500">#{{ cellTextModalRowIndex }}</span>
                 <span class="truncate">{{ cellTextModal.colLabel }}</span>
                 <span v-if="cellTextModal.colTypeLabel" class="ml-1.5 text-xs font-normal text-gray-400 dark:text-gray-500 shrink-0">({{ cellTextModal.colTypeLabel }})</span>
             </h3>
-            <div v-if="cellTextModal.value" class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center gap-1">
+                <button
+                    type="button"
+                    @click="navigateCellTextModal(-1)"
+                    :disabled="!canNavigateCellTextModal(-1)"
+                    :title="translate('Previous record')"
+                    class="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >▲</button>
+                <button
+                    type="button"
+                    @click="navigateCellTextModal(1)"
+                    :disabled="!canNavigateCellTextModal(1)"
+                    :title="translate('Next record')"
+                    class="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >▼</button>
+            </div>
+            <div v-if="cellTextModal.value" class="flex items-center justify-end gap-1.5">
                 <button
                     type="button"
                     @click="speakCellTextModal"
@@ -3009,9 +3026,16 @@ export default {
             value: '',
             initialValue: ''
         })
+        const cellTextModalRowIndex = computed(() => {
+            const index = filteredRows.value.findIndex(r => r.id === cellTextModal.value.rowId)
+            return index === -1 ? null : index + 1
+        })
         const openCellTextModal = async (row, col) => {
             if (!row || !col || !isCellTextExpandable(col.type)) return
             const val = String(row[col.id] ?? '')
+            if (isCellTextSpeaking.value && 'speechSynthesis' in globalThis) {
+                window.speechSynthesis.cancel()
+            }
             isCellTextSpeaking.value = false
             cellTextModal.value = {
                 isOpen: true,
@@ -3073,21 +3097,54 @@ export default {
                 showConfirm(translate('Copied to clipboard!'), 1)
             }).catch(() => {})
         }
-        const saveCellTextModal = () => {
+        const getCellTextModalTarget = (direction) => {
+            if (!cellTextModal.value.isOpen) return null
+            const currentIndex = filteredRows.value.findIndex(r => r.id === cellTextModal.value.rowId)
+            if (currentIndex === -1) return null
+            const row = filteredRows.value[currentIndex + direction]
+            const col = columns.value.find(c => c.id === cellTextModal.value.colId)
+            if (!row || !col || !isCellTextExpandable(col.type)) return null
+            return { row, col }
+        }
+        const canNavigateCellTextModal = (direction) => Boolean(getCellTextModalTarget(direction))
+        const getCellTextModalEdit = () => {
             const row = rows.value.find(r => r.id === cellTextModal.value.rowId)
             const col = columns.value.find(c => c.id === cellTextModal.value.colId)
-            const nextVal = cellTextModal.value.value
-            const changed = nextVal !== cellTextModal.value.initialValue
-            closeCellTextModal()
-            if (!row || !col || !changed) return
-            row[col.id] = nextVal
-            if (col.type === 'translate' || col.type === 'ai') {
-                onTranslateCellInput(row, col)
+            if (!row || !col) return null
+            return {
+                row,
+                col,
+                nextVal: cellTextModal.value.value,
+                changed: cellTextModal.value.value !== cellTextModal.value.initialValue
+            }
+        }
+        const applyCellTextModalEdit = (edit) => {
+            edit.row[edit.col.id] = edit.nextVal
+            if (edit.col.type === 'translate' || edit.col.type === 'ai') {
+                onTranslateCellInput(edit.row, edit.col)
             }
             onDataEdited('rows')
-            scheduleAutoTranslateForCell(row, col.id, true)
-            scheduleAutoFetchStockForCell(row, col.id, true)
-            autoFetchDependentWeatherCols(row, col.id)
+            scheduleAutoTranslateForCell(edit.row, edit.col.id, true)
+            scheduleAutoFetchStockForCell(edit.row, edit.col.id, true)
+            autoFetchDependentWeatherCols(edit.row, edit.col.id)
+        }
+        const commitCellTextModal = () => {
+            const edit = getCellTextModalEdit()
+            if (!edit?.changed) return false
+            applyCellTextModalEdit(edit)
+            return true
+        }
+        const saveCellTextModal = () => {
+            const edit = getCellTextModalEdit()
+            closeCellTextModal()
+            if (!edit?.changed) return
+            applyCellTextModalEdit(edit)
+        }
+        const navigateCellTextModal = async (direction) => {
+            const target = getCellTextModalTarget(direction)
+            if (!target) return
+            commitCellTextModal()
+            await openCellTextModal(target.row, target.col)
         }
         const handleMobileLabelClick = (event, row, col) => {
             if (!col) return
@@ -14454,11 +14511,14 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             cellTextInputRef,
             isCellTextSpeaking,
             cellTextModal,
+            cellTextModalRowIndex,
             openCellTextModal,
             closeCellTextModal,
             speakCellTextModal,
             copyCellTextModal,
             saveCellTextModal,
+            canNavigateCellTextModal,
+            navigateCellTextModal,
             handleMobileLabelClick,
             newColAiPrompt,
             handleAiCellClick,
