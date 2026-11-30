@@ -43,8 +43,13 @@ async function navigationChanged(cachedResponse, newResponse) {
 
 async function staleWhileRevalidateNavigation(event) {
     const { request } = event
-    const cached = await caches.match(INDEX_URL)
-    const cachedForCheck = cached ? cached.clone() : null
+    const cachedResponse = await caches.match(INDEX_URL)
+    const cachedForCheck = cachedResponse && cachedResponse.type !== 'opaqueredirect'
+        ? cachedResponse.clone()
+        : null
+    const cached = cachedResponse && cachedResponse.type !== 'opaqueredirect' && !cachedResponse.redirected
+        ? cachedResponse
+        : null
 
     const backgroundCheck = (async () => {
         try {
@@ -53,7 +58,9 @@ async function staleWhileRevalidateNavigation(event) {
                 return response
             }
 
-            await putInCache(INDEX_URL, response.clone())
+            if (!response.redirected) {
+                await putInCache(INDEX_URL, response.clone())
+            }
             if (cachedForCheck && await navigationChanged(cachedForCheck, response)) {
                 await notifyClientsNewVersion()
             }
@@ -92,6 +99,15 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     const { request } = event
-    if (request.method !== 'GET' || request.mode !== 'navigate') return
+    if (request.method !== 'GET' || request.mode !== 'navigate' || request.redirect !== 'follow') return
+
+    let url
+    try {
+        url = new URL(request.url)
+    } catch {
+        return
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return
+
     event.respondWith(staleWhileRevalidateNavigation(event))
 })
