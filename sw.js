@@ -1,4 +1,7 @@
 const VERSION_CHECK_TIMEOUT_MS = 3000
+const CACHE_PREFIX = 'ty-data-builder-'
+const CACHE_NAME = `${CACHE_PREFIX}v1`
+const INDEX_URL = new URL('./index.html', self.location.href).href
 
 async function fetchWithTimeout(request, timeoutMs) {
     const controller = new AbortController()
@@ -10,20 +13,38 @@ async function fetchWithTimeout(request, timeoutMs) {
     }
 }
 
+async function putInCache(request, response) {
+    const cache = await caches.open(CACHE_NAME)
+    await cache.put(request, response)
+}
+
 async function notifyClientsNewVersion() {
-    const clients = await globalThis.clients.matchAll({ type: 'window' })
+    const clients = await self.clients.matchAll({ type: 'window' })
     for (const client of clients) {
         client.postMessage({ type: 'NEW_VERSION_AVAILABLE' })
     }
 }
 
-async function staleWhileRevalidateWithCheck(event) {
-    const { request } = event
-    const isNavigate = request.mode === 'navigate'
+async function navigationChanged(cachedResponse, newResponse) {
+    const cachedEtag = cachedResponse.headers.get('etag')
+    const newEtag = newResponse.headers.get('etag')
+    if (cachedEtag && newEtag) return cachedEtag !== newEtag
 
-    const cached =
-        (await caches.match(request)) ||
-        (isNavigate ? await caches.match('./index.html') : undefined)
+    const cachedModified = cachedResponse.headers.get('last-modified')
+    const newModified = newResponse.headers.get('last-modified')
+    if (cachedModified && newModified) return cachedModified !== newModified
+
+    const [oldHtml, newHtml] = await Promise.all([
+        cachedResponse.clone().text(),
+        newResponse.clone().text()
+    ])
+    return oldHtml !== newHtml
+}
+
+async function staleWhileRevalidateNavigation(event) {
+    const { request } = event
+    const cached = await caches.match(INDEX_URL)
+    const cachedForCheck = cached ? cached.clone() : null
 
     const backgroundCheck = (async () => {
         try {
@@ -32,17 +53,9 @@ async function staleWhileRevalidateWithCheck(event) {
                 return response
             }
 
-            if (isNavigate && cached) {
-                const [oldHtml, newHtml] = await Promise.all([
-                    cached.clone().text(),
-                    response.clone().text()
-                ])
-                await putInCache(request, response)
-                if (oldHtml !== newHtml) {
-                    await notifyClientsNewVersion()
-                }
-            } else {
-                await putInCache(request, response)
+            await putInCache(INDEX_URL, response.clone())
+            if (cachedForCheck && await navigationChanged(cachedForCheck, response)) {
+                await notifyClientsNewVersion()
             }
             return response
         } catch {
@@ -58,3 +71,27 @@ async function staleWhileRevalidateWithCheck(event) {
     const response = await backgroundCheck
     return response || Response.error()
 }
+
+self.addEventListener('message', (event) => {
+    if (event.data?.type === 'SKIP_WAITING') {
+        self.skipWaiting()
+    }
+})
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil((async () => {
+        const cacheNames = await caches.keys()
+        await Promise.all(
+            cacheNames
+                .filter((name) => name.startsWith(CACHE_PREFIX))
+                .map((name) => caches.delete(name))
+        )
+        await self.clients.claim()
+    })())
+})
+
+self.addEventListener('fetch', (event) => {
+    const { request } = event
+    if (request.method !== 'GET' || request.mode !== 'navigate') return
+    event.respondWith(staleWhileRevalidateNavigation(event))
+})
