@@ -75,9 +75,9 @@
     </div>
     <div ref="chartContainer" v-show="canOpenSummary && isChartOpen" class="w-full mt-2"
         :style="!isPrinting && lockedChartMinHeight ? { minHeight: lockedChartMinHeight + 'px' } : undefined">
-        <div v-if="!isPrinting" class="w-full flex flex-col justify-center items-center mx-auto bg-gray-50 dark:bg-gray-700/30 p-3 sm:py-2.5 sm:px-4 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5 mt-2">
-            <div v-if="hasDateColumn" class="w-full flex flex-wrap gap-2 items-center justify-center border-gray-200/80 dark:border-gray-600/60">
-                <div v-if="yearFilters.length > 1" class="flex flex-wrap gap-1.5 items-center justify-center sm:border-r border-gray-200 dark:border-gray-600 sm:pr-3">
+        <div v-if="!isPrinting" v-show="summarySettings.showFilters" class="w-full flex flex-col justify-center items-center mx-auto bg-gray-50 dark:bg-gray-700/30 p-3 sm:py-2.5 sm:px-4 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5 mt-2">
+            <div class="w-full flex flex-wrap gap-2 items-center justify-center border-gray-200/80 dark:border-gray-600/60">
+                <div v-if="hasDateColumn && yearFilters.length > 1" class="flex flex-wrap gap-1.5 items-center justify-center sm:border-r border-gray-200 dark:border-gray-600 sm:pr-3">
                     <span class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium flex items-center mr-1">📅 {{ translate('Year') }}:</span>
                     <button
                         v-for="y in yearFilters" :key="y.year"
@@ -88,7 +88,7 @@
                         {{ y.year }}
                     </button>
                 </div>
-                <div class="flex flex-wrap gap-1.5 items-center justify-center">
+                <div v-if="hasDateColumn" class="flex flex-wrap gap-1.5 items-center justify-center">
                     <span class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium flex items-center mr-1">📅 {{ translate('Month') }}:</span>
                     <button
                         v-for="m in monthFilters" :key="m.month"
@@ -120,7 +120,7 @@
             </div>
             
         </div>
-        <div class="w-full bg-white dark:bg-gray-800 print:bg-transparent rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm p-2 print:p-0 print:shadow-none print:border-none print:break-inside-avoid">
+        <div v-show="summarySettings.showPieChart" class="w-full bg-white dark:bg-gray-800 print:bg-transparent rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm p-2 print:p-0 print:shadow-none print:border-none print:break-inside-avoid">
             <div v-if="!isPrinting"
                 @click="toggleChartSection('pie')"
                 class="flex items-center justify-between cursor-pointer select-none"
@@ -211,7 +211,7 @@
         </div>
         </div>
         
-        <div v-show="hasDateColumn && (!isPrinting || (selectedChartDateColId && hasTrendData))" class="w-full bg-white dark:bg-gray-800 p-2 print:shadow-none print:border-none rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm mt-2 print:break-inside-avoid">
+        <div v-show="summarySettings.showTrendChart && hasDateColumn && (!isPrinting || (selectedChartDateColId && hasTrendData))" class="w-full bg-white dark:bg-gray-800 p-2 print:shadow-none print:border-none rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm mt-2 print:break-inside-avoid">
             <div @click="toggleChartSection('trend')"
                 class="flex items-center justify-between cursor-pointer select-none"
                 :class="isTrendChartOpen ? 'mb-3 print:mb-2' : ''">
@@ -283,7 +283,7 @@
                 </div>
             </div>
         </div>
-        <div v-show="selectedChartDateColId && hasTrendData" class="bg-white dark:bg-gray-800 print:bg-transparent mx-0 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
+        <div v-show="summarySettings.showHeatmapChart && selectedChartDateColId && hasTrendData" class="bg-white dark:bg-gray-800 print:bg-transparent mx-0 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
             <div @click="toggleChartSection('heatmap')"
                 class="flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none"
                 :class="isHeatmapChartOpen ? 'mb-2' : ''">
@@ -2236,6 +2236,42 @@
                     </div>
                 </div>
 
+                <div class="mt-4 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-sm font-semibold text-gray-800 dark:text-white">📊 {{ translate('Summary settings') }}</h3>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-gray-700 dark:text-gray-300">🎛️ {{ translate('Filter Bar') }}</span>
+                            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                <input type="checkbox" v-model="summarySettings.showFilters" class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-gray-700 dark:text-gray-300">🥧 {{ translate('Pie Chart') }}</span>
+                            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                <input type="checkbox" v-model="summarySettings.showPieChart" class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-gray-700 dark:text-gray-300">📈 {{ translate('Trend') }}</span>
+                            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                <input type="checkbox" v-model="summarySettings.showTrendChart" class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-gray-700 dark:text-gray-300">🔥 {{ translate('Heatmap') }} / {{ translate('Calendar') }}</span>
+                            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                <input type="checkbox" v-model="summarySettings.showHeatmapChart" class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
             </div>
 
         </div>
@@ -3101,6 +3137,24 @@ export default {
         const isPieChartOpen = ref(localStorage.getItem('ty_chart_pie_open') !== '0')
         const isTrendChartOpen = ref(localStorage.getItem('ty_chart_trend_open') !== '0')
         const isHeatmapChartOpen = ref(localStorage.getItem('ty_chart_heatmap_open') !== '0')
+        const summarySettings = reactive((() => {
+            try {
+                const saved = JSON.parse(localStorage.getItem('ty_summary_settings') || '{}')
+                return {
+                    showFilters: saved.showFilters !== false,
+                    showPieChart: saved.showPieChart !== false,
+                    showTrendChart: saved.showTrendChart !== false,
+                    showHeatmapChart: saved.showHeatmapChart !== false
+                }
+            } catch {
+                return {
+                    showFilters: true,
+                    showPieChart: true,
+                    showTrendChart: true,
+                    showHeatmapChart: true
+                }
+            }
+        })())
         const isChartPrivacyMode = ref(localStorage.getItem('ty_chart_privacy') === '1')
         const customLegendItems = ref([])
         const hiddenCategoryNames = ref([])
@@ -4626,6 +4680,32 @@ export default {
                 defaultIncludeRecordedDays: Boolean(newVal?.defaultIncludeRecordedDays),
                 defaultIncludeLink: Boolean(newVal?.defaultIncludeLink)
             }))
+        })
+
+        watch(summarySettings, (newVal) => {
+            localStorage.setItem('ty_summary_settings', JSON.stringify({
+                showFilters: newVal?.showFilters !== false,
+                showPieChart: newVal?.showPieChart !== false,
+                showTrendChart: newVal?.showTrendChart !== false,
+                showHeatmapChart: newVal?.showHeatmapChart !== false
+            }))
+            if (isChartOpen.value) {
+                nextTick(() => {
+                    if (newVal?.showPieChart && isPieChartOpen.value) {
+                        if (expenseChart.value) expenseChart.value.resize()
+                        else debouncedUpdateChart()
+                    }
+                    if (newVal?.showTrendChart && isTrendChartOpen.value) {
+                        if (trendChart.value) trendChart.value.resize()
+                        else debouncedUpdateChart()
+                    }
+                    if (newVal?.showHeatmapChart && isHeatmapChartOpen.value && heatmapViewMode.value === 'heatmap') {
+                        if (heatmapCanvas.value && typeof Chart !== 'undefined') {
+                            renderHeatmap(heatmapCanvas.value.getContext('2d'))
+                        }
+                    }
+                })
+            }
         })
 
         watch(() => {
@@ -14293,6 +14373,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             isPieChartOpen,
             isTrendChartOpen,
             isHeatmapChartOpen,
+            summarySettings,
             toggleChartSection,
             isChartPrivacyMode,
             toggleChartPrivacy,
