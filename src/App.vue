@@ -3152,7 +3152,12 @@ export default {
                 isCellTextSpeaking.value = false
                 return
             }
-            const text = String(cellTextModal.value.value || '').trim()
+            const fullText = String(cellTextModal.value.value || '')
+            const el = cellTextInputRef.value
+            let text = fullText.trim()
+            if (el && typeof el.selectionStart === 'number' && el.selectionStart !== el.selectionEnd) {
+                text = fullText.slice(el.selectionStart, el.selectionEnd).trim()
+            }
             if (!text) return
             window.speechSynthesis.cancel()
             const utterance = new SpeechSynthesisUtterance(text)
