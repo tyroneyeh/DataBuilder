@@ -141,7 +141,20 @@
                 @click="toggleChartSection('pie')"
                 class="flex items-center justify-between cursor-pointer select-none"
             >
-                <span class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1.5">🥧 {{ translate('Pie Chart') }}</span>
+                <span class="flex items-center gap-2 min-w-0">
+                    <span class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1.5 shrink-0">🥧 {{ translate('Pie Chart') }}</span>
+                    <span v-if="chartBalance" @click.stop
+                        class="text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap"
+                        :class="chartBalance.net > 0
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                            : (chartBalance.net < 0
+                                ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300'
+                                : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300')"
+                        :title="isChartPrivacyMode ? '***' : `${translate('Income')} +${formatNumber(chartBalance.income)} / ${translate('Expense')} -${formatNumber(chartBalance.expense)}`"
+                    >
+                        {{ translate('Balance') }} {{ isChartPrivacyMode ? '***' : `${chartBalance.net > 0 ? '+' : ''}${formatNumber(chartBalance.net) || '0'}` }}
+                    </span>
+                </span>
                 <span class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
                     <span class="transform transition-transform duration-300" :class="isPieChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
                 </span>
@@ -5669,6 +5682,37 @@ export default {
             modes.push('expense')
             if (hasIncomeCategories.value) modes.push('income')
             return modes
+        })
+
+        const chartBalance = computed(() => {
+            if (isSummaryCountMode.value || !hasIncomeCategories.value) return null
+            const numCol = columns.value.find(c => c.id === selectedChartNumColId.value) || columns.value.find(c => c.type?.startsWith('number'))
+            const catColId = selectedChartCatColId.value
+            if (!numCol || !catColId) return null
+            const dateColIdForFilter = selectedChartDateColId.value || columns.value.find(c => c.type === 'date')?.id
+            let income = 0
+            let expense = 0
+            chartBaseRows.value.forEach(row => {
+                if (dateColIdForFilter && row[dateColIdForFilter]) {
+                    const dateObj = new Date(row[dateColIdForFilter])
+                    if (!isNaN(dateObj.getTime())) {
+                        const m = dateObj.getMonth() + 1
+                        const mFilter = monthFilters.value.find(x => x.month === m)
+                        if (mFilter && !mFilter.active) return
+                        const y = dateObj.getFullYear()
+                        const yFilter = yearFilters.value.find(x => x.year === y)
+                        if (yFilter && !yFilter.active) return
+                    }
+                }
+                const rawVal = row[catColId]
+                const label = rawVal && String(rawVal).trim() !== '' ? String(rawVal).trim() : translate('Uncategorized')
+                const val = getRowNumericValue(row, numCol)
+                if (val === 0) return
+                const budgetConfig = categoryBudgets.value[label]
+                if (budgetConfig && budgetConfig.type === 'income') income += Math.abs(val)
+                else expense += Math.abs(val)
+            })
+            return { income, expense, net: income - expense }
         })
 
         const activeChartViewIndex = computed(() => {
@@ -14896,6 +14940,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             toggleTrendChartType,
             trendChartType,
             chartViewMode,
+            chartBalance,
             tooltipState,
             shareModal,
             canWebShare,
