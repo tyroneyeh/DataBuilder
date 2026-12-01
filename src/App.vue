@@ -975,15 +975,13 @@
                                         'min-w-0 sm:text-left print:text-left truncate text-gray-800 dark:text-white dark:placeholder-gray-500': isKeyboardOpen || col.type !== 'number',
                                         'pr-8 sm:pr-0 sm:pl-10': col.type === 'date' && row[col.id],
                                         'pr-6': (col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id])),
-                                        '[&:not(:focus)]:[-webkit-text-security:disc]': col.type === 'password',
                                         '[-webkit-text-security:disc]': col.type === 'password' && !unlockedPasswordCells.has(`${row.id}-${col.id}`)
                                     }"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @input="formatNumberInput(row, col)"
-                                    @click.stop="enterInput(row, col, $event)"
-                                    @pointerdown="onCellPasswordPointerDown($event, row, col)"
-                                    @focus="onCellInputFocus($event, row, col)"
-                                    @blur="onCellInputBlur(row, col)"
+                                    @click.stop="handleCellClick(row, col, $event)"
+                                    @focus="onCellPasswordBlur($event, row, col)"
+                                    @blur="onCellPasswordBlur(row, col)"
                                     @keydown="focusNextInput($event, row.id, col.id)"
                                 >
                                 <span v-if="!isKeyboardOpen && col.type === 'number'" class="absolute z-0 px-1 right-0 text-gray-800 dark:text-gray-200 pointer-events-none transition-opacity duration-150 peer-focus:opacity-0">
@@ -2523,8 +2521,7 @@
             @keydown.ctrl.enter.prevent="saveCellTextModal"
             @keydown.meta.enter.prevent="saveCellTextModal"
             @keydown.escape="closeCellTextModal"
-            @pointerdown="onModalPasswordPointerDown"
-            @focus="onCellPasswordFocus"
+            @focus="unlockModalPassword"
             @blur="cellTextModal.revealPassword = false"
             class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 flex-1"
             :class="{ '[-webkit-text-security:disc]': !cellTextModal.revealPassword }"
@@ -3145,7 +3142,9 @@ export default {
                 showConfirm(translate('Copied to clipboard!'), 1)
             }).catch(() => {})
         }
+        
         const WEBAUTHN_CRED_KEY = 'ty_webauthn_platform_cred_id'
+
         const platformAuthenticatorAvailablePromise = (async () => {
             try {
                 if (typeof PublicKeyCredential === 'undefined' || !navigator.credentials) return false
@@ -3153,9 +3152,20 @@ export default {
                     return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
                 }
                 return true
-            } catch { return false }
+            } catch {
+                return false
+            }
         })()
+
         const randomWebauthnBytes = (len) => crypto.getRandomValues(new Uint8Array(len))
+
+        const bytesToBase64url = (buffer) => {
+            const bytes = new Uint8Array(buffer)
+            let bin = ''
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i])
+            return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+        }
+
         const base64urlToBytes = (value) => {
             const base64 = value.replace(/-/g, '+').replace(/_/g, '/')
             const padded = base64 + '='.repeat((4 - base64.length % 4) % 4)
@@ -3164,6 +3174,7 @@ export default {
             for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
             return bytes
         }
+
         const enrollWebAuthnCredential = async () => {
             const credential = await navigator.credentials.create({
                 publicKey: {
@@ -3175,22 +3186,27 @@ export default {
                         displayName: 'DataBuilder'
                     },
                     pubKeyCredParams: [
-                        { type: 'publicKey', alg: -7 },
-                        { type: 'publicKey', alg: -257 }
+                        { type: 'public-key', alg: -7 },
+                        { type: 'public-key', alg: -257 }
                     ],
                     authenticatorSelection: {
                         authenticatorAttachment: 'platform',
                         userVerification: 'required',
-                        residentKey: 'discouraged'
+                        residentKey: 'preferred'
                     },
                     attestation: 'none',
                     timeout: 60000
                 }
             })
-            if (credential?.id) localStorage.setItem(WEBAUTHN_CRED_KEY, credential.id)
+            const credId = credential?.id || (credential?.rawId ? bytesToBase64url(credential.rawId) : '')
+            if (!credId) throw new Error('Failed to obtain credential ID')
+            localStorage.setItem(WEBAUTHN_CRED_KEY, credId)
         }
+
         const verifyUserWithBiometrics = async () => {
             if (typeof PublicKeyCredential === 'undefined' || !navigator.credentials) return true
+            if (!(await platformAuthenticatorAvailablePromise)) return true
+
             try {
                 const credId = localStorage.getItem(WEBAUTHN_CRED_KEY)
                 if (credId) {
@@ -3200,7 +3216,10 @@ export default {
                             rpId: location.hostname,
                             timeout: 60000,
                             userVerification: 'required',
-                            allowCredentials: [{ type: 'publicKey', id: base64urlToBytes(credId), transports: ['internal'] }]
+                            allowCredentials: [{
+                                type: 'publicKey',
+                                id: base64urlToBytes(credId)
+                            }]
                         }
                     })
                 } else {
@@ -3210,26 +3229,39 @@ export default {
             } catch (e) {
                 console.warn('[webauthn] verify failed:', e?.name, e?.message)
                 if (e?.name === 'SecurityError' || e?.name === 'NotSupportedError') return true
-                if (!(await platformAuthenticatorAvailablePromise)) return true
-                localStorage.removeItem(WEBAUTHN_CRED_KEY)
+                if (e?.name !== 'NotAllowedError' && e?.name !== 'AbortError') {
+                    localStorage.removeItem(WEBAUTHN_CRED_KEY)
+                }
                 return false
             }
         }
-        const onModalPasswordPointerDown = (event) => {
-            if (event.button !== 0) return
+        const onCellPasswordClick = async (row, col) => {
+            if (col.type !== 'password' || !String(row[col.id] ?? '')) return
+            const key = `${row.id}-${col.id}`
+            if (unlockedPasswordCells.has(key) || passwordAuthPending.has(key)) return
+
+            passwordAuthPending.add(key)
+            try {
+                const verified = await verifyUserWithBiometrics()
+                if (verified) {
+                    unlockedPasswordCells.add(key)
+                    await nextTick()
+                    inputRefs.value[key]?.focus()
+                }
+            } finally {
+                passwordAuthPending.delete(key)
+            }
+        }
+        const onCellPasswordBlur = (row, col) => {
+            const key = `${row.id}-${col.id}`
+            if (!passwordAuthPending.has(key)) {
+                unlockedPasswordCells.delete(key)
+            }
+        }
+        const unlockModalPassword = async () => {
             if (cellTextModal.value.colType !== 'password') return
             if (!cellTextModal.value.value || cellTextModal.value.revealPassword || cellTextModal.value.biometricBusy) return
-            cellTextModal.value.biometricBusy = true
-            verifyUserWithBiometrics().then((verified) => {
-                cellTextModal.value.revealPassword = verified
-            }).finally(() => {
-                cellTextModal.value.biometricBusy = false
-            })
-        }
-        const onCellPasswordFocus = async () => {
-            if (cellTextModal.value.colType !== 'password') return
-            if (!cellTextModal.value.value) return
-            if (cellTextModal.value.revealPassword || cellTextModal.value.biometricBusy) return
+
             cellTextModal.value.biometricBusy = true
             try {
                 cellTextModal.value.revealPassword = await verifyUserWithBiometrics()
@@ -3237,28 +3269,37 @@ export default {
                 cellTextModal.value.biometricBusy = false
             }
         }
+
         const unlockedPasswordCells = reactive(new Set())
         const passwordAuthPending = new Set()
-        const onCellPasswordPointerDown = (event, row, col) => {
-            if (event.button !== 0) return
-            if (col.type !== 'password' || !String(row[col.id] ?? '')) return
+        const unlockCellPassword = async (row, col) => {
+            if (col.type !== 'password' || !String(row[col.id] ?? '')) return true
             const key = `${row.id}-${col.id}`
-            if (unlockedPasswordCells.has(key) || passwordAuthPending.has(key)) return
+            if (unlockedPasswordCells.has(key)) return true
+            if (passwordAuthPending.has(key)) return false
+
             passwordAuthPending.add(key)
-            verifyUserWithBiometrics().then((verified) => {
-                const el = inputRefs.value[key]
-                if (verified && el && document.activeElement === el) unlockedPasswordCells.add(key)
-            }).finally(() => passwordAuthPending.delete(key))
+            try {
+                const verified = await verifyUserWithBiometrics()
+                if (verified) {
+                    unlockedPasswordCells.add(key)
+                    await nextTick()
+                    inputRefs.value[key]?.focus()
+                }
+                return verified
+            } finally {
+                passwordAuthPending.delete(key)
+            }
         }
-        const onCellInputFocus = (event, row, col) => {
-            openGlobalMenu(event, row, col)
-            if (col.type !== 'password') return
-            onCellPasswordPointerDown({ button: 0 }, row, col)
+
+        const handleCellClick = async (row, col, event) => {
+            if (col.type === 'password' && String(row[col.id] ?? '')) {
+                const ok = await unlockCellPassword(row, col)
+                if (!ok) return
+            }
+            enterInput(row, col, event)
         }
-        const onCellInputBlur = (row, col) => {
-            saveInput(row, col)
-            unlockedPasswordCells.delete(`${row.id}-${col.id}`)
-        }
+
         const getCellTextModalTarget = (direction) => {
             if (!cellTextModal.value.isOpen) return null
             const currentIndex = filteredRows.value.findIndex(r => r.id === cellTextModal.value.rowId)
@@ -14698,12 +14739,11 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             closeCellTextModal,
             speakCellTextModal,
             copyCellTextModal,
-            onCellPasswordFocus,
-            onCellPasswordPointerDown,
-            onModalPasswordPointerDown,
-            onCellInputFocus,
-            onCellInputBlur,
+            onCellPasswordClick,
+            handleCellClick,
+            onCellPasswordBlur,
             unlockedPasswordCells,
+            unlockModalPassword,
             saveCellTextModal,
             canNavigateCellTextModal,
             navigateCellTextModal,
