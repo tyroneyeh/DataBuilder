@@ -3143,6 +3143,15 @@ export default {
             }).catch(() => {})
         }
         const WEBAUTHN_CRED_KEY = 'ty_webauthn_platform_cred_id'
+        const platformAuthenticatorAvailablePromise = (async () => {
+            try {
+                if (typeof PublicKeyCredential === 'undefined' || !navigator.credentials) return false
+                if (PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+                    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+                }
+                return true
+            } catch { return false }
+        })()
         const randomWebauthnBytes = (len) => crypto.getRandomValues(new Uint8Array(len))
         const base64urlToBytes = (value) => {
             const base64 = value.replace(/-/g, '+').replace(/_/g, '/')
@@ -3179,10 +3188,6 @@ export default {
         }
         const verifyUserWithBiometrics = async () => {
             if (typeof PublicKeyCredential === 'undefined' || !navigator.credentials) return true
-            if (PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
-                const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false)
-                if (!available) return true
-            }
             try {
                 const credId = localStorage.getItem(WEBAUTHN_CRED_KEY)
                 if (credId) {
@@ -3201,22 +3206,18 @@ export default {
                 return true
             } catch (e) {
                 if (e?.name === 'SecurityError' || e?.name === 'NotSupportedError') return true
+                if (!(await platformAuthenticatorAvailablePromise)) return true
                 localStorage.removeItem(WEBAUTHN_CRED_KEY)
                 return false
             }
         }
-        const onCellPasswordFocus = async (event) => {
+        const onCellPasswordFocus = async () => {
             if (cellTextModal.value.colType !== 'password') return
+            if (!cellTextModal.value.value) return
             if (cellTextModal.value.revealPassword || cellTextModal.value.biometricBusy) return
             cellTextModal.value.biometricBusy = true
             try {
-                const verified = await verifyUserWithBiometrics()
-                if (verified) {
-                    cellTextModal.value.revealPassword = true
-                } else {
-                    showConfirm(translate('Biometric verification failed or was cancelled'), 1)
-                    event.target?.blur()
-                }
+                cellTextModal.value.revealPassword = await verifyUserWithBiometrics()
             } finally {
                 cellTextModal.value.biometricBusy = false
             }
@@ -3226,17 +3227,13 @@ export default {
         const onCellInputFocus = (event, row, col) => {
             openGlobalMenu(event, row, col)
             if (col.type !== 'password') return
+            if (!String(row[col.id] ?? '')) return
             const key = `${row.id}-${col.id}`
             if (unlockedPasswordCells.has(key) || passwordAuthPending.has(key)) return
             passwordAuthPending.add(key)
             verifyUserWithBiometrics().then((verified) => {
                 const el = inputRefs.value[key]
-                if (verified) {
-                    if (el && document.activeElement === el) unlockedPasswordCells.add(key)
-                } else {
-                    showConfirm(translate('Biometric verification failed or was cancelled'), 1)
-                    el?.blur()
-                }
+                if (verified && el && document.activeElement === el) unlockedPasswordCells.add(key)
             }).finally(() => passwordAuthPending.delete(key))
         }
         const onCellInputBlur = (row, col) => {
