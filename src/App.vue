@@ -980,7 +980,7 @@
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @input="formatNumberInput(row, col)"
                                     @click.stop="handleCellClick(row, col, $event)"
-                                    @focus="onCellPasswordBlur($event, row, col)"
+                                    @focus="openGlobalMenu($event, row, col)"
                                     @blur="onCellPasswordBlur(row, col)"
                                     @keydown="focusNextInput($event, row.id, col.id)"
                                 >
