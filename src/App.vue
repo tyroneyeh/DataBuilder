@@ -975,11 +975,13 @@
                                         'min-w-0 sm:text-left print:text-left truncate text-gray-800 dark:text-white dark:placeholder-gray-500': isKeyboardOpen || col.type !== 'number',
                                         'pr-8 sm:pr-0 sm:pl-10': col.type === 'date' && row[col.id],
                                         'pr-6': (col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id])),
+                                        '[&:not(:focus)]:[-webkit-text-security:disc]': col.type === 'password',
                                         '[-webkit-text-security:disc]': col.type === 'password' && !unlockedPasswordCells.has(`${row.id}-${col.id}`)
                                     }"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @input="formatNumberInput(row, col)"
                                     @click.stop="enterInput(row, col, $event)"
+                                    @pointerdown="onCellPasswordPointerDown($event, row, col)"
                                     @focus="onCellInputFocus($event, row, col)"
                                     @blur="onCellInputBlur(row, col)"
                                     @keydown="focusNextInput($event, row.id, col.id)"
@@ -2521,6 +2523,7 @@
             @keydown.ctrl.enter.prevent="saveCellTextModal"
             @keydown.meta.enter.prevent="saveCellTextModal"
             @keydown.escape="closeCellTextModal"
+            @pointerdown="onModalPasswordPointerDown"
             @focus="onCellPasswordFocus"
             @blur="cellTextModal.revealPassword = false"
             class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 flex-1"
@@ -3211,6 +3214,17 @@ export default {
                 return false
             }
         }
+        const onModalPasswordPointerDown = (event) => {
+            if (event.button !== 0) return
+            if (cellTextModal.value.colType !== 'password') return
+            if (!cellTextModal.value.value || cellTextModal.value.revealPassword || cellTextModal.value.biometricBusy) return
+            cellTextModal.value.biometricBusy = true
+            verifyUserWithBiometrics().then((verified) => {
+                cellTextModal.value.revealPassword = verified
+            }).finally(() => {
+                cellTextModal.value.biometricBusy = false
+            })
+        }
         const onCellPasswordFocus = async () => {
             if (cellTextModal.value.colType !== 'password') return
             if (!cellTextModal.value.value) return
@@ -3224,10 +3238,9 @@ export default {
         }
         const unlockedPasswordCells = reactive(new Set())
         const passwordAuthPending = new Set()
-        const onCellInputFocus = (event, row, col) => {
-            openGlobalMenu(event, row, col)
-            if (col.type !== 'password') return
-            if (!String(row[col.id] ?? '')) return
+        const onCellPasswordPointerDown = (event, row, col) => {
+            if (event.button !== 0) return
+            if (col.type !== 'password' || !String(row[col.id] ?? '')) return
             const key = `${row.id}-${col.id}`
             if (unlockedPasswordCells.has(key) || passwordAuthPending.has(key)) return
             passwordAuthPending.add(key)
@@ -3235,6 +3248,11 @@ export default {
                 const el = inputRefs.value[key]
                 if (verified && el && document.activeElement === el) unlockedPasswordCells.add(key)
             }).finally(() => passwordAuthPending.delete(key))
+        }
+        const onCellInputFocus = (event, row, col) => {
+            openGlobalMenu(event, row, col)
+            if (col.type !== 'password') return
+            onCellPasswordPointerDown({ button: 0 }, row, col)
         }
         const onCellInputBlur = (row, col) => {
             saveInput(row, col)
@@ -14680,6 +14698,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             speakCellTextModal,
             copyCellTextModal,
             onCellPasswordFocus,
+            onCellPasswordPointerDown,
+            onModalPasswordPointerDown,
             onCellInputFocus,
             onCellInputBlur,
             unlockedPasswordCells,
