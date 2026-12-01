@@ -2515,13 +2515,13 @@
             v-if="cellTextModal.colType === 'password'"
             ref="cellTextInputRef"
             v-model="cellTextModal.value"
-            type="password"
+            type="text"
             autocomplete="off"
             spellcheck="false"
             @keydown.ctrl.enter.prevent="saveCellTextModal"
             @keydown.meta.enter.prevent="saveCellTextModal"
             @keydown.escape="closeCellTextModal"
-            class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 flex-1"
+            class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 flex-1 [&:not(:focus)]:[-webkit-text-security:disc]"
         >
         <textarea
             v-else
