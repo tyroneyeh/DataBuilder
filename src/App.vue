@@ -1079,6 +1079,15 @@
                         ></textarea>
                         <button
                             tabindex="-1"
+                            @click.stop="openNoteTextModal(row)"
+                            type="button"
+                            class="absolute right-8 print:hidden flex items-center justify-center w-6 h-6 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 dark:hover:text-indigo-300"
+                            :data-tooltip="translate('Expand')"
+                        >
+                            <span class="text-xs leading-none">⤢</span>
+                        </button>
+                        <button
+                            tabindex="-1"
                             @click.stop="scanningTarget = { row, col: {id: 'note'} }"
                             type="button"
                             class="absolute flex right-2 print:hidden [@media(pointer:coarse)_and_(orientation:landscape)]:hidden"
@@ -3093,7 +3102,7 @@ export default {
             return photos
         })
         const openCellTextModal = async (row, col) => {
-            if (!row || !col || !isCellTextExpandable(col.type)) return
+            if (!row || !col || (col.id !== 'note' && !isCellTextExpandable(col.type))) return
             const val = String(row[col.id] ?? '')
             if (isCellTextSpeaking.value && 'speechSynthesis' in globalThis) {
                 window.speechSynthesis.cancel()
@@ -3105,7 +3114,7 @@ export default {
                 colId: col.id,
                 colLabel: col.label,
                 colType: col.type,
-                colTypeLabel: getColumnTypeLabel(col.type),
+                colTypeLabel: col.id === 'note' ? '' : getColumnTypeLabel(col.type),
                 revealPassword: false,
                 biometricBusy: false,
                 lang: col.type === 'translate' ? (col.targetLang || '') : '',
@@ -3114,6 +3123,9 @@ export default {
             }
             await nextTick()
             cellTextInputRef.value?.focus()
+        }
+        const openNoteTextModal = (row) => {
+            openCellTextModal(row, { id: 'note', label: translate('Note'), type: 'note' })
         }
         const closeCellTextModal = () => {
             if (isCellTextSpeaking.value && 'speechSynthesis' in globalThis) {
@@ -3333,7 +3345,9 @@ export default {
         const canNavigateCellTextModal = (direction) => Boolean(getCellTextModalTarget(direction))
         const getCellTextModalEdit = () => {
             const row = rows.value.find(r => r.id === cellTextModal.value.rowId)
-            const col = columns.value.find(c => c.id === cellTextModal.value.colId)
+            const col = cellTextModal.value.colId === 'note'
+                ? { id: 'note', type: 'note' }
+                : columns.value.find(c => c.id === cellTextModal.value.colId)
             if (!row || !col) return null
             return {
                 row,
@@ -14832,6 +14846,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             cellTextModalRowIndex,
             cellTextModalPhotos,
             openCellTextModal,
+            openNoteTextModal,
             closeCellTextModal,
             speakCellTextModal,
             copyCellTextModal,
