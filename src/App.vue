@@ -6819,9 +6819,26 @@ export default {
             if (!metaRes.ok) throw new Error(`Metadata error (${metaRes.status})`)
 
             const metaData = await metaRes.json()
+
+            let modifiedTs = 0
+            try {
+                const driveRes = await fetch(
+                    `https://www.googleapis.com/drive/v3/files/${spreadsheetId}?fields=modifiedTime&supportsAllDrives=true`,
+                    { headers: { 'Authorization': `Bearer ${token}` } }
+                )
+                if (driveRes.ok) {
+                    const driveData = await driveRes.json()
+                    modifiedTs = Date.parse(driveData.modifiedTime || '') || 0
+                } else {
+                    console.warn(`Drive modifiedTime fetch failed (${driveRes.status})`)
+                }
+            } catch (e) {
+                console.warn('Drive modifiedTime fetch error:', e)
+            }
+
             const targetSheet = (metaData.sheets || []).find(s => s.properties?.title === currentStorageKey.value)
             if (!targetSheet) {
-                return { spreadsheetId, exists: false, sheetId: null, metadataId: null, updatedAt: 0 }
+                return { spreadsheetId, exists: false, sheetId: null, metadataId: null, updatedAt: modifiedTs }
             }
 
             const updatedMeta = (targetSheet.developerMetadata || []).find(m => m.metadataKey === SHEET_UPDATED_AT_META_KEY)
@@ -6831,7 +6848,7 @@ export default {
                 exists: true,
                 sheetId: targetSheet.properties.sheetId,
                 metadataId: updatedMeta?.metadataId ?? null,
-                updatedAt: parsedTs
+                updatedAt: modifiedTs || parsedTs
             }
         }
 
@@ -7002,7 +7019,21 @@ export default {
                 }
             }
 
-            return { syncTs, wroteTranslateFormulas }
+            let baselineTs = syncTs
+            try {
+                const driveRes = await fetch(
+                    `https://www.googleapis.com/drive/v3/files/${spreadsheetId}?fields=modifiedTime&supportsAllDrives=true`,
+                    { headers: { 'Authorization': `Bearer ${token}` } }
+                )
+                if (driveRes.ok) {
+                    const driveData = await driveRes.json()
+                    baselineTs = Date.parse(driveData.modifiedTime || '') || syncTs
+                }
+            } catch (e) {
+                console.warn('Drive modifiedTime fetch error:', e)
+            }
+
+            return { syncTs: baselineTs, wroteTranslateFormulas }
         }
 
         const pullTranslationsFromGoogleSheets = async (url, targetColIds = null) => {
@@ -7084,9 +7115,10 @@ export default {
                 if (pushRes?.wroteTranslateFormulas) {
                     await pullTranslationsFromGoogleSheets(sheetImportUrl.value)
                 }
-                updatedAt.value = syncTs
-                lastSyncDate.value = syncTs
-                localStorage.setItem(`${currentStorageKey.value}_last_sync_time`, syncTs.toString())
+                const baselineTs = pushRes?.syncTs || syncTs
+                updatedAt.value = baselineTs
+                lastSyncDate.value = baselineTs
+                localStorage.setItem(`${currentStorageKey.value}_last_sync_time`, baselineTs.toString())
                 await saveCurrentWorkspaceNow()
 
                 showConfirm('🚀 '+ translate('Successfully synced TO Google Sheets!'), 1)
@@ -7142,14 +7174,20 @@ export default {
             }
         }
 
+        const GOOGLE_SCOPE_VERSION = '2'
+
         const initGoogleClient = async () => {
             if (!googleClientId.value.trim()) {
                 showConfirm(translate('Please enter Google Client ID.'), 1)
                 return false
             }
+            if (localStorage.getItem('TY_GOOGLE_SCOPE_VERSION') !== GOOGLE_SCOPE_VERSION) {
+                clearGoogleToken()
+                localStorage.setItem('TY_GOOGLE_SCOPE_VERSION', GOOGLE_SCOPE_VERSION)
+            }
             if (tokenClient) return true
 
-            let scopes = 'https://www.googleapis.com/auth/spreadsheets'
+            let scopes = 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.metadata.readonly'
             if (isCalendarPushEnabled.value) {
                 scopes += ' https://www.googleapis.com/auth/calendar.events'
             }
@@ -7351,9 +7389,10 @@ export default {
                     if (pushRes?.wroteTranslateFormulas) {
                         await pullTranslationsFromGoogleSheets(sheetImportUrl.value)
                     }
-                    updatedAt.value = syncTs
-                    lastSyncDate.value = syncTs
-                    localStorage.setItem(`${currentStorageKey.value}_last_sync_time`, syncTs.toString())
+                    const baselineTs = pushRes?.syncTs || syncTs
+                    updatedAt.value = baselineTs
+                    lastSyncDate.value = baselineTs
+                    localStorage.setItem(`${currentStorageKey.value}_last_sync_time`, baselineTs.toString())
                     await saveCurrentWorkspaceNow()
                     if (force) {
                         showConfirm('🚀 ' + translate('Successfully synced TO Google Sheets!'), 1)
@@ -8682,11 +8721,12 @@ export default {
                 const syncTs = Math.max(Date.now(), Number(updatedAt.value) || 0)
                 const forceTranslateColIds = (forceAll || targetRowId) ? new Set(targetCols.map(c => c.id)) : null
                 const forceTranslateRowIds = targetRowId ? new Set([targetRowId]) : null
-                await pushToGoogleSheets(sheetImportUrl.value, syncTs, { forceTranslateRowIds, forceTranslateColIds })
+                const pushRes = await pushToGoogleSheets(sheetImportUrl.value, syncTs, { forceTranslateRowIds, forceTranslateColIds })
                 const pullRes = await pullTranslationsFromGoogleSheets(sheetImportUrl.value, new Set(targetCols.map(c => c.id)))
-                updatedAt.value = syncTs
-                lastSyncDate.value = syncTs
-                localStorage.setItem(`${currentStorageKey.value}_last_sync_time`, syncTs.toString())
+                const baselineTs = pushRes?.syncTs || syncTs
+                updatedAt.value = baselineTs
+                lastSyncDate.value = baselineTs
+                localStorage.setItem(`${currentStorageKey.value}_last_sync_time`, baselineTs.toString())
                 triggerRef(rows)
                 await saveCurrentWorkspaceNow()
                 if (pullRes?.changed && canAutoBatchRunAi.value) {
