@@ -3208,6 +3208,7 @@ export default {
                 }
                 return true
             } catch (e) {
+                console.warn('[webauthn] verify failed:', e?.name, e?.message)
                 if (e?.name === 'SecurityError' || e?.name === 'NotSupportedError') return true
                 if (!(await platformAuthenticatorAvailablePromise)) return true
                 localStorage.removeItem(WEBAUTHN_CRED_KEY)
