@@ -3266,6 +3266,7 @@ export default {
             }
         }
         const onCellPasswordBlur = (row, col) => {
+            saveInput(row, col)
             const key = `${row.id}-${col.id}`
             if (!passwordAuthPending.has(key)) {
                 unlockedPasswordCells.delete(key)
