@@ -1032,9 +1032,18 @@
                                 tabindex="-1"
                                 @click.stop="scanningTarget = { row, col }"
                                 class="sm:absolute opacity-100 sm:opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity shrink-0 flex z-10 [@media(pointer:coarse)_and_(orientation:landscape)]:hidden"
-                                :class="{'sm:right-0': ['category', 'text', 'password', 'url'].includes(col.type)}"
+                                :class="{'sm:right-0': col.type === 'category', 'sm:right-5': isCellTextExpandable(col.type) && col.type !== 'url', 'sm:right-12': col.type === 'url'}"
                             >
                                 <span class="icon-mask icon-camera w-5 h-5 bg-current block"></span>
+                            </button>
+                            <button v-if="!isPrinting && isCellTextExpandable(col.type)"
+                                tabindex="-1"
+                                @click.stop="openCellTextModal(row, col)"
+                                class="hidden sm:flex sm:absolute sm:top-1/2 sm:-translate-y-1/2 sm:right-0 sm:w-5 sm:h-5 opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity shrink-0 items-center justify-center z-10 [@media(pointer:coarse)_and_(orientation:landscape)]:hidden"
+                                :class="{'sm:right-7': ['tel', 'email'].includes(col.type)}"
+                                :data-tooltip="translate('Expand')"
+                            >
+                                <span class="text-[10px] leading-none text-gray-400 group-hover/cell:text-indigo-600 dark:text-gray-400 dark:group-hover/cell:text-indigo-300">⤢</span>
                             </button>
                             <div v-if="!isPrinting && col.type === 'number'" class="sm:absolute justify-center items-center opacity-100 sm:opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity shrink-0 flex z-10">
                                 <div class="flex sm:flex-col border border-gray-200 dark:border-gray-600 rounded overflow-hidden shadow-sm">
