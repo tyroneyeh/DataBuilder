@@ -9844,10 +9844,17 @@ export default {
             setTimeout(() => URL.revokeObjectURL(url), 1000)
         }
 
-        const getCleanData = () => rows.value.map(row => {
+        const shouldIncludePasswordsOnExport = async () => {
+            if (!columns.value.some(c => c.type === 'password')) return true
+            return verifyUserWithBiometrics()
+        }
+
+        const getCleanData = (maskPasswords = false) => rows.value.map(row => {
             const cleanRow = {}
             columns.value.forEach(col => {
-                if (col.type === 'number') {
+                if (col.type === 'password') {
+                    cleanRow[col.label] = maskPasswords ? '' : (row[col.id] || '')
+                } else if (col.type === 'number') {
                     cleanRow[col.label] = row[col.id] || 0
                 } else if (isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') {
                     cleanRow[col.label] = getRowNumericValue(row, col)
@@ -9869,12 +9876,13 @@ export default {
             return cleanRow
         })
 
-        const exportJson = () => {
+        const exportJson = async () => {
+            const maskPasswords = !(await shouldIncludePasswordsOnExport())
 
             const payload = {
                 title: currentStorageKey.value,
                 columns: columns.value,
-                rows: getCleanData(),
+                rows: getCleanData(maskPasswords),
                 note: globalNotes.value,
                 budgets: categoryBudgets.value
             }
@@ -9883,7 +9891,8 @@ export default {
             outputType.value = 'json'
         }
 
-        const exportCsv = () => {
+        const exportCsv = async () => {
+            const maskPasswords = !(await shouldIncludePasswordsOnExport())
             const escapeCsv = (val) => {
                 if (val === null || val === undefined) return ''
                 const str = String(val)
@@ -9928,7 +9937,9 @@ export default {
             rows.value.forEach((row, idx) => {
                 const rowData = [idx + 1]
                 columns.value.forEach(col => {
-                    if (col.type === 'number') {
+                    if (col.type === 'password') {
+                        rowData.push(maskPasswords ? '' : (row[col.id] || ''))
+                    } else if (col.type === 'number') {
                         rowData.push(row[col.id])
                     } else if (isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') {
                         rowData.push(getRowNumericValue(row, col))
