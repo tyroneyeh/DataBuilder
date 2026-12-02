@@ -187,7 +187,7 @@
             <div class="w-full flex flex-col" :class="isPrinting ? 'overflow-visible h-auto max-h-none' : 'overflow-y-auto ' + (customLegendItems.length > 9 ? 'h-100' : '')">
 
                 <div
-                    v-for="item in customLegendItems"
+                    v-for="(item, rank) in customLegendItems"
                     :key="item.index"
                     @click="toggleLegend(item.index)"
                     class="flex items-center justify-between rounded-lg cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200"
@@ -204,6 +204,7 @@
                             :class="{ 'line-through opacity-50': item.hidden }"
                             :data-tooltip="item.text"
                         >
+                            <span class="text-xs text-gray-400 dark:text-gray-500 font-mono flex-shrink-0 w-5 text-right">{{ rank + 1 }}.</span>
                             <span class="text-gray-700 dark:text-gray-200 font-medium truncate">{{ item.text }}</span>
 
                             <span class="text-xs bg-gray-100 dark:bg-gray-600 text-gray-500 dark:text-gray-300 px-1.5 py-0.5 rounded-md font-normal flex-shrink-0 shadow-sm">
