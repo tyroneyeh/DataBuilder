@@ -3784,6 +3784,20 @@ export default {
         const calendarViewMonth = ref('')
 
         const ensureCategoryBudgets = () => {
+            const dataCatColId = mainCatColId.value
+            if (dataCatColId) {
+                const dataCats = new Set()
+                rows.value.forEach(row => {
+                    const val = row[dataCatColId]
+                    if (val && String(val).trim() !== '') dataCats.add(String(val).trim())
+                })
+                Object.keys(categoryBudgets.value).forEach(cat => {
+                    const cfg = categoryBudgets.value[cat]
+                    if (!dataCats.has(cat) && (!cfg || calcValue(cfg.amount) <= 0)) {
+                        delete categoryBudgets.value[cat]
+                    }
+                })
+            }
             uniqueCategories.value.forEach((cat, index) => {
                 if (!categoryBudgets.value[cat]) {
                     categoryBudgets.value[cat] = {
@@ -3891,6 +3905,20 @@ export default {
             return defaultColors[Math.abs(colorIdx) % defaultColors.length]
         }
 
+        const categoryStrokeCollator = new Intl.Collator('zh-u-co-stroke', { numeric: true, sensitivity: 'base' })
+        const categoryValueGroup = (val) => {
+            const ch = Array.from(String(val).trim())[0] || ''
+            if (/[0-9]/.test(ch)) return 0
+            if (/[a-z]/i.test(ch)) return 1
+            return 2
+        }
+        const compareCategoryFilterValues = (a, b) => {
+            const ga = categoryValueGroup(a)
+            const gb = categoryValueGroup(b)
+            if (ga !== gb) return ga - gb
+            return categoryStrokeCollator.compare(String(a), String(b))
+        }
+
         const uniqueCategories = computed(() => {
             const cats = new Set()
             const colId = mainCatColId.value
@@ -3903,7 +3931,7 @@ export default {
                 })
             }
             Object.keys(categoryBudgets.value || {}).forEach(k => cats.add(k))
-            return Array.from(cats)
+            return Array.from(cats).sort(compareCategoryFilterValues)
         })
 
         const budgetStats = computed(() => {
@@ -6713,13 +6741,15 @@ export default {
                 return freqB - freqA
             })
 
-            if (activeRow.value && activeRow.value.row) {
-                const currentInput = String(activeRow.value.row[colId] || '').trim().toLowerCase()
-                if (currentInput) {
-                    return sortedValues.filter(option => {
-                        return String(option).toLowerCase().includes(currentInput)
-                    })
-                }
+            if (!activeRow.value || !activeRow.value.row) {
+                return sortedValues.slice().sort(compareCategoryFilterValues)
+            }
+
+            const currentInput = String(activeRow.value.row[colId] || '').trim().toLowerCase()
+            if (currentInput) {
+                return sortedValues.filter(option => {
+                    return String(option).toLowerCase().includes(currentInput)
+                })
             }
 
             return sortedValues
