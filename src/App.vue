@@ -10457,6 +10457,7 @@ export default {
                 const rowBudgetConfig = categoryBudgets.value[catLabel]
                 const isIncomeRow = Boolean(rowBudgetConfig && rowBudgetConfig.type === 'income')
                 if ((chartViewMode.value === 'income') !== isIncomeRow) return
+                if (hiddenCategoryNames.value.includes(catLabel)) return
                 if (topCategoriesSet && topCategoriesSet.size > 0 && !topCategoriesSet.has(catLabel)) {
                     catLabel = otherLabel
                 }
