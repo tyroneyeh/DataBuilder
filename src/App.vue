@@ -6123,7 +6123,12 @@ export default {
                     filteredRows.value.forEach(row => {
                         let val = getRowNumericValue(row, col)
 
-                        if (col.id === selectedChartNumColId.value && catColId) {
+                        const exchangeSourceColDef = col.type === 'exchange'
+                            ? exchangeSourceColumns.value.find(c => c.id === col.sourceCol)
+                            : null
+                        const isSignedAmountCol = col.id === selectedChartNumColId.value ||
+                            exchangeSourceColDef?.id === selectedChartNumColId.value
+                        if (isSignedAmountCol && catColId) {
                             const rawCat = row[catColId]
                             const catLabel = rawCat && String(rawCat).trim() !== '' ? String(rawCat).trim() : translate('Uncategorized')
                             const budgetConfig = categoryBudgets.value[catLabel]
