@@ -306,7 +306,7 @@
         </div>
         <div v-show="summarySettings.showHeatmapChart && selectedChartDateColId && hasHeatmapData" class="bg-white dark:bg-gray-800 print:bg-transparent mx-0 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
             <div @click="toggleChartSection('heatmap')"
-                class="flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none"
+                class="relative flex flex-wrap items-center justify-between gap-2 pr-10 cursor-pointer select-none"
                 :class="isHeatmapChartOpen ? 'mb-2' : ''">
                 <div v-if="heatmapViewMode === 'heatmap'" class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1.5">
                     <span>🔥 {{ translate('Heatmap') }}</span>
@@ -378,8 +378,7 @@
                         {{ translate('{count} days').replace('{count}', calendarMonthData.recordedDays) }}
                     </span>
                 </div>
-                <div class="print:hidden flex items-center gap-1.5 ml-auto">
-                    <div class="inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none">
+                <div v-show="isHeatmapChartOpen" class="print:hidden inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none ml-auto shrink-0">
                         <button
                             type="button"
                             @click.stop="setHeatmapViewMode('heatmap')"
@@ -396,11 +395,10 @@
                                 ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
                                 : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
                         >📅 {{ translate('Calendar') }}</button>
-                    </div>
-                    <span class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
-                        <span class="transform transition-transform duration-300" :class="isHeatmapChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
-                    </span>
                 </div>
+                <span class="print:hidden absolute top-0 right-0 z-10 w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
+                    <span class="transform transition-transform duration-300" :class="isHeatmapChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+                </span>
             </div>
 
             <div v-show="isHeatmapChartOpen && heatmapViewMode === 'heatmap'" class="overflow-x-auto print:overflow-visible" ref="heatmapScrollContainer">
