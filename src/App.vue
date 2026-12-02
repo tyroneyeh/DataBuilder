@@ -746,7 +746,7 @@
                                     :data-tooltip="row[col.id] || ''"
                                     :placeholder="translate('Location') + '...'"
                                     class="w-full min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-rose-700 dark:text-rose-300 dark:placeholder-rose-400/50 placeholder-rose-400/60 truncate"
-                                    :class="getSafeMapUrl(row[col.id]) ? (isIOSDevice ? 'pr-20' : 'pr-12') : (isIOSDevice ? 'pr-14' : 'pr-7')"
+                                    :class="getSafeMapUrl(row[col.id]) ? 'pr-12' : 'pr-7'"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @focus="openGlobalMenu($event, row, col)"
                                     @click.stop="enterInput(row, col, $event)"
@@ -759,18 +759,9 @@
                                     rel="noopener noreferrer"
                                     tabindex="-1"
                                     @click.stop
-                                    class="absolute top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center rounded opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus:opacity-100 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-opacity text-xs"
-                                    :class="isIOSDevice ? 'right-12' : 'right-7'"
+                                    class="absolute right-7 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center rounded opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus:opacity-100 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-opacity text-xs"
                                     :data-tooltip="translate('Open in Google Maps')"
                                 >🗺️</a>
-                                <button
-                                    v-if="isIOSDevice"
-                                    type="button"
-                                    tabindex="-1"
-                                    @click.stop="openLocationShortcut(row, col)"
-                                    class="absolute right-7 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center rounded opacity-70 sm:opacity-0 group-hover/cell:opacity-100 focus:opacity-100 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-opacity text-xs cursor-pointer"
-                                    :data-tooltip="translate('iOS Shortcut')"
-                                >⚡</button>
                                 <button
                                     type="button"
                                     tabindex="-1"
@@ -13575,15 +13566,6 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             }
         }
 
-        const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-        const openLocationShortcut = async (row, col) => {
-            const locText = col ? String(row[col.id] ?? '').trim() : ''
-            if (locText) {
-                try { await navigator.clipboard.writeText(locText) } catch {}
-            }
-            window.location.href = 'shortcuts://'
-        }
-
         const processOCR = async (base64Image) => {
             const apiKey = googleVisionKey.value.trim()
             isProcessing.value = 1
@@ -15087,8 +15069,6 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             canWebShareFiles,
             shareToPlatform,
             shareRow,
-            isIOSDevice,
-            openLocationShortcut,
             toggleDefaultShareTotalPeriod,
             toggleShareModalTotalPeriod,
             copyShareLink,
