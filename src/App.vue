@@ -159,7 +159,7 @@
                     <span class="transform transition-transform duration-300" :class="isPieChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
                 </span>
             </div>
-            <div v-show="isPieChartOpen" class="flex w-full my-2 mx-auto" :class="isPrinting ? 'flex-col max-w-full gap-4' : 'flex-col md:flex-row max-w-[95%] md:max-w-[70%]'">
+            <div v-show="isPieChartOpen" class="flex w-full my-2 mx-auto" :class="isPrinting ? 'flex-col max-w-full gap-4' : 'flex-col md:flex-row max-w-full'">
             <div v-if="chartViewModes.length > 1" class="flex bg-gray-200 dark:bg-gray-800 p-1 rounded-lg relative h-10 cursor-pointer select-none mx-auto shadow-inner mb-4 print:hidden"
                 :class="chartViewModes.length === 3 ? 'w-60' : 'w-40'">
                 <div class="absolute top-1 bottom-1 left-1 bg-white dark:bg-gray-600 rounded-md shadow transition-transform duration-300 ease-out"
