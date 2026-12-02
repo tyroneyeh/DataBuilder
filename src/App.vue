@@ -194,36 +194,38 @@
                     :class="{'opacity-40 grayscale': item.hidden}"
                 >
                     <div class="flex items-center space-x-3 overflow-hidden w-full">
-                        <span
-                            class="w-4 h-4 rounded-full flex-shrink-0"
-                            :style="{backgroundColor: item.color}"
-                        ></span>
+                        <span class="w-8 h-8 rounded-full flex-shrink-0 relative flex items-center justify-center"
+                            :data-tooltip="item.budget > 0 ? translate('Budget') + ': ' + (isChartPrivacyMode ? '***' : formatNumber(item.budget)) + ' (' + (isChartPrivacyMode ? '***' : legendBudgetPct(item)) + ')' : ''"
+                        >
+                            <template v-if="item.budget > 0">
+                                <svg viewBox="0 0 36 36" class="w-8 h-8 -rotate-90">
+                                    <circle cx="18" cy="18" r="15.5" fill="none" stroke-width="5" class="stroke-gray-200 dark:stroke-gray-600" />
+                                    <circle cx="18" cy="18" r="15.5" fill="none" stroke-width="5" stroke-linecap="round" pathLength="100"
+                                        :stroke="Math.abs(item.value) > item.budget ? '#ef4444' : '#10b981'"
+                                        stroke-dasharray="100"
+                                        :stroke-dashoffset="100 - Math.min(Math.abs(item.value) / item.budget * 100, 100)" />
+                                </svg>
+                                <span class="absolute inset-0 flex items-center justify-center text-[8px] font-bold leading-none"
+                                    :class="Math.abs(item.value) > item.budget ? 'text-red-500 dark:text-red-400' : 'text-gray-600 dark:text-gray-300'"
+                                >{{ isChartPrivacyMode ? '***' : legendBudgetPct(item) }}</span>
+                            </template>
+                            <span v-else class="w-4 h-4 rounded-full" :style="{backgroundColor: item.color}"></span>
+                        </span>
 
                         <span
                             class="flex items-center gap-2 w-full truncate"
                             :class="{ 'line-through opacity-50': item.hidden }"
                             :data-tooltip="item.text"
                         >
-                            <span class="text-xs text-gray-400 dark:text-gray-500 font-mono flex-shrink-0 w-5 text-right">{{ rank + 1 }}.</span>
+                            <span class="w-5 h-5 rounded-full border border-transparent flex items-center justify-center text-[10px] font-bold font-mono flex-shrink-0 leading-none"
+                                :style="{ backgroundColor: item.color, color: legendRankTextColor(item.color) }"
+                            >{{ rank + 1 }}</span>
                             <span class="text-gray-700 dark:text-gray-200 font-medium truncate">{{ item.text }}</span>
 
                             <span class="text-xs bg-gray-100 dark:bg-gray-600 text-gray-500 dark:text-gray-300 px-1.5 py-0.5 rounded-md font-normal flex-shrink-0 shadow-sm">
                                 {{ item.count }} {{ translate('Items') }}
                             </span>
                         </span>
-                    </div>
-                    <div v-if="item.budget > 0" class="w-full bg-gray-200 dark:bg-gray-600 h-1.5 rounded-full mt-2 overflow-hidden flex">
-                        <div class="h-full rounded-full transition-all duration-500"
-                            :class="[
-                                Math.abs(item.value) > item.budget ? 'bg-red-500' : 'bg-emerald-500',
-                                item.isFallback ? 'bg-[length:10px_10px] bg-[linear-gradient(45deg,rgba(255,255,255,.15)25%,transparent_25%,transparent_50%,rgba(255,255,255,.15)50%,rgba(255,255,255,.15)75%,transparent_75%,transparent)]' : ''
-                            ]"
-                            :style="{
-                                width: item.budget > 0 ? Math.min((Math.abs(item.value) / item.budget) * 100, 100) + '%' : (Math.abs(item.value) > 0 ? '100%' : '0%')
-                            }"
-                            :data-tooltip="item.budget > 0 ? (isChartPrivacyMode ? '***' : item.budget.toLocaleString()) +' ('+ ((Math.abs(item.value) / item.budget) * 100).toFixed(1) + '%)' : translate('Over!')">
-                        </div>
-
                     </div>
                     <div class="text-right pl-4">
                         <div class="text-gray-900 dark:text-white font-bold tracking-tight text-nowrap" :data-tooltip="isChartPrivacyMode ? '***' : item.value.toLocaleString()">
@@ -10887,6 +10889,22 @@ export default {
             }
         }
 
+        const legendBudgetPct = (item) => {
+            if (!item.budget || item.budget <= 0) return ''
+            return (Math.abs(item.value) / item.budget * 100).toFixed(1) + '%'
+        }
+
+        const legendRankTextColor = (color) => {
+            const hex = String(color || '').replace('#', '')
+            const full = hex.length === 3 ? hex.split('').map(c => c + c).join('') : hex
+            if (!/^[0-9a-fA-F]{6}$/.test(full)) return '#ffffff'
+            const r = parseInt(full.slice(0, 2), 16)
+            const g = parseInt(full.slice(2, 4), 16)
+            const b = parseInt(full.slice(4, 6), 16)
+            const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+            return lum > 0.6 ? '#1f2937' : '#ffffff'
+        }
+
         const toggleLegend = (index) => {
             legendClickCount++
             if (legendClickCount === 1) {
@@ -15009,6 +15027,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             toggleChartPrivacy,
             customLegendItems,
             toggleLegend,
+            legendBudgetPct,
+            legendRankTextColor,
             debouncedUpdateChart,
             selectedChartCatColId,
             selectedChartNumColId,
