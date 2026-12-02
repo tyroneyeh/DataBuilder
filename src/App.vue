@@ -10418,22 +10418,21 @@ export default {
                 }
                 const dateLabel = getDateGroupKey(dateVal, timeUnit.value)
                 let catLabel = translate('Uncategorized')
-                let originalCatLabel = catLabel
                 if (catColId) {
                     const rawCat = row[catColId]
                     if (rawCat && String(rawCat).trim() !== '') {
-                        originalCatLabel = String(rawCat).trim()
-                        catLabel = originalCatLabel
+                        catLabel = String(rawCat).trim()
                     }
                 }
+                const rowBudgetConfig = categoryBudgets.value[catLabel]
+                const isIncomeRow = Boolean(rowBudgetConfig && rowBudgetConfig.type === 'income')
+                if ((chartViewMode.value === 'income') !== isIncomeRow) return
                 if (topCategoriesSet && topCategoriesSet.size > 0 && !topCategoriesSet.has(catLabel)) {
                     catLabel = otherLabel
                 }
                 const val = getRowNumericValue(row, numCol)
                 if (val !== 0) {
-                    const budgetConfig = categoryBudgets.value[originalCatLabel]
-                    const isExpense = !budgetConfig || budgetConfig.type === 'expense'
-                    const adjustedVal = isExpense ? -Math.abs(val) : Math.abs(val)
+                    const adjustedVal = Math.abs(val)
 
                     if (!trendData[dateLabel]) trendData[dateLabel] = {}
                     trendData[dateLabel][catLabel] = (trendData[dateLabel][catLabel] || 0) + adjustedVal
@@ -11069,7 +11068,7 @@ export default {
                     const pointBudget = periodTotalBudget
                     datasets.push({
                         label: translate('Budget'),
-                        data: labels.map(() => Math.round(-Math.abs(pointBudget))),
+                        data: labels.map(() => Math.round(pointBudget)),
                         type: 'line',
                         borderColor: '#ef4444',
                         backgroundColor: '#ef4444',
@@ -11196,8 +11195,7 @@ export default {
                                             if (tooltipItem.dataset.label !== translate('Budget')) total += tooltipItem.parsed.y
                                         })
 
-                                        const sign = total > 0 ? '+' : ''
-                                        return translate('Total') +': ' + sign + total.toLocaleString()
+                                        return translate('Total') +': ' + total.toLocaleString()
                                     }
                                 }
                             }
