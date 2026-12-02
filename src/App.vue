@@ -624,7 +624,7 @@
                         :class="col.type === 'minus' ? 'text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50/50 dark:bg-emerald-900/30' : (col.type === 'divide' ? 'text-violet-700 dark:text-violet-300 font-semibold bg-violet-50/50 dark:bg-violet-900/30' : 'text-blue-700 dark:text-blue-300 font-semibold bg-blue-50/50 dark:bg-blue-900/30')"
                         :data-tooltip="getRowNumericValue(row, col).toLocaleString()"
                         @click="speakFeedback($event.target.innerText)">
-                        {{ formatNumber(getRowNumericValue(row, col)) }}
+                        {{ formatColNumber(col, getRowNumericValue(row, col)) }}
                     </div>
                     <div v-else-if="col.type === 'translate'"
                         class="relative flex-1 min-w-0 sm:w-full print:w-full rounded bg-indigo-50/50 dark:bg-indigo-900/30 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
@@ -965,7 +965,7 @@
                         </template>
 
                         <span v-if="isPrinting" class="w-full text-right sm:text-left text-gray-800 text-sm whitespace-pre-wrap print:!text-center">
-                            {{ col.type === 'password' ? (row[col.id] ? '••••••••' : '') : row[col.id] }}{{ col.type === 'date' && row[col.id] ? getWeekdayStr(row[col.id]) : '' }}
+                            {{ col.type === 'password' ? (row[col.id] ? '••••••••' : '') : (col.type === 'number' && hasColDecimals(col) ? formatColNumber(col, row[col.id]) : row[col.id]) }}{{ col.type === 'date' && row[col.id] ? getWeekdayStr(row[col.id]) : '' }}
                         </span>
 
                         <template v-else>
@@ -998,7 +998,7 @@
                                     @keydown="focusNextInput($event, row.id, col.id)"
                                 >
                                 <span v-if="!isKeyboardOpen && col.type === 'number'" class="absolute z-0 px-1 right-0 text-gray-800 dark:text-gray-200 pointer-events-none transition-opacity duration-150 peer-focus:opacity-0">
-                                    {{ toLocaleString(row[col.id]) }}
+                                    {{ hasColDecimals(col) ? formatColNumber(col, row[col.id]) : toLocaleString(row[col.id]) }}
                                 </span>
                                 <span v-if="col.type === 'date' && row[col.id]"
                                     class="absolute z-0 text-gray-400 dark:text-gray-500 text-sm pointer-events-none select-none right-1 sm:right-auto sm:left-1">
@@ -1137,7 +1137,7 @@
                     class="px-4 py-2 font-bold text-gray-800 border border-gray-300"
                     :class="isNumericType(col.type) ? 'text-right' : 'text-left'">
                     <span v-if="isNumericType(col.type)">
-                        {{ formatNumber(columnTotals[col.id]) }}
+                        {{ formatColNumber(col, columnTotals[col.id]) }}
                     </span>
                     <span v-else-if="col.type === 'checkbox'">
                         {{ `${columnTotals[col.id]} (${getCheckboxProgressPercent(columnTotals[col.id])}%)` || '0 / 0' }}
@@ -1367,7 +1367,7 @@
                         <input
                             type="text"
                             inputmode="decimal"
-                            :value="(dateRangeOpenState[col.id] || (dateRangeFilters[col.id] && (dateRangeFilters[col.id].start !== '' || dateRangeFilters[col.id].end !== ''))) ? (dateRangeFilters[col.id]?.start || '') : (isChartPrivacyMode ? '***' : formatNumber(columnTotals[col.id]))"
+                            :value="(dateRangeOpenState[col.id] || (dateRangeFilters[col.id] && (dateRangeFilters[col.id].start !== '' || dateRangeFilters[col.id].end !== ''))) ? (dateRangeFilters[col.id]?.start || '') : (isChartPrivacyMode ? '***' : formatColNumber(col, columnTotals[col.id]))"
                             @input="updateDateRange(col.id, 'start', $event.target.value)"
                             @focus="toggleDateFilter($event, col.id, true)"
                             @click.stop="toggleDateFilter($event, col.id, true)"
@@ -1971,6 +1971,13 @@
                             <option v-for="c in weatherSourceColumns" :key="'W'+c.id" :value="c.id">{{ c.label }}</option>
                         </select>
                         <span class="text-sky-600 dark:text-sky-400 font-bold shrink-0">🌤️</span>
+                    </div>
+                    <div v-if="newColType === 'number' || isCalcType(newColType)" class="flex items-center gap-2 bg-gray-50 dark:bg-gray-700/40 px-2 py-1.5 rounded-md border border-gray-200 dark:border-gray-600">
+                        <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">{{ translate('Decimals') }}:</span>
+                        <select v-model="newColDecimals" class="border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white text-base">
+                            <option value="">{{ translate('Auto') }}</option>
+                            <option v-for="d in 5" :key="d - 1" :value="String(d - 1)">{{ d - 1 }}</option>
+                        </select>
                     </div>
                     <div class="shrink-0 w-full md:w-auto">
                         <button @click="addColumn" class="w-full bg-blue-600 hover:bg-blue-700 text-white whitespace-nowrap px-5 py-2 rounded-md transition-colors font-medium shadow-sm h-[42px]">
@@ -3002,6 +3009,7 @@ export default {
         const editingColId = ref(null)
         const newColLabel = ref('')
         const newColType = ref('text')
+        const newColDecimals = ref('')
         const translateSourceCol = ref('')
         const newColTargetLang = ref(currentLanguage.value || 'en')
         const translatingCells = ref({})
@@ -7879,6 +7887,12 @@ export default {
                     existingCol.opB = formulaB.value
                     existingCol.opC = formulaC.value
                 }
+                if (newColType.value === 'number' || isCalcType(newColType.value)) {
+                    if (newColDecimals.value !== '') existingCol.decimals = Number(newColDecimals.value)
+                    else delete existingCol.decimals
+                } else {
+                    delete existingCol.decimals
+                }
                 syncRowUpdatedAtSnapshots()
                 onDataEdited('both')
                 if (existingCol.type === 'translate' && (hasBuiltInBrowserTranslator() || canGoogleSheetsTranslate.value)) {
@@ -7948,6 +7962,9 @@ export default {
                 newColData.opB = formulaB.value
                 newColData.opC = formulaC.value
             }
+            if ((newColType.value === 'number' || isCalcType(newColType.value)) && newColDecimals.value !== '') {
+                newColData.decimals = Number(newColDecimals.value)
+            }
 
             if (newColType.value === 'translate' || newColType.value === 'ai' || newColType.value === 'exchange' || newColType.value === 'stock' || (newColType.value === 'weather' && newColData.sourceCol)) {
                 const srcIdx = columns.value.findIndex(c => c.id === newColData.sourceCol)
@@ -7986,6 +8003,7 @@ export default {
             formulaA.value = ''
             formulaB.value = ''
             formulaC.value = ''
+            newColDecimals.value = ''
             if (newColData.type === 'date') hasDateColumn.value = true
             if (newColData.type === 'translate' && (hasBuiltInBrowserTranslator() || canGoogleSheetsTranslate.value)) {
                 translateColumnRows(newColData, { force: true, interactive: true })
@@ -9222,7 +9240,7 @@ export default {
             const normalized = originalString.replaceAll(/%(?![0-9(eE])/g, '/100')
             const result = evaluateMathExpression(normalized)
             if (!Number.isFinite(result)) return originalString
-            return Number(result.toFixed(0))
+            return Number(result.toPrecision(12))
         }
 
         const calcValue = (val) => {
@@ -10449,6 +10467,14 @@ export default {
             if (!num) return ''
             num = Number(num)
             return Math.abs(num) >= 10000 ? compactFormatter.value.format(num) : num.toLocaleString()
+        }
+
+        const hasColDecimals = (col) => col?.decimals !== undefined && col?.decimals !== null && col?.decimals !== ''
+        const formatColNumber = (col, num) => {
+            if (!hasColDecimals(col)) return formatNumber(num)
+            const n = Number(num)
+            if (!Number.isFinite(n)) return formatNumber(num)
+            return n.toLocaleString(undefined, { minimumFractionDigits: col.decimals, maximumFractionDigits: col.decimals })
         }
 
         const formatDate = (dateStr) => {
@@ -14840,6 +14866,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             hasNumberColumn,
             newColLabel,
             newColType,
+            newColDecimals,
             translateSourceCol,
             translatableColumns,
             newColTargetLang,
@@ -14973,6 +15000,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             onConfirmCancel,
             tableContainer,
             formatNumber,
+            formatColNumber,
+            hasColDecimals,
             scrollToPosition,
             scrollToFilters,
             isAtTop,
