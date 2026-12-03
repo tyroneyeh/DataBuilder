@@ -477,7 +477,7 @@
             <tr class="print:break-inside-avoid">
                 <th class="print-nowrap sticky top-0 left-0 z-20 print:static bg-gray-200 dark:bg-gray-800 print:bg-gray-100 border border-gray-300 dark:border-gray-600 print:px-1.5 print:w-px text-center text-gray-600 dark:text-gray-300 font-semibold shadow-[2px_0_4px_rgba(0,0,0,0.05)] print:shadow-none" :data-tooltip="translate('Total')">#<span v-if="!isPrinting">{{ filteredRows.length }}</span></th>
                 <th v-for="(col, index) in columns" :key="col.id" :data-col-index="index" class="group pr-8 sticky top-0 z-20 print:static overflow-hidden print:overflow-visible border border-gray-300 dark:border-gray-600 text-left text-nowrap font-semibold cursor-grab transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 print:text-black print:min-w-0 print:bg-gray-100 select-none [-webkit-touch-callout:none] md:touch-none landscape:touch-none active:scale-[0.98] active:bg-gray-200 dark:active:bg-gray-600 active:shadow-inner active:cursor-grabbing"
-                    :class="[['number', 'date', 'time', 'multiply', 'multiply3', 'minus', 'add', 'divide', 'category', 'photo', 'audio', 'checkbox', 'color'].includes(col.type) ? 'max-w-[140px]' : 'min-w-[140px]',
+                    :class="[['number', 'date', 'time', 'multiply', 'multiply3', 'minus', 'add', 'divide', 'category', 'photo', 'checkbox', 'color'].includes(col.type) ? 'max-w-[140px]' : 'min-w-[140px]',
                         editingColId === col.id ? 'cursor-text active:cursor-text' : ''
                     ]" @pointerdown.stop.prevent="startDragging('columns', index, $event)">
 
@@ -944,31 +944,6 @@
                             <button v-if="!isPrinting" @click="triggerPhotoUpload(row, col.id)" class="px-3 py-1.5 sm:py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-800/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-700/50 rounded-md text-sm transition-colors flex items-center gap-1 shadow-sm active:scale-95 shrink-0">
                                 📷 <span class="hidden sm:inline">{{ translate('Photo') }}</span>
                             </button>
-                        </template>
-                    </div>
-
-                    <div v-else-if="col.type === 'audio'" class="flex items-center sm:justify-center print:justify-start flex-1 min-w-0 sm:w-full gap-2 overflow-x-auto max-w-full" :class="{'justify-end': !getAudioClips(row, col.id).length}">
-                        <span v-if="isPrinting" class="text-sm text-gray-700 dark:text-gray-200">{{ getAudioClips(row, col.id).length ? `🎙 ${getAudioClips(row, col.id).length}` : '' }}</span>
-                        <template v-else>
-                            <template v-if="getAudioClips(row, col.id).length">
-                                <div v-for="(src, idx) in getAudioClips(row, col.id)" :key="idx" class="relative group/audio inline-flex items-center shrink-0">
-                                    <button type="button" @click.stop="toggleAudioClip(row, col.id, idx)" class="h-10 min-w-10 px-2 rounded border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300 shadow-sm active:scale-95 transition-all flex items-center gap-1">
-                                        <span>{{ isAudioClipPlaying(row, col.id, idx) ? '⏸' : '▶' }}</span>
-                                        <span class="text-[10px] font-semibold">{{ idx + 1 }}</span>
-                                    </button>
-                                    <button v-if="!isPrinting" @click.stop="removeAudioClip(row, col.id, idx)" class="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-100 sm:opacity-0 group-hover/audio:opacity-100 transition-opacity shadow z-10">✖</button>
-                                </div>
-                                <button type="button" @click.stop="toggleAudioRecording(row, col.id)" class="shrink-0 h-10 w-10 flex items-center justify-center rounded border border-dashed border-gray-300 dark:border-gray-500 bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-500 dark:text-gray-300 transition-colors active:scale-95" :class="{'border-red-300 dark:border-red-700 text-red-500': isRecordingAudio(row, col.id)}" :data-tooltip="isRecordingAudio(row, col.id) ? translate('Stop') : translate('Record')">
-                                    {{ isRecordingAudio(row, col.id) ? '⏹' : '🎙' }}
-                                </button>
-                            </template>
-                            <template v-else>
-                                <button type="button" @click.stop="toggleAudioRecording(row, col.id)" class="px-3 py-1.5 sm:py-1 h-10 rounded-md text-sm transition-colors flex items-center gap-1 shadow-sm active:scale-95 shrink-0 border" :class="isRecordingAudio(row, col.id) ? 'bg-red-50 hover:bg-red-100 dark:bg-red-900/30 dark:hover:bg-red-800/50 text-red-600 dark:text-red-300 border-red-200 dark:border-red-800' : 'bg-teal-50 hover:bg-teal-100 dark:bg-teal-900/30 dark:hover:bg-teal-800/50 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800'">
-                                    <span>{{ isRecordingAudio(row, col.id) ? '⏹' : '🎙' }}</span>
-                                    <span class="hidden sm:inline">{{ isRecordingAudio(row, col.id) ? translate('Stop') : translate('Record') }}</span>
-                                </button>
-                            </template>
-                            <span v-if="isRecordingAudio(row, col.id)" class="text-xs font-mono text-red-500 dark:text-red-400 shrink-0">{{ formatAudioDuration(audioRecording.elapsed) }}</span>
                         </template>
                     </div>
 
@@ -1586,23 +1561,6 @@
                         <option value="">{{ translate('All') }}</option>
                         <option value="has_photo">🖼️ {{ translate('Photo') }}</option>
                         <option value="no_photo">🚫 {{ translate('No Photo') }}</option>
-                    </select>
-                    <button
-                        v-show="columnFilters[col.id]"
-                        @click="clearFilter(col.id)"
-                        class="absolute right-6 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center"
-                        :title="translate('Clear filter')"
-                    >✖</button>
-                </div>
-
-                <div v-else-if="col.type === 'audio' && !isPrinting" class="relative">
-                    <select
-                        v-model="columnFilters[col.id]"
-                        class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner pr-8 cursor-pointer"
-                    >
-                        <option value="">{{ translate('All') }}</option>
-                        <option value="has_audio">🎙 {{ translate('Audio') }}</option>
-                        <option value="no_audio">🚫 {{ translate('No Audio') }}</option>
                     </select>
                     <button
                         v-show="columnFilters[col.id]"
@@ -3809,8 +3767,7 @@ export default {
                 location: 'text-rose-600 dark:text-rose-400',
                 weather: 'text-sky-600 dark:text-sky-400',
                 totp: 'text-violet-600 dark:text-violet-400',
-                mood: 'text-pink-600 dark:text-pink-400',
-                audio: 'text-teal-600 dark:text-teal-400'
+                mood: 'text-pink-600 dark:text-pink-400'
             }
             return map[type] || 'text-gray-400 dark:text-gray-500'
         }
@@ -3823,7 +3780,6 @@ export default {
                 checkbox: 'Checkbox',
                 category: 'Category',
                 photo: 'Photo',
-                audio: 'Audio',
                 password: 'Password',
                 totp: 'TOTP',
                 url: 'URL',
@@ -3867,14 +3823,13 @@ export default {
                 {value: 'time', label: translate('Time')},
                 {value: 'updatedAt', label: translate('Updated At')},
                 {value: 'checkbox', label: translate('Checkbox')},
-                {value: 'photo', label: translate('Photo')},
-                {value: 'audio', label: translate('Audio')}
+                {value: 'photo', label: translate('Photo')}
             ]
             if (columns.value.some(col => ['text', 'category'].includes(col.type))) {
                 opts.push({value: 'translate', label: translate('Translate')})
                 opts.push({value: 'stock', label: translate('TW Stock')})
             }
-            if (columns.value.some(col => !['photo', 'ai', 'audio'].includes(col.type))) {
+            if (columns.value.some(col => !['photo', 'ai'].includes(col.type))) {
                 opts.push({value: 'ai', label: translate('AI')})
             }
             if (columns.value.some(col => isNumericType(col.type) && col.type !== 'exchange')) {
@@ -4196,8 +4151,6 @@ export default {
         const selectedScanMode = ref('ALL')
         const lastScannedText = ref('')
         const photoViewer = ref({ isOpen: false, urls: [], currentIndex: 0 })
-        const playingAudioKey = ref(null)
-        const audioRecording = ref(null)
         const dateRangeFilters = ref({})
         const dateRangeOpenState = ref({})
         const filterMatchMode = ref({})
@@ -4382,7 +4335,6 @@ export default {
         let html5QrCode
         let audioCtx
         let sharedFileInput
-        let audioPlayer
         let scrollHideTimer
         let aiModel
         let detectionLoopId
@@ -4432,7 +4384,7 @@ export default {
             for (const col of columns.value) {
                 if (col.type === 'updatedAt' || isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') continue
                 const val = row[col.id]
-                if (col.type === 'photo' || col.type === 'audio') {
+                if (col.type === 'photo') {
                     const list = Array.isArray(val) ? val : []
                     parts.push(`${col.id}:[${list.map(p => {
                         const s = String(p ?? '')
@@ -5325,7 +5277,7 @@ export default {
 
         const numberColumns = computed(() => columns.value.filter(col => isNumericType(col.type)))
         const translatableColumns = computed(() => columns.value.filter(col => ['text', 'category'].includes(col.type)))
-        const aiSourceColumns = computed(() => columns.value.filter(col => !['photo', 'ai', 'audio'].includes(col.type)))
+        const aiSourceColumns = computed(() => columns.value.filter(col => !['photo', 'ai'].includes(col.type)))
         const weatherSourceColumns = computed(() => columns.value.filter(col => ['location', 'text', 'category'].includes(col.type)))
         const exchangeSourceColumns = computed(() => columns.value.filter(col => isNumericType(col.type) && col.type !== 'exchange'))
 
@@ -5860,12 +5812,6 @@ export default {
                             const hasPhoto = Array.isArray(rawValue) && rawValue.length > 0
                             if (filterTextStr === 'has_photo') return hasPhoto
                             if (filterTextStr === 'no_photo') return !hasPhoto
-                            return true
-                        }
-                        if (colDef.type === 'audio') {
-                            const hasAudio = getAudioClips(row, colId).length > 0
-                            if (filterTextStr === 'has_audio') return hasAudio
-                            if (filterTextStr === 'no_audio') return !hasAudio
                             return true
                         }
                         if (colDef.type === 'checkbox') {
@@ -7546,8 +7492,6 @@ export default {
                             val = clampProgress(val)
                         } else if (col.type === 'time') {
                             val = normalizeTimeString(val)
-                        } else if (col.type === 'photo' || col.type === 'audio') {
-                            val = []
                         } else if (col.type === 'checkbox') {
                             val = (val === true || String(val).trim().toUpperCase() === 'TRUE')
                         } else if (['translate', 'ai'].includes(col.type) && isSheetPendingValue(val)) {
@@ -7556,7 +7500,7 @@ export default {
                         newRow[col.id] = val
                     } else {
                         if (col.type === 'number') newRow[col.id] = null
-                        else if (col.type === 'photo' || col.type === 'audio' || col.type === 'tags') newRow[col.id] = []
+                        else if (col.type === 'photo' || col.type === 'tags') newRow[col.id] = []
                         else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                         else if (col.type === 'color') newRow[col.id] = '#3b82f6'
                         else newRow[col.id] = ''
@@ -7656,8 +7600,6 @@ export default {
                         const val = row[c.id]
                         const count = Array.isArray(val) ? val.length : (val ? 1 : 0)
                         rowArray.push(count || '')
-                    } else if (c.type === 'audio') {
-                        rowArray.push(getAudioClips(row, c.id).length || '')
                     } else if (c.type === 'translate' && c.sourceCol) {
                         const existingVal = String(row[c.id] ?? '').trim()
                         const rawSrc = row[c.sourceCol]
@@ -8703,7 +8645,7 @@ export default {
                 rows.value.forEach(row => {
                     if (newColType.value === 'number') row[newColId] = null
                     else if (newColType.value === 'checkbox') row[newColId] = false
-                    else if (newColType.value === 'photo' || newColType.value === 'tags' || newColType.value === 'audio') row[newColId] = []
+                    else if (newColType.value === 'photo' || newColType.value === 'tags') row[newColId] = []
                     else if (newColType.value === 'rating' || newColType.value === 'progress') row[newColId] = 0
                     else if (newColType.value === 'color') row[newColId] = '#3b82f6'
                     else row[newColId] = ''
@@ -9779,7 +9721,7 @@ export default {
                 if (col.type === 'date') newRow[col.id] = todayDate
                 else if (col.type === 'time') newRow[col.id] = currentTime
                 else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
-                else if (col.type === 'photo' || col.type === 'tags' || col.type === 'audio') newRow[col.id] = []
+                else if (col.type === 'photo' || col.type === 'tags') newRow[col.id] = []
                 else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                 else if (col.type === 'color') newRow[col.id] = '#3b82f6'
                 else if (col.type === 'checkbox') newRow[col.id] = false
@@ -10619,8 +10561,6 @@ export default {
                     cleanRow[col.label] = clampProgress(row[col.id])
                 } else if (col.type === 'tags') {
                     cleanRow[col.label] = normalizeTags(row[col.id])
-                } else if (col.type === 'audio') {
-                    cleanRow[col.label] = getAudioClips(row, col.id)
                 } else if (col.type === 'date' || col.type === 'time') {
                     cleanRow[col.label] = row[col.id] || ''
                 } else {
@@ -10706,8 +10646,6 @@ export default {
                         rowData.push(clampProgress(row[col.id]))
                     } else if (col.type === 'tags') {
                         rowData.push(normalizeTags(row[col.id]).join(', '))
-                    } else if (col.type === 'audio') {
-                        rowData.push(getAudioClips(row, col.id).length)
                     } else {
                         rowData.push(row[col.id] || '')
                     }
@@ -10956,10 +10894,6 @@ export default {
                             hasDateColumn.value = true
                         } else if (col.type === 'time') {
                             newRow[col.id] = formatTime(val)
-                        } else if (col.type === 'audio') {
-                            newRow[col.id] = Array.isArray(val)
-                                ? val.filter(v => typeof v === 'string' && v.startsWith('data:audio/'))
-                                : []
                         } else {
                             newRow[col.id] = String(val)
                         }
@@ -10970,7 +10904,7 @@ export default {
                         hasNumberColumn.value = true
                     } else if (col.type === 'rating' || col.type === 'progress') {
                         newRow[col.id] = 0
-                    } else if (col.type === 'tags' || col.type === 'photo' || col.type === 'audio') {
+                    } else if (col.type === 'tags' || col.type === 'photo') {
                         newRow[col.id] = []
                     } else if (col.type === 'color') {
                         newRow[col.id] = '#3b82f6'
@@ -13604,158 +13538,6 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             onDataEdited('rows')
         }
 
-        const blobToDataUrl = (blob) => new Promise((resolve, reject) => {
-            const reader = new FileReader()
-            reader.onload = () => resolve(reader.result)
-            reader.onerror = reject
-            reader.readAsDataURL(blob)
-        })
-
-        const getAudioClips = (row, colId) => {
-            const value = row?.[colId]
-            return Array.isArray(value) ? value.filter(src => typeof src === 'string' && src.startsWith('data:audio/')) : []
-        }
-
-        const ensureAudioClips = (row, colId) => {
-            const clips = getAudioClips(row, colId)
-            row[colId] = clips
-            return clips
-        }
-
-        const audioClipKey = (row, colId, index) => `${row.id}:${colId}:${index}`
-        const isAudioClipPlaying = (row, colId, index) => playingAudioKey.value === audioClipKey(row, colId, index)
-
-        const stopAudioPlayback = () => {
-            if (audioPlayer) {
-                audioPlayer.pause()
-                audioPlayer.src = ''
-                audioPlayer.currentTime = 0
-            }
-            playingAudioKey.value = null
-        }
-
-        const toggleAudioClip = (row, colId, index) => {
-            const clips = ensureAudioClips(row, colId)
-            const src = clips[index]
-            if (!src) return
-            const key = audioClipKey(row, colId, index)
-            if (playingAudioKey.value === key) {
-                stopAudioPlayback()
-                return
-            }
-            stopAudioPlayback()
-            if (!audioPlayer) audioPlayer = new Audio()
-            audioPlayer.src = src
-            playingAudioKey.value = key
-            audioPlayer.onended = () => { if (playingAudioKey.value === key) playingAudioKey.value = null }
-            audioPlayer.onerror = () => { if (playingAudioKey.value === key) playingAudioKey.value = null }
-            audioPlayer.play().catch(() => { if (playingAudioKey.value === key) playingAudioKey.value = null })
-        }
-
-        const removeAudioClip = (row, colId, index) => {
-            const clips = ensureAudioClips(row, colId)
-            if (index < 0 || index >= clips.length) return
-            clips.splice(index, 1)
-            onDataEdited('rows')
-            if (playingAudioKey.value?.startsWith(`${row.id}:${colId}:`)) stopAudioPlayback()
-        }
-
-        const isRecordingAudio = (row, colId) => audioRecording.value?.rowId === row.id && audioRecording.value?.colId === colId && audioRecording.value?.recording
-
-        const formatAudioDuration = (seconds) => {
-            const total = Math.max(0, Math.floor(seconds || 0))
-            const m = Math.floor(total / 60)
-            const s = total % 60
-            return `${m}:${String(s).padStart(2, '0')}`
-        }
-
-        const cleanupAudioRecording = () => {
-            const rec = audioRecording.value
-            if (!rec) return
-            if (rec.timer) clearInterval(rec.timer)
-            rec.stream?.getTracks().forEach(track => track.stop())
-            audioRecording.value = null
-        }
-
-        const stopAudioRecording = () => {
-            const rec = audioRecording.value
-            if (!rec) return
-            if (rec.mediaRecorder && rec.mediaRecorder.state !== 'inactive') {
-                rec.mediaRecorder.stop()
-            } else {
-                cleanupAudioRecording()
-            }
-        }
-
-        const getAudioInputStream = async () => {
-            try {
-                return await navigator.mediaDevices.getUserMedia({ audio: true })
-            } catch (firstErr) {
-                const canRetry = firstErr?.name === 'NotFoundError' || firstErr?.name === 'OverconstrainedError'
-                if (!canRetry) throw firstErr
-                const devices = await navigator.mediaDevices.enumerateDevices().catch(() => [])
-                const audioInputs = devices.filter(d => d.kind === 'audioinput' && d.deviceId)
-                for (const device of audioInputs) {
-                    try {
-                        return await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: device.deviceId } } })
-                    } catch (e) { /* try next input device */ }
-                }
-                throw firstErr
-            }
-        }
-
-        const startAudioRecording = async (row, colId) => {
-            if (isRecordingAudio(row, colId)) return
-            if (audioRecording.value) stopAudioRecording()
-            if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-                showConfirm(translate('Recording is not supported on this device.'), 1)
-                return
-            }
-            try {
-                const stream = await getAudioInputStream()
-                const rec = { rowId: row.id, colId, elapsed: 0, stream, chunks: [], timer: null, mediaRecorder: null, recording: false }
-                audioRecording.value = rec
-                const recorder = new MediaRecorder(stream)
-                rec.mediaRecorder = recorder
-                recorder.ondataavailable = (event) => { if (event.data?.size > 0) rec.chunks.push(event.data) }
-                recorder.onstop = async () => {
-                    if (rec.timer) clearInterval(rec.timer)
-                    rec.stream?.getTracks().forEach(track => track.stop())
-                    const blob = new Blob(rec.chunks, { type: recorder.mimeType || 'audio/webm' })
-                    const wasRecording = rec.recording
-                    audioRecording.value = null
-                    if (wasRecording && blob.size > 0) {
-                        try {
-                            const dataUrl = await blobToDataUrl(blob)
-                            const targetRow = rows.value.find(r => r.id === rec.rowId)
-                            if (targetRow) {
-                                const clips = ensureAudioClips(targetRow, rec.colId)
-                                clips.push(dataUrl)
-                                onDataEdited('rows')
-                            }
-                        } catch (e) { console.error(e) }
-                    }
-                }
-                recorder.start()
-                rec.recording = true
-                rec.timer = setInterval(() => { rec.elapsed += 1 }, 1000)
-            } catch (e) {
-                cleanupAudioRecording()
-                const detail = e?.name ? ` (${e.name}${e.message ? `: ${e.message}` : ''})` : ''
-                const base = e?.name === 'NotAllowedError'
-                    ? translate('Microphone permission denied.')
-                    : (e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError' || e?.name === 'NotReadableError'
-                        ? translate('Recording is not supported on this device.')
-                        : translate('Failed to start recording.'))
-                showConfirm(`${base}${detail}`, 1)
-            }
-        }
-
-        const toggleAudioRecording = (row, colId) => {
-            if (isRecordingAudio(row, colId)) stopAudioRecording()
-            else startAudioRecording(row, colId)
-        }
-
         const resizeImage = (file) => {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader()
@@ -14225,9 +14007,6 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     val = getMoodDisplay(row[col.id])
                 } else if (col.type === 'checkbox') {
                     val = row[col.id] ? translate('Checked') : ''
-                } else if (col.type === 'audio') {
-                    const audioCount = getAudioClips(row, col.id).length
-                    val = audioCount ? `🎙 ${audioCount}` : ''
                 } else {
                     val = row[col.id] ?? ''
                 }
@@ -14358,11 +14137,11 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     link = `${window.location.origin}${window.location.pathname}#gist:${gistValue}`
                 } else {
                     const payload = { workspace: currentStorageKey.value, columns: toRaw(columns.value), rows: toRaw(rows.value), note: globalNotes.value, budgets: toRaw(categoryBudgets.value) }
-                    const stripMediaColIds = new Set(columns.value.filter(col => ['photo', 'audio'].includes(col.type)).map(c => c.id))
-                    if (stripMediaColIds.size > 0) {
+                    if (photoCols.length > 0) {
+                        const photoColIds = new Set(photoCols.map(c => c.id))
                         payload.rows = payload.rows.map(r => {
                             const cleaned = { ...r }
-                            stripMediaColIds.forEach(id => delete cleaned[id])
+                            photoColIds.forEach(id => delete cleaned[id])
                             return cleaned
                         })
                     }
@@ -14425,9 +14204,6 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                         })
                     }
                     delete rawRowData[col.id]
-                })
-                columns.value.forEach(col => {
-                    if (col.type === 'audio') delete rawRowData[col.id]
                 })
                 delete rawRowData.id
 
@@ -15394,7 +15170,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                         const newRow = { id: generateId(), note: '', isExpanded: false }
                         columns.value.forEach(col => {
                             if (col.type === 'number') newRow[col.id] = null
-                            else if (col.type === 'photo' || col.type === 'audio' || col.type === 'tags') newRow[col.id] = []
+                            else if (col.type === 'photo' || col.type === 'tags') newRow[col.id] = []
                             else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                             else if (col.type === 'color') newRow[col.id] = '#3b82f6'
                             else if (col.type === 'checkbox') newRow[col.id] = false
@@ -15863,8 +15639,6 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             document.removeEventListener('visibilitychange', handleAppResume)
             disposeNoteEditor()
             disposeGlobalNoteEditor()
-            stopAudioPlayback()
-            stopAudioRecording()
             if (totpTimer) clearInterval(totpTimer)
             clearTimeout(copiedTotpTimer)
             document.body.style.overflow = ''
@@ -16124,15 +15898,6 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             viewPhoto,
             removePhoto,
             triggerPhotoUpload,
-            getAudioClips,
-            isAudioClipPlaying,
-            toggleAudioClip,
-            removeAudioClip,
-            isRecordingAudio,
-            toggleAudioRecording,
-            formatAudioDuration,
-            audioRecording,
-            playingAudioKey,
             columnFilters,
             activeFilterCol,
             dateRangeFilters,
