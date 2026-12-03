@@ -15,26 +15,33 @@
 
 ## ✨ 核心特色
 
-* **⚡ 零依賴 & 免安裝**：採用 Vue 3 (Composition API) + Tailwind CSS 構建，下載單一 HTML 檔即可離線運行，無須 `npm install`。
+* **⚡ 零依賴 & 免安裝**：採用 Vue 3 (Composition API) + Tailwind CSS v4，以 Vite 打包為單一 HTML 檔，下載後即可離線運行，無須 `npm install`。
 * **📶 企業級 PWA 體驗**：支援 Service Worker 離線快取，可安裝至桌面或手機主畫面，並內建流暢的深色模式 (Dark Mode)。
-* **📷 強大硬體擴充 (New!)**：
-    * **雙引擎條碼掃描**：支援調用手機原生 `BarcodeDetector API`，秒解 1D 商品條碼與 2D QR Code。
-    * **圖片附加**：支援為每一筆資料拍攝或上傳照片，自動壓縮並轉為 Base64 儲存。
-* **🛠️ 動態自訂欄位 & 自動計算**：
-    * 支援多種欄位型態：「文字」、「數字」、「日期」、「時間」、「照片」、「確認框」、「分類」。
-    * 支援「計算 (A × B)」與「減法 (A - B)」欄位，自動即時算出小計與總額。
+* **📷 強大硬體擴充**：
+    * **雙引擎條碼掃描**：支援調用手機原生 `BarcodeDetector API`，秒解 1D 商品條碼與 2D QR Code，並附 JS fallback。
+    * **圖片附加 + OCR 辨識**：支援為每一筆資料拍攝或上傳照片，自動壓縮並轉為 Base64 儲存；更可透過 Tesseract OCR 辨識圖片文字並回填欄位。
+* **🛠️ 動態自訂欄位（24+ 種型態）**：
+    * 基礎：文字、密碼、數字、日期、時間、網址、電話、Email、確認框、分類、評分、心情、進度條、標籤、顏色、更新時間。
+    * 進階：位置（GPS 定位 + Google Maps 連結）、天氣、翻譯、AI 提示詞、台股股價、匯率換算。
+    * **計算欄位**：支援 `A + B`、`A − B`、`A × B`、`A ÷ B`、`A × B × C`，且**運算欄位可巢狀引用其他運算欄位**，搭配每欄可設定的小數位數（Auto / 0–4 位）自動即時算出小計與總額。
+    * 欄位刪除時會自動檢查相依性，避免弄壞既有公式。
+* **🔐 密碼欄位 + 生物辨識**：密碼欄位預設遮蔽，點擊時透過 **WebAuthn** 喚起 Face ID / Touch ID / Android 生物辨識解鎖；驗證成功後 5 分鐘內免重複驗證，匯出 JSON/CSV 時亦會把關。
 * **🔗 革命性的無伺服器分享**：
     * **整表分享**：將整張表格壓縮並進行 Base64 編碼，直接產生短連結或 QR Code。
-    * **單筆分享 (New!)**：支援針對「特定一列資料」產生專屬 QR Code，對方掃描即可將該筆資料匯入他的設備。
+    * **單筆分享**：支援針對「特定一列資料」產生專屬 QR Code，對方掃描即可將該筆資料匯入他的設備。
 * **📈 商業級動態圖表**：
-    * 內建 Chart.js，根據分類與時間軸自動生成**圓餅圖**與**堆疊長條/趨勢圖**。
-    * 支援雙擊圖例「孤立顯示」，並擁有智慧 Hover 統計與無縫縮放體驗。
+    * 圓餅圖、堆疊長條圖、趨勢折線圖、日期熱力圖（可切換月曆檢視）。
+    * 支援日/週/月/季/半年/年多種時間粒度、類別預算 vs 實際進度環、收支結餘顯示、圖例點擊顯隱與 🙈 數值隱私模式。
+* **🧮 Excel 風格編輯體驗**：
+    * 儲存格範圍框選、`Ctrl+C/X/V` 複製/剪下/貼上、`Ctrl+Z/Y` 復原/重做、`Ctrl+A` 全選。
+    * 全文篩選 + 各欄位型態篩選（有/無照片、勾選狀態、評分、進度等）。
+    * 手機版 ⤢ 展開編輯 Modal、🔊 文字轉語音朗讀（可調語速/音調/音量）。
+* **💾 完整資料管理**：JSON / CSV 匯入與匯出（含 BOM 相容 Excel）、同名品項一鍵合併、智慧備註串接。
 * **🐙 GitHub Gist 雲端同步 (BYOS)**：
     * Bring Your Own Storage：使用者自備 GitHub Token，將資料加密備份至個人私人 Gist，資料完全自持且隱私安全。
 * **📊 Google Sheets 雙向同步 (BYOK / BYOS)**：
     * Bring Your Own Key / Storage：支援自帶 Client ID 與 GIS 靜默授權，各工作區自動對應專屬分頁，實現本地即時操作與雲端無縫備份。
-* **🧩 智慧品項合併**：一鍵將同名品項合併，自動加總數字欄位並無縫串接所有備註，團購對帳神器。
-* **🗂️ 多工作區與國際化**：內建 LocalStorage 多工作區切換，並完整支援高達 22 國語言介面。
+* **🗂️ 多工作區與國際化**：內建 LocalStorage 多工作區切換，並完整支援 **24 種語言**介面（含繁中、簡中）。
 * **🖨️ 專業列印模式**：專屬 `@media print` 樣式，一鍵輸出乾淨、無按鈕干擾的 PDF 報表。
 
 ---
@@ -42,8 +49,9 @@
 ## 💡 適用情境
 
 * **團購/便當/公費統計**：產生單筆 QR Code 讓同事掃描匯入，最後用「一鍵合併」算出總量與總金額。
-* **快速報價單/派工單**：設定品項、單價、數量，拍照附上現場狀況，填寫完畢直接 `Ctrl+P` 輸出報表給客戶。
-* **個人記帳/進銷存**：利用多工作區分開不同帳本，並透過 GitHub Gist 雲端同步，打造私有、高效的財務追蹤工具。
+* **快速報價單/派工單**：設定品項、單價、數量，拍照附上現場狀況（或 OCR 辨識單據），填寫完畢直接 `Ctrl+P` 輸出報表給客戶。
+* **個人記帳/進銷存**：利用多工作區分開不同帳本，搭配類別預算、收支結餘圓餅圖與熱力圖，並透過 GitHub Gist 雲端同步，打造私有、高效的財務追蹤工具。
+* **位置/天氣/股市追蹤**：位置欄位可一鍵 GPS 定位，天氣與台股報價自動帶入，即時成為客製化的個人儀表板。
 
 ---
 
@@ -56,17 +64,30 @@
 | `Enter` | 任何輸入框內 | 移動到右邊下一個欄位 |
 | `Enter` | 表格的最後一格 | **自動新增一列**，並將游標跳至新列的第一格 |
 | `Backspace` | 空白列的第一格 | **自動刪除該列**，並將游標退回上一列 |
+| `Ctrl/⌘ + A` | 表格內 | 全選所有儲存格 |
+| `Ctrl/⌘ + C` / `X` / `V` | 表格內 | 複製 / 剪下 / 貼上儲存格範圍 |
+| `Ctrl/⌘ + Z` / `Y` | 表格內 | 復原 / 重做 |
+| `Shift + ↑` / `↓` | 輸入框內 | 以目前儲存格為錨點垂直框選範圍 |
+| `Ctrl/⌘ + 方向鍵` | 輸入框內 | 跳到表格邊緣 |
+| `Esc` | 輸入框內 | 關閉下拉選單 / 取消選取 |
+| `Alt + O` / `Y` | 確認對話框 | 確定 |
+| `Alt + C` / `N` | 確認對話框 | 取消 |
 
 ---
 
 ## 🛠️ 技術架構
 
-* **Framework**: [Vue.js 3](https://vuejs.org/) (Composition API via CDN)
+* **Framework**: [Vue.js 3](https://vuejs.org/) (Composition API, bundled by Vite)
+* **Build**: [Vite](https://vite.dev/) + `vite-plugin-singlefile`（輸出單一 `index.html`）
 * **Styling**: [Tailwind CSS v4](https://tailwindcss.com/)
-* **Charts**: [Chart.js](https://www.chartjs.org/)
+* **Charts**: [Chart.js](https://www.chartjs.org/) + `chartjs-chart-matrix` + `chartjs-adapter-date-fns`（**執行期從 CDN 動態載入，圖表功能需網路**）
 * **Scanner**: Native `BarcodeDetector API` with [Html5Qrcode](https://github.com/mebjas/html5-qrcode) fallback
-* **Storage**: IndexedDB (Local) & GitHub Gist API (Cloud)
-* **Utilities**: [qrcode.js](https://github.com/soldair/node-qrcode), Service Worker (PWA)
+* **Security**: [WebAuthn](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API)（密碼欄位生物辨識解鎖）
+* **OCR**: Tesseract.js（照片文字辨識）
+* **Storage**: localStorage / IndexedDB (Local) & GitHub Gist API / Google Sheets API (Cloud)
+* **Utilities**: [qrcode.js](https://github.com/soldair/node-qrcode), Service Worker / Workbox (PWA)
+
+> ⚠️ **離線說明**：表格本體可離線使用，但圓餅圖/趨勢圖/熱力圖的 Chart.js 函式庫與 OCR 語言包首次使用時需從 CDN 載入；Service Worker 快取後即可離線使用圖表。
 
 ---
 
@@ -76,36 +97,62 @@ A powerful, ultra-lightweight, and **100% Serverless** single-page dynamic table
 
 ## ✨ Key Features
 
-* **⚡ Zero Dependencies**: Built with Vue 3 and Tailwind CSS via CDN. No `npm install` required. Download the HTML file and run it anywhere.
+* **⚡ Zero Dependencies**: Built with Vue 3 (Composition API) + Tailwind CSS v4, bundled by Vite into a single HTML file. No `npm install` required. Runs offline.
 * **📶 Enterprise PWA Experience**: Offline-ready via Service Workers. Install it as a desktop or mobile app with built-in Dark Mode.
-* **📷 Hardware Integration (New!)**:
-    * **Dual-Engine Barcode Scanner**: Uses native `BarcodeDetector API` for lightning-fast 1D/2D scanning, with JS fallback.
-    * **Photo Attachments**: Take pictures or upload images for each row. Automatically compresses and converts to Base64.
-* **🛠️ Dynamic Fields & Auto-Calculation**:
-    * Supports multiple field types: Text, Number, Date, Time, Photo, Checkbox, Category.
-    * Supports Math columns (A × B, A - B) to instantly calculate subtotals and grand totals.
+* **📷 Hardware Integration**:
+    * **Dual-Engine Barcode Scanner**: Uses native `BarcodeDetector API` for lightning-fast 1D/2D scanning, with a JS fallback.
+    * **Photo Attachments + OCR**: Take pictures or upload images per row (auto-compressed to Base64), and optionally recognize text via Tesseract OCR back into fields.
+* **🛠️ Dynamic Fields (24+ types)**:
+    * Basics: Text, Password, Number, Date, Time, URL, Phone, Email, Checkbox, Category, Rating, Mood, Progress, Tags, Color, Updated At.
+    * Advanced: Location (GPS + Google Maps), Weather, Translate, AI prompt, TW Stock quotes, Currency Exchange.
+    * **Calculate columns**: `A + B`, `A − B`, `A × B`, `A ÷ B`, `A × B × C` — calc columns can **nest inside other calc columns**, with per-column decimal places (Auto / 0–4).
+    * Deleting a column automatically checks dependents to protect existing formulas.
+* **🔐 Password Fields + Biometrics**: Password cells are masked by default; tapping triggers **WebAuthn** (Face ID / Touch ID / Android biometrics) to unlock. Verified sessions stay unlocked for 5 minutes, and JSON/CSV exports are gated by the same check.
 * **🔗 Revolutionary Serverless Sharing**:
     * **Full Table**: Compress and encode the entire table into a URL Hash to generate sharing links or QR Codes.
-    * **Single Row Share (New!)**: Generate a specific QR Code for a single row of data, allowing others to scan and import it directly into their device.
+    * **Single Row Share**: Generate a QR Code for a single row so others can scan and import it directly.
 * **📈 Commercial-Grade Charts**:
-    * Auto-generates Pie charts and Stacked Bar/Trend charts using Chart.js.
-    * Features "Double-click to Isolate" legends and smart hover statistics.
+    * Pie, stacked bar, trend line, and date heatmap (with calendar view).
+    * Day/week/month/quarter/half-year/year granularity, category budget-vs-actual rings, income/expense balance, legend toggling, and 🙈 privacy mode.
+* **🧮 Excel-Style Editing**:
+    * Range selection, `Ctrl+C/X/V` copy/cut/paste, `Ctrl+Z/Y` undo/redo, `Ctrl+A` select all.
+    * Full-text filter plus per-type filters (has/no photo, checkbox, rating, progress, etc.).
+    * Mobile ⤢ expand editor modal and 🔊 text-to-speech readout (rate/pitch/volume configurable).
+* **💾 Data Management**: JSON/CSV import & export (BOM for Excel), one-click merge of duplicate items with smart note concatenation.
 * **🐙 GitHub Gist Cloud Sync (BYOS)**:
     * Bring Your Own Storage: Users provide their own GitHub Token to back up encrypted data directly to a personal private Gist, ensuring total data ownership and end-to-end privacy.
 * **📊 Two-way Google Sheets Sync (BYOK / BYOS)**:
     * Bring Your Own Key / Storage: Supports custom Google Client IDs with silent GIS authentication. Each workspace dynamically maps to its own sheet tab, delivering zero-latency local operations alongside seamless cloud backups.
-* **🧩 Smart Merge**: One-click to merge duplicate items, summing up numeric fields while seamlessly concatenating all notes.
-* **🗂️ Workspaces & i18n**: Built-in LocalStorage workspace switching and full support for up to 22 languages.
+* **🗂️ Workspaces & i18n**: Built-in LocalStorage workspace switching and full support for **24 languages** (including Traditional & Simplified Chinese).
 * **🖨️ Print-Ready**: Optimized `@media print` styles. Generate clean PDF reports with a single click.
 
 ## 🚀 Quick Start
 
-1. Download `index.html` from this repository.
+1. Download `index.html` from this repository (or build it yourself with `npm run build`).
 2. Open it with any modern browser (Chrome, Edge, Firefox, Safari).
 3. Start building your table!
 
+## ⌨️ Keyboard Shortcuts
+
+| Shortcut | Context | Action |
+| :--- | :--- | :--- |
+| `↑` / `↓` | Non-numeric/date inputs | Move to same column, previous/next row |
+| `←` / `→` | Any input | Move to previous/next field (cursor at edge) |
+| `Enter` | Any input | Move to the next field on the right |
+| `Enter` | Last cell of the table | **Append a new row** and focus its first cell |
+| `Backspace` | First cell of an empty row | **Delete the row** and focus the previous row |
+| `Ctrl/⌘ + A` | Inside table | Select all cells |
+| `Ctrl/⌘ + C` / `X` / `V` | Inside table | Copy / cut / paste cell ranges |
+| `Ctrl/⌘ + Z` / `Y` | Inside table | Undo / redo |
+| `Shift + ↑` / `↓` | Inside input | Extend selection vertically from anchor cell |
+| `Ctrl/⌘ + Arrow` | Inside input | Jump to table edge |
+| `Esc` | Inside input | Close dropdown / clear selection |
+| `Alt + O` / `Y` | Confirm dialog | OK |
+| `Alt + C` / `N` | Confirm dialog | Cancel |
+
 ## ⚠️ Important Notes
 
+* **Chart.js CDN**: Charts are rendered by Chart.js loaded from CDN at runtime — the first chart render needs internet; the Service Worker caches it for later offline use.
 * **URL Length**: Sharing large datasets (or rows with multiple photos) via URL Hash might exceed limits in older browsers. For large tables, use the **GitHub Gist Sync** or **JSON/CSV Export** features.
 * **CSV Encoding**: Exports include a BOM (Byte Order Mark) to ensure compatibility with Microsoft Excel (no messy characters).
 
