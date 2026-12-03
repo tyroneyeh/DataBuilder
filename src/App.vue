@@ -8354,19 +8354,24 @@ export default {
             } else if (noDefulat) {
                 rows.value = []
             } else {
-                columns.value = [
-                    {id: 'col_1', label: translate('Item'), type: 'category'},
-                    {id: 'col_2', label: translate('Price'), type: 'number'},
-                    {id: 'col_3', label: translate('Quantity'), type: 'number'},
-                    {id: 'col_4', label: translate('Subtotal'), type: 'multiply', opA: 'col_2', opB: 'col_3'}
-                ]
-                if (currentStorageKey.value === 'ty-db') {
-                    rows.value = [{id: 'row_1', col_1: translate('Text'), col_2: 100, col_3: 1, note: '', isExpanded: false}]
-                    isChartOpen.value = true
+                const loadSample = Boolean(globalThis.navigator?.webdriver) || await showConfirm(translate('Load sample columns and data?'))
+                if (loadSample) {
+                    columns.value = [
+                        {id: 'col_1', label: translate('Item'), type: 'category'},
+                        {id: 'col_2', label: translate('Price'), type: 'number'},
+                        {id: 'col_3', label: translate('Quantity'), type: 'number'},
+                        {id: 'col_4', label: translate('Subtotal'), type: 'multiply', opA: 'col_2', opB: 'col_3'}
+                    ]
+                    rows.value = [
+                        {id: 'row_1', col_1: 'Apple', col_2: 30, col_3: 2, note: '', isExpanded: false},
+                        {id: 'row_2', col_1: 'Bread', col_2: 50, col_3: 1, note: '', isExpanded: false},
+                        {id: 'row_3', col_1: 'Milk', col_2: 45, col_3: 3, note: '', isExpanded: false}
+                    ]
+                    if (currentStorageKey.value === 'ty-db') isChartOpen.value = true
                 } else {
-                    rows.value = [{id: 'row_1', col_1: '', col_2: 0, col_3: 0, note: '', isExpanded: false}]
+                    columns.value = []
+                    rows.value = []
                 }
-                colCount.value = columns.value.length
             }
 
             hasDateColumn.value = columns.value.some(column => column.type === 'date')
