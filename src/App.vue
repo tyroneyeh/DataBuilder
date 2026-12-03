@@ -1002,17 +1002,22 @@
                                 <span v-if="!isKeyboardOpen && col.type === 'number'" class="absolute z-0 px-1 right-0 text-gray-800 dark:text-gray-200 pointer-events-none transition-opacity duration-150 peer-focus:opacity-0">
                                     {{ hasColDecimals(col) ? formatColNumber(col, row[col.id]) : toLocaleString(row[col.id]) }}
                                 </span>
-                                <button v-if="col.type === 'totp'" type="button" tabindex="-1"
-                                    class="absolute right-1 top-1/2 -translate-y-1/2 z-20 flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-violet-50 dark:bg-violet-900/40 border border-violet-200 dark:border-violet-700/50 text-violet-700 dark:text-violet-300 font-mono text-sm pointer-events-auto"
-                                    :data-tooltip="translate('Copy')"
-                                    @click.stop="copyTotpCode(row, col)">
-                                    <span v-if="copiedTotpKey === `${row.id}-${col.id}`" class="text-emerald-600 dark:text-emerald-400">✓</span>
-                                    <template v-else-if="getTotpInfo(row, col)">
-                                        <span>{{ getTotpInfo(row, col)?.code }}</span>
-                                        <span class="text-[10px] opacity-60 font-sans">{{ getTotpInfo(row, col)?.left }}s</span>
-                                    </template>
-                                    <span v-else class="text-[10px] font-sans">TOTP</span>
-                                </button>
+                                <div v-if="col.type === 'totp'" class="absolute right-1 top-1/2 -translate-y-1/2 z-20 flex flex-col items-end pointer-events-auto">
+                                    <button type="button" tabindex="-1"
+                                        class="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-violet-50 dark:bg-violet-900/40 border border-violet-200 dark:border-violet-700/50 text-violet-700 dark:text-violet-300"
+                                        :data-tooltip="translate('Copy')"
+                                        @click.stop="copyTotpCode(row, col)">
+                                        <span v-if="copiedTotpKey === `${row.id}-${col.id}`" class="text-emerald-600 dark:text-emerald-400">✓</span>
+                                        <template v-else-if="getTotpInfo(row, col)">
+                                            <span>{{ getTotpInfo(row, col)?.code }}</span>
+                                        </template>
+                                        <span v-else class="text-[10px] font-sans">TOTP</span>
+                                    </button>
+                                    <div v-if="getTotpInfo(row, col)" class="w-full h-0.5 mt-0.5 rounded-full bg-violet-200 dark:bg-violet-800 overflow-hidden">
+                                        <div class="h-full bg-violet-500 dark:bg-violet-400 rounded-full transition-[width] duration-1000 ease-linear"
+                                            :style="{ width: Math.max(0, Math.min(100, ((getTotpInfo(row, col)?.left || 0) / TOTP_PERIOD) * 100)) + '%' }"></div>
+                                    </div>
+                                </div>
                                 <span v-if="col.type === 'date' && row[col.id]"
                                     class="absolute z-0 text-gray-400 dark:text-gray-500 text-sm pointer-events-none select-none right-1 sm:right-auto sm:left-1">
                                     {{ getWeekdayStr(row[col.id]) }}
@@ -15874,6 +15879,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             colTypeBadgeClass,
             getTotpInfo,
             copyTotpCode,
+            TOTP_PERIOD,
             copiedTotpKey,
             editingNoteId,
             noteUseMonaco,
