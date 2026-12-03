@@ -2435,7 +2435,7 @@
     </div>
 </div>
 <div v-if="confirmModal.isOpen"
-    class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+    class="fixed inset-0 bg-black/50 z-[110] flex items-center justify-center p-4"
     @click.self="onConfirmCancel">
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full p-6 transform transition-all flex flex-col max-h-[95dvh]">
         <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2 flex items-center flex-shrink-0">
@@ -2621,7 +2621,7 @@
     </div>
 </div>
 <div v-if="cellTextModal.isOpen"
-    class="fixed inset-0 bg-black/50 z-20 flex items-center justify-center p-4"
+    class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
     @click.self="closeCellTextModal">
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-5 transform transition-all flex flex-col max-h-[85vh]">
         <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 mb-3">
@@ -2904,7 +2904,7 @@
     </div>
 </div>
        <div v-if="shareModal.isOpen"
-    class="fixed inset-0 bg-black/60 z-[20] flex items-center justify-center p-4 transition-opacity"
+    class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 transition-opacity"
     @click.self="shareModal.isOpen = false">
     <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-2 transform transition-all flex flex-col items-center relative border border-gray-200 dark:border-gray-700 max-h-[92vh] overflow-y-auto w-full max-w-md">
         <button @click="shareModal.isOpen = false" class="absolute top-3 right-3 sm:top-4 sm:right-4 w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors focus:outline-none">✖</button>
