@@ -9346,6 +9346,8 @@ export default {
             if (event.key === 'Escape') {
                 activeRow.value = null
                 activeDropdownIndex.value = -1
+                event.__escBlurred = true
+                event.target.blur()
                 return
             }
 
@@ -14050,6 +14052,22 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             return true
         }
 
+        const getFocusedTableRowIndex = () => {
+            const el = document.activeElement
+            if (!el || !tableContainer.value?.contains(el)) return -1
+            const tr = el.closest('tr[data-id]')
+            if (!tr) return -1
+            return filteredRows.value.findIndex(r => String(r.id) === tr.dataset.id)
+        }
+
+        const selectEntireRows = (minRow, maxRow) => {
+            if (filteredRows.value.length === 0 || columns.value.length === 0) return false
+            startCell.value = { row: minRow, col: 0 }
+            endCell.value = { row: maxRow, col: columns.value.length - 1 }
+            isCopied.value = false
+            return true
+        }
+
         const handleKeydown = async (e) => {
             if (confirmModal.value.isOpen) {
                 const code = e.code
@@ -14111,9 +14129,27 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 return
             }
 
+            if (e.key === ' ' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) {
+                const modalOpen = confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen || cellTextModal.value.isOpen || locationPickerModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen
+                if (!modalOpen) {
+                    const focusedRowIdx = getFocusedTableRowIndex()
+                    if (focusedRowIdx !== -1) {
+                        e.preventDefault()
+                        selectEntireRows(focusedRowIdx, focusedRowIdx)
+                        return
+                    }
+                    if (selectedBox.value && !['INPUT', 'TEXTAREA'].includes(activeTag)) {
+                        e.preventDefault()
+                        selectEntireRows(selectedBox.value.minRow, selectedBox.value.maxRow)
+                        return
+                    }
+                }
+            }
+
             if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return
 
             if (e.key === 'Escape') {
+                if (e.__escBlurred) return
                 if (moodPicker.value.isOpen) {
                     closeMoodPicker()
                     return

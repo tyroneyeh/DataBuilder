@@ -65,6 +65,7 @@
 | `Enter` | 表格的最後一格 | **自動新增一列**，並將游標跳至新列的第一格 |
 | `Backspace` | 空白列的第一格 | **自動刪除該列**，並將游標退回上一列 |
 | `Ctrl/⌘ + A` | 表格內 | 全選所有儲存格 |
+| `Shift + Space` | 輸入框內 / 已選取範圍 | 選取整列（Excel 風格） |
 | `Ctrl/⌘ + C` / `X` / `V` | 表格內 | 複製 / 剪下 / 貼上儲存格範圍 |
 | `Ctrl/⌘ + Z` / `Y` | 表格內 | 復原 / 重做 |
 | `Shift + ↑` / `↓` | 輸入框內 | 以目前儲存格為錨點垂直框選範圍 |
@@ -142,6 +143,7 @@ A powerful, ultra-lightweight, and **100% Serverless** single-page dynamic table
 | `Enter` | Last cell of the table | **Append a new row** and focus its first cell |
 | `Backspace` | First cell of an empty row | **Delete the row** and focus the previous row |
 | `Ctrl/⌘ + A` | Inside table | Select all cells |
+| `Shift + Space` | Inside input / existing selection | Select entire row(s) (Excel-style) |
 | `Ctrl/⌘ + C` / `X` / `V` | Inside table | Copy / cut / paste cell ranges |
 | `Ctrl/⌘ + Z` / `Y` | Inside table | Undo / redo |
 | `Shift + ↑` / `↓` | Inside input | Extend selection vertically from anchor cell |
