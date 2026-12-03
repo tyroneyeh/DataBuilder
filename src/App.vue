@@ -2437,11 +2437,11 @@
 <div v-if="confirmModal.isOpen"
     class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
     @click.self="onConfirmCancel">
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full p-6 transform transition-all flex flex-col max-h-[95vh]">
+    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full p-6 transform transition-all flex flex-col max-h-[95dvh]">
         <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2 flex items-center flex-shrink-0">
             <span class="mr-2 text-indigo-500">💡</span> {{ translate('Tips') }}
         </h3>
-        <p class="text-sm text-gray-500 dark:text-gray-300 mb-6 whitespace-pre-line overflow-y-auto flex-1">
+        <p class="text-sm text-gray-500 dark:text-gray-300 mb-6 whitespace-pre-line overflow-y-auto flex-1 min-h-0">
             {{ confirmModal.message }}
         </p>
         <div class="flex justify-end space-x-3 flex-shrink-0">
@@ -2842,7 +2842,7 @@
     @mouseenter="onScrollBtnsEnter"
     @mouseleave="onScrollBtnsLeave"
     class="fixed bottom-8 right-6 flex flex-col gap-3 z-50 hover:opacity-100 transition-opacity duration-300"
-    :class="isScrolling ? 'opacity-40 hover:opacity-100 translate-x-0' : 'opacity-0 pointer-events-none translate-x-12'">
+    :class="isScrolling && !isAnyModalOpen ? 'opacity-40 hover:opacity-100 translate-x-0' : 'opacity-0 pointer-events-none translate-x-12'">
 
     <button
         @click="scrollToFilters"
@@ -4183,6 +4183,11 @@ export default {
             includeLink: false,
             sharedPlatforms: {}
         })
+        const isAnyModalOpen = computed(() => Boolean(
+            confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen ||
+            cellTextModal.value.isOpen || locationPickerModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
+            moodPicker.value.isOpen || scanningTarget.value || isScannerOpen.value
+        ))
         const shareSettings = reactive((() => {
             try {
                 const saved = JSON.parse(localStorage.getItem('ty_share_settings') || '{}')
@@ -15837,6 +15842,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             isAtBottom,
             handleTableScroll,
             isScrolling,
+            isAnyModalOpen,
             onScrollBtnsEnter,
             onScrollBtnsLeave,
             filteredRows,
