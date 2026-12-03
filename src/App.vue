@@ -1185,13 +1185,13 @@
 
         <tbody v-if="!isPrinting" key="action-add-row" class="block sm:table-row-group">
             <tr class="flex sm:table-row bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent border border-gray-200 dark:border-gray-700 sm:border-none rounded-lg sm:rounded-none overflow-hidden">
-                <td @click="addRow" class="left-0 sm:border-0 border-gray-300 dark:border-gray-700 p-0 text-center cursor-pointer bg-green-50 dark:bg-green-900/20 hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors group shadow-[2px_0_4px_rgba(0,0,0,0.02)] flex-shrink-0 flex items-center justify-center w-16 sm:w-auto">
+                <td @click="addRow()" class="left-0 sm:border-0 border-gray-300 dark:border-gray-700 p-0 text-center cursor-pointer bg-green-50 dark:bg-green-900/20 hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors group shadow-[2px_0_4px_rgba(0,0,0,0.02)] flex-shrink-0 flex items-center justify-center w-16 sm:w-auto">
                     <button class="w-full h-full min-h-[50px] sm:min-h-[40px] flex items-center justify-center focus:outline-none outline-none">
                         <span class="text-green-600 dark:text-green-500 font-bold text-2xl sm:text-xl group-hover:scale-125 transition-transform">+</span>
                     </button>
                 </td>
                 <td :colspan="columns.length + 1" class="border-l sm:border-l-0 border-gray-200 sm:border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-0 flex-grow flex items-center sm:table-cell">
-                    <button @click="addRow" class="w-full h-full min-h-[50px] sm:min-h-[40px] text-left pl-4 focus:outline-none outline-none">
+                    <button @click="addRow()" class="w-full h-full min-h-[50px] sm:min-h-[40px] text-left pl-4 focus:outline-none outline-none">
                         <span class="text-base sm:text-sm text-gray-500 dark:text-gray-400 font-medium hover:text-gray-700 dark:hover:text-gray-200 transition-colors">← {{ translate('Click to add a row') }}</span>
                     </button>
                 </td>
@@ -2871,7 +2871,7 @@
         <span class="leading-none">🔄</span>
     </button>
     <button
-        @click="addRow"
+        @click="addRow()"
         class="w-10 h-10 bg-gray-800 dark:bg-gray-700 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-blue-600 dark:hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all active:scale-90"
         :data-tooltip="translate('Click to add a row')"
     >
@@ -3879,6 +3879,7 @@ export default {
         const windowStart = ref(0)
         const windowEnd = ref(50)
         const bottomSentinel = ref(null)
+        let suppressTableScrollWindowUntil = 0
         const isPrinting = ref(false)
         const isDark = ref(
             localStorage.getItem('theme') === 'dark' ||
@@ -9710,20 +9711,29 @@ export default {
             windowEnd.value = total
             paddingTop.value = pTop
             paddingBottom.value = 0
+            suppressTableScrollWindowUntil = Date.now() + 600
 
             await nextTick()
             if (scrollRAF) {
                 cancelAnimationFrame(scrollRAF)
                 scrollRAF = null
             }
+            const el = tableContainer.value
+            if (!el) return
             const scrollToBottom = () => {
                 if (!tableContainer.value) return
-                tableContainer.value.scrollTop = tableContainer.value.scrollHeight
+                void tableContainer.value.scrollHeight
+                try {
+                    tableContainer.value.scrollTo({ top: tableContainer.value.scrollHeight, behavior: 'auto' })
+                } catch {
+                    tableContainer.value.scrollTop = tableContainer.value.scrollHeight
+                }
                 checkScrollState()
             }
             requestAnimationFrame(() => {
                 scrollToBottom()
-                setTimeout(scrollToBottom, 80)
+                const delays = [60, 160, 320]
+                delays.forEach(ms => setTimeout(scrollToBottom, ms))
             })
         }
 
@@ -9782,6 +9792,12 @@ export default {
             } else {
                 windowEnd.value += 1
                 await nextTick()
+            }
+
+            if (isAppending) {
+                await nextTick()
+                const rowEl = tableContainer.value?.querySelector(`tr[data-id="${newRowId}"]`)
+                if (rowEl) rowEl.scrollIntoView({ block: 'end', behavior: 'auto' })
             }
 
             const firstInputCol = columns.value.find(col => editableTypes.has(col.type))
@@ -13056,6 +13072,7 @@ export default {
 
             scrollRAF = requestAnimationFrame(() => {
                 checkScrollState()
+                if (Date.now() < suppressTableScrollWindowUntil) return
 
                 const total = filteredRows.value.length
                 if (total <= 50) {
