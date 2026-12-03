@@ -14146,6 +14146,17 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 }
             }
 
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+                const modalOpen = confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen || cellTextModal.value.isOpen || locationPickerModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen
+                const filterInput = !modalOpen ? filterContainer.value?.querySelector('input[enterkeyhint="search"]') : null
+                if (filterInput) {
+                    e.preventDefault()
+                    filterInput.focus()
+                    filterInput.select?.()
+                    return
+                }
+            }
+
             if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return
 
             if (e.key === 'Escape') {
