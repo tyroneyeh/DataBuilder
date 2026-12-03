@@ -1953,7 +1953,7 @@
                         </svg>
                     </button>
 
-                    <pre class="text-xs sm:text-sm font-mono whitespace-pre-wrap pr-12 mt-2"><code contenteditable class="focus:outline-none" @input="outputToScreen = $event.target.innerText">{{ outputToScreen }}</code></pre>
+                    <pre class="text-xs sm:text-sm font-mono pr-12 mt-2" :class="isFullscreen ? 'whitespace-pre w-full max-w-full overflow-x-auto' : 'whitespace-pre-wrap'"><code contenteditable class="focus:outline-none" @input="outputToScreen = $event.target.innerText">{{ outputToScreen }}</code></pre>
                 </div>
 
                 <button class="bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-800/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-700 px-5 py-2.5 rounded-xl transition-all font-bold shadow-sm active:scale-95 w-full sm:w-auto flex items-center justify-center gap-2" @click="downloadFile(outputToScreen)">
