@@ -4744,8 +4744,8 @@ export default {
             const { Place, SearchNearbyRankPreference } = await gmaps.importLibrary('places')
             const searchTask = Place.searchNearby({
                 fields: ['displayName', 'formattedAddress', 'location', 'primaryTypeDisplayName'],
-                locationRestriction: { center: { lat, lng }, radius: 100 },
-                maxResultCount: 8,
+                locationRestriction: { center: { lat, lng }, radius: 200 },
+                maxResultCount: 20,
                 rankPreference: SearchNearbyRankPreference?.DISTANCE || 'DISTANCE'
             })
             const geocodeTask = gmaps.importLibrary('geocoding')
@@ -4805,7 +4805,7 @@ export default {
         }
         const queryOsmNearbyAndAddress = async (lat, lng) => {
             const lang = currentLanguage.value || 'zh-TW'
-            const overpassQuery = `[out:json][timeout:8];(nwr(around:80,${lat},${lng})["shop"]["name"];nwr(around:80,${lat},${lng})["amenity"]["name"];nwr(around:80,${lat},${lng})["tourism"]["name"];nwr(around:80,${lat},${lng})["leisure"]["name"];nwr(around:80,${lat},${lng})["office"]["name"];);out center tags 15;`
+            const overpassQuery = `[out:json][timeout:8];(nwr(around:150,${lat},${lng})["shop"]["name"];nwr(around:150,${lat},${lng})["amenity"]["name"];nwr(around:150,${lat},${lng})["tourism"]["name"];nwr(around:150,${lat},${lng})["leisure"]["name"];nwr(around:150,${lat},${lng})["office"]["name"];nwr(around:150,${lat},${lng})["craft"]["name"];nwr(around:150,${lat},${lng})["healthcare"]["name"];nwr(around:150,${lat},${lng})["historic"]["name"];);out center tags 25;`
             const overpassUrl = 'https://overpass-api.de/api/interpreter'
             const nominatimUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=${encodeURIComponent(lang)}`
             const [overpassRes, nominatimRes] = await Promise.allSettled([
@@ -4925,25 +4925,17 @@ export default {
                 }
                 const places = result?.places || []
                 const address = result?.address || ''
-                if (places.length > 0) {
-                    locationPickerModal.value = {
-                        isOpen: true,
-                        rowId: row.id,
-                        colId: col.id,
-                        source: result?.source || 'OpenStreetMap',
-                        places,
-                        address,
-                        coordsText,
-                        lat,
-                        lng,
-                        includeAddress: false
-                    }
-                } else {
-                    const finalVal = address || coordsText
-                    row[col.id] = finalVal
-                    locationCoordsCache.set(`${currentStorageKey.value}:${cellKey}`, { lat, lng, text: finalVal })
-                    onDataEdited('rows')
-                    autoFetchDependentWeatherCols(row, col.id, { lat, lng })
+                locationPickerModal.value = {
+                    isOpen: true,
+                    rowId: row.id,
+                    colId: col.id,
+                    source: result?.source || 'OpenStreetMap',
+                    places,
+                    address,
+                    coordsText,
+                    lat,
+                    lng,
+                    includeAddress: false
                 }
             } catch (err) {
                 showConfirm('❌ ' + (err?.message || translate('Unable to get current location.')), 1)
