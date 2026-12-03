@@ -1073,20 +1073,68 @@
                 <td class="hidden sm:table-cell print:table-cell left-0 z-10 print:static bg-blue-50/80 dark:bg-indigo-900/40 print:bg-transparent border sm:border print:border border-gray-300 dark:border-gray-700"><input type="text" v-model="row.label" @change="onDataEdited" @click="speakFeedback($event.target.value)" class="w-full min-w-0 text-right truncate bg-transparent outline-none focus:border-blue-500 p-2 text-base print:py-0 print:text-sm text-gray-800 dark:text-white dark:placeholder-gray-500"></td>
                 <td :colspan="columns.length + 1" class="block sm:table-cell print:table-cell border-t sm:border print:border border-gray-200 sm:border-gray-300 dark:border-gray-700 px-4 py-3 sm:py-2 shadow-inner dark:shadow-none">
                     <div class="flex flex-col">
-                        <div v-if="isPrinting" class="text-sm text-gray-700 whitespace-pre-wrap break-words">
-                            {{ row.note }}
-                        </div>
-                        <textarea
-                            v-else
-                            :id="'note-' + row.id"
-                            v-model="row.note"
-                            rows="1"
-                            class="w-full border-gray-300 dark:border-gray-600 rounded p-2 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 [field-sizing:content]"
-                            :placeholder="translate('Enter details here...')"
-                            @input="autoHeight($event.target)"
-                            @change="onDataEdited"
-                            @click="speakFeedback($event.target.value)"
-                        ></textarea>
+                        <div v-if="isPrinting" class="text-sm text-gray-700 dark:text-gray-200" v-html="renderNoteMarkdown(row.note)"></div>
+                        <template v-else>
+                            <div
+                                v-if="row.note && String(row.note).trim() && editingNoteId !== row.id"
+                                class="w-full rounded p-2 text-base cursor-text text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors break-words"
+                                @click="startNoteEdit(row)"
+                                v-html="renderNoteMarkdown(row.note)"
+                            ></div>
+                            <div
+                                v-else-if="editingNoteId === row.id && noteUseMonaco"
+                                class="w-full"
+                            >
+                                <div class="flex flex-wrap gap-0.5 mb-1" @mousedown.prevent>
+                                    <button
+                                        v-for="b in mdToolbarButtons"
+                                        :key="b.action"
+                                        type="button"
+                                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                                        :title="b.label"
+                                        @click="mdNoteAction(b.action)"
+                                    >{{ b.icon }}</button>
+                                    <label
+                                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer inline-flex items-center"
+                                        title="Text color"
+                                        @pointerdown="activeColorPicker = 'note'"
+                                    >
+                                        <span style="color:#e11d48; text-decoration: underline;">A</span>
+                                        <input type="color" class="w-0 h-0 opacity-0" @input="mdNoteAction('color', $event.target.value)" @change="onNoteColorDone">
+                                    </label>
+                                    <button
+                                        type="button"
+                                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                                        title="Remove text color"
+                                        @click="mdNoteAction('color', 'none')"
+                                    ><span style="text-decoration: line-through;">A</span></button>
+                                    <button
+                                        type="button"
+                                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                                        title="Switch to plain text editor"
+                                        @click="switchNoteToTextarea"
+                                    >⇄</button>
+                                </div>
+                                <div
+                                    :id="'note-editor-' + row.id"
+                                    class="w-full h-40 rounded border border-gray-300 dark:border-gray-600 overflow-hidden"
+                                ></div>
+                            </div>
+                            <textarea
+                                v-else
+                                :id="'note-' + row.id"
+                                v-model="row.note"
+                                rows="1"
+                                class="w-full border-gray-300 dark:border-gray-600 rounded p-2 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 [field-sizing:content]"
+                                :placeholder="translate('Enter details here...')"
+                                @input="autoHeight($event.target)"
+                                @change="onDataEdited"
+                                @focus="editingNoteId = row.id"
+                                @blur="onNoteBlur(row)"
+                                @keydown.escape="$event.target.blur()"
+                                @click="speakFeedback($event.target.value)"
+                            ></textarea>
+                        </template>
                         <button
                             tabindex="-1"
                             @click.stop="openNoteTextModal(row)"
@@ -1638,20 +1686,64 @@
 </div>
 
 <div v-if="!isPrinting || isPrinting && globalNotes">
-    <div v-if="isPrinting" class="text-sm text-gray-700 whitespace-pre-wrap break-words">
-        {{ globalNotes }}
-    </div>
-    <textarea
-        v-else
-        id="global-notes"
-        v-model="globalNotes"
-        rows="1"
-        class="w-full border-gray-300 dark:border-gray-600 rounded p-2 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 [field-sizing:content]"
-        :placeholder="translate('Enter details here...')"
-        @input="autoHeight($event.target)"
-        @change="onDataEdited"
-        @click="speakFeedback($event.target.value)"
-    ></textarea>
+    <div v-if="isPrinting" class="text-sm text-gray-700 dark:text-gray-200 break-words" v-html="renderNoteMarkdown(globalNotes)"></div>
+    <template v-else>
+        <div
+            v-if="!globalNotesFocused"
+            class="w-full rounded p-2 text-base cursor-text text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors break-words"
+            @click="startGlobalNoteEdit"
+        >
+            <div v-if="String(globalNotes).trim()" v-html="renderNoteMarkdown(globalNotes)"></div>
+            <span v-else class="text-gray-400 dark:text-gray-500">{{ translate('Enter details here...') }}</span>
+        </div>
+        <div v-else-if="globalNotesUseMonaco" class="w-full">
+            <div class="flex flex-wrap gap-0.5 mb-1" @mousedown.prevent>
+                <button
+                    v-for="b in mdToolbarButtons"
+                    :key="b.action"
+                    type="button"
+                    class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                    :title="b.label"
+                    @click="mdAction(b.action)"
+                >{{ b.icon }}</button>
+                <label
+                    class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer inline-flex items-center"
+                    title="Text color"
+                    @pointerdown="activeColorPicker = 'global'"
+                >
+                    <span style="color:#e11d48; text-decoration: underline;">A</span>
+                    <input type="color" class="w-0 h-0 opacity-0" @input="mdAction('color', $event.target.value)" @change="onGlobalColorDone">
+                </label>
+                <button
+                    type="button"
+                    class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                    title="Remove text color"
+                    @click="mdAction('color', 'none')"
+                ><span style="text-decoration: line-through;">A</span></button>
+                <button
+                    type="button"
+                    class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                    title="Switch to plain text editor"
+                    @click="switchGlobalNoteToTextarea"
+                >⇄</button>
+            </div>
+            <div id="global-note-editor" class="w-full h-48 rounded border border-gray-300 dark:border-gray-600 overflow-hidden"></div>
+        </div>
+        <textarea
+            v-else
+            id="global-notes"
+            v-model="globalNotes"
+            rows="1"
+            class="w-full border-gray-300 dark:border-gray-600 rounded p-2 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 [field-sizing:content]"
+            :placeholder="translate('Enter details here...')"
+            @input="autoHeight($event.target)"
+            @change="onDataEdited"
+            @focus="globalNotesFocused = true"
+            @blur="onGlobalNotesBlur"
+            @keydown.escape="$event.target.blur()"
+            @click="speakFeedback($event.target.value)"
+        ></textarea>
+    </template>
     <button v-if="!isPrinting"
         tabindex="-1"
         @click.stop="scanningTarget = { row: null, col: null }"
@@ -2918,6 +3010,7 @@
 import { ref, reactive, shallowRef, triggerRef, computed, watch, nextTick, markRaw, toRaw, onMounted, onUnmounted } from 'vue'
 import { Workbox } from 'workbox-window'
 import { loadScript, currentLanguage, translate, debounce, SimpleDB, defaultColors } from './utils.js'
+import MarkdownIt from 'markdown-it'
 import {
     translateTargetLangOptions,
     EXCHANGE_CACHE_KEY,
@@ -2940,6 +3033,8 @@ import {
     BROWSER_AI_SUPPORTED_LANGS,
     DATE_FNS_LOCALE_MAP
 } from './constants.js'
+
+const noteMarkdownIt = new MarkdownIt({ html: true, linkify: true, breaks: true })
 
 export default {
     setup() {
@@ -3742,6 +3837,33 @@ export default {
         const timeUnit = ref('month')
         const selectedChartDate = ref(null)
         const globalNotes = ref('')
+        const globalNotesFocused = ref(false)
+        const startGlobalNoteEdit = async () => {
+            globalNotesFocused.value = true
+            if (monacoLoaded.value) {
+                globalNotesUseMonaco.value = true
+                await nextTick()
+                mountGlobalNoteEditor()
+                return
+            }
+            globalNotesUseMonaco.value = false
+            ensureMonaco().then((ok) => {
+                if (ok && globalNotesFocused.value && !globalNotesUseMonaco.value) {
+                    globalNotesUseMonaco.value = true
+                    mountGlobalNoteEditor()
+                }
+            }).catch(() => {})
+            await nextTick()
+            const el = document.getElementById('global-notes')
+            if (el) {
+                autoHeight(el)
+                el.focus()
+                el.setSelectionRange?.(el.value.length, el.value.length)
+            }
+        }
+        const onGlobalNotesBlur = () => {
+            if (!globalNotesUseMonaco.value) globalNotesFocused.value = false
+        }
         const isScannerOpen = ref(false)
         const scanningTarget = ref(null)
         const googleVisionKey = ref(localStorage.getItem('ty_google_vision_key') || '')
@@ -6508,14 +6630,372 @@ export default {
             activeMenuRow.value = null
         }
 
-        const ExpandNote = async () => {
-            const row = activeMenuRow.value
-            if (!row) return
+        const renderNoteMarkdown = (text) => {
+            const src = String(text ?? '')
+            if (!src.trim()) return ''
+            return '<div class="note-md">' + noteMarkdownIt.render(src) + '</div>'
+        }
+
+        const editingNoteId = ref(null)
+        const monacoLoaded = ref(false)
+        const noteUseMonaco = ref(false)
+        let noteEditor = null
+        let monacoLoadPromise = null
+        const ensureMonaco = () => {
+            if (window.monaco?.editor) {
+                monacoLoaded.value = true
+                return Promise.resolve(true)
+            }
+            if (!monacoLoadPromise) {
+                monacoLoadPromise = (async () => {
+                    await loadScript('https://cdn.jsdelivr.net/npm/monaco-editor@0.58.0/min/vs/loader.js')
+                    await new Promise((resolve, reject) => {
+                        window.require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.58.0/min/vs' } })
+                        window.require(['vs/editor/editor.main'], resolve, reject)
+                    })
+                    monacoLoaded.value = true
+                    return true
+                })()
+            }
+            return monacoLoadPromise
+        }
+        const disposeNoteEditor = () => {
+            noteEditor?.dispose()
+            noteEditor = null
+        }
+        const mountNoteEditor = async (row) => {
+            if (!window.monaco?.editor) return
+            await nextTick()
+            const el = document.getElementById(`note-editor-${row.id}`)
+            if (!el) return
+            disposeNoteEditor()
+            noteEditor = window.monaco.editor.create(el, {
+                value: String(row.note ?? ''),
+                language: 'markdown',
+                theme: isDark.value ? 'vs-dark' : 'vs',
+                automaticLayout: true,
+                minimap: { enabled: false },
+                lineNumbers: 'off',
+                folding: false,
+                wordWrap: 'on',
+                fontSize: 14,
+                scrollBeyondLastLine: false,
+                padding: { top: 6, bottom: 6 },
+                overviewRulerLanes: 0,
+                renderLineHighlight: 'none',
+                occurrencesHighlight: 'off',
+                selectionHighlight: false,
+                editContext: false
+            })
+            noteEditor.addCommand(window.monaco.KeyCode.Escape, () => {
+                document.activeElement?.blur?.()
+            })
+            noteEditor.onDidChangeModelContent(() => {
+                const target = rows.value.find(r => r.id === row.id)
+                if (target) target.note = noteEditor.getValue()
+            })
+            noteEditor.onDidBlurEditorText(() => {
+                setTimeout(() => {
+                    if (noteEditor?.hasTextFocus() || activeColorPicker.value) return
+                    disposeNoteEditor()
+                    editingNoteId.value = null
+                    noteUseMonaco.value = false
+                    onDataEdited()
+                }, 300)
+            })
+            noteEditor.focus()
+        }
+        const onNoteBlur = (row) => {
+            if (!noteUseMonaco.value) editingNoteId.value = null
+        }
+        const startNoteEdit = async (row) => {
+            disposeNoteEditor()
+            editingNoteId.value = row.id
+            if (monacoLoaded.value) {
+                noteUseMonaco.value = true
+                await nextTick()
+                mountNoteEditor(row)
+                return
+            }
+            noteUseMonaco.value = false
+            ensureMonaco().then((ok) => {
+                if (ok && editingNoteId.value === row.id && !noteUseMonaco.value) {
+                    noteUseMonaco.value = true
+                    mountNoteEditor(row)
+                }
+            }).catch(() => {})
+            await nextTick()
+            const el = document.getElementById(`note-${row.id}`)
+            if (el) {
+                autoHeight(el)
+                el.focus()
+                el.setSelectionRange?.(el.value.length, el.value.length)
+            }
+        }
+
+        const globalNotesUseMonaco = ref(false)
+        let globalNoteEditor = null
+        const disposeGlobalNoteEditor = () => {
+            globalNoteEditor?.dispose()
+            globalNoteEditor = null
+        }
+        const mountGlobalNoteEditor = async () => {
+            if (!window.monaco?.editor) return
+            await nextTick()
+            const el = document.getElementById('global-note-editor')
+            if (!el) return
+            disposeGlobalNoteEditor()
+            globalNoteEditor = window.monaco.editor.create(el, {
+                value: String(globalNotes.value ?? ''),
+                language: 'markdown',
+                theme: isDark.value ? 'vs-dark' : 'vs',
+                automaticLayout: true,
+                minimap: { enabled: false },
+                lineNumbers: 'off',
+                folding: false,
+                wordWrap: 'on',
+                fontSize: 14,
+                scrollBeyondLastLine: false,
+                padding: { top: 6, bottom: 6 },
+                overviewRulerLanes: 0,
+                renderLineHighlight: 'none',
+                occurrencesHighlight: 'off',
+                selectionHighlight: false
+            })
+            globalNoteEditor.addCommand(window.monaco.KeyCode.Escape, () => {
+                document.activeElement?.blur?.()
+            })
+            globalNoteEditor.onDidChangeModelContent(() => {
+                globalNotes.value = globalNoteEditor.getValue()
+            })
+            globalNoteEditor.onDidBlurEditorText(() => {
+                setTimeout(() => {
+                    if (globalNoteEditor?.hasTextFocus() || activeColorPicker.value) return
+                    disposeGlobalNoteEditor()
+                    globalNotesFocused.value = false
+                    globalNotesUseMonaco.value = false
+                    onDataEdited()
+                }, 300)
+            })
+            globalNoteEditor.focus()
+        }
+        const activeColorPicker = ref(null)
+        const mdToolbarButtons = [
+            { action: 'bold', icon: 'B', label: 'Bold' },
+            { action: 'italic', icon: 'I', label: 'Italic' },
+            { action: 'strike', icon: 'S', label: 'Strikethrough' },
+            { action: 'code', icon: '`</>`', label: 'Inline code' },
+            { action: 'h1', icon: 'H1', label: 'Heading 1' },
+            { action: 'h2', icon: 'H2', label: 'Heading 2' },
+            { action: 'h3', icon: 'H3', label: 'Heading 3' },
+            { action: 'ul', icon: '• List', label: 'Bullet list' },
+            { action: 'ol', icon: '1. List', label: 'Numbered list' },
+            { action: 'link', icon: 'Link', label: 'Link' },
+            { action: 'table', icon: '⊞', label: 'Table' },
+            { action: 'codeblock', icon: '```', label: 'Code block' },
+            { action: 'hr', icon: '―', label: 'Horizontal rule' }
+        ]
+        const applyMdAction = (ed, action, arg) => {
+            if (!ed || !window.monaco) return
+            const model = ed.getModel()
+            const sel = ed.getSelection()
+            if (!model || !sel) return
+            const M = window.monaco
+            const selectedText = model.getValueInRange(sel)
+            const wrapInline = (marker, placeholder = 'text') => {
+                const inner = selectedText || placeholder
+                ed.executeEdits('md', [{ range: sel, text: `${marker}${inner}${marker}`, forceMoveMarkers: true }])
+                const pos = sel.getStartPosition()
+                ed.setSelection(new M.Selection(pos.lineNumber, pos.column + marker.length, pos.lineNumber, pos.column + marker.length + inner.length))
+            }
+            const toggleInline = (marker, placeholder = 'text') => {
+                const sp = sel.getStartPosition(), ep = sel.getEndPosition()
+                const mLen = marker.length
+                if (selectedText.length > mLen * 2 && selectedText.startsWith(marker) && selectedText.endsWith(marker)) {
+                    const inner = selectedText.slice(mLen, selectedText.length - mLen)
+                    ed.executeEdits('md', [{ range: sel, text: inner, forceMoveMarkers: true }])
+                    ed.setSelection(new M.Selection(sp.lineNumber, sp.column, sp.lineNumber, sp.column + inner.length))
+                    return
+                }
+                if (sp.lineNumber === ep.lineNumber) {
+                    const line = model.getLineContent(sp.lineNumber)
+                    const before = line.slice(0, sp.column - 1)
+                    const after = line.slice(ep.column - 1)
+                    const isItalic = marker === '*'
+                    if ((!isItalic || (!before.endsWith('**') && !after.startsWith('**'))) && before.endsWith(marker) && after.startsWith(marker)) {
+                        const range = new M.Range(sp.lineNumber, sp.column - mLen, ep.lineNumber, ep.column + mLen)
+                        ed.executeEdits('md', [{ range, text: selectedText, forceMoveMarkers: true }])
+                        ed.setSelection(new M.Selection(sp.lineNumber, sp.column - mLen, sp.lineNumber, sp.column - mLen + selectedText.length))
+                        return
+                    }
+                }
+                wrapInline(marker, placeholder)
+            }
+            const toggleLinePrefix = (prefix, pattern) => {
+                const re = pattern || new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
+                const edits = []
+                for (let i = sel.startLineNumber; i <= sel.endLineNumber; i++) {
+                    const line = model.getLineContent(i)
+                    const m = line.match(re)
+                    if (m) {
+                        edits.push({ range: new M.Range(i, 1, i, 1 + m[0].length), text: '' })
+                    } else {
+                        edits.push({ range: new M.Range(i, 1, i, 1), text: prefix })
+                    }
+                }
+                model.pushEditOperations(sel, edits, () => null)
+            }
+            switch (action) {
+                case 'bold': toggleInline('**'); break
+                case 'italic': toggleInline('*'); break
+                case 'strike': toggleInline('~~'); break
+                case 'code': toggleInline('`', 'code'); break
+                case 'h1': toggleLinePrefix('# ', /^#{1,6} /); break
+                case 'h2': toggleLinePrefix('## ', /^#{1,6} /); break
+                case 'h3': toggleLinePrefix('### ', /^#{1,6} /); break
+                case 'ul': toggleLinePrefix('- ', /^[-*+] /); break
+                case 'ol': toggleLinePrefix('1. ', /^\d+\. /); break
+                case 'link': {
+                    const inner = selectedText || 'link'
+                    ed.executeEdits('md', [{ range: sel, text: `[${inner}](url)`, forceMoveMarkers: true }])
+                    const pos = sel.getStartPosition()
+                    const urlCol = pos.column + inner.length + 3
+                    ed.setSelection(new M.Selection(pos.lineNumber, urlCol, pos.lineNumber, urlCol + 3))
+                    break
+                }
+                case 'color': {
+                    const sp = sel.getStartPosition(), ep = sel.getEndPosition()
+                    if (arg === 'none') {
+                        const wholeMatch = selectedText.match(/^<span style="color:#[0-9a-fA-F]{3,8}">([\s\S]*)<\/span>$/)
+                        if (wholeMatch) {
+                            ed.executeEdits('md', [{ range: sel, text: wholeMatch[1], forceMoveMarkers: true }])
+                            ed.setSelection(new M.Selection(sp.lineNumber, sp.column, sp.lineNumber, sp.column + wholeMatch[1].length))
+                            break
+                        }
+                        if (sp.lineNumber === ep.lineNumber) {
+                            const lineContent = model.getLineContent(sp.lineNumber)
+                            const before = lineContent.slice(0, sp.column - 1)
+                            const after = lineContent.slice(ep.column - 1)
+                            const spanOpen = before.match(/<span style="color:#[0-9a-fA-F]{3,8}">$/)
+                            if (spanOpen && after.startsWith('</span>')) {
+                                const openLen = spanOpen[0].length
+                                model.pushEditOperations(sel, [
+                                    { range: new M.Range(sp.lineNumber, sp.column - openLen, sp.lineNumber, sp.column), text: '' },
+                                    { range: new M.Range(sp.lineNumber, ep.column, sp.lineNumber, ep.column + '</span>'.length), text: '' }
+                                ], () => null)
+                                ed.setSelection(new M.Selection(sp.lineNumber, sp.column - openLen, sp.lineNumber, ep.column - openLen))
+                            }
+                        }
+                        break
+                    }
+                    const color = arg || '#000000'
+                    if (sp.lineNumber === ep.lineNumber) {
+                        const lineContent = model.getLineContent(sp.lineNumber)
+                        const before = lineContent.slice(0, sp.column - 1)
+                        const after = lineContent.slice(ep.column - 1)
+                        const spanOpen = before.match(/<span style="color:(#[0-9a-fA-F]{3,8})">$/)
+                        if (spanOpen && after.startsWith('</span>')) {
+                            const hexStartCol = sp.column - spanOpen[0].length + '<span style="color:'.length
+                            const range = new M.Range(sp.lineNumber, hexStartCol, sp.lineNumber, hexStartCol + spanOpen[1].length)
+                            ed.executeEdits('md', [{ range, text: color }])
+                            break
+                        }
+                    }
+                    const inner = selectedText || 'text'
+                    const openTag = `<span style="color:${color}">`
+                    ed.executeEdits('md', [{ range: sel, text: `${openTag}${inner}</span>`, forceMoveMarkers: true }])
+                    const pos = sel.getStartPosition()
+                    ed.setSelection(new M.Selection(pos.lineNumber, pos.column + openTag.length, pos.lineNumber, pos.column + openTag.length + inner.length))
+                    break
+                }
+                case 'table': {
+                    const pos = sel.getEndPosition()
+                    const text = '\n| Header 1 | Header 2 |\n| --- | --- |\n| Cell 1 | Cell 2 |\n| Cell 3 | Cell 4 |\n'
+                    ed.executeEdits('md', [{ range: new M.Range(pos.lineNumber, pos.column, pos.lineNumber, pos.column), text, forceMoveMarkers: true }])
+                    ed.setSelection(new M.Selection(pos.lineNumber + 1, 3, pos.lineNumber + 1, 11))
+                    break
+                }
+                case 'codeblock': {
+                    const inner = selectedText || 'code'
+                    ed.executeEdits('md', [{ range: sel, text: `\`\`\`\n${inner}\n\`\`\``, forceMoveMarkers: true }])
+                    break
+                }
+                case 'hr': {
+                    const pos = sel.getStartPosition()
+                    ed.executeEdits('md', [{ range: new M.Range(pos.lineNumber, pos.column, pos.lineNumber, pos.column), text: '\n\n---\n\n', forceMoveMarkers: true }])
+                    break
+                }
+            }
+        }
+        const mdAction = (action, arg) => applyMdAction(globalNoteEditor, action, arg)
+        const mdNoteAction = (action, arg) => applyMdAction(noteEditor, action, arg)
+        const switchNoteToTextarea = async () => {
+            const rowId = editingNoteId.value
+            disposeNoteEditor()
+            noteUseMonaco.value = false
+            editingNoteId.value = rowId
+            await nextTick()
+            const el = document.getElementById(`note-${rowId}`)
+            if (el) {
+                autoHeight(el)
+                el.focus()
+            }
+        }
+        const onNoteColorDone = () => {
+            activeColorPicker.value = null
+            noteEditor?.focus()
+        }
+        const onGlobalColorDone = () => {
+            activeColorPicker.value = null
+            globalNoteEditor?.focus()
+        }
+        const handleWindowFocus = () => {
+            if (!activeColorPicker.value) return
+            const target = activeColorPicker.value
+            activeColorPicker.value = null
+            const ed = target === 'note' ? noteEditor : globalNoteEditor
+            if (ed && !ed.hasTextFocus()) {
+                if (target === 'note') {
+                    disposeNoteEditor()
+                    editingNoteId.value = null
+                    noteUseMonaco.value = false
+                } else {
+                    disposeGlobalNoteEditor()
+                    globalNotesFocused.value = false
+                    globalNotesUseMonaco.value = false
+                }
+                onDataEdited()
+            }
+        }
+        const switchGlobalNoteToTextarea = async () => {
+            disposeGlobalNoteEditor()
+            globalNotesUseMonaco.value = false
+            globalNotesFocused.value = true
+            await nextTick()
+            const el = document.getElementById('global-notes')
+            if (el) {
+                autoHeight(el)
+                el.focus()
+            }
+        }
+
+        const toggleRowNoteExpand = async (row) => {
             row.isExpanded = !row.isExpanded
-            closeActionMenu()
             onDataEdited()
             if (row.isExpanded) {
+                editingNoteId.value = row.id
+                noteUseMonaco.value = monacoLoaded.value
+                ensureMonaco().then((ok) => {
+                    if (ok && row.isExpanded && editingNoteId.value === row.id && !noteUseMonaco.value) {
+                        noteUseMonaco.value = true
+                        mountNoteEditor(row)
+                    }
+                }).catch(() => {})
                 await nextTick()
+                if (noteUseMonaco.value) {
+                    mountNoteEditor(row)
+                    return
+                }
                 const targetTextarea = document.getElementById(`note-${row.id}`)
                 if (targetTextarea) {
                     autoHeight(targetTextarea)
@@ -6523,7 +7003,17 @@ export default {
                     const textLength = targetTextarea.value.length
                     targetTextarea.setSelectionRange(textLength, textLength)
                 }
+            } else {
+                editingNoteId.value = null
+                noteUseMonaco.value = false
+                disposeNoteEditor()
             }
+        }
+        const ExpandNote = async () => {
+            const row = activeMenuRow.value
+            if (!row) return
+            closeActionMenu()
+            toggleRowNoteExpand(row)
         }
 
         const onKeyFocus = () => {
@@ -6542,6 +7032,11 @@ export default {
             rows.value.forEach(row => {
                 row.isExpanded = newState
             })
+            if (!newState) {
+                editingNoteId.value = null
+                noteUseMonaco.value = false
+                disposeNoteEditor()
+            }
             onDataEdited()
         }
 
@@ -14091,6 +14586,13 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             await addRow(getCurrentRowId() ?? undefined)
         }
 
+        const toggleNoteForCurrentRow = () => {
+            const id = getCurrentRowId()
+            if (id == null) return
+            const row = rows.value.find(r => String(r.id) === String(id))
+            if (row) toggleRowNoteExpand(row)
+        }
+
         const moveSelectedRows = async (dir) => {
             const box = selectedBox.value
             if (!box || box.minCol !== 0 || box.maxCol !== columns.value.length - 1) return
@@ -14212,6 +14714,15 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 if (!modalOpen && (getFocusedTableRowIndex() !== -1 || startCell.value != null)) {
                     e.preventDefault()
                     addRowBelowCurrent()
+                    return
+                }
+            }
+
+            if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
+                const modalOpen = confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen || cellTextModal.value.isOpen || locationPickerModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen
+                if (!modalOpen) {
+                    e.preventDefault()
+                    toggleNoteForCurrentRow()
                     return
                 }
             }
@@ -14930,6 +15441,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             window.addEventListener('mouseup', handleMouseUp)
             window.addEventListener('online', handleOnline)
             window.addEventListener('offline', handleOffline)
+            window.addEventListener('focus', handleWindowFocus)
             window.addEventListener('hashchange', async () => {
                 const hashStr = window.location.hash.slice(1)
                 if (hashStr.startsWith('ws:')) {
@@ -15023,7 +15535,10 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             window.removeEventListener('mouseup', handleMouseUp)
             window.removeEventListener('online', handleOnline)
             window.removeEventListener('offline', handleOffline)
+            window.removeEventListener('focus', handleWindowFocus)
             document.removeEventListener('visibilitychange', handleAppResume)
+            disposeNoteEditor()
+            disposeGlobalNoteEditor()
             document.body.style.overflow = ''
         })
 
@@ -15229,6 +15744,23 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             windowEnd,
             onDataEdited,
             ExpandNote,
+            renderNoteMarkdown,
+            editingNoteId,
+            noteUseMonaco,
+            onNoteBlur,
+            globalNotesFocused,
+            globalNotesUseMonaco,
+            startGlobalNoteEdit,
+            onGlobalNotesBlur,
+            mdToolbarButtons,
+            mdAction,
+            mdNoteAction,
+            activeColorPicker,
+            onNoteColorDone,
+            onGlobalColorDone,
+            switchNoteToTextarea,
+            switchGlobalNoteToTextarea,
+            startNoteEdit,
             autoHeight,
             paddingTop,
             paddingBottom,

@@ -67,6 +67,7 @@
 | `Ctrl/⌘ + A` | 表格內 | 全選所有儲存格 |
 | `Ctrl/⌘ + F` | 表格內 | 聚焦第一個欄位的篩選輸入框 |
 | `Ctrl/⌘ + Enter` | 表格內 | 在目前列下方新增一列 |
+| `Ctrl/⌘ + Shift + M` | 表格內 | 展開 / 收合目前列的備註 |
 | `Alt + ↑` / `↓` | 已選取整列時 | 上移 / 下移選取的列（可按住連發） |
 | `Shift + Space` | 輸入框內 / 已選取範圍 | 選取整列（Excel 風格） |
 | `Ctrl/⌘ + C` / `X` / `V` | 表格內 | 複製 / 剪下 / 貼上儲存格範圍 |
@@ -148,6 +149,7 @@ A powerful, ultra-lightweight, and **100% Serverless** single-page dynamic table
 | `Ctrl/⌘ + A` | Inside table | Select all cells |
 | `Ctrl/⌘ + F` | Inside table | Focus the first column's filter input |
 | `Ctrl/⌘ + Enter` | Inside table | Insert a new row below the current row |
+| `Ctrl/⌘ + Shift + M` | Inside table | Expand / collapse the current row's note |
 | `Alt + ↑` / `↓` | Full row(s) selected | Move selected row(s) up / down (hold to repeat) |
 | `Shift + Space` | Inside input / existing selection | Select entire row(s) (Excel-style) |
 | `Ctrl/⌘ + C` / `X` / `V` | Inside table | Copy / cut / paste cell ranges |
