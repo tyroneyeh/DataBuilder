@@ -931,7 +931,7 @@
                         <template v-if="row[col.id]?.length">
 
                             <div v-for="(imgSrc, idx) in row[col.id]" :key="idx" class="relative group/photo inline-block shrink-0">
-                                <img :src="imgSrc" @click="viewPhoto(row[col.id], idx)" class="h-10 object-cover rounded border border-gray-200 dark:border-gray-600 cursor-pointer shadow-sm active:scale-95 transition-transform" alt="" />
+                                <img :src="imgSrc" @click="viewPhoto(row[col.id], idx, { rowId: row.id, colId: col.id })" class="h-10 object-cover rounded border border-gray-200 dark:border-gray-600 cursor-pointer shadow-sm active:scale-95 transition-transform" alt="" />
                                 <button v-if="!isPrinting" @click.stop="removePhoto(row, col.id, idx)" class="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-100 sm:opacity-0 group-hover/photo:opacity-100 transition-opacity shadow z-10">✖</button>
                             </div>
 
@@ -2679,13 +2679,14 @@
             v-else
             ref="cellTextInputRef"
             v-model="cellTextModal.value"
-            rows="7"
+            rows="1"
+            @input="autoResizeCellTextInput"
             @keydown.ctrl.enter.prevent="saveCellTextModal"
             @keydown.meta.enter.prevent="saveCellTextModal"
             @keydown.escape="closeCellTextModal"
-            class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 resize-y flex-1"
+            class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 resize-y min-h-[1rem] max-h-[80vh] overflow-y-auto"
         ></textarea>
-        <div v-if="cellTextModalPhotos.length" class="mt-3 flex flex-wrap gap-2 overflow-y-auto">
+        <div v-if="cellTextModalPhotos.length" class="mt-3 flex flex-wrap justify-center gap-2 overflow-y-auto max-h-48">
             <img
                 v-for="(src, idx) in cellTextModalPhotos"
                 :key="idx"
@@ -2803,11 +2804,13 @@
 </Teleport>
 <div v-if="photoViewer.isOpen"
     class="fixed inset-0 bg-black/90 z-[100] flex items-center justify-center p-4 cursor-pointer select-none"
-    @click="photoViewer.isOpen = false">
+    @click="onPhotoViewerClick"
+    @touchstart="onPhotoViewerTouchStart"
+    @touchend="onPhotoViewerTouchEnd">
 
     <button
-        v-if="photoViewer.currentIndex > 0"
-        @click.stop="photoViewer.currentIndex--"
+        v-if="canStepPhotoViewer(-1)"
+        @click.stop="stepPhotoViewer(-1)"
         class="absolute left-4 top-1/2 -translate-y-1/2 text-white hover:text-blue-400 transition-colors bg-black/40 hover:bg-black/70 rounded-full p-2 z-10"
     >
         <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
@@ -2821,14 +2824,23 @@
     />
 
     <button
-        v-if="photoViewer.currentIndex < photoViewer.urls.length - 1"
-        @click.stop="photoViewer.currentIndex++"
+        v-if="canStepPhotoViewer(1)"
+        @click.stop="stepPhotoViewer(1)"
         class="absolute right-4 top-1/2 -translate-y-1/2 text-white hover:text-blue-400 transition-colors bg-black/40 hover:bg-black/70 rounded-full p-2 z-10"
     >
         <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
     </button>
 
-    <button class="absolute top-4 right-4 text-white hover:text-red-400 transition-colors z-10" @click.stop="photoViewer.isOpen = false">✖</button>
+    <button class="absolute top-4 right-4 text-white hover:text-red-400 transition-colors z-10" @click.stop="onPhotoViewerClick">✖</button>
+
+    <div v-if="photoViewerRowIndex" class="absolute top-4 left-4 text-white bg-black/50 px-3 py-1 rounded-full text-sm z-10">
+        #{{ photoViewerRowIndex }} / {{ filteredRows.length }}
+    </div>
+
+    <div v-if="photoViewer.rowId" class="absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
+        <button type="button" @click.stop="navigatePhotoViewer(-1)" :disabled="!canNavigatePhotoViewer(-1)" :title="translate('Previous record')" class="w-9 h-9 flex items-center justify-center rounded-full bg-black/40 hover:bg-black/70 text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">▲</button>
+        <button type="button" @click.stop="navigatePhotoViewer(1)" :disabled="!canNavigatePhotoViewer(1)" :title="translate('Next record')" class="w-9 h-9 flex items-center justify-center rounded-full bg-black/40 hover:bg-black/70 text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">▼</button>
+    </div>
 
     <div
         v-if="photoViewer.urls.length > 1"
@@ -3232,6 +3244,12 @@ export default {
             })
             return photos
         })
+        const autoResizeCellTextInput = () => {
+            const el = cellTextInputRef.value
+            if (!el || el.tagName !== 'TEXTAREA') return
+            el.style.height = 'auto'
+            el.style.height = `${el.scrollHeight}px`
+        }
         const openCellTextModal = async (row, col) => {
             if (!row || !col || (col.id !== 'note' && !isCellTextExpandable(col.type))) return
             const val = String(row[col.id] ?? '')
@@ -3254,6 +3272,7 @@ export default {
             }
             await nextTick()
             cellTextInputRef.value?.focus()
+            autoResizeCellTextInput()
         }
         const openNoteTextModal = (row) => {
             openCellTextModal(row, { id: 'note', label: translate('Note'), type: 'note' })
@@ -4150,7 +4169,12 @@ export default {
 
         const selectedScanMode = ref('ALL')
         const lastScannedText = ref('')
-        const photoViewer = ref({ isOpen: false, urls: [], currentIndex: 0 })
+        const photoViewer = ref({ isOpen: false, urls: [], currentIndex: 0, rowId: null, colId: null })
+        const photoViewerRowIndex = computed(() => {
+            if (!photoViewer.value.isOpen || !photoViewer.value.rowId) return null
+            const index = filteredRows.value.findIndex(r => r.id === photoViewer.value.rowId)
+            return index === -1 ? null : index + 1
+        })
         const dateRangeFilters = ref({})
         const dateRangeOpenState = ref({})
         const filterMatchMode = ref({})
@@ -13534,8 +13558,97 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             sharedFileInput.click()
         }
 
-        const viewPhoto = (urls, currentIndex) => {
-            photoViewer.value = { isOpen: true, urls,  currentIndex }
+        const viewPhoto = (urls, currentIndex, context = null) => {
+            photoViewer.value = {
+                isOpen: true,
+                urls,
+                currentIndex,
+                rowId: context?.rowId || null,
+                colId: context?.colId || null
+            }
+        }
+
+        const getPhotoViewerRowPhotos = (row, colId) => {
+            const value = row?.[colId]
+            return Array.isArray(value) ? value.filter(src => typeof src === 'string' && src.startsWith('data:image/')) : []
+        }
+
+        const getPhotoViewerNavTarget = (direction) => {
+            if (!photoViewer.value.isOpen || !photoViewer.value.rowId || !photoViewer.value.colId) return null
+            const col = columns.value.find(c => c.id === photoViewer.value.colId)
+            if (!col || col.type !== 'photo') return null
+            const currentIndex = filteredRows.value.findIndex(r => r.id === photoViewer.value.rowId)
+            if (currentIndex === -1) return null
+            for (let i = currentIndex + direction; i >= 0 && i < filteredRows.value.length; i += direction) {
+                const row = filteredRows.value[i]
+                const photos = getPhotoViewerRowPhotos(row, col.id)
+                if (photos.length) return { row, photos }
+            }
+            return null
+        }
+
+        const canNavigatePhotoViewer = (direction) => Boolean(getPhotoViewerNavTarget(direction))
+
+        const navigatePhotoViewer = (direction) => {
+            const target = getPhotoViewerNavTarget(direction)
+            if (!target) return
+            photoViewer.value = {
+                ...photoViewer.value,
+                urls: target.photos,
+                currentIndex: direction > 0 ? 0 : Math.max(0, target.photos.length - 1),
+                rowId: target.row.id
+            }
+        }
+
+        const canStepPhotoViewer = (direction) => {
+            const len = photoViewer.value.urls.length
+            if (direction > 0) return photoViewer.value.currentIndex < len - 1 || canNavigatePhotoViewer(1)
+            return photoViewer.value.currentIndex > 0 || canNavigatePhotoViewer(-1)
+        }
+
+        const stepPhotoViewer = (direction) => {
+            if (direction > 0) {
+                if (photoViewer.value.currentIndex < photoViewer.value.urls.length - 1) {
+                    photoViewer.value.currentIndex++
+                } else {
+                    navigatePhotoViewer(1)
+                }
+            } else {
+                if (photoViewer.value.currentIndex > 0) {
+                    photoViewer.value.currentIndex--
+                } else {
+                    navigatePhotoViewer(-1)
+                }
+            }
+        }
+
+        const photoViewerTouch = { x: 0, y: 0, swiped: false }
+        const onPhotoViewerTouchStart = (e) => {
+            const t = e.changedTouches?.[0]
+            if (!t) return
+            photoViewerTouch.x = t.clientX
+            photoViewerTouch.y = t.clientY
+            photoViewerTouch.swiped = false
+        }
+        const onPhotoViewerTouchEnd = (e) => {
+            const t = e.changedTouches?.[0]
+            if (!t) return
+            const dx = t.clientX - photoViewerTouch.x
+            const dy = t.clientY - photoViewerTouch.y
+            if (Math.abs(dx) < 40 && Math.abs(dy) < 40) return
+            photoViewerTouch.swiped = true
+            if (Math.abs(dx) > Math.abs(dy)) {
+                stepPhotoViewer(dx < 0 ? 1 : -1)
+            } else {
+                navigatePhotoViewer(dy < 0 ? 1 : -1)
+            }
+        }
+        const onPhotoViewerClick = () => {
+            if (photoViewerTouch.swiped) {
+                photoViewerTouch.swiped = false
+                return
+            }
+            photoViewer.value.isOpen = false
         }
 
         const removePhoto = (row, colId, index) => {
@@ -14759,6 +14872,35 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 return
             }
 
+            if (photoViewer.value.isOpen) {
+                if (e.key === 'Escape') {
+                    e.preventDefault()
+                    photoViewer.value.isOpen = false
+                    return
+                }
+                if (e.key === 'ArrowRight') {
+                    e.preventDefault()
+                    stepPhotoViewer(1)
+                    return
+                }
+                if (e.key === 'ArrowLeft') {
+                    e.preventDefault()
+                    stepPhotoViewer(-1)
+                    return
+                }
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault()
+                    navigatePhotoViewer(1)
+                    return
+                }
+                if (e.key === 'ArrowUp') {
+                    e.preventDefault()
+                    navigatePhotoViewer(-1)
+                    return
+                }
+                return
+            }
+
             const activeEl = document.activeElement
             const activeTag = activeEl?.tagName
 
@@ -15730,6 +15872,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             cellTextModalPhotos,
             openCellTextModal,
             openNoteTextModal,
+            autoResizeCellTextInput,
             closeCellTextModal,
             speakCellTextModal,
             copyCellTextModal,
@@ -15901,9 +16044,17 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             scanModeOptions,
             selectedScanMode,
             photoViewer,
+            photoViewerRowIndex,
             viewPhoto,
             removePhoto,
             triggerPhotoUpload,
+            stepPhotoViewer,
+            navigatePhotoViewer,
+            canNavigatePhotoViewer,
+            canStepPhotoViewer,
+            onPhotoViewerTouchStart,
+            onPhotoViewerTouchEnd,
+            onPhotoViewerClick,
             columnFilters,
             activeFilterCol,
             dateRangeFilters,
