@@ -994,7 +994,7 @@
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @input="formatNumberInput(row, col)"
                                     @click.stop="handleCellClick(row, col, $event)"
-                                    @focus="openGlobalMenu($event, row, col)"
+                                    @focus="onCellFocus($event, row, col)"
                                     @blur="onCellPasswordBlur(row, col)"
                                     @keydown="focusNextInput($event, row.id, col.id)"
                                 >
@@ -3199,6 +3199,9 @@ export default {
         }
         
         const WEBAUTHN_CRED_KEY = 'ty_webauthn_platform_cred_id'
+        const BIO_VERIFY_GRACE_MS = 5 * 60 * 1000
+        let biometricVerifiedAt = 0
+        const isBioGraceActive = () => Date.now() - biometricVerifiedAt < BIO_VERIFY_GRACE_MS
 
         const platformAuthenticatorAvailablePromise = (async () => {
             try {
@@ -3259,6 +3262,7 @@ export default {
         }
 
         const verifyUserWithBiometrics = async () => {
+            if (isBioGraceActive()) return true
             if (typeof PublicKeyCredential === 'undefined' || !navigator.credentials) return true
             if (!(await platformAuthenticatorAvailablePromise)) return true
 
@@ -3280,10 +3284,14 @@ export default {
                 } else {
                     await enrollWebAuthnCredential()
                 }
+                biometricVerifiedAt = Date.now()
                 return true
             } catch (e) {
                 console.warn('[webauthn] verify failed:', e?.name, e?.message)
-                if (e?.name === 'SecurityError' || e?.name === 'NotSupportedError') return true
+                if (e?.name === 'SecurityError' || e?.name === 'NotSupportedError') {
+                    biometricVerifiedAt = Date.now()
+                    return true
+                }
                 if (e?.name !== 'NotAllowedError' && e?.name !== 'AbortError') {
                     localStorage.removeItem(WEBAUTHN_CRED_KEY)
                 }
@@ -3354,6 +3362,13 @@ export default {
                 if (!ok) return
             }
             enterInput(row, col, event)
+        }
+
+        const onCellFocus = ($event, row, col) => {
+            openGlobalMenu($event, row, col)
+            if (col.type === 'password' && isBioGraceActive() && String(row[col.id] ?? '')) {
+                unlockedPasswordCells.add(`${row.id}-${col.id}`)
+            }
         }
 
         const getCellTextModalTarget = (direction) => {
@@ -14980,6 +14995,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             copyCellTextModal,
             onCellPasswordClick,
             handleCellClick,
+            onCellFocus,
             onCellPasswordBlur,
             unlockedPasswordCells,
             unlockModalPassword,
