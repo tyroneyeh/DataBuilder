@@ -7531,25 +7531,9 @@ export default {
 
             const metaData = await metaRes.json()
 
-            let modifiedTs = 0
-            try {
-                const driveRes = await fetch(
-                    `https://www.googleapis.com/drive/v3/files/${spreadsheetId}?fields=modifiedTime&supportsAllDrives=true`,
-                    { headers: { 'Authorization': `Bearer ${token}` } }
-                )
-                if (driveRes.ok) {
-                    const driveData = await driveRes.json()
-                    modifiedTs = Date.parse(driveData.modifiedTime || '') || 0
-                } else {
-                    console.warn(`Drive modifiedTime fetch failed (${driveRes.status})`)
-                }
-            } catch (e) {
-                console.warn('Drive modifiedTime fetch error:', e)
-            }
-
             const targetSheet = (metaData.sheets || []).find(s => s.properties?.title === currentStorageKey.value)
             if (!targetSheet) {
-                return { spreadsheetId, exists: false, sheetId: null, metadataId: null, updatedAt: modifiedTs }
+                return { spreadsheetId, exists: false, sheetId: null, metadataId: null, updatedAt: 0 }
             }
 
             const updatedMeta = (targetSheet.developerMetadata || []).find(m => m.metadataKey === SHEET_UPDATED_AT_META_KEY)
@@ -7559,7 +7543,7 @@ export default {
                 exists: true,
                 sheetId: targetSheet.properties.sheetId,
                 metadataId: updatedMeta?.metadataId ?? null,
-                updatedAt: modifiedTs || parsedTs
+                updatedAt: parsedTs
             }
         }
 
@@ -7730,21 +7714,7 @@ export default {
                 }
             }
 
-            let baselineTs = syncTs
-            try {
-                const driveRes = await fetch(
-                    `https://www.googleapis.com/drive/v3/files/${spreadsheetId}?fields=modifiedTime&supportsAllDrives=true`,
-                    { headers: { 'Authorization': `Bearer ${token}` } }
-                )
-                if (driveRes.ok) {
-                    const driveData = await driveRes.json()
-                    baselineTs = Date.parse(driveData.modifiedTime || '') || syncTs
-                }
-            } catch (e) {
-                console.warn('Drive modifiedTime fetch error:', e)
-            }
-
-            return { syncTs: baselineTs, wroteTranslateFormulas }
+            return { syncTs, wroteTranslateFormulas }
         }
 
         const pullTranslationsFromGoogleSheets = async (url, targetColIds = null) => {
@@ -7885,7 +7855,7 @@ export default {
             }
         }
 
-        const GOOGLE_SCOPE_VERSION = '2'
+        const GOOGLE_SCOPE_VERSION = '3'
 
         const initGoogleClient = async () => {
             if (!googleClientId.value.trim()) {
@@ -7898,7 +7868,7 @@ export default {
             }
             if (tokenClient) return true
 
-            let scopes = 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.metadata.readonly'
+            let scopes = 'https://www.googleapis.com/auth/spreadsheets'
             if (isCalendarPushEnabled.value) {
                 scopes += ' https://www.googleapis.com/auth/calendar.events'
             }
