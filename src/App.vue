@@ -1887,7 +1887,7 @@
         </div>
         <div class="grid transition-all duration-500 ease-in-out" :class="isFeaturesOpen ? 'grid-rows-[1fr] opacity-100 mt-4' : 'grid-rows-[0fr] opacity-0 mt-0'">
             <div class="flex flex-wrap gap-3 overflow-hidden">
-                <input type="file" ref="fileInput" accept=".json,.csv" multiple class="hidden" @change="handleFileUpload">
+                <input type="file" ref="fileInput" accept=".json,.csv,.zip" multiple class="hidden" @change="handleFileUpload">
 
                 <button @click="triggerFileUpload" class="flex bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-700 text-white px-5 py-2.5 rounded-xl transition-all font-bold shadow-sm active:scale-95 w-full sm:w-auto items-center justify-center gap-2">📂 {{ translate('Upload (JSON/CSV)') }}</button>
                 <button @click="exportJson" class="flex bg-slate-700 hover:bg-slate-800 dark:bg-slate-600 dark:hover:bg-slate-500 text-white px-5 py-2.5 rounded-xl transition-all font-bold shadow-sm active:scale-95 w-full sm:w-auto items-center justify-center gap-2">{} {{ translate('Export JSON') }}</button>
@@ -3041,6 +3041,7 @@ import { ref, reactive, shallowRef, triggerRef, computed, watch, nextTick, markR
 import { Workbox } from 'workbox-window'
 import { loadScript, currentLanguage, translate, debounce, SimpleDB, defaultColors } from './utils.js'
 import MarkdownIt from 'markdown-it'
+import JSZip from 'jszip'
 import {
     translateTargetLangOptions,
     EXCHANGE_CACHE_KEY,
@@ -10557,7 +10558,16 @@ export default {
             })
         }
 
-        const downloadFile = (fileContent) => {
+        const downloadFile = async (fileContent) => {
+            if (hasPhotosToExport()) {
+                try {
+                    const blob = await createExportZipBlob(fileContent)
+                    downloadBlob(blob, `${sanitizeExportFileName(currentStorageKey.value)}.zip`)
+                    return
+                } catch (e) {
+                    console.error('Export zip failed', e)
+                }
+            }
             const bom = new Uint8Array([0xEF, 0xBB, 0xBF])
             const blob = new Blob([bom, fileContent], { type: `text/${outputType.value};charset=utf-8;` })
 
@@ -10578,7 +10588,56 @@ export default {
             return verifyUserWithBiometrics()
         }
 
-        const getCleanData = (maskPasswords = false) => rows.value.map(row => {
+        const sanitizeExportFileName = (name) => String(name || 'workspace').replace(/[\\/:*?"<>|;]/g, '_').trim() || 'workspace'
+        const photoExportExt = (src) => {
+            const match = String(src || '').match(/^data:image\/([a-zA-Z0-9+.-]+);base64,/i)
+            const mime = (match?.[1] || 'jpeg').toLowerCase()
+            const ext = mime === 'jpg' || mime === 'jpeg' ? 'jpg' : mime.replace(/[^a-z0-9]/g, '')
+            return ext || 'jpg'
+        }
+        const getPhotoExportFileName = (col, rowIndex, imgIndex, src) => {
+            const label = sanitizeExportFileName(col.label || 'photo')
+            return `${label}_${col.id}_r${rowIndex + 1}_${imgIndex + 1}.${photoExportExt(src)}`
+        }
+        const getPhotoCellExportValue = (row, col, rowIndex) => {
+            const list = Array.isArray(row[col.id]) ? row[col.id] : []
+            return list.map((src, idx) => getPhotoExportFileName(col, rowIndex, idx, src))
+        }
+        const hasPhotosToExport = () => columns.value.some(col => col.type === 'photo' && rows.value.some(row => Array.isArray(row[col.id]) && row[col.id].length > 0))
+        const downloadBlob = (blob, filename) => {
+            const url = URL.createObjectURL(blob)
+            const link = document.createElement('a')
+            link.href = url
+            link.download = filename
+            link.style.visibility = 'hidden'
+            document.body.appendChild(link)
+            link.click()
+            link.remove()
+            setTimeout(() => URL.revokeObjectURL(url), 1000)
+        }
+        const exportDataFileName = () => `${sanitizeExportFileName(currentStorageKey.value)}_${new Date().toISOString().slice(0, 10)}.${outputType.value}`
+        const addPhotosToZip = (zip) => {
+            const folder = zip.folder('photos')
+            columns.value.forEach(col => {
+                if (col.type !== 'photo') return
+                rows.value.forEach((row, rowIndex) => {
+                    const list = Array.isArray(row[col.id]) ? row[col.id] : []
+                    list.forEach((src, imgIndex) => {
+                        const base64 = String(src || '').split(',')[1]
+                        if (!base64) return
+                        folder.file(getPhotoExportFileName(col, rowIndex, imgIndex, src), base64, { base64: true })
+                    })
+                })
+            })
+        }
+        const createExportZipBlob = async (fileContent) => {
+            const zip = new JSZip()
+            zip.file(exportDataFileName(), fileContent)
+            addPhotosToZip(zip)
+            return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })
+        }
+
+        const getCleanData = (maskPasswords = false) => rows.value.map((row, rowIndex) => {
             const cleanRow = {}
             columns.value.forEach(col => {
                 if (col.type === 'password' || col.type === 'totp') {
@@ -10597,6 +10656,8 @@ export default {
                     cleanRow[col.label] = normalizeTags(row[col.id])
                 } else if (col.type === 'date' || col.type === 'time') {
                     cleanRow[col.label] = row[col.id] || ''
+                } else if (col.type === 'photo') {
+                    cleanRow[col.label] = getPhotoCellExportValue(row, col, rowIndex)
                 } else {
                     cleanRow[col.label] = row[col.id] || ''
                 }
@@ -10680,6 +10741,8 @@ export default {
                         rowData.push(clampProgress(row[col.id]))
                     } else if (col.type === 'tags') {
                         rowData.push(normalizeTags(row[col.id]).join(', '))
+                    } else if (col.type === 'photo') {
+                        rowData.push(getPhotoCellExportValue(row, col, idx).join('; '))
                     } else {
                         rowData.push(row[col.id] || '')
                     }
@@ -10753,7 +10816,19 @@ export default {
             onDataEdited('columns')
         }
 
-        const processImportText = async(rawText) => {
+        const resolvePhotoImportValue = (val, photoFileMap) => {
+            if (!photoFileMap || photoFileMap.size === 0) return []
+            const names = Array.isArray(val) ? val : String(val || '').split(';').map(s => s.trim()).filter(Boolean)
+            const urls = []
+            names.forEach(name => {
+                const key = String(name).split('/').pop()
+                const dataUrl = photoFileMap.get(key)
+                if (dataUrl) urls.push(dataUrl)
+            })
+            return urls
+        }
+
+        const processImportText = async(rawText, photoFileMap = null) => {
             let dataList = []
             let isJSON = false
             let parsedColumnMeta = {}
@@ -10928,6 +11003,8 @@ export default {
                             hasDateColumn.value = true
                         } else if (col.type === 'time') {
                             newRow[col.id] = formatTime(val)
+                        } else if (col.type === 'photo') {
+                            newRow[col.id] = resolvePhotoImportValue(val, photoFileMap)
                         } else {
                             newRow[col.id] = String(val)
                         }
@@ -10978,10 +11055,33 @@ export default {
             isProcessing.value = 1
 
             try {
+                const photoFileMap = new Map()
+                const textFiles = []
+                for (const file of Array.from(files)) {
+                    if (/\.zip$/i.test(file.name)) {
+                        try {
+                            const zip = await JSZip.loadAsync(await file.arrayBuffer())
+                            for (const entry of Object.values(zip.files)) {
+                                if (entry.dir || !/\.(jpe?g|png|webp|gif)$/i.test(entry.name)) continue
+                                const base64 = await entry.async('base64')
+                                const ext = entry.name.split('.').pop().toLowerCase()
+                                const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'gif' ? 'image/gif' : 'image/jpeg'
+                                photoFileMap.set(entry.name.split('/').pop(), `data:${mime};base64,${base64}`)
+                            }
+                            const dataEntry = Object.values(zip.files).find(f => !f.dir && /\.(json|csv)$/i.test(f.name))
+                            if (dataEntry) textFiles.push(dataEntry)
+                        } catch (e) {
+                            console.error('Zip import failed', e)
+                            showConfirm(translate('Failed to read file.'), 1)
+                        }
+                    } else {
+                        textFiles.push(file)
+                    }
+                }
                 let addCount = 0
-                for (const file of files) {
-                    const text = await file.text()
-                    addCount += await processImportText(text)
+                for (const file of textFiles) {
+                    const text = typeof file.text === 'function' ? await file.text() : await file.async('text')
+                    addCount += await processImportText(text, photoFileMap)
                 }
                 if (addCount > 0) {
                     syncRowUpdatedAtSnapshots()
