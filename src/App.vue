@@ -9724,10 +9724,15 @@ export default {
                 cancelAnimationFrame(scrollRAF)
                 scrollRAF = null
             }
-            if (tableContainer.value) {
+            const scrollToBottom = () => {
+                if (!tableContainer.value) return
                 tableContainer.value.scrollTop = tableContainer.value.scrollHeight
                 checkScrollState()
             }
+            requestAnimationFrame(() => {
+                scrollToBottom()
+                setTimeout(scrollToBottom, 80)
+            })
         }
 
         const scrollToPosition = async (direction) => {
