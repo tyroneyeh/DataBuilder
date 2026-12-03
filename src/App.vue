@@ -5104,7 +5104,7 @@ export default {
             }
         }
 
-        const numberColumns = computed(() => columns.value.filter(col => col.type === 'number' || col.type === 'stock' || col.type === 'exchange'))
+        const numberColumns = computed(() => columns.value.filter(col => isNumericType(col.type)))
         const translatableColumns = computed(() => columns.value.filter(col => ['text', 'category'].includes(col.type)))
         const aiSourceColumns = computed(() => columns.value.filter(col => !['photo', 'ai'].includes(col.type)))
         const weatherSourceColumns = computed(() => columns.value.filter(col => ['location', 'text', 'category'].includes(col.type)))
@@ -7845,10 +7845,35 @@ export default {
             isSwapping = false
         }
 
+        const calcColDependsOn = (fromColId, targetColId, visited = new Set()) => {
+            if (fromColId === targetColId) return true
+            if (visited.has(fromColId)) return false
+            visited.add(fromColId)
+            const col = columns.value.find(c => c.id === fromColId)
+            if (!col) return false
+            const deps = isCalcType(col.type)
+                ? [col.opA, col.opB, col.opC]
+                : ((col.type === 'exchange' || col.type === 'stock') ? [col.sourceCol] : [])
+            return deps.some(opId => opId && calcColDependsOn(opId, targetColId, visited))
+        }
+
         const addColumn = async () => {
             if (!newColLabel.value.trim()) return showConfirm(translate('Please enter a column name!'), 1)
             const existingCol = columns.value.find(col => col.label.toLowerCase() === newColLabel.value.toLowerCase())
             if (existingCol && await showConfirm(translate('This column already exists. Do you want to overwrite it?'))) {
+                if (isCalcType(newColType.value)) {
+                    if (newColType.value === 'multiply3' && !formulaC.value) return showConfirm(translate('Please select columns A, B and C!'), 1)
+                    else if (!formulaA.value || !formulaB.value) return showConfirm(translate('Please select columns A and B!'), 1)
+                    if (
+                        formulaA.value === formulaB.value ||
+                        (newColType.value === 'multiply3' && (formulaA.value === formulaC.value || formulaB.value === formulaC.value))
+                    ) {
+                        return showConfirm(translate('Source columns cannot be the same!'), 1)
+                    }
+                    if ([formulaA.value, formulaB.value, formulaC.value].filter(Boolean).some(opId => calcColDependsOn(opId, existingCol.id))) {
+                        return showConfirm(translate('Circular reference detected!'), 1)
+                    }
+                }
                 if (newColType.value === 'translate') {
                     if (!translateSourceCol.value) return showConfirm(translate('Please select a source column!'), 1)
                     if (existingCol.id === translateSourceCol.value) return showConfirm(translate('Source columns cannot be the same!'), 1)
