@@ -14733,6 +14733,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
         const handleAppResume = () => {
             if (document.visibilityState === 'visible') {
+                biometricVerifiedAt = 0
+                unlockedPasswordCells.clear()
                 processRecurringRows(true)
                 checkAndAutoSync()
             }
