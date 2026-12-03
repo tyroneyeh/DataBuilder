@@ -14841,6 +14841,14 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
                 const currentRow = startCell.value ? startCell.value.row : selectedBox.value.minRow
                 const currentCol = startCell.value ? startCell.value.col : selectedBox.value.minCol
+                const currentRowData = filteredRows.value[currentRow]
+                const currentColDef = columns.value[currentCol]
+                const currentInput = currentRowData && currentColDef ? inputRefs.value[`${currentRowData.id}-${currentColDef.id}`] : null
+                if (!e.shiftKey && currentInput) {
+                    currentInput.focus()
+                    currentInput.select?.()
+                    return
+                }
                 const nextRow = currentRow + (e.shiftKey ? -1 : 1)
 
                 if (nextRow >= 0 && nextRow < filteredRows.value.length) {
