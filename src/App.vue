@@ -9122,13 +9122,13 @@ export default {
             filterContainer.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
         }
 
-        const addRow = async () => {
+        const addRow = async (anchorRowId = null) => {
 
             const newRowId = generateId()
             const newRow = {id: newRowId, note: '', isExpanded: areAllExpanded.value}
             const {todayDate, currentTime} = getDate()
             const nowDateTime = getDateTimeNow()
-            const isAppending = !activeMenuRow.value
+            const isAppending = anchorRowId == null && !activeMenuRow.value
 
             columns.value.forEach(col => {
                 if (col.type === 'date') newRow[col.id] = todayDate
@@ -9141,8 +9141,9 @@ export default {
                 else if (!isCalcType(col.type)) newRow[col.id] = col.type === 'number' ? null : ''
             })
 
-            if (activeMenuRow.value && activeMenuRow.value.id) {
-                const index = rows.value.findIndex(r => r.id === activeMenuRow.value.id)
+            const anchorId = anchorRowId ?? activeMenuRow.value?.id
+            if (anchorId !== null && anchorId !== undefined) {
+                const index = rows.value.findIndex(r => String(r.id) === String(anchorId))
                 if (index !== -1) {
                     rows.value = [
                         ...rows.value.slice(0, index + 1),
@@ -9152,7 +9153,7 @@ export default {
                 } else {
                     rows.value = [...rows.value, newRow]
                 }
-                activeMenuRow.value = null
+                if (anchorRowId == null) activeMenuRow.value = null
             } else {
                 rows.value = [...rows.value, newRow]
             }
@@ -9341,6 +9342,17 @@ export default {
 
         const focusNextInput = async (event, rowId, colId) => {
             if (event.isComposing) return
+            if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                event.preventDefault()
+                return
+            }
+            if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+                const box = selectedBox.value
+                if (box && box.minCol === 0 && box.maxCol === columns.value.length - 1) {
+                    event.preventDefault()
+                    return
+                }
+            }
             const allowedKeys = ['Enter', 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Backspace']
 
             if (event.key === 'Escape') {
@@ -14068,6 +14080,44 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             return true
         }
 
+        const getCurrentRowId = () => {
+            const focusedIdx = getFocusedTableRowIndex()
+            if (focusedIdx !== -1) return filteredRows.value[focusedIdx]?.id ?? null
+            if (startCell.value) return filteredRows.value[startCell.value.row]?.id ?? null
+            return null
+        }
+
+        const addRowBelowCurrent = async () => {
+            await addRow(getCurrentRowId() ?? undefined)
+        }
+
+        const moveSelectedRows = async (dir) => {
+            const box = selectedBox.value
+            if (!box || box.minCol !== 0 || box.maxCol !== columns.value.length - 1) return
+            const ids = new Set()
+            for (let r = box.minRow; r <= box.maxRow; r++) {
+                const row = filteredRows.value[r]
+                if (row) ids.add(String(row.id))
+            }
+            if (!ids.size) return
+            const anchorRow = dir < 0 ? filteredRows.value[box.minRow - 1] : filteredRows.value[box.maxRow + 1]
+            if (!anchorRow) return
+            const remaining = rows.value.filter(row => !ids.has(String(row.id)))
+            const anchorIdx = remaining.findIndex(r => String(r.id) === String(anchorRow.id))
+            if (anchorIdx === -1) return
+            const moving = rows.value.filter(row => ids.has(String(row.id)))
+            const insertAt = dir < 0 ? anchorIdx : anchorIdx + 1
+            rows.value = [...remaining.slice(0, insertAt), ...moving, ...remaining.slice(insertAt)]
+            onDataEdited('rows')
+            await nextTick()
+            const newIdxs = []
+            filteredRows.value.forEach((r, i) => { if (ids.has(String(r.id))) newIdxs.push(i) })
+            if (newIdxs.length) {
+                startCell.value = { row: newIdxs[0], col: 0 }
+                endCell.value = { row: newIdxs[newIdxs.length - 1], col: columns.value.length - 1 }
+            }
+        }
+
         const handleKeydown = async (e) => {
             if (confirmModal.value.isOpen) {
                 const code = e.code
@@ -14153,6 +14203,25 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     e.preventDefault()
                     filterInput.focus()
                     filterInput.select?.()
+                    return
+                }
+            }
+
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                const modalOpen = confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen || cellTextModal.value.isOpen || locationPickerModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen
+                if (!modalOpen && (getFocusedTableRowIndex() !== -1 || startCell.value != null)) {
+                    e.preventDefault()
+                    addRowBelowCurrent()
+                    return
+                }
+            }
+
+            if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                const modalOpen = confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen || cellTextModal.value.isOpen || locationPickerModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen
+                const box = selectedBox.value
+                if (!modalOpen && box && box.minCol === 0 && box.maxCol === columns.value.length - 1) {
+                    e.preventDefault()
+                    moveSelectedRows(e.key === 'ArrowUp' ? -1 : 1)
                     return
                 }
             }
