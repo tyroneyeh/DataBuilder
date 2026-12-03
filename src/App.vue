@@ -931,11 +931,11 @@
                         <template v-if="row[col.id]?.length">
 
                             <div v-for="(imgSrc, idx) in row[col.id]" :key="idx" class="relative group/photo inline-block shrink-0">
-                                <img :src="imgSrc" @click="viewPhoto(row[col.id], idx, { rowId: row.id, colId: col.id })" class="h-10 object-cover rounded border border-gray-200 dark:border-gray-600 cursor-pointer shadow-sm active:scale-95 transition-transform" alt="" />
+                                <img :src="imgSrc" @click="viewPhoto(row[col.id], idx, { rowId: row.id, colId: col.id })" class="h-6 object-cover rounded border border-gray-200 dark:border-gray-600 cursor-pointer shadow-sm active:scale-95 transition-transform" alt="" />
                                 <button v-if="!isPrinting" @click.stop="removePhoto(row, col.id, idx)" class="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-100 sm:opacity-0 group-hover/photo:opacity-100 transition-opacity shadow z-10">✖</button>
                             </div>
 
-                            <button v-if="!isPrinting" @click="triggerPhotoUpload(row, col.id)" class="shrink-0 w-10 flex items-center justify-center bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 border border-dashed border-gray-300 dark:border-gray-500 rounded text-gray-400 hover:text-indigo-500 transition-colors active:scale-95">
+                            <button v-if="!isPrinting" @click="triggerPhotoUpload(row, col.id)" class="shrink-0 flex items-center justify-center bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 border border-dashed border-gray-300 dark:border-gray-500 rounded text-gray-400 hover:text-indigo-500 transition-colors active:scale-95">
                                 ➕
                             </button>
                         </template>
