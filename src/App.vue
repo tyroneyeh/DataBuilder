@@ -505,7 +505,7 @@
                             @click="col.type === 'ai' && openAiPromptModal(col)"
                             class="shrink-0 text-xs font-normal ml-1 select-none whitespace-nowrap"
                             :class="[
-                                isCalcType(col.type) ? 'text-blue-500 dark:text-blue-400' : (col.type === 'translate' ? 'text-indigo-500 dark:text-indigo-400' : (col.type === 'ai' ? 'text-purple-600 dark:text-purple-400 cursor-pointer hover:underline' : (col.type === 'exchange' ? 'text-amber-600 dark:text-amber-400' : (col.type === 'stock' ? 'text-emerald-600 dark:text-emerald-400' : (col.type === 'updatedAt' ? 'text-cyan-600 dark:text-cyan-400' : (col.type === 'location' ? 'text-rose-600 dark:text-rose-400' : (col.type === 'weather' ? 'text-sky-600 dark:text-sky-400' : (col.type === 'mood' ? 'text-pink-600 dark:text-pink-400' : 'text-gray-400 dark:text-gray-500'))))))))
+                                isCalcType(col.type) ? 'text-blue-500 dark:text-blue-400' : colTypeBadgeClass(col.type)
                             ]"
                             :data-tooltip="col.type === 'exchange' ? getExchangeHeaderTooltip(col) : (col.type === 'ai' ? (col.aiPrompt || translate('Edit AI prompt')) : '')"
                         >({{ col.type === 'translate' && col.targetLang ? `${getColumnTypeLabel(col.type)} · ${col.targetLang}` : (col.type === 'exchange' && col.fromCurrency && col.toCurrency ? `${col.fromCurrency}→${col.toCurrency}` : getColumnTypeLabel(col.type)) }})</span>
@@ -966,7 +966,7 @@
                         </template>
 
                         <span v-if="isPrinting" class="w-full text-right sm:text-left text-gray-800 text-sm whitespace-pre-wrap print:!text-center">
-                            {{ col.type === 'password' ? (row[col.id] ? '••••••••' : '') : (col.type === 'number' && hasColDecimals(col) ? formatColNumber(col, row[col.id]) : row[col.id]) }}{{ col.type === 'date' && row[col.id] ? getWeekdayStr(row[col.id]) : '' }}
+                            {{ ['password', 'totp'].includes(col.type) ? (row[col.id] ? '••••••••' : '') : (col.type === 'number' && hasColDecimals(col) ? formatColNumber(col, row[col.id]) : row[col.id]) }}{{ col.type === 'date' && row[col.id] ? getWeekdayStr(row[col.id]) : '' }}
                         </span>
 
                         <template v-else>
@@ -976,10 +976,10 @@
                                     v-model="row[col.id]"
                                     :type="['date', 'time', 'url', 'tel', 'email'].includes(col.type) ? col.type : 'text'"
                                     :inputmode="(isScannerOpen && 'none') || (col.type === 'number' && 'decimal') || (col.type === 'tel' && 'tel') || (col.type === 'email' && 'email') || (col.type === 'url' && 'url') || undefined"
-                                    :autocomplete="col.type === 'password' ? 'off' : undefined"
-                                    :spellcheck="['password', 'url', 'email'].includes(col.type) ? false : undefined"
-                                    :data-tooltip="col.type === 'password' ? '' : row[col.id]"
-                                    :placeholder="col.type === 'number' ? '0' : (col.type === 'url' ? 'https://...' : (col.type === 'email' ? 'name@example.com' : (col.type === 'tel' ? '0912-345-678' : '...')))"
+                                    :autocomplete="['password', 'totp'].includes(col.type) ? 'off' : undefined"
+                                    :spellcheck="['password', 'url', 'email', 'totp'].includes(col.type) ? false : undefined"
+                                    :data-tooltip="['password', 'totp'].includes(col.type) ? '' : row[col.id]"
+                                    :placeholder="col.type === 'number' ? '0' : (col.type === 'totp' ? 'otpauth:// or base32 secret' : (col.type === 'url' ? 'https://...' : (col.type === 'email' ? 'name@example.com' : (col.type === 'tel' ? '0912-345-678' : '...'))))"
                                     class="peer relative z-10 w-full text-right bg-transparent focus:border-blue-500 outline-none px-1 py-2 sm:py-0 text-base print:py-0 print:text-sm"
                                     :class="{
                                         'text-gray-700 dark:text-gray-300 cursor-pointer': ['date', 'time'].includes(col.type),
@@ -989,7 +989,8 @@
                                         'min-w-0 sm:text-left print:text-left truncate text-gray-800 dark:text-white dark:placeholder-gray-500': isKeyboardOpen || col.type !== 'number',
                                         'pr-8 sm:pr-0 sm:pl-10': col.type === 'date' && row[col.id],
                                         'pr-6': (col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id])),
-                                        '[-webkit-text-security:disc]': col.type === 'password' && !unlockedPasswordCells.has(`${row.id}-${col.id}`)
+                                        '[-webkit-text-security:disc]': col.type === 'totp' || (col.type === 'password' && !unlockedPasswordCells.has(`${row.id}-${col.id}`)),
+                                        'pr-24': col.type === 'totp'
                                     }"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @input="formatNumberInput(row, col)"
@@ -1001,6 +1002,17 @@
                                 <span v-if="!isKeyboardOpen && col.type === 'number'" class="absolute z-0 px-1 right-0 text-gray-800 dark:text-gray-200 pointer-events-none transition-opacity duration-150 peer-focus:opacity-0">
                                     {{ hasColDecimals(col) ? formatColNumber(col, row[col.id]) : toLocaleString(row[col.id]) }}
                                 </span>
+                                <button v-if="col.type === 'totp'" type="button" tabindex="-1"
+                                    class="absolute right-1 top-1/2 -translate-y-1/2 z-20 flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-violet-50 dark:bg-violet-900/40 border border-violet-200 dark:border-violet-700/50 text-violet-700 dark:text-violet-300 font-mono text-sm pointer-events-auto"
+                                    :data-tooltip="translate('Copy')"
+                                    @click.stop="copyTotpCode(row, col)">
+                                    <span v-if="copiedTotpKey === `${row.id}-${col.id}`" class="text-emerald-600 dark:text-emerald-400">✓</span>
+                                    <template v-else-if="getTotpInfo(row, col)">
+                                        <span>{{ getTotpInfo(row, col)?.code }}</span>
+                                        <span class="text-[10px] opacity-60 font-sans">{{ getTotpInfo(row, col)?.left }}s</span>
+                                    </template>
+                                    <span v-else class="text-[10px] font-sans">TOTP</span>
+                                </button>
                                 <span v-if="col.type === 'date' && row[col.id]"
                                     class="absolute z-0 text-gray-400 dark:text-gray-500 text-sm pointer-events-none select-none right-1 sm:right-auto sm:left-1">
                                     {{ getWeekdayStr(row[col.id]) }}
@@ -3739,6 +3751,20 @@ export default {
             if (!Number.isFinite(num)) return 0
             return Math.min(100, Math.max(0, Math.round(num)))
         }
+        const colTypeBadgeClass = (type) => {
+            const map = {
+                translate: 'text-indigo-500 dark:text-indigo-400',
+                ai: 'text-purple-600 dark:text-purple-400 cursor-pointer hover:underline',
+                exchange: 'text-amber-600 dark:text-amber-400',
+                stock: 'text-emerald-600 dark:text-emerald-400',
+                updatedAt: 'text-cyan-600 dark:text-cyan-400',
+                location: 'text-rose-600 dark:text-rose-400',
+                weather: 'text-sky-600 dark:text-sky-400',
+                totp: 'text-violet-600 dark:text-violet-400',
+                mood: 'text-pink-600 dark:text-pink-400'
+            }
+            return map[type] || 'text-gray-400 dark:text-gray-500'
+        }
         const getColumnTypeLabel = (type) => {
             if (isCalcType(type)) return translate('Calc')
             const labelMap = {
@@ -3749,6 +3775,7 @@ export default {
                 category: 'Category',
                 photo: 'Photo',
                 password: 'Password',
+                totp: 'TOTP',
                 url: 'URL',
                 tel: 'Phone',
                 email: 'Email',
@@ -3774,6 +3801,7 @@ export default {
                 {value: 'category', label: translate('Category')},
                 {value: 'text', label: translate('Text')},
                 {value: 'password', label: translate('Password')},
+                {value: 'totp', label: translate('TOTP')},
                 {value: 'url', label: translate('URL')},
                 {value: 'tel', label: translate('Phone')},
                 {value: 'email', label: translate('Email')},
@@ -6635,6 +6663,94 @@ export default {
             if (!src.trim()) return ''
             return '<div class="note-md">' + noteMarkdownIt.render(src) + '</div>'
         }
+
+        const TOTP_PERIOD = 30
+        const TOTP_DIGITS = 6
+        const totpTick = ref(0)
+        const totpCache = reactive(new Map())
+        let totpTimer = null
+        const hasTotpColumns = computed(() => columns.value.some(c => c.type === 'totp'))
+        const base32Decode = (str) => {
+            const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+            let bits = 0, value = 0
+            const output = []
+            for (const ch of str) {
+                const idx = alphabet.indexOf(ch)
+                if (idx === -1) return null
+                value = (value << 5) | idx
+                bits += 5
+                if (bits >= 8) {
+                    output.push((value >>> (bits - 8)) & 0xff)
+                    bits -= 8
+                }
+            }
+            return output.length ? new Uint8Array(output) : null
+        }
+        const computeTotpCode = async (secret, counter) => {
+            const keyBytes = base32Decode(secret)
+            if (!keyBytes) return null
+            try {
+                const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign'])
+                const msg = new Uint8Array(8)
+                let c = counter
+                for (let i = 7; i >= 0; i--) { msg[i] = c & 0xff; c = Math.floor(c / 256) }
+                const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, msg))
+                const offset = sig[sig.length - 1] & 0x0f
+                const code = (((sig[offset] & 0x7f) << 24) | (sig[offset + 1] << 16) | (sig[offset + 2] << 8) | sig[offset + 3]) % 10 ** TOTP_DIGITS
+                return String(code).padStart(TOTP_DIGITS, '0')
+            } catch {
+                return null
+            }
+        }
+        const getTotpSecret = (raw) => {
+            let s = String(raw ?? '').trim()
+            if (!s) return ''
+            const m = s.match(/secret=([A-Za-z2-7]+)/i)
+            if (m) s = m[1]
+            return s.toUpperCase().replace(/[^A-Z2-7]/g, '')
+        }
+        const getTotpInfo = (row, col) => {
+            totpTick.value
+            const secret = getTotpSecret(row[col.id])
+            if (!secret) return null
+            const now = Math.floor(Date.now() / 1000)
+            const counter = Math.floor(now / TOTP_PERIOD)
+            const key = `${row.id}-${col.id}`
+            const cached = totpCache.get(key)
+            if (cached && cached.secret === secret) {
+                if (cached.counter !== counter) {
+                    computeTotpCode(secret, counter).then(code => {
+                        if (code != null) totpCache.set(key, { secret, counter, code })
+                    })
+                }
+                return { code: cached.code, left: TOTP_PERIOD - (now % TOTP_PERIOD) }
+            }
+            computeTotpCode(secret, counter).then(code => {
+                if (code != null) totpCache.set(key, { secret, counter, code })
+            })
+            return { code: '······', left: TOTP_PERIOD - (now % TOTP_PERIOD) }
+        }
+        const copiedTotpKey = ref(null)
+        let copiedTotpTimer = null
+        const copyTotpCode = async (row, col) => {
+            const info = getTotpInfo(row, col)
+            if (!info || info.code === '······') return
+            try {
+                await navigator.clipboard.writeText(info.code)
+                speakFeedback(info.code)
+                copiedTotpKey.value = `${row.id}-${col.id}`
+                clearTimeout(copiedTotpTimer)
+                copiedTotpTimer = setTimeout(() => { copiedTotpKey.value = null }, 1500)
+            } catch {}
+        }
+        watch(hasTotpColumns, (has) => {
+            if (has && !totpTimer) {
+                totpTimer = setInterval(() => { totpTick.value = Math.floor(Date.now() / 1000) }, 1000)
+            } else if (!has && totpTimer) {
+                clearInterval(totpTimer)
+                totpTimer = null
+            }
+        }, { immediate: true })
 
         const editingNoteId = ref(null)
         const monacoLoaded = ref(false)
@@ -10448,14 +10564,14 @@ export default {
         }
 
         const shouldIncludePasswordsOnExport = async () => {
-            if (!columns.value.some(c => c.type === 'password')) return true
+            if (!columns.value.some(c => ['password', 'totp'].includes(c.type))) return true
             return verifyUserWithBiometrics()
         }
 
         const getCleanData = (maskPasswords = false) => rows.value.map(row => {
             const cleanRow = {}
             columns.value.forEach(col => {
-                if (col.type === 'password') {
+                if (col.type === 'password' || col.type === 'totp') {
                     cleanRow[col.label] = maskPasswords ? '' : (row[col.id] || '')
                 } else if (col.type === 'number') {
                     cleanRow[col.label] = row[col.id] || 0
@@ -10540,7 +10656,7 @@ export default {
             rows.value.forEach((row, idx) => {
                 const rowData = [idx + 1]
                 columns.value.forEach(col => {
-                    if (col.type === 'password') {
+                    if (col.type === 'password' || col.type === 'totp') {
                         rowData.push(maskPasswords ? '' : (row[col.id] || ''))
                     } else if (col.type === 'number') {
                         rowData.push(row[col.id])
@@ -13184,7 +13300,7 @@ export default {
             const inputEl = inputRefs.value[`${row.id}-${col.id}`]
             if (!inputEl) return
             tempKey.value = inputEl.value
-            if (col.type !== 'password') {
+            if (col.type !== 'password' && col.type !== 'totp') {
                 speakFeedback(inputEl.value)
             }
         }
@@ -15547,6 +15663,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             document.removeEventListener('visibilitychange', handleAppResume)
             disposeNoteEditor()
             disposeGlobalNoteEditor()
+            if (totpTimer) clearInterval(totpTimer)
+            clearTimeout(copiedTotpTimer)
             document.body.style.overflow = ''
         })
 
@@ -15753,6 +15871,10 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             onDataEdited,
             ExpandNote,
             renderNoteMarkdown,
+            colTypeBadgeClass,
+            getTotpInfo,
+            copyTotpCode,
+            copiedTotpKey,
             editingNoteId,
             noteUseMonaco,
             onNoteBlur,
