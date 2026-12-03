@@ -3706,7 +3706,7 @@ export default {
             if (columns.value.some(col => isNumericType(col.type) && col.type !== 'exchange')) {
                 opts.push({value: 'exchange', label: translate('Exchange Rate')})
             }
-            const numCount = columns.value.filter(col => col.type === 'number' || col.type === 'stock' || col.type === 'exchange').length
+            const numCount = columns.value.filter(col => isNumericType(col.type)).length
             if (numCount > 1) {
                 opts.push(
                     {value: 'add', label: translate('Add (A + B)')},
