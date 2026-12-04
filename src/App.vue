@@ -8528,16 +8528,24 @@ export default {
             }
         }
 
+        const shouldPromptGoogleAutoSync = () => {
+            const promptDateKey = 'ty_google_autosync_prompt_date'
+            const today = new Date().toDateString()
+            if (localStorage.getItem(promptDateKey) === today) return false
+            localStorage.setItem(promptDateKey, today)
+            return true
+        }
+
         const ensureGoogleSyncAuth = async (force = false) => {
             const hasValidToken = Boolean(googleAccessToken.value && googleTokenExpiresAt.value > 0 && Date.now() < googleTokenExpiresAt.value)
             if (hasValidToken) {
-                if (!force) showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'), 1)
+                if (!force && shouldPromptGoogleAutoSync()) showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'), 1)
                 return true
             }
 
             const isReady = await initGoogleClient()
             if (!isReady) return false
-            if (!force && !await showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'))) return false
+            if (!force && shouldPromptGoogleAutoSync() && !await showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'))) return false
 
             try {
                 await getValidGoogleToken()
