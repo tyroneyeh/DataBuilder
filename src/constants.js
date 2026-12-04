@@ -109,3 +109,11 @@ export const BARCODE_FORMAT_OPTIONS = [
     { value: 'QR', label: 'QR Code' }
 ]
 export const BARCODE_1D_FORMATS = { CODE128: 'CODE128', EAN13: 'EAN13', EAN8: 'EAN8', UPC: 'UPC', ITF14: 'ITF14' }
+export const BARCODE_FORMAT_HINTS = {
+    CODE128: 'ASCII text (letters, digits, symbols)',
+    EAN13: '13 digits',
+    EAN8: '8 digits',
+    UPC: '12 digits',
+    ITF14: '14 digits',
+    QR: 'Any text'
+}

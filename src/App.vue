@@ -2145,7 +2145,7 @@
                         <span class="text-sky-600 dark:text-sky-400 font-bold shrink-0">🌤️</span>
                     </div>
                     <div v-else-if="newColType === 'barcode'" class="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/40 px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 flex-[1.5] min-w-0">
-                        <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">Format:</span>
+                        <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">{{ translate('Format') }}:</span>
                         <select v-model="newBarcodeFormat" class="flex-1 min-w-0 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white dark:bg-gray-700 dark:text-white text-base">
                             <option v-for="fmt in barcodeFormatOptions" :key="fmt.value" :value="fmt.value">{{ fmt.label }}</option>
                         </select>
@@ -2742,9 +2742,10 @@
                 >📋 {{ translate('Copy') }}</button>
             </div>
         </div>
-        <div v-if="cellTextModal.colType === 'barcode'" class="mb-3 flex justify-center">
+        <div v-if="cellTextModal.colType === 'barcode'" class="mb-3 flex flex-col items-center gap-1.5">
             <div v-barcode="{ text: cellTextModal.value, format: cellTextModal.barcodeFormat, large: true }"
                 class="barcode-view inline-flex items-center justify-center bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3"></div>
+            <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ translate(barcodeFormatHints[cellTextModal.barcodeFormat] || '') }}</span>
         </div>
         <input
             v-if="cellTextModal.colType === 'password'"
@@ -3296,7 +3297,8 @@ import {
     BROWSER_AI_SUPPORTED_LANGS,
     DATE_FNS_LOCALE_MAP,
     BARCODE_FORMAT_OPTIONS,
-    BARCODE_1D_FORMATS
+    BARCODE_1D_FORMATS,
+    BARCODE_FORMAT_HINTS
 } from './constants.js'
 
 const noteMarkdownIt = new MarkdownIt({ html: true, linkify: true, breaks: true })
@@ -3344,11 +3346,6 @@ const renderBarcodeEl = async (el, binding) => {
         }
     } catch (e) {
         console.warn('Barcode render failed:', format, text, e)
-        if (format !== 'QR' && format !== 'QRCODE') {
-            const origKey = el._barcodeKey
-            renderBarcodeEl(el, { ...value, format: 'QR' }).finally(() => { el._barcodeKey = origKey })
-            return
-        }
         el.textContent = text
     }
 }
@@ -17312,6 +17309,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             newColType,
             newBarcodeFormat,
             barcodeFormatOptions: BARCODE_FORMAT_OPTIONS,
+            barcodeFormatHints: BARCODE_FORMAT_HINTS,
             newColDecimals,
             translateSourceCol,
             translatableColumns,
