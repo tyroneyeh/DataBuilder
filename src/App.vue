@@ -8058,7 +8058,7 @@ export default {
             let wroteTranslateFormulas = false
 
             const rows2D = (rowsData || []).map((row, rowIdx) => {
-                const rowArray = [row.id]
+                const rowArray = [row.id];
                 (columnsData || []).forEach(c => {
                     if (isCalcType(c.type) || c.type === 'exchange' || c.type === 'stock') {
                         rowArray.push(getRowNumericValue(row, c, 0, columnsData))
@@ -8102,7 +8102,7 @@ export default {
             const endRow = (rowsData || []).length + 1
 
             if ((columnsData || []).some(col => isNumericType(col.type))) {
-                const totalRow = [translate('Total')]
+                const totalRow = [translate('Total')];
                 (columnsData || []).forEach((col, index) => {
                     if (isNumericType(col.type)) {
                         const colIndex = index + 1
