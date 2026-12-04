@@ -3067,7 +3067,7 @@
     >
         <span class="leading-none">🔍</span>
     </button>
-    <button v-if="googleClientId && isOnline"
+    <button v-if="googleClientId && isOnline && canAutoSyncCurrentWorkspace"
         @click="checkAndAutoSyncAll(1)"
         class="w-10 h-10 bg-gray-800 dark:bg-gray-700 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-blue-600 dark:hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all active:scale-90"
         :data-tooltip="translate('Sync to sheets')"
@@ -4193,6 +4193,7 @@ export default {
             }
         } catch {}
         const isGoogleSheetSyncEnabled = (key) => googleSyncEnabledWorkspaces.value.includes(key)
+        const canAutoSyncCurrentWorkspace = computed(() => isGoogleSheetSyncEnabled(currentStorageKey.value))
         const lastSyncDate = ref(localStorage.getItem(`${currentStorageKey.value}_last_sync_time`) || '')
         const updatedAt = ref('')
         const heatmapScrollContainer = ref(null)
@@ -17104,6 +17105,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             getWeekdayStr,
             checkAndAutoSync,
             checkAndAutoSyncAll,
+            canAutoSyncCurrentWorkspace,
             googleClientId,
             sheetImportUrl,
             importFromGoogleSheets,
