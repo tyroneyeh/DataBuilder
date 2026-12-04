@@ -2195,6 +2195,21 @@
                             <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-500 peer-checked:bg-blue-500"></div>
                         </label>
                     </div>
+                    <div v-if="isAutoSyncEnabled && sheetImportUrl" class="mt-3 pt-3 border-t border-gray-200 dark:border-gray-600">
+                        <div class="text-xs font-bold text-gray-700 dark:text-gray-300">{{ translate('Worksheets to sync') }}</div>
+                        <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">{{ translate('Only checked worksheets will auto sync to Google Sheets.') }}</div>
+                        <div class="mt-2 max-h-28 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-600 bg-white/60 dark:bg-gray-900/30 p-2 space-y-1">
+                            <label v-for="key in savedKeysList" :key="key" class="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                                <input
+                                    type="checkbox"
+                                    v-model="googleSyncEnabledWorkspaces"
+                                    :value="key"
+                                    class="w-3.5 h-3.5 text-blue-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500 cursor-pointer"
+                                >
+                                <span class="truncate">{{ key }}</span>
+                            </label>
+                        </div>
+                    </div>
                     <div v-if="googleClientId" class="flex items-center justify-between pt-3">
                         <div>
                             <div class="text-sm font-bold text-gray-800 dark:text-gray-200 flex items-center">
@@ -3053,7 +3068,7 @@
         <span class="leading-none">🔍</span>
     </button>
     <button v-if="googleClientId && isOnline"
-        @click="checkAndAutoSync(1)"
+        @click="checkAndAutoSyncAll(1)"
         class="w-10 h-10 bg-gray-800 dark:bg-gray-700 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-blue-600 dark:hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all active:scale-90"
         :data-tooltip="translate('Sync to sheets')"
     >
@@ -4169,6 +4184,15 @@ export default {
         const newCategoryInput = ref('')
         const isAutoSyncEnabled = ref(localStorage.getItem('ty_auto_sync') && sheetImportUrl.value != '')
         const isCalendarPushEnabled = ref(Boolean(localStorage.getItem('ty_calendar_sync') && googleClientId.value))
+        const GOOGLE_SYNC_WORKSPACES_KEY = 'TY_GOOGLE_SYNC_WORKSPACES'
+        const googleSyncEnabledWorkspaces = ref([])
+        try {
+            const parsedSyncWorkspaces = JSON.parse(localStorage.getItem(GOOGLE_SYNC_WORKSPACES_KEY) || '[]')
+            if (Array.isArray(parsedSyncWorkspaces)) {
+                googleSyncEnabledWorkspaces.value = parsedSyncWorkspaces.filter(key => typeof key === 'string' && key.trim())
+            }
+        } catch {}
+        const isGoogleSheetSyncEnabled = (key) => googleSyncEnabledWorkspaces.value.includes(key)
         const lastSyncDate = ref(localStorage.getItem(`${currentStorageKey.value}_last_sync_time`) || '')
         const updatedAt = ref('')
         const heatmapScrollContainer = ref(null)
@@ -5489,6 +5513,18 @@ export default {
             newVal ? localStorage.setItem('ty_auto_sync', 1) : localStorage.removeItem('ty_auto_sync')
         })
 
+        watch(googleSyncEnabledWorkspaces, (newVal) => {
+            localStorage.setItem(GOOGLE_SYNC_WORKSPACES_KEY, JSON.stringify(newVal || []))
+        }, { deep: true })
+
+        watch(savedKeysList, (newVal) => {
+            const keys = Array.isArray(newVal) ? newVal : []
+            const filtered = googleSyncEnabledWorkspaces.value.filter(key => keys.includes(key))
+            if (filtered.length !== googleSyncEnabledWorkspaces.value.length) {
+                googleSyncEnabledWorkspaces.value = filtered
+            }
+        }, { deep: true })
+
         watch(isCalendarPushEnabled, (newVal) => {
             newVal ? localStorage.setItem('ty_calendar_sync', 1) : localStorage.removeItem('ty_calendar_sync')
             tokenClient = null
@@ -5842,15 +5878,15 @@ export default {
             refreshAllStockColumns(false)
         }, 300)
 
-        const getOperandNumericValue = (row, colId, depth) => {
-            const opCol = columns.value.find(c => c.id === colId)
+        const getOperandNumericValue = (row, colId, depth, columnsData = columns.value) => {
+            const opCol = (columnsData || columns.value).find(c => c.id === colId)
             if (opCol && opCol.type !== 'number') {
-                return getRowNumericValue(row, opCol, depth)
+                return getRowNumericValue(row, opCol, depth, columnsData)
             }
             return calcValue(row[colId])
         }
 
-        const getRowNumericValue = (row, colDef, depth = 0) => {
+        const getRowNumericValue = (row, colDef, depth = 0, columnsData = columns.value) => {
             if (!row || !colDef || depth > 4) return 0
             if (colDef.type === 'number') return calcValue(row[colDef.id])
             if (colDef.type === 'stock') {
@@ -5861,21 +5897,21 @@ export default {
                 return calcValue(row[colDef.id])
             }
             if (colDef.type === 'exchange') {
-                const srcCol = columns.value.find(c => c.id === colDef.sourceCol)
+                const srcCol = (columnsData || columns.value).find(c => c.id === colDef.sourceCol)
                 if (!srcCol) return 0
-                const srcVal = getRowNumericValue(row, srcCol, depth + 1)
+                const srcVal = getRowNumericValue(row, srcCol, depth + 1, columnsData)
                 const rate = getEffectiveExchangeRate(colDef)
                 if (!rate || !Number.isFinite(srcVal)) return 0
                 return Math.round(srcVal * rate * 100) / 100
             }
-            if (colDef.type === 'multiply') return getOperandNumericValue(row, colDef.opA, depth + 1) * getOperandNumericValue(row, colDef.opB, depth + 1)
-            if (colDef.type === 'multiply3') return getOperandNumericValue(row, colDef.opA, depth + 1) * getOperandNumericValue(row, colDef.opB, depth + 1) * getOperandNumericValue(row, colDef.opC, depth + 1)
-            if (colDef.type === 'minus') return getOperandNumericValue(row, colDef.opA, depth + 1) - getOperandNumericValue(row, colDef.opB, depth + 1)
-            if (colDef.type === 'add') return getOperandNumericValue(row, colDef.opA, depth + 1) + getOperandNumericValue(row, colDef.opB, depth + 1)
+            if (colDef.type === 'multiply') return getOperandNumericValue(row, colDef.opA, depth + 1, columnsData) * getOperandNumericValue(row, colDef.opB, depth + 1, columnsData)
+            if (colDef.type === 'multiply3') return getOperandNumericValue(row, colDef.opA, depth + 1, columnsData) * getOperandNumericValue(row, colDef.opB, depth + 1, columnsData) * getOperandNumericValue(row, colDef.opC, depth + 1, columnsData)
+            if (colDef.type === 'minus') return getOperandNumericValue(row, colDef.opA, depth + 1, columnsData) - getOperandNumericValue(row, colDef.opB, depth + 1, columnsData)
+            if (colDef.type === 'add') return getOperandNumericValue(row, colDef.opA, depth + 1, columnsData) + getOperandNumericValue(row, colDef.opB, depth + 1, columnsData)
             if (colDef.type === 'divide') {
-                const denom = getOperandNumericValue(row, colDef.opB, depth + 1)
+                const denom = getOperandNumericValue(row, colDef.opB, depth + 1, columnsData)
                 if (denom === 0) return 0
-                return Math.round((getOperandNumericValue(row, colDef.opA, depth + 1) / denom) * 100) / 100
+                return Math.round((getOperandNumericValue(row, colDef.opA, depth + 1, columnsData) / denom) * 100) / 100
             }
             return 0
         }
@@ -6725,7 +6761,7 @@ export default {
                 debouncedUpdateChart.cancel()
                 debouncedUpdateChart()
             }
-            checkAndAutoSync()
+            checkAndAutoSyncAll()
         }
 
         const saveCurrentWorkspaceNow = async (targetKey = currentStorageKey.value) => {
@@ -6816,6 +6852,7 @@ export default {
                 savedKeysList.value.unshift(newName)
             }
             localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
+            googleSyncEnabledWorkspaces.value = googleSyncEnabledWorkspaces.value.map(key => key === oldKey ? newName : key)
 
             currentStorageKey.value = newName
             tempKey.value = newName
@@ -6844,6 +6881,7 @@ export default {
                 savedKeysList.value = ['ty-db']
             }
             localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
+            googleSyncEnabledWorkspaces.value = googleSyncEnabledWorkspaces.value.filter(key => key !== targetKey)
 
             isInitializing = true
             currentStorageKey.value = savedKeysList.value[0]
@@ -7700,13 +7738,13 @@ export default {
             return str
         }
 
-        const fetchGoogleSheetsData = async (url) => {
+        const fetchGoogleSheetsData = async (url, sheetTitle = currentStorageKey.value, columnsData = columns.value) => {
             const match = url.match(/\/d\/([a-zA-Z0-9-_]+)/)
             if (!match) throw new Error('Invalid URL format')
             const spreadsheetId = match[1]
 
             const token = await getValidGoogleToken()
-            const tabName = `'${currentStorageKey.value}'`
+            const tabName = `'${String(sheetTitle).replaceAll("'", "''")}'`
 
             const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(tabName)}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
@@ -7733,7 +7771,7 @@ export default {
                 const rowId = (idIndex !== -1 && rowArray[idIndex]) ? rowArray[idIndex] : generateId()
                 const newRow = { id: rowId, note: '', isExpanded: false }
 
-                columns.value.forEach(col => {
+                (columnsData || []).forEach(col => {
                     const colIndex = headers.indexOf(col.label)
                     if (colIndex !== -1 && rowArray[colIndex] !== undefined && rowArray[colIndex] !== '') {
                         let val = rowArray[colIndex]
@@ -7775,7 +7813,7 @@ export default {
             return { rows: fetchedRows }
         }
 
-        const getGoogleSheetMeta = async (url) => {
+        const getGoogleSheetMeta = async (url, sheetTitle = currentStorageKey.value) => {
             const match = url.match(/\/d\/([a-zA-Z0-9-_]+)/)
             if (!match) throw new Error('Invalid URL format')
             const spreadsheetId = match[1]
@@ -7789,7 +7827,7 @@ export default {
 
             const metaData = await metaRes.json()
 
-            const targetSheet = (metaData.sheets || []).find(s => s.properties?.title === currentStorageKey.value)
+            const targetSheet = (metaData.sheets || []).find(s => s.properties?.title === sheetTitle)
             if (!targetSheet) {
                 return { spreadsheetId, exists: false, sheetId: null, metadataId: null, updatedAt: 0 }
             }
@@ -7824,13 +7862,13 @@ export default {
             return false
         }
 
-        const pushToGoogleSheets = async (url, syncTs = Date.now(), { forceTranslateRowIds = null, forceTranslateColIds = null } = {}) => {
+        const pushToGoogleSheets = async (url, syncTs = Date.now(), { forceTranslateRowIds = null, forceTranslateColIds = null, workspaceKey = currentStorageKey.value, columnsData = columns.value, rowsData = rows.value } = {}) => {
             const match = url.match(/\/d\/([a-zA-Z0-9-_]+)/)
             if (!match) throw new Error('Invalid URL format')
             const spreadsheetId = match[1]
 
             const token = await getValidGoogleToken()
-            const tabName = `'${currentStorageKey.value}'`
+            const tabName = `'${String(workspaceKey).replaceAll("'", "''")}'`
             const safeRange = `${tabName}!A1`
 
             const getColumnLetter = (index) => {
@@ -7843,14 +7881,14 @@ export default {
                 return letter
             }
 
-            const headers = ['ID', ...columns.value.map(c => c.label), translate('Note')]
+            const headers = ['ID', ...(columnsData || []).map(c => c.label), translate('Note')]
             let wroteTranslateFormulas = false
 
-            const rows2D = rows.value.map((row, rowIdx) => {
+            const rows2D = (rowsData || []).map((row, rowIdx) => {
                 const rowArray = [row.id]
-                columns.value.forEach(c => {
+                (columnsData || []).forEach(c => {
                     if (isCalcType(c.type) || c.type === 'exchange' || c.type === 'stock') {
-                        rowArray.push(getRowNumericValue(row, c))
+                        rowArray.push(getRowNumericValue(row, c, 0, columnsData))
                     } else if (c.type === 'tags') {
                         rowArray.push(normalizeTags(row[c.id]).join(', '))
                     } else if (c.type === 'photo' || c.type === 'attachment') {
@@ -7861,7 +7899,7 @@ export default {
                         const existingVal = String(row[c.id] ?? '').trim()
                         const rawSrc = row[c.sourceCol]
                         const srcText = (Array.isArray(rawSrc) ? rawSrc.join(', ') : String(rawSrc ?? '')).trim()
-                        const srcIdx = columns.value.findIndex(col => col.id === c.sourceCol)
+                        const srcIdx = (columnsData || []).findIndex(col => col.id === c.sourceCol)
                         const forceCol = forceTranslateColIds && forceTranslateColIds.has(c.id)
                         const forceRow = !forceTranslateRowIds || forceTranslateRowIds.has(row.id)
                         const shouldUseFormula = srcIdx !== -1 && srcText !== '' && (!existingVal || (forceCol && forceRow))
@@ -7886,11 +7924,11 @@ export default {
             })
 
             const startRow = 2
-            const endRow = rows.value.length + 1
+            const endRow = (rowsData || []).length + 1
 
-            if (columns.value.some(col => isNumericType(col.type))) {
+            if ((columnsData || []).some(col => isNumericType(col.type))) {
                 const totalRow = [translate('Total')]
-                columns.value.forEach((col, index) => {
+                (columnsData || []).forEach((col, index) => {
                     if (isNumericType(col.type)) {
                         const colIndex = index + 1
                         const colLetter = getColumnLetter(colIndex)
@@ -7904,7 +7942,7 @@ export default {
             }
 
             const sheetDataValues = [headers, ...rows2D]
-            const sheetMeta = await getGoogleSheetMeta(url)
+            const sheetMeta = await getGoogleSheetMeta(url, workspaceKey)
             let sheetId = sheetMeta.sheetId
             let metadataId = sheetMeta.metadataId
 
@@ -7913,14 +7951,14 @@ export default {
                     method: 'POST',
                     headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        requests: [{ addSheet: { properties: { title: currentStorageKey.value } } }]
+                        requests: [{ addSheet: { properties: { title: workspaceKey } } }]
                     })
                 })
                 if (!addSheetRes.ok) throw new Error('Failed to create new worksheet')
                 const addSheetData = await addSheetRes.json()
                 sheetId = addSheetData.replies?.[0]?.addSheet?.properties?.sheetId ?? null
             } else {
-                await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(currentStorageKey.value)}:clear`, {
+                await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(tabName)}:clear`, {
                     method: 'POST',
                     headers: { 'Authorization': `Bearer ${token}` }
                 })
@@ -7975,8 +8013,8 @@ export default {
             return { syncTs, wroteTranslateFormulas }
         }
 
-        const pullTranslationsFromGoogleSheets = async (url, targetColIds = null) => {
-            const tCols = columns.value.filter(c =>
+        const pullTranslationsFromGoogleSheets = async (url, targetColIds = null, { workspaceKey = currentStorageKey.value, columnsData = columns.value, rowsData = rows.value } = {}) => {
+            const tCols = (columnsData || []).filter(c =>
                 c.type === 'translate' && c.sourceCol && (!targetColIds || targetColIds.has(c.id))
             )
             if (!tCols.length) return { changed: false, hasPending: false }
@@ -7987,14 +8025,14 @@ export default {
 
             for (const delayMs of delays) {
                 await new Promise(resolve => setTimeout(resolve, delayMs))
-                const cloudData = await fetchGoogleSheetsData(url)
+                const cloudData = await fetchGoogleSheetsData(url, workspaceKey, columnsData)
                 const cloudRows = cloudData?.rows || []
                 if (!cloudRows.length) break
 
                 const cloudById = new Map(cloudRows.map(r => [String(r.id), r]))
                 let hasPending = false
 
-                rows.value.forEach((row, idx) => {
+                (rowsData || []).forEach((row, idx) => {
                     const cloudRow = cloudById.get(String(row.id)) || cloudRows[idx]
                     if (!cloudRow) return
                     tCols.forEach(col => {
@@ -8002,11 +8040,11 @@ export default {
                         const sourceText = (Array.isArray(rawSrc) ? rawSrc.join(', ') : String(rawSrc ?? '')).trim()
                         if (!sourceText) return
                         const cellKey = `${row.id}-${col.id}`
-                        const cacheKey = `${currentStorageKey.value}:${cellKey}`
+                        const cacheKey = `${workspaceKey}:${cellKey}`
                         const targetKey = col.targetLang || currentLanguage.value || 'en'
                         const translatedVal = String(cloudRow[col.id] ?? '').trim()
                         if (!isSheetPendingValue(translatedVal)) {
-                            clearPendingGesture(cellKey)
+                            if (workspaceKey === currentStorageKey.value) clearPendingGesture(cellKey)
                             lastTranslatedSourceMap.set(cacheKey, { source: sourceText, targetLang: targetKey })
                             if (row[col.id] !== translatedVal) {
                                 row[col.id] = translatedVal
@@ -8019,7 +8057,7 @@ export default {
                 })
 
                 stillPending = hasPending
-                if (anyChanged) {
+                if (anyChanged && workspaceKey === currentStorageKey.value) {
                     stampModifiedRowsUpdatedAt()
                     triggerRef(rows)
                 }
@@ -8238,7 +8276,7 @@ export default {
         }
 
         const checkAndAutoSync = async (force = false) => {
-            if (isProcessing.value === 1 || !navigator.onLine || !isAutoSyncEnabled.value || !sheetImportUrl.value.trim()) return false
+            if (isProcessing.value === 1 || !navigator.onLine || !isAutoSyncEnabled.value || !sheetImportUrl.value.trim() || !isGoogleSheetSyncEnabled(currentStorageKey.value)) return false
 
             lastSyncDate.value = parseInt(localStorage.getItem(`${currentStorageKey.value}_last_sync_time`)) || 0
             const localUpdatedAt = Number(updatedAt.value) || 0
@@ -8347,6 +8385,146 @@ export default {
                     isProcessing.value = 0
                 }
             }
+        }
+
+        const getWorkspaceDataForGoogleSync = async (workspaceKey) => {
+            let data = await db.get(workspaceKey)
+            if (typeof data === 'string') {
+                try {
+                    data = JSON.parse(data)
+                } catch {
+                    data = null
+                }
+            }
+            if (!data || typeof data !== 'object') data = {}
+            if (!data.title) data.title = workspaceKey
+            if (!Array.isArray(data.columns)) data.columns = []
+            if (!Array.isArray(data.rows)) data.rows = []
+            return data
+        }
+
+        const isGoogleSyncWorkspaceDue = async (workspaceKey, force = false) => {
+            if (force) return true
+            const data = await getWorkspaceDataForGoogleSync(workspaceKey)
+            const localUpdatedAt = Number(data.updatedAt) || 0
+            const lastSync = parseInt(localStorage.getItem(`${workspaceKey}_last_sync_time`)) || 0
+            return Date.now() > lastSync + 86400000 && (localUpdatedAt > lastSync || lastSync > 0)
+        }
+
+        const syncWorkspaceWithGoogleSheets = async (workspaceKey, force = false) => {
+            if (!isGoogleSheetSyncEnabled(workspaceKey)) return false
+            const data = await getWorkspaceDataForGoogleSync(workspaceKey)
+            const columnsData = data.columns
+            const rowsData = data.rows
+            const localUpdatedAt = Number(data.updatedAt) || 0
+            const lastSync = parseInt(localStorage.getItem(`${workspaceKey}_last_sync_time`)) || 0
+
+            if (!force && !(Date.now() > lastSync + 86400000 && (localUpdatedAt > lastSync || lastSync > 0))) return false
+
+            const sheetMeta = await getGoogleSheetMeta(sheetImportUrl.value, workspaceKey)
+            const cloudUpdatedAt = sheetMeta.updatedAt || 0
+
+            if (sheetMeta.exists && cloudUpdatedAt > localUpdatedAt) {
+                const cloudData = await fetchGoogleSheetsData(sheetImportUrl.value, workspaceKey, columnsData)
+                if (cloudData?.rows) {
+                    data.rows = cloudData.rows
+                    data.updatedAt = cloudUpdatedAt
+                    await db.set(workspaceKey, data)
+                    localStorage.setItem(`${workspaceKey}_last_sync_time`, cloudUpdatedAt.toString())
+                    return true
+                }
+            }
+
+            if (sheetMeta.exists && cloudUpdatedAt === 0 && rowsData.length === 0) {
+                const cloudData = await fetchGoogleSheetsData(sheetImportUrl.value, workspaceKey, columnsData)
+                if (cloudData?.rows && cloudData.rows.length > 0) {
+                    const syncTs = Date.now()
+                    data.rows = cloudData.rows
+                    data.updatedAt = syncTs
+                    await db.set(workspaceKey, data)
+                    localStorage.setItem(`${workspaceKey}_last_sync_time`, syncTs.toString())
+                    return true
+                }
+            }
+
+            if (sheetMeta.exists && cloudUpdatedAt > 0 && cloudUpdatedAt === localUpdatedAt) {
+                localStorage.setItem(`${workspaceKey}_last_sync_time`, cloudUpdatedAt.toString())
+                return true
+            }
+
+            const syncTs = Math.max(Date.now(), localUpdatedAt)
+            const pushRes = await pushToGoogleSheets(sheetImportUrl.value, syncTs, { workspaceKey, columnsData, rowsData })
+            if (pushRes?.wroteTranslateFormulas) {
+                await pullTranslationsFromGoogleSheets(sheetImportUrl.value, null, { workspaceKey, columnsData, rowsData })
+            }
+            const baselineTs = pushRes?.syncTs || syncTs
+            data.updatedAt = baselineTs
+            await db.set(workspaceKey, data)
+            localStorage.setItem(`${workspaceKey}_last_sync_time`, baselineTs.toString())
+            return true
+        }
+
+        const checkAndAutoSyncAll = async (force = false) => {
+            if (isProcessing.value === 1 || !navigator.onLine || !isAutoSyncEnabled.value || !sheetImportUrl.value.trim()) return false
+
+            const enabledKeys = googleSyncEnabledWorkspaces.value.filter(key => savedKeysList.value.includes(key))
+            if (!enabledKeys.length) return false
+
+            let synced = false
+            if (enabledKeys.includes(currentStorageKey.value)) {
+                synced = await checkAndAutoSync(force) || synced
+            }
+
+            const otherKeys = enabledKeys.filter(key => key !== currentStorageKey.value)
+            if (!otherKeys.length) return synced
+
+            const dueOtherKeys = []
+            for (const key of otherKeys) {
+                try {
+                    if (await isGoogleSyncWorkspaceDue(key, force)) dueOtherKeys.push(key)
+                } catch {
+                    dueOtherKeys.push(key)
+                }
+            }
+            if (!dueOtherKeys.length) return synced
+
+            const hasValidToken = Boolean(googleAccessToken.value && googleTokenExpiresAt.value > 0 && Date.now() < googleTokenExpiresAt.value)
+            if (!hasValidToken) {
+                const isReady = await initGoogleClient()
+                if (!isReady) return synced
+                if (!force && !await showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'))) return synced
+                try {
+                    await getValidGoogleToken()
+                } catch (error) {
+                    showConfirm('❌ '+ translate('Failed to sync TO Google Sheets!') + error, 1)
+                    return synced
+                }
+            } else if (!force) {
+                showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'), 1)
+            }
+
+            isProcessing.value = 1
+            const failedKeys = []
+            try {
+                for (const key of dueOtherKeys) {
+                    try {
+                        if (await syncWorkspaceWithGoogleSheets(key, force)) synced = true
+                    } catch (error) {
+                        failedKeys.push(key)
+                        console.warn(`Google Sheets sync failed for ${key}:`, error)
+                        if (error?.message?.includes('authorization') || error?.message?.includes('token')) {
+                            clearGoogleToken()
+                        }
+                    }
+                }
+            } finally {
+                isProcessing.value = 0
+            }
+
+            if (failedKeys.length) {
+                showConfirm(`❌ ${translate('Failed to sync {count} worksheets to Google Sheets!', { count: failedKeys.length })}`, 1)
+            }
+            return synced
         }
 
         const getRecurringRRule = (frequency) => {
@@ -16307,7 +16485,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 biometricVerifiedAt = 0
                 unlockedPasswordCells.clear()
                 processRecurringRows(true)
-                checkAndAutoSync()
+                checkAndAutoSyncAll()
             }
         }
 
@@ -16338,7 +16516,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             failedBadges.version = false
             failedBadges.lastCommit = false
             failedBadges.jsdelivr = false
-            checkAndAutoSync()
+            checkAndAutoSyncAll()
         }
         const handleOffline = () => {
             isOnline.value = false
@@ -16482,7 +16660,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             initChartColumns()
             refreshYearFilters()
             initGlobalTooltip()
-            checkAndAutoSync()
+            checkAndAutoSyncAll()
 
             if ('speechSynthesis' in globalThis) {
                 speechSynthesis.speak(new SpeechSynthesisUtterance(""))
@@ -16925,12 +17103,14 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             rowRunningBudgetMap,
             getWeekdayStr,
             checkAndAutoSync,
+            checkAndAutoSyncAll,
             googleClientId,
             sheetImportUrl,
             importFromGoogleSheets,
             exportToGoogleSheets,
             isAutoSyncEnabled,
             isCalendarPushEnabled,
+            googleSyncEnabledWorkspaces,
             displayLastSync,
             getCheckboxProgressClass,
             getCheckboxProgressPercent,
