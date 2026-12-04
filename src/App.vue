@@ -8259,6 +8259,7 @@ export default {
         }
 
         const exportToGoogleSheets = async () => {
+            if (isProcessing.value !== 0) return showConfirm(translate('Another operation is in progress. Please wait.'), 1)
             try {
                 isProcessing.value = -3
                 await executeExportToSheets()
@@ -8268,6 +8269,7 @@ export default {
         }
 
         const importFromGoogleSheets = async () => {
+            if (isProcessing.value !== 0) return showConfirm(translate('Another operation is in progress. Please wait.'), 1)
             if (!sheetImportUrl.value) return showConfirm(translate('Please enter a Google Sheets URL first!'), 1)
             const match = sheetImportUrl.value.match(/\/d\/([a-zA-Z0-9-_]+)/)
             if (!match) return showConfirm(translate('Invalid Google Sheets URL!'), 1)
@@ -8281,8 +8283,31 @@ export default {
             }
         }
 
-        const checkAndAutoSync = async (force = false) => {
-            if (isProcessing.value === 1 || !navigator.onLine || !isAutoSyncEnabled.value || !sheetImportUrl.value.trim() || !isGoogleSheetSyncEnabled(currentStorageKey.value)) return false
+        const ensureGoogleSyncAuth = async (force = false) => {
+            const hasValidToken = Boolean(googleAccessToken.value && googleTokenExpiresAt.value > 0 && Date.now() < googleTokenExpiresAt.value)
+            if (hasValidToken) {
+                if (!force) showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'), 1)
+                return true
+            }
+
+            const isReady = await initGoogleClient()
+            if (!isReady) return false
+            if (!force && !await showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'))) return false
+
+            try {
+                await getValidGoogleToken()
+                return true
+            } catch (error) {
+                showConfirm('❌ ' + translate('Failed to sync TO Google Sheets!') + error, 1)
+                if (error.message?.includes('authorization') || error.message?.includes('token')) {
+                    clearGoogleToken()
+                }
+                return false
+            }
+        }
+
+        const checkAndAutoSync = async (force = false, authReady = false) => {
+            if (isProcessing.value !== 0 || !navigator.onLine || !isAutoSyncEnabled.value || !sheetImportUrl.value.trim() || !isGoogleSheetSyncEnabled(currentStorageKey.value)) return false
 
             lastSyncDate.value = parseInt(localStorage.getItem(`${currentStorageKey.value}_last_sync_time`)) || 0
             const localUpdatedAt = Number(updatedAt.value) || 0
@@ -8291,16 +8316,7 @@ export default {
                 isProcessing.value = 1
 
                 try {
-                    if (!Boolean(googleAccessToken.value && googleTokenExpiresAt.value > 0 && Date.now() < googleTokenExpiresAt.value)) {
-                        const isReady = await initGoogleClient()
-                        if (!isReady) return false
-
-                        if (!force && !await showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'))) return false
-
-                        await getValidGoogleToken()
-                    } else {
-                        showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'), 1)
-                    }
+                    if (!authReady && !(await ensureGoogleSyncAuth(force))) return false
 
                     const sheetMeta = await getGoogleSheetMeta(sheetImportUrl.value)
                     const cloudUpdatedAt = sheetMeta.updatedAt || 0
@@ -8470,49 +8486,47 @@ export default {
             return true
         }
 
+        const isCurrentWorkspaceSyncDue = (force = false) => {
+            if (force) return true
+            const lastSync = parseInt(localStorage.getItem(`${currentStorageKey.value}_last_sync_time`)) || 0
+            const localUpdatedAt = Number(updatedAt.value) || 0
+            return Date.now() > lastSync + 86400000 && (localUpdatedAt > lastSync || lastSync > 0)
+        }
+
         const checkAndAutoSyncAll = async (force = false) => {
-            if (isProcessing.value === 1 || !navigator.onLine || !isAutoSyncEnabled.value || !sheetImportUrl.value.trim()) return false
+            if (isProcessing.value !== 0 || !navigator.onLine || !isAutoSyncEnabled.value || !sheetImportUrl.value.trim()) return false
 
             const enabledKeys = googleSyncEnabledWorkspaces.value.filter(key => savedKeysList.value.includes(key))
             if (!enabledKeys.length) return false
 
-            let synced = false
-            if (enabledKeys.includes(currentStorageKey.value)) {
-                synced = await checkAndAutoSync(force) || synced
+            const dueKeys = []
+            if (enabledKeys.includes(currentStorageKey.value) && isCurrentWorkspaceSyncDue(force)) {
+                dueKeys.push(currentStorageKey.value)
             }
-
-            const otherKeys = enabledKeys.filter(key => key !== currentStorageKey.value)
-            if (!otherKeys.length) return synced
-
-            const dueOtherKeys = []
-            for (const key of otherKeys) {
+            for (const key of enabledKeys) {
+                if (key === currentStorageKey.value) continue
                 try {
-                    if (await isGoogleSyncWorkspaceDue(key, force)) dueOtherKeys.push(key)
+                    if (await isGoogleSyncWorkspaceDue(key, force)) dueKeys.push(key)
                 } catch {
-                    dueOtherKeys.push(key)
+                    dueKeys.push(key)
                 }
             }
-            if (!dueOtherKeys.length) return synced
+            if (!dueKeys.length) return false
 
-            const hasValidToken = Boolean(googleAccessToken.value && googleTokenExpiresAt.value > 0 && Date.now() < googleTokenExpiresAt.value)
-            if (!hasValidToken) {
-                const isReady = await initGoogleClient()
-                if (!isReady) return synced
-                if (!force && !await showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'))) return synced
-                try {
-                    await getValidGoogleToken()
-                } catch (error) {
-                    showConfirm('❌ '+ translate('Failed to sync TO Google Sheets!') + error, 1)
-                    return synced
-                }
-            } else if (!force) {
-                showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'), 1)
+            if (!(await ensureGoogleSyncAuth(force))) return false
+
+            let synced = false
+            if (dueKeys.includes(currentStorageKey.value)) {
+                synced = await checkAndAutoSync(force, true) || synced
             }
+
+            const otherKeys = dueKeys.filter(key => key !== currentStorageKey.value)
+            if (!otherKeys.length) return synced
 
             isProcessing.value = 1
             const failedKeys = []
             try {
-                for (const key of dueOtherKeys) {
+                for (const key of otherKeys) {
                     try {
                         if (await syncWorkspaceWithGoogleSheets(key, force)) synced = true
                     } catch (error) {
