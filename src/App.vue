@@ -5049,8 +5049,8 @@ export default {
             const lang = currentLanguage.value || 'zh-TW'
             const overpassQuery = `[out:json][timeout:8];(nwr(around:150,${lat},${lng})["shop"]["name"];nwr(around:150,${lat},${lng})["amenity"]["name"];nwr(around:150,${lat},${lng})["tourism"]["name"];nwr(around:150,${lat},${lng})["leisure"]["name"];nwr(around:150,${lat},${lng})["office"]["name"];nwr(around:150,${lat},${lng})["craft"]["name"];nwr(around:150,${lat},${lng})["healthcare"]["name"];nwr(around:150,${lat},${lng})["historic"]["name"];);out center tags 25;`
             const overpassEndpoints = [
-                'https://overpass-api.de/api/interpreter',
                 'https://overpass.osm.ch/api/interpreter',
+                'https://overpass-api.de/api/interpreter',
                 'https://overpass.kumi.systems/api/interpreter',
                 'https://overpass.private.coffee/api/interpreter'
             ]
