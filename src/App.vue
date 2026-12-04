@@ -1440,10 +1440,11 @@
         </div>
 
         <div v-for="(col, index) in columns" :key="'total-' + col.id"
-            class="w-full sm:flex-none flex shrink-0 sm:w-[var(--col-width)] sm:border border-gray-100 sm:border-gray-300 dark:border-gray-600 bg-white sm:bg-gray-100 dark:bg-gray-800 items-center sm:items-start justify-between last:border-b-0 sm:last:border-b"
+            class="w-full sm:flex-none flex shrink-0 sm:w-[var(--col-width)] bg-white sm:bg-gray-100 dark:bg-gray-800 items-center sm:items-start justify-between"
             :style="{'--col-width': colWidths[index + 1] ? colWidths[index + 1] + 'px' : 'auto'}"
             :class="[
-                isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock' ? 'sm:justify-end' : 'sm:justify-start'
+                isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock' ? 'sm:justify-end' : 'sm:justify-start',
+                { 'sm:border border-gray-100 sm:border-gray-300 dark:border-gray-600 last:border-b-0 sm:last:border-b': !['password', 'totp'].includes(col.type) }
             ]">
 
             <span v-if="!isPrinting" :title="col.label" class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 truncate text-right text-gray-500 dark:text-gray-400 font-bold text-sm">{{ col.label }}</span>
