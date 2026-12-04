@@ -1000,9 +1000,9 @@
                                 <input
                                     :ref="(el) => { if (el) inputRefs[`${row.id}-${col.id}`] = el; else delete inputRefs[`${row.id}-${col.id}`] }"
                                     v-model="row[col.id]"
-                                    :type="['date', 'time', 'url', 'tel', 'email'].includes(col.type) ? col.type : 'text'"
+                                    :type="(col.type === 'totp' || (col.type === 'password' && !unlockedPasswordCells.has(`${row.id}-${col.id}`))) ? 'password' : (['date', 'time', 'url', 'tel', 'email'].includes(col.type) ? col.type : 'text')"
                                     :inputmode="(isScannerOpen && 'none') || (col.type === 'number' && 'decimal') || (col.type === 'tel' && 'tel') || (col.type === 'email' && 'email') || (col.type === 'url' && 'url') || undefined"
-                                    :autocomplete="['password', 'totp'].includes(col.type) ? 'off' : undefined"
+                                    :autocomplete="['password', 'totp'].includes(col.type) ? 'new-password' : undefined"
                                     :spellcheck="['password', 'url', 'email', 'totp'].includes(col.type) ? false : undefined"
                                     :data-tooltip="['password', 'totp'].includes(col.type) ? '' : row[col.id]"
                                     :placeholder="col.type === 'number' ? '0' : (col.type === 'totp' ? 'otpauth:// or base32 secret' : (col.type === 'url' ? 'https://...' : (col.type === 'email' ? 'name@example.com' : (col.type === 'tel' ? '0912-345-678' : '...'))))"
@@ -1016,7 +1016,6 @@
                                         'sm:w-[70px] sm:max-w-[70px]': ['password', 'totp'].includes(col.type),
                                         'pr-8 sm:pr-0 sm:pl-10': col.type === 'date' && row[col.id],
                                         'pr-6': (col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id])),
-                                        '[-webkit-text-security:disc]': col.type === 'totp' || (col.type === 'password' && !unlockedPasswordCells.has(`${row.id}-${col.id}`)),
                                         'pr-20 sm:pr-0': col.type === 'totp'
                                     }"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
@@ -1114,7 +1113,7 @@
             </tr>
 
             <tr v-if="(isPrinting && row.isExpanded && row.note) || (!isPrinting && row.isExpanded)" class="block sm:table-row print:table-row bg-blue-50/30 dark:bg-indigo-900/20 print:bg-transparent rounded-b-lg sm:rounded-none">
-                <td class="hidden sm:table-cell print:table-cell left-0 z-10 print:static bg-blue-50/80 dark:bg-indigo-900/40 print:bg-transparent border sm:border print:border border-gray-300 dark:border-gray-700"><input type="text" v-model="row.label" @change="onDataEdited" @click="speakFeedback($event.target.value)" class="w-full min-w-0 text-right truncate bg-transparent outline-none focus:border-blue-500 p-2 text-base print:py-0 print:text-sm text-gray-800 dark:text-white dark:placeholder-gray-500"></td>
+                <td class="hidden sm:table-cell print:table-cell left-0 z-10 print:static bg-blue-50/80 dark:bg-indigo-900/40 print:bg-transparent border sm:border print:border border-gray-300 dark:border-gray-700"><input type="text" v-model="row.label" @change="onDataEdited('rows')" @click="speakFeedback($event.target.value)" class="w-full min-w-0 text-right truncate bg-transparent outline-none focus:border-blue-500 p-2 text-base print:py-0 print:text-sm text-gray-800 dark:text-white dark:placeholder-gray-500"></td>
                 <td :colspan="columns.length + 1" class="block sm:table-cell print:table-cell border-t sm:border print:border border-gray-200 sm:border-gray-300 dark:border-gray-700 px-4 py-3 sm:py-2 shadow-inner dark:shadow-none">
                     <div class="flex flex-col" :data-note-editor-scope="'note-' + row.id">
                         <div v-if="isPrinting" class="text-sm text-gray-700 dark:text-gray-200" v-html="renderNoteMarkdown(row.note)"></div>
@@ -1172,7 +1171,7 @@
                                 class="w-full border-gray-300 dark:border-gray-600 rounded p-2 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 [field-sizing:content]"
                                 :placeholder="translate('Enter details here...')"
                                 @input="autoHeight($event.target)"
-                                @change="onDataEdited"
+                                @change="onDataEdited('rows')"
                                 @focus="editingNoteId = row.id"
                                 @blur="onNoteBlur(row)"
                                 @keydown.escape="$event.target.blur()"
@@ -1799,7 +1798,7 @@
             class="w-full border-gray-300 dark:border-gray-600 rounded p-2 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 [field-sizing:content]"
             :placeholder="translate('Enter details here...')"
             @input="autoHeight($event.target)"
-            @change="onDataEdited"
+            @change="onDataEdited('rows')"
             @focus="globalNotesFocused = true"
             @blur="onGlobalNotesBlur"
             @keydown.escape="$event.target.blur()"
@@ -2312,7 +2311,7 @@
                         <div class="flex flex-col">
                             <label class="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">{{ translate('Gist ID (Leave blank to create new)') }}</label>
                             <div class="relative w-full flex items-center">
-                                <input v-model="gistId" type="text" placeholder="e.g., 9a8b7c6d5e4f3g2h1i0j" class="[&:not(:focus)]:[-webkit-text-security:disc] w-full border border-gray-300 dark:border-gray-600 pl-3 pr-10 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 transition-colors shadow-inner">
+                                <input v-model="gistId" :type="gistIdFocused ? 'text' : 'password'" autocomplete="new-password" @focus="gistIdFocused = true" @blur="gistIdFocused = false" placeholder="e.g., 9a8b7c6d5e4f3g2h1i0j" class="w-full border border-gray-300 dark:border-gray-600 pl-3 pr-10 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 transition-colors shadow-inner">
                                 <div class="absolute right-2 flex items-center h-full">
                                     <button
                                         v-if="gistId"
@@ -2734,8 +2733,8 @@
             v-if="cellTextModal.colType === 'password'"
             ref="cellTextInputRef"
             v-model="cellTextModal.value"
-            type="text"
-            autocomplete="off"
+            :type="cellTextModal.revealPassword ? 'text' : 'password'"
+            autocomplete="new-password"
             spellcheck="false"
             @keydown.ctrl.enter.prevent="saveCellTextModal"
             @keydown.meta.enter.prevent="saveCellTextModal"
@@ -2743,7 +2742,6 @@
             @focus="unlockModalPassword"
             @blur="cellTextModal.revealPassword = false"
             class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 flex-1"
-            :class="{ '[-webkit-text-security:disc]': !cellTextModal.revealPassword }"
         >
         <textarea
             v-else
@@ -2970,8 +2968,8 @@
         ></audio>
         <div v-else class="flex flex-col items-center gap-3 text-white">
             <span class="text-7xl">{{ getAttachmentIcon(attachmentViewerFile) }}</span>
-            <div v-if="(attachmentViewerFile.type || '') === 'application/pdf'" class="w-full max-w-3xl">
-                <iframe :src="attachmentViewerFile.data" class="w-full h-[70vh] rounded bg-white"></iframe>
+            <div v-if="(attachmentViewerFile.type || '') === 'application/pdf' && /^data:application\/pdf(;base64)?,/i.test(String(attachmentViewerFile.data || ''))" class="w-full max-w-3xl">
+                <iframe :src="attachmentViewerFile.data" sandbox="allow-same-origin" referrerpolicy="no-referrer" class="w-full h-[70vh] rounded bg-white"></iframe>
             </div>
         </div>
         <div class="flex items-center gap-3 text-white">
@@ -3626,7 +3624,7 @@ export default {
                             timeout: 60000,
                             userVerification: 'required',
                             allowCredentials: [{
-                                type: 'publicKey',
+                                type: 'public-key',
                                 id: base64urlToBytes(credId)
                             }]
                         }
@@ -4109,6 +4107,7 @@ export default {
         )
         const githubToken = ref(localStorage.getItem('ty_github_token') || '')
         const gistId = ref(localStorage.getItem('ty_gist_id') || '')
+        const gistIdFocused = ref(false)
         const isFeaturesOpen = ref(false)
         const isSettingsOpen = ref(false)
         const timeUnit = ref('month')
@@ -4492,12 +4491,16 @@ export default {
         })()
 
         const isVoiceEnabled = ref(localStorage.getItem('ty_voice_enabled'))
-        const voiceSettings = reactive(localStorage.getItem('ty_voice_settings') ? JSON.parse(localStorage.getItem('ty_voice_settings')) :
-        {
-            rate: 1.3,
-            pitch: 1.1,
-            volume: 1
-        })
+        const voiceSettings = reactive((() => {
+            const defaults = { rate: 1.3, pitch: 1.1, volume: 1 }
+            try {
+                const raw = localStorage.getItem('ty_voice_settings')
+                const parsed = raw ? JSON.parse(raw) : null
+                return (parsed && typeof parsed === 'object') ? { ...defaults, ...parsed } : defaults
+            } catch {
+                return defaults
+            }
+        })())
         const activeRow = ref(null)
         const menuStyle = ref({})
         const isKeyboardOpen = ref(false)
@@ -4784,18 +4787,19 @@ export default {
             applyHistorySnapshot(historyStack[historyIndex.value])
         }
 
-        const debouncedSave = debounce(() => {
+        const debouncedSave = debounce(async () => {
             try {
-                if (!currentStorageKey.value) return
+                const targetKey = currentStorageKey.value
+                if (!targetKey) return
                 if (!colCount.value) colCount.value = columns.value.length
                 const now = Date.now()
                 updatedAt.value = now
-                const data = {title: currentStorageKey.value, colCount: colCount.value, columns: toRaw(columns.value), rows: toRaw(rows.value), note: globalNotes.value, budgets: toRaw(categoryBudgets.value), isBlank: columns.value.length === 0, updatedAt: now}
+                const data = {title: targetKey, colCount: colCount.value, columns: toRaw(columns.value), rows: toRaw(rows.value), note: globalNotes.value, budgets: toRaw(categoryBudgets.value), isBlank: columns.value.length === 0, updatedAt: now}
                 if (data.budgets) data.budgets = JSON.parse(JSON.stringify(data.budgets))
-                db.set(currentStorageKey.value, data)
+                await db.set(targetKey, data)
                 pushHistory()
             } catch (e) {
-                showConfirm(e.message, 1)
+                showConfirm(e?.message || String(e), 1)
             }
         }, 500)
 
@@ -5349,9 +5353,11 @@ export default {
                     if (interactive) showConfirm('❌ ' + translate('Unable to find coordinates for weather.'), 1)
                     return { changed: false }
                 }
+                const originKey = currentStorageKey.value
                 const dateCol = getPrimaryDateColumn()
                 const rowDateStr = dateCol ? String(row[dateCol.id] ?? '').trim() : ''
                 const result = await fetchOpenMeteoWeather(coords.lat, coords.lng, rowDateStr)
+                if (currentStorageKey.value !== originKey) return { changed: false }
                 if (result?.text) {
                     weatherCellTooltips.value = { ...weatherCellTooltips.value, [cellKey]: result.tooltip || result.text }
                     if (row[col.id] !== result.text) {
@@ -5382,7 +5388,8 @@ export default {
                 if (interactive) showConfirm('❌ ' + translate('Failed to fetch weather.'), 1)
                 return
             }
-            const lockKey = `${currentStorageKey.value}:${col.id}`
+            const originKey = currentStorageKey.value
+            const lockKey = `${originKey}:${col.id}`
             if (activeWeatherColumnRuns.has(lockKey)) return
             activeWeatherColumnRuns.add(lockKey)
             weatherRunningColumns.value = { ...weatherRunningColumns.value, [col.id]: true }
@@ -5396,10 +5403,13 @@ export default {
                         return
                     }
                 }
+                if (currentStorageKey.value !== originKey) return
                 for (let i = 0; i < rows.value.length; i++) {
+                    if (currentStorageKey.value !== originKey) break
                     const row = rows.value[i]
                     if (col.sourceCol && !String(row[col.sourceCol] ?? '').trim()) continue
                     await fetchWeatherForCell(row, col, { force, interactive: false, explicitCoords: sharedGps })
+                    if (currentStorageKey.value !== originKey) break
                     if (i < rows.value.length - 1) {
                         await new Promise(resolve => setTimeout(resolve, 250))
                     }
@@ -6633,6 +6643,7 @@ export default {
 
         const onDataEdited = (target = 'rows') => {
             if (isInitializing) return
+            if (target && typeof target === 'object') target = 'rows'
             updatedAt.value = Date.now()
             if (target === 'rows' || target === 'both') {
                 if (!isRestoringHistory) {
@@ -6678,7 +6689,12 @@ export default {
             if (hashStr && hashStr.startsWith('ws:')) {
                 let wsRaw = hashStr.slice(3)
                 if (wsRaw.endsWith('/add')) wsRaw = wsRaw.slice(0, -4)
-                const wsName = decodeURIComponent(wsRaw)
+                let wsName = ''
+                try {
+                    wsName = decodeURIComponent(wsRaw)
+                } catch {
+                    wsName = ''
+                }
                 if (wsName) {
                     currentStorageKey.value = wsName
                     savedKeysList.value = savedKeysList.value.filter(key => key !== wsName)
@@ -6699,62 +6715,64 @@ export default {
 
         const changeStorageKey = async (options = {}) => {
             const isBlankNew = Boolean(options && typeof options === 'object' && options.blank)
+            debouncedSave.cancel()
             isInitializing = true
+            try {
+                windowStart.value = 0
+                releaseFilterLayoutLock()
+                isFilterFocused.value = false
+                isDragging.value = false
+                startCell.value = null
+                endCell.value = null
+                activeDropdownIndex.value = -1
+                if (activeRow !== undefined) activeRow.value = null
+                if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
+                    document.activeElement.blur()
+                }
 
-            windowStart.value = 0
-            releaseFilterLayoutLock()
-            isFilterFocused.value = false
-            isDragging.value = false
-            startCell.value = null
-            endCell.value = null
-            activeDropdownIndex.value = -1
-            if (activeRow !== undefined) activeRow.value = null
-            if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
-                document.activeElement.blur()
+                let newKey = currentStorageKey.value.trim()
+                if (!newKey) {
+                    newKey = 'ty-db'
+                    currentStorageKey.value = newKey
+                }
+
+                savedKeysList.value = savedKeysList.value.filter(key => key !== newKey)
+                savedKeysList.value.unshift(newKey)
+                localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
+
+                window.history.replaceState(null, null, '#ws:' + encodeURIComponent(newKey))
+
+                loadChartCols()
+
+                rows.value = []
+                if (isBlankNew) {
+                    columns.value = []
+                    colCount.value = 0
+                    categoryBudgets.value = {}
+                    globalNotes.value = ''
+                    columnFilters.value = {}
+                    appliedFilters.value = {}
+                    dateRangeFilters.value = {}
+                    selectedChartDate.value = null
+                    hiddenCategoryNames.value = []
+                    await db.set(newKey, {
+                        title: newKey,
+                        colCount: 0,
+                        columns: [],
+                        rows: [],
+                        note: '',
+                        budgets: {},
+                        isBlank: true,
+                        updatedAt: Date.now()
+                    })
+                    isSettingsOpen.value = true
+                }
+
+                await nextTick()
+                await loadData(1)
+            } finally {
+                isInitializing = false
             }
-
-            let newKey = currentStorageKey.value.trim()
-            if (!newKey) {
-                newKey = 'ty-db'
-                currentStorageKey.value = newKey
-            }
-
-            savedKeysList.value = savedKeysList.value.filter(key => key !== newKey)
-            savedKeysList.value.unshift(newKey)
-            localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
-
-            window.history.replaceState(null, null, '#ws:' + encodeURIComponent(newKey))
-
-            loadChartCols()
-
-            rows.value = []
-            if (isBlankNew) {
-                columns.value = []
-                colCount.value = 0
-                categoryBudgets.value = {}
-                globalNotes.value = ''
-                columnFilters.value = {}
-                appliedFilters.value = {}
-                dateRangeFilters.value = {}
-                selectedChartDate.value = null
-                hiddenCategoryNames.value = []
-                await db.set(newKey, {
-                    title: newKey,
-                    colCount: 0,
-                    columns: [],
-                    rows: [],
-                    note: '',
-                    budgets: {},
-                    isBlank: true,
-                    updatedAt: Date.now()
-                })
-                isSettingsOpen.value = true
-            }
-
-            await nextTick()
-            await loadData(1)
-
-            isInitializing = false
             refreshYearFilters(true)
             resetHistory()
             await refreshBrowserAiAvailability()
@@ -6889,32 +6907,36 @@ export default {
             localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
             googleSyncEnabledWorkspaces.value = googleSyncEnabledWorkspaces.value.filter(key => key !== targetKey)
 
+            debouncedSave.cancel()
             isInitializing = true
-            currentStorageKey.value = savedKeysList.value[0]
-            tempKey.value = currentStorageKey.value
-            colCount.value = 0
-            columns.value = []
-            rows.value = []
-            globalNotes.value = ''
-            categoryBudgets.value = {}
-            heightCache = {}
-            windowStart.value = 0
-            releaseFilterLayoutLock()
-            isFilterFocused.value = false
-            windowEnd.value = 50
-            paddingTop.value = 0
-            paddingBottom.value = 0
+            try {
+                currentStorageKey.value = savedKeysList.value[0]
+                tempKey.value = currentStorageKey.value
+                colCount.value = 0
+                columns.value = []
+                rows.value = []
+                globalNotes.value = ''
+                categoryBudgets.value = {}
+                heightCache = {}
+                windowStart.value = 0
+                releaseFilterLayoutLock()
+                isFilterFocused.value = false
+                windowEnd.value = 50
+                paddingTop.value = 0
+                paddingBottom.value = 0
 
-            window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
-            loadChartCols()
+                window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
+                loadChartCols()
 
-            if (tableContainer.value) {
-                tableContainer.value.scrollTop = 0
+                if (tableContainer.value) {
+                    tableContainer.value.scrollTop = 0
+                }
+
+                await nextTick()
+                await loadData(0)
+            } finally {
+                isInitializing = false
             }
-
-            await nextTick()
-            await loadData(0)
-            isInitializing = false
             refreshYearFilters(true)
             resetHistory()
             syncAllTranslateColumns()
@@ -6945,10 +6967,92 @@ export default {
             activeMenuRow.value = null
         }
 
+        const sanitizeMarkdownHtml = (rawHtml) => {
+            const doc = new DOMParser().parseFromString(rawHtml, 'text/html')
+            const allowedTags = new Set([
+                'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'code', 'pre',
+                'blockquote', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+                'hr', 'a', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'div',
+                'img', 'sup', 'sub', 'input'
+            ])
+            const dropTags = new Set(['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'form', 'meta', 'link', 'base', 'template', 'noscript'])
+            const safeUrlRe = /^(https?:|mailto:|tel:|#|\/)/i
+            const safeImgUrlRe = /^(https?:|data:image\/(png|jpe?g|gif|webp|avif);base64,|\/)/i
+            const safeColorRe = /^\s*color\s*:\s*(#[0-9a-fA-F]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)|rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*(?:0|1|0?\.\d+)\s*\)|[a-zA-Z]{3,20})\s*;?\s*$/
+
+            const cleanNode = (node) => {
+                const children = Array.from(node.childNodes)
+                for (const child of children) {
+                    if (child.nodeType === Node.COMMENT_NODE) {
+                        child.remove()
+                        continue
+                    }
+                    if (child.nodeType !== Node.ELEMENT_NODE) continue
+                    const tag = child.tagName.toLowerCase()
+                    if (dropTags.has(tag)) {
+                        child.remove()
+                        continue
+                    }
+                    cleanNode(child)
+                    if (!allowedTags.has(tag)) {
+                        while (child.firstChild) node.insertBefore(child.firstChild, child)
+                        child.remove()
+                        continue
+                    }
+                    for (const attr of Array.from(child.attributes)) {
+                        const name = attr.name.toLowerCase()
+                        const val = attr.value
+                        if (name.startsWith('on') || name === 'srcdoc') {
+                            child.removeAttribute(attr.name)
+                            continue
+                        }
+                        if (tag === 'a' && name === 'href') {
+                            if (!safeUrlRe.test(val.trim())) {
+                                child.removeAttribute(attr.name)
+                            }
+                        } else if (tag === 'img' && name === 'src') {
+                            if (!safeImgUrlRe.test(val.trim())) {
+                                child.removeAttribute(attr.name)
+                            }
+                        } else if (tag === 'span' && name === 'style') {
+                            if (!safeColorRe.test(val)) {
+                                child.removeAttribute(attr.name)
+                            }
+                        } else if (tag === 'input') {
+                            if (name === 'type' && val.toLowerCase() === 'checkbox') {
+                                // allowed
+                            } else if (name === 'checked' || name === 'disabled') {
+                                // allowed
+                            } else {
+                                child.removeAttribute(attr.name)
+                            }
+                        } else if (name === 'class' || name === 'title' || name === 'alt' || name === 'colspan' || name === 'rowspan') {
+                            // allowed
+                        } else {
+                            child.removeAttribute(attr.name)
+                        }
+                    }
+                    if (tag === 'a' && child.hasAttribute('href')) {
+                        child.setAttribute('target', '_blank')
+                        child.setAttribute('rel', 'noopener noreferrer')
+                    }
+                    if (tag === 'input') {
+                        if ((child.getAttribute('type') || '').toLowerCase() !== 'checkbox') {
+                            child.remove()
+                        } else {
+                            child.setAttribute('disabled', '')
+                        }
+                    }
+                }
+            }
+            cleanNode(doc.body)
+            return doc.body.innerHTML
+        }
+
         const renderNoteMarkdown = (text) => {
             const src = String(text ?? '')
             if (!src.trim()) return ''
-            return '<div class="note-md">' + noteMarkdownIt.render(src) + '</div>'
+            return '<div class="note-md">' + sanitizeMarkdownHtml(noteMarkdownIt.render(src)) + '</div>'
         }
 
         const TOTP_PERIOD = 30
@@ -7543,7 +7647,7 @@ export default {
                 return
             }
 
-            const mergeNumber = await showConfirm(translate('Do you want to merge numbers?'))
+            const mergeNumber = isSilent ? true : await showConfirm(translate('Do you want to merge numbers?'))
 
             const priceKeywords = ['price', translate('Price').toLowerCase()]
             const isPriceCol = (colLabel) => {
@@ -7552,18 +7656,24 @@ export default {
             }
 
             const mergedMap = new Map()
+            const mergedList = []
 
             rows.value.forEach(row => {
                 const keyValue = String(row[keyCol.id] || '').trim()
+
+                if (!keyValue) {
+                    mergedList.push({ ...row })
+                    return
+                }
 
                 if (mergedMap.has(keyValue)) {
                     const existingRow = mergedMap.get(keyValue)
 
                     mergeNumber && columns.value.forEach(col => {
                         if (col.type === 'number' && !isPriceCol(col.label)) {
-                            const val1 = parseFloat(existingRow[col.id]) || 0
-                            const val2 = parseFloat(row[col.id]) || 0
-                            existingRow[col.id] = val1 + val2
+                            const val1 = parseFloat(String(existingRow[col.id] ?? '').replace(/,/g, '')) || 0
+                            const val2 = parseFloat(String(row[col.id] ?? '').replace(/,/g, '')) || 0
+                            existingRow[col.id] = Math.round((val1 + val2) * 1e10) / 1e10
                         }
                     })
 
@@ -7578,13 +7688,17 @@ export default {
                         existingRow.isExpanded = true
                     }
                 } else {
-                    mergedMap.set(keyValue, { ...row })
+                    const cloned = { ...row }
+                    mergedMap.set(keyValue, cloned)
+                    mergedList.push(cloned)
                 }
             })
 
-            rows.value = Array.from(mergedMap.values()).map(r => {
+            rows.value = mergedList.map(r => {
                 return { ...r, id: generateId() }
             })
+            heightCache = {}
+            onDataEdited('rows')
 
             if (!isSilent) {
                 showConfirm(translate('Items merged successfully!'), 1)
@@ -7782,7 +7896,8 @@ export default {
                     if (colIndex !== -1 && rowArray[colIndex] !== undefined && rowArray[colIndex] !== '') {
                         let val = rowArray[colIndex]
                         if (col.type === 'number') {
-                            val = parseFloat(val.toString().replace(/,/g, '')) || null
+                            const parsedNum = parseFloat(val.toString().replace(/,/g, ''))
+                            val = Number.isFinite(parsedNum) ? parsedNum : null
                         } else if (col.type === 'photo' || col.type === 'attachment') {
                             val = []
                         } else if (col.type === 'tags') {
@@ -7887,7 +8002,15 @@ export default {
                 return letter
             }
 
-            const headers = ['ID', ...(columnsData || []).map(c => c.label), translate('Note')]
+            const sanitizeSheetCell = (val) => {
+                if (typeof val !== 'string') return val
+                if (/^[=+\-@\t\r]/.test(val) && !/^[+-]?\d+(\.\d+)?$/.test(val.trim())) {
+                    return `'${val}`
+                }
+                return val
+            }
+
+            const headers = ['ID', ...(columnsData || []).map(c => sanitizeSheetCell(c.label)), translate('Note')]
             let wroteTranslateFormulas = false
 
             const rows2D = (rowsData || []).map((row, rowIdx) => {
@@ -7896,7 +8019,7 @@ export default {
                     if (isCalcType(c.type) || c.type === 'exchange' || c.type === 'stock') {
                         rowArray.push(getRowNumericValue(row, c, 0, columnsData))
                     } else if (c.type === 'tags') {
-                        rowArray.push(normalizeTags(row[c.id]).join(', '))
+                        rowArray.push(sanitizeSheetCell(normalizeTags(row[c.id]).join(', ')))
                     } else if (c.type === 'photo' || c.type === 'attachment') {
                         const val = row[c.id]
                         const count = Array.isArray(val) ? val.length : (val ? 1 : 0)
@@ -7916,16 +8039,16 @@ export default {
                             rowArray.push(`=IF(${srcColLetter}${sheetRowNum}="","",GOOGLETRANSLATE(${srcColLetter}${sheetRowNum},"auto","${tgtLang}"))`)
                             wroteTranslateFormulas = true
                         } else {
-                            rowArray.push(row[c.id] ?? '')
+                            rowArray.push(sanitizeSheetCell(row[c.id] ?? ''))
                         }
                     } else if (c.type === 'ai') {
                         const existingVal = String(row[c.id] ?? '').trim()
-                        rowArray.push(/^=AI\(/i.test(existingVal) ? '' : (row[c.id] ?? ''))
+                        rowArray.push(/^=AI\(/i.test(existingVal) ? '' : sanitizeSheetCell(row[c.id] ?? ''))
                     } else {
-                        rowArray.push(row[c.id] ?? '')
+                        rowArray.push(sanitizeSheetCell(row[c.id] ?? ''))
                     }
                 })
-                rowArray.push(row.note || '')
+                rowArray.push(sanitizeSheetCell(row.note || ''))
                 return rowArray
             })
 
@@ -8074,9 +8197,11 @@ export default {
         }
 
         const executeExportToSheets = async () => {
+            const originKey = currentStorageKey.value
             try {
                 if (!sheetImportUrl.value || !sheetImportUrl.value.includes('/d/')) {
                     const token = await getValidGoogleToken()
+                    if (currentStorageKey.value !== originKey) return
                     const createRes = await fetch('https://sheets.googleapis.com/v4/spreadsheets', {
                         method: 'POST',
                         headers: {
@@ -8085,7 +8210,7 @@ export default {
                         },
                         body: JSON.stringify({
                             properties: { title: 'TY-DB' },
-                            sheets: [{ properties: { title: currentStorageKey.value } }]
+                            sheets: [{ properties: { title: originKey } }]
                         })
                     })
                     if (!createRes.ok) throw new Error('Failed to create new spreadsheet')
@@ -8093,16 +8218,19 @@ export default {
                     sheetImportUrl.value = `https://docs.google.com/spreadsheets/d/${createData.spreadsheetId}/edit`
                 }
 
+                if (currentStorageKey.value !== originKey) return
                 const syncTs = Math.max(Date.now(), Number(updatedAt.value) || 0)
                 const pushRes = await pushToGoogleSheets(sheetImportUrl.value, syncTs)
+                if (currentStorageKey.value !== originKey) return
                 if (pushRes?.wroteTranslateFormulas) {
                     await pullTranslationsFromGoogleSheets(sheetImportUrl.value)
+                    if (currentStorageKey.value !== originKey) return
                 }
                 const baselineTs = pushRes?.syncTs || syncTs
                 updatedAt.value = baselineTs
                 lastSyncDate.value = baselineTs
-                localStorage.setItem(`${currentStorageKey.value}_last_sync_time`, baselineTs.toString())
-                await saveCurrentWorkspaceNow()
+                localStorage.setItem(`${originKey}_last_sync_time`, baselineTs.toString())
+                await saveCurrentWorkspaceNow(originKey)
 
                 showConfirm('🚀 '+ translate('Successfully synced TO Google Sheets!'), 1)
 
@@ -8116,6 +8244,7 @@ export default {
         }
 
         const executeImportFromSheets = async (spreadsheetId) => {
+            const originKey = currentStorageKey.value
             try {
                 const urlToFetch = spreadsheetId
                     ? `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`
@@ -8123,6 +8252,7 @@ export default {
 
                 const sheetMeta = await getGoogleSheetMeta(urlToFetch)
                 const cloudData = await fetchGoogleSheetsData(urlToFetch)
+                if (currentStorageKey.value !== originKey) return
 
                 if (!cloudData || cloudData.rows.length === 0) {
                     return showConfirm(translate('No sufficient data found in the spreadsheet!'), 1)
@@ -8130,15 +8260,18 @@ export default {
 
                 const syncTs = sheetMeta.updatedAt || Date.now()
                 isInitializing = true
-                rows.value = cloudData.rows
-                syncMaxRowId()
-                syncRowUpdatedAtSnapshots()
-                await nextTick()
-                isInitializing = false
+                try {
+                    rows.value = cloudData.rows
+                    syncMaxRowId()
+                    syncRowUpdatedAtSnapshots()
+                    await nextTick()
+                } finally {
+                    isInitializing = false
+                }
                 updatedAt.value = syncTs
                 lastSyncDate.value = syncTs
-                localStorage.setItem(`${currentStorageKey.value}_last_sync_time`, syncTs.toString())
-                await saveCurrentWorkspaceNow()
+                localStorage.setItem(`${originKey}_last_sync_time`, syncTs.toString())
+                await saveCurrentWorkspaceNow(originKey)
                 clearWorkspaceTranslateCache()
                 syncAllTranslateColumns()
                 if (isChartOpen.value) {
@@ -8222,6 +8355,8 @@ export default {
             })
         }
 
+        let pendingGoogleTokenPromise = null
+
         const requestGisToken = (promptType = '') => {
             return new Promise((resolve, reject) => {
                 pendingTokenResolve = resolve
@@ -8238,23 +8373,35 @@ export default {
                 return googleAccessToken.value
             }
 
-            try {
-                const token = await requestGisToken('')
-                localStorage.setItem('TY_GOOGLE_ACCESS_TOKEN', token)
-                return token
-            } catch (silentErr) {
-                if (silentErr?.type === 'popup_closed') {
-                    throw new Error('Google authorization was cancelled or failed.')
-                }
-                console.warn('Silent token refresh failed, falling back to interactive consent:', silentErr)
+            if (pendingGoogleTokenPromise) {
+                return pendingGoogleTokenPromise
             }
 
+            pendingGoogleTokenPromise = (async () => {
+                try {
+                    const token = await requestGisToken('')
+                    localStorage.setItem('TY_GOOGLE_ACCESS_TOKEN', token)
+                    return token
+                } catch (silentErr) {
+                    if (silentErr?.type === 'popup_closed') {
+                        throw new Error('Google authorization was cancelled or failed.')
+                    }
+                    console.warn('Silent token refresh failed, falling back to interactive consent:', silentErr)
+                }
+
+                try {
+                    const token = await requestGisToken('consent')
+                    localStorage.setItem('TY_GOOGLE_ACCESS_TOKEN', token)
+                    return token
+                } catch (interactiveErr) {
+                    throw new Error('Google authorization was cancelled or failed.')
+                }
+            })()
+
             try {
-                const token = await requestGisToken('consent')
-                localStorage.setItem('TY_GOOGLE_ACCESS_TOKEN', token)
-                return token
-            } catch (interactiveErr) {
-                throw new Error('Google authorization was cancelled or failed.')
+                return await pendingGoogleTokenPromise
+            } finally {
+                pendingGoogleTokenPromise = null
             }
         }
 
@@ -8307,9 +8454,10 @@ export default {
         }
 
         const checkAndAutoSync = async (force = false, authReady = false) => {
-            if (isProcessing.value !== 0 || !navigator.onLine || !isAutoSyncEnabled.value || !sheetImportUrl.value.trim() || !isGoogleSheetSyncEnabled(currentStorageKey.value)) return false
+            const originKey = currentStorageKey.value
+            if (isProcessing.value !== 0 || !navigator.onLine || !isAutoSyncEnabled.value || !sheetImportUrl.value.trim() || !isGoogleSheetSyncEnabled(originKey)) return false
 
-            lastSyncDate.value = parseInt(localStorage.getItem(`${currentStorageKey.value}_last_sync_time`)) || 0
+            lastSyncDate.value = parseInt(localStorage.getItem(`${originKey}_last_sync_time`)) || 0
             const localUpdatedAt = Number(updatedAt.value) || 0
 
             if (force || (Date.now() > lastSyncDate.value + 86400000 && (localUpdatedAt > lastSyncDate.value || lastSyncDate.value > 0))) {
@@ -8317,23 +8465,29 @@ export default {
 
                 try {
                     if (!authReady && !(await ensureGoogleSyncAuth(force))) return false
+                    if (currentStorageKey.value !== originKey) return false
 
                     const sheetMeta = await getGoogleSheetMeta(sheetImportUrl.value)
+                    if (currentStorageKey.value !== originKey) return false
                     const cloudUpdatedAt = sheetMeta.updatedAt || 0
 
                     if (sheetMeta.exists && cloudUpdatedAt > localUpdatedAt) {
                         const cloudData = await fetchGoogleSheetsData(sheetImportUrl.value)
+                        if (currentStorageKey.value !== originKey) return false
                         if (cloudData && cloudData.rows) {
                             isInitializing = true
-                            rows.value = cloudData.rows
-                            syncMaxRowId()
-                            syncRowUpdatedAtSnapshots()
-                            await nextTick()
-                            isInitializing = false
+                            try {
+                                rows.value = cloudData.rows
+                                syncMaxRowId()
+                                syncRowUpdatedAtSnapshots()
+                                await nextTick()
+                            } finally {
+                                isInitializing = false
+                            }
                             updatedAt.value = cloudUpdatedAt
                             lastSyncDate.value = cloudUpdatedAt
-                            localStorage.setItem(`${currentStorageKey.value}_last_sync_time`, cloudUpdatedAt.toString())
-                            await saveCurrentWorkspaceNow()
+                            localStorage.setItem(`${originKey}_last_sync_time`, cloudUpdatedAt.toString())
+                            await saveCurrentWorkspaceNow(originKey)
                             clearWorkspaceTranslateCache()
                             syncAllTranslateColumns()
                             if (isChartOpen.value) {
@@ -8349,18 +8503,22 @@ export default {
 
                     if (sheetMeta.exists && cloudUpdatedAt === 0 && rows.value.length === 0) {
                         const cloudData = await fetchGoogleSheetsData(sheetImportUrl.value)
+                        if (currentStorageKey.value !== originKey) return false
                         if (cloudData && cloudData.rows && cloudData.rows.length > 0) {
                             const syncTs = Date.now()
                             isInitializing = true
-                            rows.value = cloudData.rows
-                            syncMaxRowId()
-                            syncRowUpdatedAtSnapshots()
-                            await nextTick()
-                            isInitializing = false
+                            try {
+                                rows.value = cloudData.rows
+                                syncMaxRowId()
+                                syncRowUpdatedAtSnapshots()
+                                await nextTick()
+                            } finally {
+                                isInitializing = false
+                            }
                             updatedAt.value = syncTs
                             lastSyncDate.value = syncTs
-                            localStorage.setItem(`${currentStorageKey.value}_last_sync_time`, syncTs.toString())
-                            await saveCurrentWorkspaceNow()
+                            localStorage.setItem(`${originKey}_last_sync_time`, syncTs.toString())
+                            await saveCurrentWorkspaceNow(originKey)
                             clearWorkspaceTranslateCache()
                             syncAllTranslateColumns()
                             if (isChartOpen.value) {
@@ -8376,7 +8534,7 @@ export default {
 
                     if (sheetMeta.exists && cloudUpdatedAt > 0 && cloudUpdatedAt === localUpdatedAt) {
                         lastSyncDate.value = cloudUpdatedAt
-                        localStorage.setItem(`${currentStorageKey.value}_last_sync_time`, cloudUpdatedAt.toString())
+                        localStorage.setItem(`${originKey}_last_sync_time`, cloudUpdatedAt.toString())
                         if (force) {
                             showConfirm('✅ ' + translate('Already up to date!'), 1)
                         }
@@ -8385,21 +8543,23 @@ export default {
 
                     const syncTs = Math.max(Date.now(), localUpdatedAt)
                     const pushRes = await pushToGoogleSheets(sheetImportUrl.value, syncTs)
+                    if (currentStorageKey.value !== originKey) return false
                     if (pushRes?.wroteTranslateFormulas) {
                         await pullTranslationsFromGoogleSheets(sheetImportUrl.value)
+                        if (currentStorageKey.value !== originKey) return false
                     }
                     const baselineTs = pushRes?.syncTs || syncTs
                     updatedAt.value = baselineTs
                     lastSyncDate.value = baselineTs
-                    localStorage.setItem(`${currentStorageKey.value}_last_sync_time`, baselineTs.toString())
-                    await saveCurrentWorkspaceNow()
+                    localStorage.setItem(`${originKey}_last_sync_time`, baselineTs.toString())
+                    await saveCurrentWorkspaceNow(originKey)
                     if (force) {
                         showConfirm('🚀 ' + translate('Successfully synced TO Google Sheets!'), 1)
                     }
 
                 } catch (error) {
                     showConfirm('❌ '+ translate('Failed to sync TO Google Sheets!') + error, 1)
-                    if (error.message.includes('authorization') || error.message.includes('token')) {
+                    if (String(error?.message || '').includes('authorization') || String(error?.message || '').includes('token')) {
                         clearGoogleToken()
                     }
                     return false
@@ -8580,7 +8740,7 @@ export default {
 
             const detailLines = []
             columns.value.forEach(col => {
-                if (col.type === 'photo') return
+                if (['photo', 'password', 'totp'].includes(col.type)) return
                 let val
                 if (isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') {
                     const calc = getRowNumericValue(row, col)
@@ -9316,6 +9476,7 @@ export default {
         const rowAiTimers = new Map()
         const getColumnDisplayTextForAi = (row, colObj) => {
             if (!row || !colObj) return ''
+            if (['photo', 'password', 'totp', 'attachment'].includes(colObj.type)) return ''
             if (isCalcType(colObj.type) || colObj.type === 'exchange' || colObj.type === 'stock') {
                 const num = getRowNumericValue(row, colObj)
                 return Number.isFinite(num) ? String(num) : ''
@@ -9335,7 +9496,7 @@ export default {
             const srcLabel = srcColObj?.label || col.sourceCol
             const contextLines = []
             columns.value.forEach(c => {
-                if (c.id === col.id || c.type === 'photo' || c.type === 'password' || c.type === 'attachment') return
+                if (c.id === col.id || ['photo', 'password', 'totp', 'attachment'].includes(c.type)) return
                 const val = getColumnDisplayTextForAi(row, c)
                 if (!val) return
                 const marker = c.id === col.sourceCol ? ' (Target)' : ''
@@ -9558,15 +9719,18 @@ export default {
                 }
                 return
             }
-            const colLockKey = `${currentStorageKey.value}:${col.id}`
+            const originKey = currentStorageKey.value
+            const colLockKey = `${originKey}:${col.id}`
             if (activeColumnAiRuns.has(colLockKey)) return
             activeColumnAiRuns.add(colLockKey)
             aiRunningColumns.value = { ...aiRunningColumns.value, [col.id]: true }
             let anyChanged = false
             try {
                 for (let i = 0; i < rows.value.length; i++) {
+                    if (currentStorageKey.value !== originKey) break
                     const row = rows.value[i]
                     const res = await runAiSingleCell(row, col, { force, interactive })
+                    if (currentStorageKey.value !== originKey) break
                     if (res.changed) {
                         anyChanged = true
                         triggerRef(rows)
@@ -9582,7 +9746,7 @@ export default {
                         await new Promise(resolve => setTimeout(resolve, 250))
                     }
                 }
-                if (anyChanged) {
+                if (anyChanged && currentStorageKey.value === originKey) {
                     stampModifiedRowsUpdatedAt()
                     updatedAt.value = Date.now()
                     triggerRef(rows)
@@ -9894,6 +10058,7 @@ export default {
             })
             if (!markedKeys.length) return false
 
+            const originKey = currentStorageKey.value
             translatingCells.value = nextBusy
             isSheetsTranslating.value = true
             try {
@@ -9901,13 +10066,15 @@ export default {
                 const forceTranslateColIds = (forceAll || targetRowId) ? new Set(targetCols.map(c => c.id)) : null
                 const forceTranslateRowIds = targetRowId ? new Set([targetRowId]) : null
                 const pushRes = await pushToGoogleSheets(sheetImportUrl.value, syncTs, { forceTranslateRowIds, forceTranslateColIds })
+                if (currentStorageKey.value !== originKey) return false
                 const pullRes = await pullTranslationsFromGoogleSheets(sheetImportUrl.value, new Set(targetCols.map(c => c.id)))
+                if (currentStorageKey.value !== originKey) return false
                 const baselineTs = pushRes?.syncTs || syncTs
                 updatedAt.value = baselineTs
                 lastSyncDate.value = baselineTs
-                localStorage.setItem(`${currentStorageKey.value}_last_sync_time`, baselineTs.toString())
+                localStorage.setItem(`${originKey}_last_sync_time`, baselineTs.toString())
                 triggerRef(rows)
-                await saveCurrentWorkspaceNow()
+                await saveCurrentWorkspaceNow(originKey)
                 if (pullRes?.changed && canAutoBatchRunAi.value) {
                     const translatedColIds = new Set(targetCols.map(c => c.id))
                     const dependentAiCols = columns.value.filter(c => c.type === 'ai' && translatedColIds.has(c.sourceCol) && c.aiPrompt)
@@ -9945,13 +10112,16 @@ export default {
                 }
                 return
             }
-            const colLockKey = `${currentStorageKey.value}:${col.id}`
+            const originKey = currentStorageKey.value
+            const colLockKey = `${originKey}:${col.id}`
             if (activeColumnTranslations.has(colLockKey)) return
             activeColumnTranslations.add(colLockKey)
             let anyChanged = false
             try {
                 for (const row of rows.value) {
+                    if (currentStorageKey.value !== originKey) break
                     const res = await translateSingleCell(row, col, { force, interactive: false })
+                    if (currentStorageKey.value !== originKey) break
                     if (res.changed) {
                         anyChanged = true
                         triggerRef(rows)
@@ -9959,7 +10129,7 @@ export default {
                     }
                     if (res.unsupported) break
                 }
-                if (anyChanged) {
+                if (anyChanged && currentStorageKey.value === originKey) {
                     stampModifiedRowsUpdatedAt()
                     updatedAt.value = Date.now()
                     triggerRef(rows)
@@ -10922,6 +11092,10 @@ export default {
 
                     const existingMatch = [...rows.value, ...createdRows].find(r => isSameRecurringContent(r, candidate, dateCol.id))
                     if (existingMatch) {
+                        latestRow = existingMatch
+                    } else {
+                        candidate.id = generateId()
+                        createdRows.push(candidate)
                         latestRow = candidate
                     }
 
@@ -11156,8 +11330,11 @@ export default {
             const maskPasswords = !(await shouldIncludePasswordsOnExport())
             const escapeCsv = (val) => {
                 if (val === null || val === undefined) return ''
-                const str = String(val)
-                if (str.includes(',') || str.includes('"') || str.includes('\n')) return `"${str.replaceAll('"', '""')}"`
+                let str = String(val)
+                if (typeof val === 'string' && /^[=+\-@\t\r]/.test(str) && !/^[+-]?\d+(\.\d+)?$/.test(str.trim())) {
+                    str = `'${str}`
+                }
+                if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) return `"${str.replaceAll('"', '""')}"`
                 return str
             }
 
@@ -11319,93 +11496,116 @@ export default {
             } catch(e) {
             }
 
-            if (!isJSON) {
-                const lines = rawText.split(/\r?\n/).filter(l => l.trim() !== '')
-                if (lines.length > 1) {
-                    const separator = lines[0].includes('\t') ? '\t' : ','
-                    const re = new RegExp(`${separator}(?=(?:(?:[^"]*"){2})*[^"]*$)`)
-                    const parseCSVLine = (text) => {
-                        return text.split(re).map(v => {
-                            let s = v.trim()
-                            if(s.startsWith('"') && s.endsWith('"')) s = s.substring(1, s.length - 1).replaceAll('""', '"')
-                            return s
-                        })
+            const parseDelimitedRows = (text, separator) => {
+                const result = []
+                let currentRow = []
+                let field = ''
+                let inQuotes = false
+                for (let i = 0; i < text.length; i++) {
+                    const ch = text[i]
+                    if (inQuotes) {
+                        if (ch === '"') {
+                            if (text[i + 1] === '"') {
+                                field += '"'
+                                i++
+                            } else {
+                                inQuotes = false
+                            }
+                        } else {
+                            field += ch
+                        }
+                    } else {
+                        if (ch === '"' && field.trim() === '') {
+                            inQuotes = true
+                            field = ''
+                        } else if (ch === separator) {
+                            currentRow.push(field.trim())
+                            field = ''
+                        } else if (ch === '\r' || ch === '\n') {
+                            if (ch === '\r' && text[i + 1] === '\n') i++
+                            currentRow.push(field.trim())
+                            if (currentRow.some(cell => cell !== '')) {
+                                result.push(currentRow)
+                            }
+                            currentRow = []
+                            field = ''
+                        } else {
+                            field += ch
+                        }
                     }
+                }
+                currentRow.push(field.trim())
+                if (currentRow.some(cell => cell !== '')) {
+                    result.push(currentRow)
+                }
+                return result
+            }
 
-                    let rawHeaders = parseCSVLine(lines[0])
+            if (!isJSON) {
+                const firstLine = rawText.split(/\r?\n/, 1)[0] || ''
+                const separator = firstLine.includes('\t') ? '\t' : ','
+                const parsedRows = parseDelimitedRows(rawText, separator)
+                if (parsedRows.length > 1) {
+                    const rawHeaders = parsedRows[0]
                     const headers = rawHeaders.map(h => {
                         const match = h.match(/(.+) \[([^\]]+)\]$/)
                         if (match) {
                             const label = match[1].trim()
                             const meta = match[2]
-                            parsedColumnMeta[label] = { type: meta }
+                            parsedColumnMeta[label] = { __csvMeta: meta }
                             return label
                         }
                         return h
                     })
 
-                    for (let i = 1; i < lines.length; i++) {
-                        const values = parseCSVLine(lines[i])
-                        let obj = {}
+                    for (let i = 1; i < parsedRows.length; i++) {
+                        const values = parsedRows[i]
+                        const obj = {}
                         headers.forEach((h, idx) => { obj[h] = values[idx] })
                         dataList.push(obj)
                     }
                 }
             }
 
-            if(dataList.length === 0) return 0
+            if (dataList.length === 0) return 0
 
             const allKeys = new Set()
             dataList.forEach(item => Object.keys(item).forEach(k => allKeys.add(k)))
 
             const ignoreKeys = new Set(['#', translate('Total'), 'Total'])
+            const noteKey = translate('Note')
             let dateColId
 
+            // Build lookup from JSON original col id -> label for resolving references
+            const jsonColIdToLabel = new Map()
+            Object.entries(parsedColumnMeta).forEach(([label, meta]) => {
+                if (meta && !meta.__csvMeta && meta.id) {
+                    jsonColIdToLabel.set(meta.id, label)
+                }
+            })
+
+            const pendingLinkCols = []
+
+            // Pass 1: Create all missing columns first so forward-referenced source columns exist
             allKeys.forEach(key => {
                 if (ignoreKeys.has(key)) return
-                if (key === translate('Note')) return
+                if (key === noteKey || key === 'Note') return
 
                 let existingCol = columns.value.find(c => c.label === key)
                 if (!existingCol) {
-                    let targetType, targetOpA = null, targetOpB = null, targetOpC = null, targetSourceCol = null, targetLang = null, targetAiPrompt = null, targetFromCurrency = null, targetToCurrency = null, targetCustomRate = null, targetCachedRate = null
+                    let targetType
+                    const metaObj = parsedColumnMeta[key]
 
-                    if (parsedColumnMeta[key]) {
-                        const metaStr = parsedColumnMeta[key].type
-                        const parts = metaStr.split('|')
-                        if (isCalcType(parts[0])) {
-                            targetType = parts[0]
-                            targetOpA = columns.value.find(col => col.label === parts[1])?.id
-                            targetOpB = columns.value.find(col => col.label === parts[2])?.id
-                            if (parts[0] === 'multiply3' && parts.length === 4) {
-                                targetOpC = columns.value.find(col => col.label === parts[3])?.id
-                            }
-                        } else if (parts[0] === 'translate') {
-                            targetType = 'translate'
-                            targetSourceCol = columns.value.find(col => col.label === parts[1])?.id || null
-                            targetLang = parts[2] || currentLanguage.value || 'en'
-                        } else if (parts[0] === 'ai') {
-                            targetType = 'ai'
-                            targetSourceCol = columns.value.find(col => col.label === parts[1])?.id || null
-                            try {
-                                targetAiPrompt = decodeURIComponent(parts.slice(2).join('|') || '')
-                            } catch {
-                                targetAiPrompt = parts.slice(2).join('|') || ''
-                            }
-                        } else if (parts[0] === 'exchange') {
-                            targetType = 'exchange'
-                            targetSourceCol = columns.value.find(col => col.label === parts[1])?.id || null
-                            targetFromCurrency = parts[2] || 'USD'
-                            targetToCurrency = parts[3] || 'TWD'
-                            targetCustomRate = Number(parts[4]) > 0 ? Number(parts[4]) : null
-                            targetCachedRate = Number(parts[5]) > 0 ? Number(parts[5]) : null
-                        } else if (parts[0] === 'stock') {
-                            targetType = 'stock'
-                            targetSourceCol = columns.value.find(col => col.label === parts[1])?.id || null
-                        } else if (parts[0] === 'weather') {
-                            targetType = 'weather'
-                            targetSourceCol = parts[1] ? (columns.value.find(col => col.label === parts[1])?.id || null) : null
-                        } else {
-                            targetType = metaStr
+                    if (metaObj && typeof metaObj.__csvMeta === 'string') {
+                        const parts = metaObj.__csvMeta.split('|')
+                        targetType = parts[0]
+                        if (isCalcType(parts[0]) || ['translate', 'ai', 'exchange', 'stock', 'weather'].includes(parts[0])) {
+                            pendingLinkCols.push({ label: key, csvParts: parts })
+                        }
+                    } else if (metaObj && !metaObj.__csvMeta && metaObj.type) {
+                        targetType = metaObj.type
+                        if (isCalcType(targetType) || ['translate', 'ai', 'exchange', 'stock', 'weather'].includes(targetType)) {
+                            pendingLinkCols.push({ label: key, jsonMeta: metaObj })
                         }
                     } else if (key.toLowerCase().includes(translate('Mood').toLowerCase())) {
                         targetType = 'mood'
@@ -11433,21 +11633,76 @@ export default {
                         id: importedColId,
                         label: key,
                         type: targetType,
-                        opA: targetOpA,
-                        opB: targetOpB,
-                        opC: targetOpC,
-                        ...(targetType === 'translate' ? { sourceCol: targetSourceCol, targetLang } : {}),
-                        ...(targetType === 'ai' ? { sourceCol: targetSourceCol, aiPrompt: targetAiPrompt || '' } : {}),
-                        ...(targetType === 'stock' ? { sourceCol: targetSourceCol } : {}),
-                        ...(targetType === 'weather' && targetSourceCol ? { sourceCol: targetSourceCol } : {}),
-                        ...(targetType === 'exchange' ? {
-                            sourceCol: targetSourceCol,
-                            fromCurrency: targetFromCurrency,
-                            toCurrency: targetToCurrency,
-                            ...(targetCustomRate ? { customRate: targetCustomRate } : {}),
-                            ...(targetCachedRate ? { cachedRate: targetCachedRate } : {})
-                        } : {})
+                        opA: null,
+                        opB: null,
+                        opC: null
                     })
+                }
+            })
+
+            // Pass 2: Resolve column references (opA/opB/opC/sourceCol) and metadata
+            const resolveColIdByLabelOrOldId = (refVal) => {
+                if (!refVal) return null
+                const mappedLabel = jsonColIdToLabel.get(refVal) || refVal
+                return columns.value.find(c => c.label === mappedLabel)?.id || columns.value.find(c => c.id === refVal)?.id || null
+            }
+
+            pendingLinkCols.forEach(({ label, csvParts, jsonMeta }) => {
+                const col = columns.value.find(c => c.label === label)
+                if (!col) return
+                if (csvParts) {
+                    const type = csvParts[0]
+                    if (isCalcType(type)) {
+                        col.opA = resolveColIdByLabelOrOldId(csvParts[1])
+                        col.opB = resolveColIdByLabelOrOldId(csvParts[2])
+                        if (type === 'multiply3' && csvParts.length === 4) {
+                            col.opC = resolveColIdByLabelOrOldId(csvParts[3])
+                        }
+                    } else if (type === 'translate') {
+                        col.sourceCol = resolveColIdByLabelOrOldId(csvParts[1])
+                        col.targetLang = csvParts[2] || currentLanguage.value || 'en'
+                    } else if (type === 'ai') {
+                        col.sourceCol = resolveColIdByLabelOrOldId(csvParts[1])
+                        try {
+                            col.aiPrompt = decodeURIComponent(csvParts.slice(2).join('|') || '')
+                        } catch {
+                            col.aiPrompt = csvParts.slice(2).join('|') || ''
+                        }
+                    } else if (type === 'exchange') {
+                        col.sourceCol = resolveColIdByLabelOrOldId(csvParts[1])
+                        col.fromCurrency = csvParts[2] || 'USD'
+                        col.toCurrency = csvParts[3] || 'TWD'
+                        if (Number(csvParts[4]) > 0) col.customRate = Number(csvParts[4])
+                        if (Number(csvParts[5]) > 0) col.cachedRate = Number(csvParts[5])
+                    } else if (type === 'stock') {
+                        col.sourceCol = resolveColIdByLabelOrOldId(csvParts[1])
+                    } else if (type === 'weather') {
+                        const srcId = resolveColIdByLabelOrOldId(csvParts[1])
+                        if (srcId) col.sourceCol = srcId
+                    }
+                } else if (jsonMeta) {
+                    if (isCalcType(jsonMeta.type)) {
+                        col.opA = resolveColIdByLabelOrOldId(jsonMeta.opA)
+                        col.opB = resolveColIdByLabelOrOldId(jsonMeta.opB)
+                        col.opC = resolveColIdByLabelOrOldId(jsonMeta.opC)
+                    } else if (jsonMeta.type === 'translate') {
+                        col.sourceCol = resolveColIdByLabelOrOldId(jsonMeta.sourceCol)
+                        col.targetLang = jsonMeta.targetLang || currentLanguage.value || 'en'
+                    } else if (jsonMeta.type === 'ai') {
+                        col.sourceCol = resolveColIdByLabelOrOldId(jsonMeta.sourceCol)
+                        col.aiPrompt = jsonMeta.aiPrompt || ''
+                    } else if (jsonMeta.type === 'exchange') {
+                        col.sourceCol = resolveColIdByLabelOrOldId(jsonMeta.sourceCol)
+                        col.fromCurrency = jsonMeta.fromCurrency || 'USD'
+                        col.toCurrency = jsonMeta.toCurrency || 'TWD'
+                        if (Number(jsonMeta.customRate) > 0) col.customRate = Number(jsonMeta.customRate)
+                        if (Number(jsonMeta.cachedRate) > 0) col.cachedRate = Number(jsonMeta.cachedRate)
+                    } else if (jsonMeta.type === 'stock') {
+                        col.sourceCol = resolveColIdByLabelOrOldId(jsonMeta.sourceCol)
+                    } else if (jsonMeta.type === 'weather') {
+                        const srcId = resolveColIdByLabelOrOldId(jsonMeta.sourceCol)
+                        if (srcId) col.sourceCol = srcId
+                    }
                 }
             })
 
@@ -11456,6 +11711,10 @@ export default {
             dataList.forEach(item => {
                 if (item['#'] === translate('Total') || item[Object.keys(item)[0]] === translate('Total')) return
                 const newRow = { id: generateId() }
+                const noteVal = item[noteKey] ?? item['Note']
+                if (noteVal !== undefined && noteVal !== null && String(noteVal).trim() !== '') {
+                    newRow.note = String(noteVal)
+                }
                 columns.value.forEach(col => {
                     const val = item[col.label]
                     if (val !== undefined && val !== null && val !== '') {
@@ -11509,9 +11768,11 @@ export default {
             if (dateColId) {
                 hasDateColumn.value = true
                 rows.value.sort((a, b) => {
-                    const aDate = new Date(a[dateColId])
-                    const bDate = new Date(b[dateColId])
-                    return aDate - bDate
+                    const aTime = new Date(a[dateColId]).getTime()
+                    const bTime = new Date(b[dateColId]).getTime()
+                    const safeA = Number.isFinite(aTime) ? aTime : Number.POSITIVE_INFINITY
+                    const safeB = Number.isFinite(bTime) ? bTime : Number.POSITIVE_INFINITY
+                    return safeA - safeB
                 })
             }
             return addCount
@@ -13252,12 +13513,12 @@ export default {
                 hasTrendData.value = false
                 hasHeatmapData.value = Boolean(selectedChartDateColId.value)
                 if (!hasHeatmapData.value) return
-                await loadScript('https://cdn.jsdelivr.net/npm/chart.js')
+                await loadScript('https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js')
                 const countLocale = getDateFnsLocaleSlug(currentLanguage.value)
                 await Promise.all([
                     loadScript('https://cdn.jsdelivr.net/npm/chartjs-chart-matrix@3').catch(() => {}),
-                    loadScript('https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js').catch(() => {}),
-                    loadScript(`https://cdn.jsdelivr.net/npm/date-fns@3/locale/${countLocale}/cdn.min.js`).catch(() => {})
+                    loadScript('https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js').catch(() => {}),
+                    loadScript(`https://cdn.jsdelivr.net/npm/date-fns@3.6.0/locale/${countLocale}/cdn.min.js`).catch(() => {})
                 ])
                 await nextTick()
                 if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value) {
@@ -13272,12 +13533,12 @@ export default {
             let labels = []
             let values = []
 
-            await loadScript('https://cdn.jsdelivr.net/npm/chart.js')
+            await loadScript('https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js')
             const dateFnsLocale = getDateFnsLocaleSlug(currentLanguage.value)
             await Promise.all([
                 loadScript('https://cdn.jsdelivr.net/npm/chartjs-chart-matrix@3').catch(() => {}),
-                loadScript('https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js').catch(() => {}),
-                loadScript(`https://cdn.jsdelivr.net/npm/date-fns@3/locale/${dateFnsLocale}/cdn.min.js`).catch(() => {})
+                loadScript('https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js').catch(() => {}),
+                loadScript(`https://cdn.jsdelivr.net/npm/date-fns@3.6.0/locale/${dateFnsLocale}/cdn.min.js`).catch(() => {})
             ])
 
             if (categoryData && ctxDoughnut) {
@@ -13749,6 +14010,10 @@ export default {
 
         const restoreFromGist = async () => {
             const cleanGistId = gistId.value.trim()
+            if (!cleanGistId) {
+                showConfirm(translate('GitHub Gist not found! Please check your Gist ID. If this is your first time using it, please leave the Gist ID blank.'), 1)
+                return
+            }
 
             if (!await showConfirm(translate('This will overwrite your current local data. Continue?'))) return
             isProcessing.value = -2
@@ -13766,8 +14031,18 @@ export default {
                     const storageKey = filename.replace('.json', '')
                     try {
                         const fileObj = result.files[filename]
-                        if (!fileObj.content.startsWith('{')) fileObj.content = await decompressFromBase64(fileObj.content)
-                        const data = JSON.parse(fileObj.content)
+                        let rawContent = fileObj.content || ''
+                        if (fileObj.truncated && fileObj.raw_url) {
+                            const rawRes = await fetch(fileObj.raw_url)
+                            if (rawRes.ok) {
+                                rawContent = await rawRes.text()
+                            }
+                        }
+                        if (!rawContent) continue
+                        if (!rawContent.trimStart().startsWith('{')) {
+                            rawContent = await decompressFromBase64(rawContent)
+                        }
+                        const data = JSON.parse(rawContent)
                         let i = 1
                         if (Array.isArray(data.rows)) {
                             data.rows.forEach(row => row.id = i++)
@@ -13794,7 +14069,7 @@ export default {
                         columns.value = data.columns || []
                         rows.value = data.rows || []
                         globalNotes.value = data.note || ''
-                        if (data.budgets) categoryBudgets.value = data.budgets
+                        categoryBudgets.value = data.budgets || {}
                         hasDateColumn.value = columns.value.some(column => column.type === 'date')
                         hasNumberColumn.value = columns.value.some(column => column.type === 'number')
                     }
@@ -13882,10 +14157,12 @@ export default {
             })
         }
 
+        let editingCellPrevValue = null
+
         const enterInput = async (row, col, event) => {
             const inputEl = inputRefs.value[`${row.id}-${col.id}`]
             if (!inputEl) return
-            tempKey.value = inputEl.value
+            editingCellPrevValue = inputEl.value
             if (col.type !== 'password' && col.type !== 'totp') {
                 speakFeedback(inputEl.value)
             }
@@ -13894,13 +14171,13 @@ export default {
         const saveInput = (row, col) => {
             const inputEl = inputRefs.value[`${row.id}-${col.id}`]
             if (!inputEl) return
-            if (inputEl.value !== tempKey.value) {
+            if (inputEl.value !== editingCellPrevValue) {
                 onDataEdited()
                 scheduleAutoTranslateForCell(row, col.id, true)
                 scheduleAutoFetchStockForCell(row, col.id, true)
                 autoFetchDependentWeatherCols(row, col.id)
             }
-            tempKey.value = null
+            editingCellPrevValue = null
         }
 
         const playBeep = () => {
@@ -13956,14 +14233,29 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             stopAutoCaptureLoop()
             scanningTarget.value = null
             isScannerOpen.value = false
-            if (html5QrCode) {
-                html5QrCode.stop().then(() => {
-                    html5QrCode.clear()
-                    html5QrCode = null
-                }).catch(err => {
-                    console.error("close scanner error", err)
-                    showConfirm("Scanner error: " + err, 1)
-                })
+            isTorchOn.value = false
+            isTorchSupported.value = false
+            isZoomSupported.value = false
+            const scannerToClose = html5QrCode
+            html5QrCode = null
+            if (scannerToClose) {
+                Promise.resolve()
+                    .then(() => scannerToClose.stop())
+                    .catch(err => {
+                        console.warn("close scanner stop error:", err)
+                    })
+                    .finally(() => {
+                        try {
+                            scannerToClose.clear()
+                        } catch {}
+                        if (cameraTrack) {
+                            try { cameraTrack.stop() } catch {}
+                            cameraTrack = null
+                        }
+                    })
+            } else if (cameraTrack) {
+                try { cameraTrack.stop() } catch {}
+                cameraTrack = null
             }
         }
 
@@ -13981,18 +14273,21 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                         stampModifiedRowsUpdatedAt()
                         const currentIndex = rows.value.findIndex(r => r.id === row.id)
                         if (currentIndex !== -1) {
-                            addRow()
-                            setTimeout(() => {
+                            await addRow(row.id)
+                            if (isScannerOpen.value && rows.value[currentIndex + 1]) {
                                 scanningTarget.value = {
                                     row: rows.value[currentIndex + 1],
                                     col: col
                                 }
-                            }, 50)
+                            }
+                        } else {
+                            onDataEdited('rows')
                         }
                     } else if (col) {
                         columnFilters.value[col.id] = decodedText
                     } else {
                         globalNotes.value = decodedText
+                        onDataEdited('rows')
                     }
                 }
             } catch (error) {
@@ -14011,7 +14306,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
         const openScanner = async () => {
             isProcessing.value = 1
-            await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode/html5-qrcode.min.js')
+            await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js')
             playBeep()
 
             isScannerOpen.value = true
@@ -14059,7 +14354,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 (errorMessage) => { }
             ).then(() => {
                 setTimeout(() => {
-                    checkCameraCapabilities()
+                    if (isScannerOpen.value) checkCameraCapabilities()
                 }, 500)
             }).catch(err => {
                 console.error("start scanner error:", err)
@@ -14071,7 +14366,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
         }
 
         const triggerQRFileUpload = async() => {
-            await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode/html5-qrcode.min.js')
+            await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js')
 
             if (!sharedFileInput) {
                 sharedFileInput = document.createElement('input')
@@ -14112,20 +14407,24 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                             }
                         }
                         if (!decodedText) {
-                            const tempScanner = new window.Html5Qrcode("reader")
+                            const tempDiv = document.createElement('div')
+                            tempDiv.id = `ty-qr-file-reader-${Date.now()}`
+                            tempDiv.style.display = 'none'
+                            document.body.appendChild(tempDiv)
+                            const tempScanner = new window.Html5Qrcode(tempDiv.id)
                             try {
                                 decodedText = await tempScanner.scanFile(file, false)
                             } catch (err) {
                                 console.warn("Temp scanner failed:", err)
                             } finally {
-                                tempScanner.clear()
+                                try { tempScanner.clear() } catch {}
+                                tempDiv.remove()
                             }
                         }
                     }
                     if (decodedText) {
                         await processScannedText(decodedText)
-                        scanningTarget.value = null
-                        isScannerOpen.value = false
+                        closeScanner()
                     } else if (!isOCRMode) {
                         showConfirm(translate('No QR code found in the image.'), 1)
                     }
@@ -15040,7 +15339,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
         const generateShareLink = async () => {
             isProcessing.value = 1
-            await loadScript('https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js')
+            await loadScript('https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js')
 
             try {
                 let link = ''
@@ -15120,7 +15419,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             if (!row) return
             closeActionMenu()
             isProcessing.value = 1
-            await loadScript('https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js')
+            await loadScript('https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js')
 
             try {
                 const rawRowData = { ...toRaw(row) }
@@ -15314,10 +15613,10 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             isProcessing.value = 1
             try {
                 if (!window.tf) {
-                    await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs')
+                    await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js')
                 }
                 if (!window.cocoSsd) {
-                    await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd')
+                    await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js')
                 }
 
                 aiModel = await window.cocoSsd.load()
@@ -15381,20 +15680,24 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     const { row, col } = scanningTarget.value
                     if (row) {
                         row[col.id] = recognizedText
+                        stampModifiedRowsUpdatedAt()
                         const currentIndex = rows.value.findIndex(r => r.id === row.id)
                         if (currentIndex !== -1) {
-                            addRow()
-                            setTimeout(() => {
+                            await addRow(row.id)
+                            if (isScannerOpen.value && rows.value[currentIndex + 1]) {
                                 scanningTarget.value = {
                                     row: rows.value[currentIndex + 1],
                                     col: col
                                 }
-                            }, 50)
+                            }
+                        } else {
+                            onDataEdited('rows')
                         }
                     } else if (col) {
                         columnFilters.value[col.id] = recognizedText
                     } else {
                         globalNotes.value = recognizedText
+                        onDataEdited('rows')
                     }
                 }
             }
@@ -16969,6 +17272,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             toggleDarkMode,
             githubToken,
             gistId,
+            gistIdFocused,
             backupToGist,
             restoreFromGist,
             isFeaturesOpen,
