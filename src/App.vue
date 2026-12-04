@@ -15413,9 +15413,9 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
         const generateShareLink = async () => {
             isProcessing.value = 1
-            await loadScript('https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js')
-
             try {
+                await loadScript('https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js')
+                if (typeof QRCode === 'undefined') throw new Error('QRCode library failed to load')
                 let link = ''
                 const photoCols = columns.value.filter(col => col.type === 'photo')
                 const collectedPhotos = []
@@ -15482,7 +15482,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     }
                 })
             } catch (e) {
-                showConfirm(translate('Failed to generate link.'), 1)
+                showConfirm(translate('Failed to generate link.') + ': ' + (e?.message || String(e)), 1)
             } finally {
                 isProcessing.value = 0
             }
@@ -15493,9 +15493,9 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             if (!row) return
             closeActionMenu()
             isProcessing.value = 1
-            await loadScript('https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js')
-
             try {
+                await loadScript('https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js')
+                if (typeof QRCode === 'undefined') throw new Error('QRCode library failed to load')
                 const rawRowData = { ...toRaw(row) }
                 const photoCols = columns.value.filter(col => col.type === 'photo')
                 const rowPhotos = []
@@ -15559,7 +15559,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     }
                 })
             } catch (e) {
-                showConfirm(translate('Failed to generate link.'), 1)
+                showConfirm(translate('Failed to generate link.') + ': ' + (e?.message || String(e)), 1)
             } finally {
                 isProcessing.value = 0
             }
