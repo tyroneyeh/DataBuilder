@@ -64,9 +64,9 @@ export const defaultCurrencyByLang = {
 export const STOCK_CACHE_KEY = 'ty_tw_stock_quotes_cache'
 export const STOCK_CACHE_TTL_MS = 5 * 60 * 1000
 
-export const CELL_TEXT_EXPANDABLE_TYPES = new Set(['text', 'translate', 'ai', 'location', 'weather', 'url', 'tel', 'email', 'updatedAt', 'password'])
+export const CELL_TEXT_EXPANDABLE_TYPES = new Set(['text', 'translate', 'ai', 'location', 'weather', 'url', 'tel', 'email', 'updatedAt', 'password', 'barcode'])
 export const CALC_TYPES = new Set(['multiply', 'multiply3', 'minus', 'add', 'divide'])
-export const editableTypes = new Set(['text', 'translate', 'ai', 'password', 'url', 'tel', 'email', 'location', 'weather', 'tags', 'color', 'date', 'time', 'updatedAt', 'number', 'checkbox', 'category'])
+export const editableTypes = new Set(['text', 'translate', 'ai', 'password', 'url', 'tel', 'email', 'location', 'weather', 'tags', 'color', 'date', 'time', 'updatedAt', 'number', 'checkbox', 'category', 'barcode'])
 
 export const moodOptions = computed(() => [
     { emoji: '🤩', key: 'Excited', label: translate('Excited') },
@@ -99,3 +99,13 @@ export const BROWSER_AI_SUPPORTED_LANGS = new Set(['de', 'en', 'es', 'fr', 'ja']
 export const DATE_FNS_LOCALE_MAP = {
     en: 'en-US'
 }
+
+export const BARCODE_FORMAT_OPTIONS = [
+    { value: 'CODE128', label: 'CODE128' },
+    { value: 'EAN13', label: 'EAN-13' },
+    { value: 'EAN8', label: 'EAN-8' },
+    { value: 'UPC', label: 'UPC-A' },
+    { value: 'ITF14', label: 'ITF-14' },
+    { value: 'QR', label: 'QR Code' }
+]
+export const BARCODE_1D_FORMATS = { CODE128: 'CODE128', EAN13: 'EAN13', EAN8: 'EAN8', UPC: 'UPC', ITF14: 'ITF14' }

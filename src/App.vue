@@ -974,6 +974,13 @@
                         </template>
                     </div>
 
+                    <div v-else-if="col.type === 'barcode'" class="flex items-center justify-center flex-1 min-w-0 sm:w-full h-full px-1"
+                        :class="{'cursor-pointer': !isPrinting}"
+                        @click.stop="!isPrinting && openCellTextModal(row, col)">
+                        <div v-barcode="{ text: row[col.id], format: col.barcodeFormat || 'CODE128' }"
+                            class="barcode-view pointer-events-none inline-flex items-center justify-center bg-white dark:bg-gray-900 rounded border border-gray-200 dark:border-gray-700 px-1.5 py-1 max-w-full overflow-hidden"></div>
+                    </div>
+
                     <div v-else class="flex items-center flex-1 min-w-0 sm:w-full h-full relative justify-end sm:justify-start print:justify-start">
                         <template v-if="!isPrinting && col.type === 'category' && col.id === mainCatColId && rowRunningBudgetMap.has(row)">
                             <div class="absolute left-0 top-0 h-full transition-all duration-500 ease-out opacity-20 dark:opacity-30 rounded pointer-events-none"
@@ -2137,6 +2144,12 @@
                         </select>
                         <span class="text-sky-600 dark:text-sky-400 font-bold shrink-0">🌤️</span>
                     </div>
+                    <div v-else-if="newColType === 'barcode'" class="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/40 px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 flex-[1.5] min-w-0">
+                        <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">Format:</span>
+                        <select v-model="newBarcodeFormat" class="flex-1 min-w-0 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white dark:bg-gray-700 dark:text-white text-base">
+                            <option v-for="fmt in barcodeFormatOptions" :key="fmt.value" :value="fmt.value">{{ fmt.label }}</option>
+                        </select>
+                    </div>
                     <div v-if="newColType === 'number' || isCalcType(newColType)" class="flex items-center gap-2 bg-gray-50 dark:bg-gray-700/40 px-2 py-1.5 rounded-md border border-gray-200 dark:border-gray-600">
                         <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">{{ translate('Decimals') }}:</span>
                         <select v-model="newColDecimals" class="border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white text-base">
@@ -2729,6 +2742,10 @@
                 >📋 {{ translate('Copy') }}</button>
             </div>
         </div>
+        <div v-if="cellTextModal.colType === 'barcode'" class="mb-3 flex justify-center">
+            <div v-barcode="{ text: cellTextModal.value, format: cellTextModal.barcodeFormat, large: true }"
+                class="barcode-view inline-flex items-center justify-center bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3"></div>
+        </div>
         <input
             v-if="cellTextModal.colType === 'password'"
             ref="cellTextInputRef"
@@ -3277,12 +3294,75 @@ import {
     AI_SYSTEM_INSTRUCTION,
     GEMINI_MODELS,
     BROWSER_AI_SUPPORTED_LANGS,
-    DATE_FNS_LOCALE_MAP
+    DATE_FNS_LOCALE_MAP,
+    BARCODE_FORMAT_OPTIONS,
+    BARCODE_1D_FORMATS
 } from './constants.js'
 
 const noteMarkdownIt = new MarkdownIt({ html: true, linkify: true, breaks: true })
 
+const renderBarcodeEl = async (el, binding) => {
+    const value = binding || {}
+    const text = String(value.text ?? '').trim()
+    const format = String(value.format || 'CODE128').toUpperCase()
+    const large = Boolean(value.large)
+    const size = Number(value.size) || (large ? 260 : 96)
+    el.innerHTML = ''
+    el._barcodeKey = `${format}|${size}|${large ? 1 : 0}|${text}`
+    if (!text) {
+        const span = document.createElement('span')
+        span.className = 'text-[10px] text-gray-300 dark:text-gray-600 select-none'
+        span.textContent = '—'
+        el.appendChild(span)
+        return
+    }
+    try {
+        if (format === 'QR' || format === 'QRCODE') {
+            await loadScript('https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js')
+            if (typeof QRCode === 'undefined' || typeof QRCode.toString !== 'function') throw new Error('QR library missing')
+            const svg = await new Promise((resolve, reject) => {
+                QRCode.toString(text, { type: 'svg', margin: 1, width: size, color: { dark: '#111827', light: '#ffffff' } }, (err, str) => err ? reject(err) : resolve(str))
+            })
+            el.innerHTML = svg
+        } else {
+            await loadScript('https://cdn.jsdelivr.net/npm/jsbarcode/dist/JsBarcode.all.min.js')
+            if (typeof JsBarcode !== 'function') throw new Error('JsBarcode library missing')
+            const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+            svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+            el.appendChild(svgEl)
+            JsBarcode(svgEl, text, {
+                format: BARCODE_1D_FORMATS[format] || 'CODE128',
+                displayValue: true,
+                height: large ? 96 : 34,
+                width: large ? 2.2 : 1.2,
+                margin: 0,
+                fontSize: large ? 18 : 11,
+                textMargin: large ? 4 : 2,
+                lineColor: '#111827',
+                background: 'transparent'
+            })
+        }
+    } catch (e) {
+        console.warn('Barcode render failed:', format, text, e)
+        if (format !== 'QR' && format !== 'QRCODE') {
+            const origKey = el._barcodeKey
+            renderBarcodeEl(el, { ...value, format: 'QR' }).finally(() => { el._barcodeKey = origKey })
+            return
+        }
+        el.textContent = text
+    }
+}
+const barcodeDirective = {
+    mounted(el, binding) { renderBarcodeEl(el, binding.value) },
+    updated(el, binding) {
+        const v = binding.value || {}
+        const key = `${String(v.format || 'CODE128').toUpperCase()}|${Number(v.size) || 0}|${v.large ? 1 : 0}|${String(v.text ?? '').trim()}`
+        if (el._barcodeKey !== key) renderBarcodeEl(el, binding.value)
+    }
+}
+
 export default {
+    directives: { barcode: barcodeDirective },
     setup() {
         const window = globalThis
         let scrollTimer = null
@@ -3351,6 +3431,7 @@ export default {
         const editingColId = ref(null)
         const newColLabel = ref('')
         const newColType = ref('text')
+        const newBarcodeFormat = ref('CODE128')
         const newColDecimals = ref('')
         const translateSourceCol = ref('')
         const newColTargetLang = ref(currentLanguage.value || 'en')
@@ -3437,6 +3518,7 @@ export default {
             colLabel: '',
             colType: '',
             colTypeLabel: '',
+            barcodeFormat: 'CODE128',
             revealPassword: false,
             biometricBusy: false,
             lang: '',
@@ -3480,6 +3562,7 @@ export default {
                 colLabel: col.label,
                 colType: col.type,
                 colTypeLabel: col.id === 'note' ? '' : getColumnTypeLabel(col.type),
+                barcodeFormat: col.barcodeFormat || 'CODE128',
                 revealPassword: false,
                 biometricBusy: false,
                 lang: col.type === 'translate' ? (col.targetLang || '') : '',
@@ -4036,6 +4119,7 @@ export default {
                 ai: 'AI',
                 exchange: 'Exchange Rate',
                 stock: 'TW Stock',
+                barcode: 'Barcode',
                 text: 'Text'
             }
             return translate(labelMap[type] || 'Text')
@@ -4058,6 +4142,7 @@ export default {
                 {value: 'progress', label: translate('Progress')},
                 {value: 'tags', label: translate('Tags')},
                 {value: 'color', label: translate('Color')},
+                {value: 'barcode', label: translate('Barcode')},
                 {value: 'date', label: translate('Date')},
                 {value: 'time', label: translate('Time')},
                 {value: 'updatedAt', label: translate('Updated At')},
@@ -9188,6 +9273,8 @@ export default {
                 } else {
                     delete existingCol.decimals
                 }
+                if (newColType.value === 'barcode') existingCol.barcodeFormat = newBarcodeFormat.value
+                else delete existingCol.barcodeFormat
                 syncRowUpdatedAtSnapshots()
                 onDataEdited('both')
                 if (existingCol.type === 'translate' && (hasBuiltInBrowserTranslator() || canGoogleSheetsTranslate.value)) {
@@ -9247,6 +9334,8 @@ export default {
                 newColData.sourceCol = stockSourceCol.value
             } else if (newColType.value === 'weather' && weatherSourceCol.value) {
                 newColData.sourceCol = weatherSourceCol.value
+            } else if (newColType.value === 'barcode') {
+                newColData.barcodeFormat = newBarcodeFormat.value
             }
             if (isCalcType(newColType.value) && newColType.value !== 'multiply3') {
                 newColData.opA = formulaA.value
@@ -9288,6 +9377,7 @@ export default {
             onDataEdited('both')
             newColLabel.value = ''
             newColType.value = 'text'
+            newBarcodeFormat.value = 'CODE128'
             translateSourceCol.value = ''
             aiSourceCol.value = ''
             newColAiPrompt.value = ''
@@ -14352,7 +14442,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
         const openScanner = async () => {
             isProcessing.value = 1
-            await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js')
+            await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode/html5-qrcode.min.js')
             playBeep()
 
             isScannerOpen.value = true
@@ -14412,7 +14502,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
         }
 
         const triggerQRFileUpload = async() => {
-            await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js')
+            await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode/html5-qrcode.min.js')
 
             if (!sharedFileInput) {
                 sharedFileInput = document.createElement('input')
@@ -17220,6 +17310,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             hasNumberColumn,
             newColLabel,
             newColType,
+            newBarcodeFormat,
+            barcodeFormatOptions: BARCODE_FORMAT_OPTIONS,
             newColDecimals,
             translateSourceCol,
             translatableColumns,
