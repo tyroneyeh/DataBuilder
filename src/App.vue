@@ -512,7 +512,7 @@
                             :class="[
                                 isCalcType(col.type) ? 'text-blue-500 dark:text-blue-400' : colTypeBadgeClass(col.type)
                             ]"
-                            :data-tooltip="col.type === 'exchange' ? getExchangeHeaderTooltip(col) : (col.type === 'ai' ? (col.aiPrompt || translate('Edit AI prompt')) : '')"
+                            :data-tooltip="col.type === 'exchange' ? getExchangeHeaderTooltip(col) : (col.type === 'ai' ? (col.aiPrompt || translate('Edit AI prompt')) : (isCalcType(col.type) ? getCalcFormulaText(col) : ''))"
                         >({{ col.type === 'translate' && col.targetLang ? `${getColumnTypeLabel(col.type)} · ${col.targetLang}` : (col.type === 'exchange' && col.fromCurrency && col.toCurrency ? `${col.fromCurrency}→${col.toCurrency}` : getColumnTypeLabel(col.type)) }})</span>
                         <button v-if="!isPrinting && col.type === 'exchange' && !(Number(col.customRate) > 0)"
                             type="button"
@@ -5993,6 +5993,28 @@ export default {
                 return Math.round((getOperandNumericValue(row, colDef.opA, depth + 1, columnsData) / denom) * 100) / 100
             }
             return 0
+        }
+
+        const getCalcOperandLabel = (opId, depth = 0) => {
+            const opCol = (columns.value || []).find(c => c.id === opId)
+            if (!opCol) return '?'
+            if (depth < 2 && isCalcType(opCol.type)) {
+                const sub = getCalcFormulaText(opCol, depth + 1)
+                if (sub) return `(${sub})`
+            }
+            return opCol.label || '?'
+        }
+
+        const getCalcFormulaText = (col, depth = 0) => {
+            const op = (id) => getCalcOperandLabel(id, depth)
+            switch (col.type) {
+                case 'multiply': return `${op(col.opA)} × ${op(col.opB)}`
+                case 'multiply3': return `${op(col.opA)} × ${op(col.opB)} × ${op(col.opC)}`
+                case 'minus': return `${op(col.opA)} − ${op(col.opB)}`
+                case 'add': return `${op(col.opA)} + ${op(col.opB)}`
+                case 'divide': return `${op(col.opA)} ÷ ${op(col.opB)}`
+                default: return ''
+            }
         }
 
         const historicalSpentByCategory = computed(() => {
@@ -17714,6 +17736,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             isCalcType,
             isNumericType,
             getRowNumericValue,
+            getCalcFormulaText,
             getSafeUrl,
             getSafeTel,
             getSafeEmail,
