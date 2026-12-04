@@ -4918,8 +4918,6 @@ export default {
             localStorage.setItem('ty_google_maps_key', newVal.trim())
         })
 
-        let loadedGoogleMapsKey = ''
-        let googleMapsLoadPromise = null
         const calcDistanceMeters = (lat1, lng1, lat2, lng2) => {
             const toRad = (deg) => (deg * Math.PI) / 180
             const R = 6371000
@@ -4943,75 +4941,45 @@ export default {
                 { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
             )
         })
-        const loadGoogleMapsPlacesSdk = (apiKey) => {
-            if (window.google?.maps?.importLibrary && loadedGoogleMapsKey === apiKey) {
-                return Promise.resolve(window.google.maps)
-            }
-            if (googleMapsLoadPromise && loadedGoogleMapsKey === apiKey) {
-                return googleMapsLoadPromise
-            }
-            loadedGoogleMapsKey = apiKey
-            googleMapsLoadPromise = new Promise((resolve, reject) => {
-                const existing = document.querySelector('script[data-ty-gmaps="1"]')
-                if (existing) existing.remove()
-                const lang = encodeURIComponent(currentLanguage.value || 'zh-TW')
-                const script = document.createElement('script')
-                script.dataset.tyGmaps = '1'
-                script.async = true
-                script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places&language=${lang}&loading=async`
-                script.onload = () => {
-                    let tries = 0
-                    const waitReady = () => {
-                        if (window.google?.maps?.importLibrary) {
-                            resolve(window.google.maps)
-                        } else if (tries++ < 40) {
-                            setTimeout(waitReady, 50)
-                        } else {
-                            googleMapsLoadPromise = null
-                            reject(new Error('Google Maps SDK failed to initialize'))
-                        }
-                    }
-                    waitReady()
-                }
-                script.onerror = () => {
-                    googleMapsLoadPromise = null
-                    reject(new Error('Failed to load Google Maps SDK'))
-                }
-                document.head.appendChild(script)
-            })
-            return googleMapsLoadPromise
-        }
         const queryGooglePlacesNearby = async (lat, lng, apiKey) => {
-            const gmaps = await loadGoogleMapsPlacesSdk(apiKey)
-            const { Place, SearchNearbyRankPreference } = await gmaps.importLibrary('places')
-            const circle = typeof gmaps.Circle === 'function'
-                ? new gmaps.Circle({ center: { lat, lng }, radius: 200 })
-                : { center: { lat, lng }, radius: 200 }
-            const searchTask = Place.searchNearby({
-                fields: ['displayName', 'formattedAddress', 'location', 'primaryTypeDisplayName'],
-                locationRestriction: circle,
-                maxResultCount: 20,
-                rankPreference: SearchNearbyRankPreference?.DISTANCE || 'DISTANCE'
-            })
-            const geocodeTask = gmaps.importLibrary('geocoding')
-                .then(({ Geocoder }) => new Geocoder().geocode({ location: { lat, lng } }))
-                .catch(() => null)
-            const [searchRes, geoRes] = await Promise.all([searchTask, geocodeTask])
+            const lang = currentLanguage.value || 'zh-TW'
+            const nominatimUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=${encodeURIComponent(lang)}`
+            const [placesRes, nomRes] = await Promise.allSettled([
+                fetch('https://places.googleapis.com/v1/places:searchNearby', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Goog-Api-Key': apiKey,
+                        'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.location,places.primaryTypeDisplayName'
+                    },
+                    body: JSON.stringify({
+                        locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius: 200 } },
+                        maxResultCount: 20,
+                        rankPreference: 'DISTANCE'
+                    })
+                }).then(async (res) => {
+                    const data = await res.json().catch(() => null)
+                    if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`)
+                    return data
+                }),
+                fetchJsonWithTimeout(nominatimUrl, {}, 8000)
+            ])
             const places = []
             const seen = new Set()
-            for (const p of (searchRes?.places || [])) {
-                const name = String(p?.displayName || '').trim()
+            const elements = placesRes.status === 'fulfilled' ? (placesRes.value?.places || []) : []
+            for (const p of elements) {
+                const name = String(p?.displayName?.text || '').trim()
                 if (!name) continue
                 const key = name.toLowerCase()
                 if (seen.has(key)) continue
                 seen.add(key)
-                const pLat = typeof p.location?.lat === 'function' ? p.location.lat() : p.location?.lat
-                const pLng = typeof p.location?.lng === 'function' ? p.location.lng() : p.location?.lng
+                const pLat = Number(p?.location?.latitude)
+                const pLng = Number(p?.location?.longitude)
                 const distance = (Number.isFinite(pLat) && Number.isFinite(pLng))
                     ? calcDistanceMeters(lat, lng, pLat, pLng)
                     : null
                 const addr = String(p?.formattedAddress || '').trim()
-                const typeLabel = String(p?.primaryTypeDisplayName || '').trim()
+                const typeLabel = String(p?.primaryTypeDisplayName?.text || '').trim()
                 places.push({
                     name,
                     address: addr,
@@ -5022,7 +4990,11 @@ export default {
                 })
             }
             places.sort((a, b) => (a.distance ?? 9999) - (b.distance ?? 9999))
-            const address = String(geoRes?.results?.[0]?.formatted_address || places[0]?.address || '').trim()
+            const nomData = nomRes.status === 'fulfilled' ? nomRes.value : null
+            const address = formatOsmAddress(nomData) || String(elements[0]?.formattedAddress || '').trim()
+            if (placesRes.status === 'rejected') {
+                console.warn('Google Places lookup failed:', placesRes.reason)
+            }
             return { places, address, source: 'Google Places' }
         }
         const formatOsmAddress = (data) => {
