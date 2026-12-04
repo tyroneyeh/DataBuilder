@@ -108,7 +108,7 @@
                     <span class="transform transition-transform duration-300" :class="isFilterOpen ? 'rotate-180' : 'rotate-0'">▼</span>
                 </span>
             </div>
-            <div v-show="summarySettings.showFilters && !isFilterOpen" class="w-full flex flex-wrap gap-2 items-center justify-center border-gray-200/80 dark:border-gray-600/60">
+            <div v-show="summarySettings.showFilters && isFilterOpen" class="w-full flex flex-wrap gap-2 items-center justify-center border-gray-200/80 dark:border-gray-600/60">
                 <div v-if="!isSummaryCountMode" class="flex items-center justify-between w-full sm:w-auto sm:border-r border-gray-200 dark:border-gray-600 sm:pr-4">
                     <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">🏷️ {{ translate('Label') }}:</span>
                     <select v-model="selectedChartCatColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
@@ -495,6 +495,7 @@
                             :id="'edit-col-' + col.id"
                             v-model="col.label"
                             type="text"
+                            @pointerdown.stop
                             @blur="stopEditingCol"
                             @keyup.enter="stopEditingCol"
                             class="w-full min-w-[60px] max-w-24 px-1 py-0.5 text-sm font-semibold text-blue-700 dark:text-blue-300 bg-white dark:bg-gray-800 border border-blue-400 dark:border-blue-500 rounded outline-none shadow-inner"
@@ -555,7 +556,7 @@
                         >{{ weatherRunningColumns[col.id] ? '⏳' : '🔄' }}</button>
                     </div>
 
-                    <button v-if="!isPrinting" @click="removeColumn(col.id, index)" class="absolute top-1/2 -translate-y-1/2 right-2 text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 opacity-100 [@media(any-hover:hover)]:opacity-0 [@media(any-hover:hover)]:group-hover:opacity-100 transition-opacity p-1" :data-tooltip="translate('Remove column')">✖</button>
+                    <button v-if="!isPrinting" type="button" @pointerdown.stop @click="removeColumn(col.id, index)" class="absolute top-1/2 -translate-y-1/2 right-2 text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 opacity-100 [@media(any-hover:hover)]:opacity-0 [@media(any-hover:hover)]:group-hover:opacity-100 transition-opacity p-1" :data-tooltip="translate('Remove column')">✖</button>
                 </th>
                 <th v-if="!isPrinting" class="sticky top-0 z-10 print:static bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 w-px text-center whitespace-nowrap text-gray-600 dark:text-gray-300 font-semibold">{{ translate('Action') }}</th>
             </tr>
@@ -570,7 +571,7 @@
         </tbody>
 
         <tbody v-for="(row, index) in visibleRows"
-            :key="'data-' + currentStorageKey + '-' + row.id + '-' + (windowStart + index)"
+            :key="'data-' + currentStorageKey + '-' + row.id"
             :ref="(el) => observeRow(el, row.id)"
             class="block sm:table-row-group print:table-row-group mb-4 sm:mb-0 print:mb-0 bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent print:bg-transparent rounded-lg shadow-sm sm:shadow-none print:shadow-none border border-gray-200 dark:border-gray-700 sm:border-none print:border-none relative select-none print:break-inside-avoid">
             <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 print:hover:bg-transparent transition-colors group block sm:table-row print:table-row relative" :data-id="row.id">
@@ -1113,7 +1114,7 @@
             </tr>
 
             <tr v-if="(isPrinting && row.isExpanded && row.note) || (!isPrinting && row.isExpanded)" class="block sm:table-row print:table-row bg-blue-50/30 dark:bg-indigo-900/20 print:bg-transparent rounded-b-lg sm:rounded-none">
-                <td class="hidden sm:table-cell print:table-cell left-0 z-10 print:static bg-blue-50/80 dark:bg-indigo-900/40 print:bg-transparent border sm:border print:border border-gray-300 dark:border-gray-700"><input type="text" v-model="row.label" @change="onDataEdited('rows')" @click="speakFeedback($event.target.value)" class="w-full min-w-0 text-right truncate bg-transparent outline-none focus:border-blue-500 p-2 text-base print:py-0 print:text-sm text-gray-800 dark:text-white dark:placeholder-gray-500"></td>
+                <td class="hidden print:table-cell left-0 z-10 print:static bg-blue-50/80 dark:bg-indigo-900/40 print:bg-transparent border sm:border print:border border-gray-300 dark:border-gray-700"><input type="text" v-model="row.label" @change="onDataEdited('rows')" @click="speakFeedback($event.target.value)" class="w-full min-w-0 text-right truncate bg-transparent outline-none focus:border-blue-500 p-2 text-base print:py-0 print:text-sm text-gray-800 dark:text-white dark:placeholder-gray-500"></td>
                 <td :colspan="columns.length + 1" class="block sm:table-cell print:table-cell border-t sm:border print:border border-gray-200 sm:border-gray-300 dark:border-gray-700 px-4 py-3 sm:py-2 shadow-inner dark:shadow-none">
                     <div class="flex flex-col" :data-note-editor-scope="'note-' + row.id">
                         <div v-if="isPrinting" class="text-sm text-gray-700 dark:text-gray-200" v-html="renderNoteMarkdown(row.note)"></div>
@@ -1232,7 +1233,7 @@
                         {{ formatColNumber(col, columnTotals[col.id]) }}
                     </span>
                     <span v-else-if="col.type === 'checkbox'">
-                        {{ `${columnTotals[col.id]} (${getCheckboxProgressPercent(columnTotals[col.id])}%)` || '0 / 0' }}
+                        {{ columnTotals[col.id] ? `${columnTotals[col.id]} (${getCheckboxProgressPercent(columnTotals[col.id])}%)` : '0 / 0' }}
                     </span>
                     <span v-else-if="col.type === 'rating'">
                         {{ columnTotals[col.id] ? `${columnTotals[col.id]} ★` : '' }}
@@ -1249,20 +1250,18 @@
     </table>
     <Teleport to="body">
     <ul
-        v-for="col in columns"
-        v-show="activeRow?.col.id === col.id"
+        v-if="activeRow && activeRow.col && activeRow.col.type === 'category'"
         :style="menuStyle"
         class="absolute w-full mt-1 bg-white dark:bg-gray-800 shadow-lg max-h-48 overflow-y-auto transform-gpu translate-z-0 z-50"
     >
         <li
-            v-if="col.type === 'category'"
-            v-for="(val, index) in getUniqueValues(col.id)"
+            v-for="(val, index) in getUniqueValues(activeRow.col.id)"
             :key="val"
             @mousedown="selectOption(val)"
             @mouseover="activeDropdownIndex = index"
             class="text-right p-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
             :class="{
-                'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200 font-bold dropdown-active-item': activeDropdownIndex === index && activeRow?.col.id === col.id,
+                'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200 font-bold dropdown-active-item': activeDropdownIndex === index,
                 'hover:bg-gray-100 dark:hover:bg-gray-700': activeDropdownIndex !== index
             }"
             >
@@ -1467,7 +1466,7 @@
                             :placeholder="dateRangeOpenState[col.id] ? 'Min...' : ''"
                             class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-right transition-colors shadow-inner"
                             :class="[
-                                dateRangeFilters[col.id]?.start !== '' || dateRangeFilters[col.id]?.end !== '' ? 'text-gray-900 dark:text-white pr-8' : 'text-blue-700 dark:text-blue-400'
+                                (dateRangeFilters[col.id] && (dateRangeFilters[col.id].start !== '' || dateRangeFilters[col.id].end !== '')) ? 'text-gray-900 dark:text-white pr-8' : 'text-blue-700 dark:text-blue-400'
                             ]"
                         >
                         <button
@@ -1516,6 +1515,7 @@
                         class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 transition-colors shadow-inner pr-8"
                     >
                     <button
+                        v-show="!columnFilters[col.id]"
                         tabindex="-1"
                         @click.stop="scanningTarget = { row: null, col }"
                         class="absolute opacity-100 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity shrink-0 right-2 top-1/2 -translate-y-1/2 [@media(pointer:coarse)_and_(orientation:landscape)]:hidden"
@@ -1614,7 +1614,7 @@
                 </div>
 
                 <div v-else-if="col.type === 'checkbox' && !isPrinting" class="relative w-full sm:w-auto"
-                    :data-tooltip="`${columnTotals[col.id]} (${getCheckboxProgressPercent(columnTotals[col.id])}%)` || '0 / 0'">
+                    :data-tooltip="columnTotals[col.id] ? `${columnTotals[col.id]} (${getCheckboxProgressPercent(columnTotals[col.id])}%)` : '0 / 0'">
                     <div class="relative w-full min-h-[38px] bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none overflow-hidden shadow-inner focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-colors">
                         <div class="absolute left-0 top-0 h-full transition-all duration-500 ease-out opacity-20 dark:opacity-30 pointer-events-none"
                             :class="getProgressBarColor(getCheckboxProgressPercent(columnTotals[col.id]))"
@@ -1996,7 +1996,7 @@
                         </svg>
                     </button>
 
-                    <pre class="text-xs sm:text-sm font-mono pr-12 mt-2" :class="isFullscreen ? 'whitespace-pre w-full max-w-full overflow-x-auto' : 'whitespace-pre-wrap'"><code contenteditable class="focus:outline-none" @input="outputToScreen = $event.target.innerText">{{ outputToScreen }}</code></pre>
+                    <pre class="text-xs sm:text-sm font-mono pr-12 mt-2" :class="isFullscreen ? 'whitespace-pre w-full max-w-full overflow-x-auto' : 'whitespace-pre-wrap'"><code contenteditable class="focus:outline-none" @blur="outputToScreen = $event.target.innerText">{{ outputToScreen }}</code></pre>
                 </div>
 
                 <div v-if="hasMediaToExport()" class="flex flex-wrap gap-4 text-sm text-gray-600 dark:text-gray-300">
@@ -3111,7 +3111,7 @@
     <button type="button" @click="selectionBarVisible = false" class="w-7 h-7 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 active:scale-95 transition-transform" :data-tooltip="translate('Close')">✖</button>
 </div>
 <footer v-if="!isPrinting" class="items-center text-center text-sm text-gray-600 dark:text-gray-400 mt-4 mb-4 transition-colors">
-    <a href="https://ty-db.pages.dev" class="hover:text-gray-800 dark:hover:text-gray-200"><template v-if="showBadges && !failedBadges.version">&nbsp;<img @error="failedBadges.version = true" class="inline pb-1" :src="'https://img.shields.io/github/package-json/v/tyroneyeh/DataBuilder?label=' + '&copy;' + new Date().getFullYear() + ' ' + translate('TY Data Builder')" alt="Version" referrerpolicy="no-referrer"></template></a>
+    <a href="https://ty-db.pages.dev" class="hover:text-gray-800 dark:hover:text-gray-200"><template v-if="showBadges && !failedBadges.version">&nbsp;<img @error="failedBadges.version = true" class="inline pb-1" :src="'https://img.shields.io/github/package-json/v/tyroneyeh/DataBuilder?label=' + encodeURIComponent(`©${new Date().getFullYear()} ${translate('TY Data Builder')}`)" alt="Version" referrerpolicy="no-referrer"></template></a>
     <div v-if="showBadges && (!failedBadges.lastCommit || !failedBadges.jsdelivr)" class="flex w-full justify-end">
     <a href="https://github.com/tyroneyeh/DataBuilder/" class="flex" target="_blank" rel="noopener noreferrer">
         <img v-if="!failedBadges.lastCommit" @error="failedBadges.lastCommit = true" src="https://img.shields.io/github/last-commit/tyroneyeh/DataBuilder?logo=github" alt="GitHub last commit" referrerpolicy="no-referrer" class="dark:invert"/>
@@ -4198,7 +4198,7 @@ export default {
         } catch {}
         const isGoogleSheetSyncEnabled = (key) => googleSyncEnabledWorkspaces.value.includes(key)
         const canAutoSyncCurrentWorkspace = computed(() => isGoogleSheetSyncEnabled(currentStorageKey.value))
-        const lastSyncDate = ref(localStorage.getItem(`${currentStorageKey.value}_last_sync_time`) || '')
+        const lastSyncDate = ref('')
         const updatedAt = ref('')
         const heatmapScrollContainer = ref(null)
         const heatmapCanvasWrapper = ref(null)
@@ -4797,7 +4797,6 @@ export default {
                 const data = {title: targetKey, colCount: colCount.value, columns: toRaw(columns.value), rows: toRaw(rows.value), note: globalNotes.value, budgets: toRaw(categoryBudgets.value), isBlank: columns.value.length === 0, updatedAt: now}
                 if (data.budgets) data.budgets = JSON.parse(JSON.stringify(data.budgets))
                 await db.set(targetKey, data)
-                pushHistory()
             } catch (e) {
                 showConfirm(e?.message || String(e), 1)
             }
@@ -4816,7 +4815,7 @@ export default {
             updateTitle()
             refreshYearFilters()
             nextTick(() => {
-                syncColumnWidths()
+                scheduleSyncColumnWidths()
             })
         }, { flush: 'post' })
         watch(columns, () => {
@@ -5569,6 +5568,20 @@ export default {
             return rows.value.every(row => row.isExpanded)
         })
 
+        const parseLocalDate = (dateVal) => {
+            if (!dateVal) return null
+            if (dateVal instanceof Date) return isNaN(dateVal.getTime()) ? null : dateVal
+            const str = String(dateVal).trim()
+            const m = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/)
+            if (m) {
+                const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3])
+                const dt = new Date(y, mo - 1, d)
+                return (dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d) ? dt : null
+            }
+            const dt = new Date(str)
+            return isNaN(dt.getTime()) ? null : dt
+        }
+
         const dateFilteredRows = computed(() => {
             if (!selectedChartDateColId.value) return [...rows.value]
             const inactiveMonths = new Set(monthFilters.value.filter(m => !m.active).map(m => m.month))
@@ -5577,8 +5590,8 @@ export default {
             return rows.value.filter(row => {
                 const dateVal = row[selectedChartDateColId.value]
                 if (!dateVal) return true
-                const dateObj = new Date(dateVal)
-                if (isNaN(dateObj.getTime())) return true
+                const dateObj = parseLocalDate(dateVal)
+                if (!dateObj) return true
                 if (inactiveMonths.has(dateObj.getMonth() + 1)) return false
                 if (inactiveYears.has(dateObj.getFullYear())) return false
                 return true
@@ -5932,37 +5945,31 @@ export default {
             return 0
         }
 
-        const getHistoricalSpent = (catId) => {
+        const historicalSpentByCategory = computed(() => {
             const amountColId = selectedChartNumColId.value || columns.value.find(c => isNumericType(c.type))?.id
             const dateColId = getPrimaryDateColumn()?.id || ''
             const catColId = mainCatColId.value
             const amountColDef = columns.value.find(c => c.id === amountColId)
 
-            if (!amountColDef || !catColId || !dateColId) return 0
+            if (!amountColDef || !catColId || !dateColId) return Object.create(null)
 
-            const targetCat = String(catId).trim()
             const now = new Date()
             const targetYear = now.getFullYear()
             const targetMonth = now.getMonth()
 
-            const parseDate = (value) => {
-                if (!value) return null
-                if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value
-                const date = new Date(value)
-                return Number.isNaN(date.getTime()) ? null : date
-            }
-
-            let lastYearSum = 0
+            const lastYearSumByCat = Object.create(null)
             const allLastYearMonths = new Set()
 
-            let previousMonthsSum = 0
+            const previousMonthsSumByCat = Object.create(null)
             const allPreviousMonths = new Set()
 
-            let currentMonthSum = 0
+            const currentMonthSumByCat = Object.create(null)
             const allCurrentMonthDays = new Set()
 
-            let otherSum = 0
+            const otherSumByCat = Object.create(null)
             const allOtherMonths = new Set()
+
+            const allCats = new Set()
 
             rows.value.forEach(row => {
                 if (!row) return
@@ -5970,44 +5977,52 @@ export default {
                 const amount = getRowNumericValue(row, amountColDef)
                 if (!Number.isFinite(amount) || amount === 0) return
 
-                const rowDate = parseDate(row[dateColId])
+                const rowDate = parseLocalDate(row[dateColId])
                 if (!rowDate) return
 
                 const rowYear = rowDate.getFullYear()
                 const rowMonth = rowDate.getMonth()
                 const rowDay = rowDate.getDate()
-                const isTargetCat = String(row[catColId] ?? '').trim() === targetCat
+                const catKey = String(row[catColId] ?? '').trim()
+                if (catKey) allCats.add(catKey)
                 const val = Math.abs(amount)
 
                 if (rowYear === targetYear - 1) {
                     allLastYearMonths.add(rowMonth)
-                    if (isTargetCat) lastYearSum += val
+                    if (catKey) lastYearSumByCat[catKey] = (lastYearSumByCat[catKey] || 0) + val
                 } else if (rowYear === targetYear && rowMonth < targetMonth) {
                     allPreviousMonths.add(rowMonth)
-                    if (isTargetCat) previousMonthsSum += val
+                    if (catKey) previousMonthsSumByCat[catKey] = (previousMonthsSumByCat[catKey] || 0) + val
                 } else if (rowYear === targetYear && rowMonth === targetMonth) {
                     allCurrentMonthDays.add(rowDay)
-                    if (isTargetCat) currentMonthSum += val
+                    if (catKey) currentMonthSumByCat[catKey] = (currentMonthSumByCat[catKey] || 0) + val
                 } else {
                     allOtherMonths.add(`${rowYear}-${rowMonth}`)
-                    if (isTargetCat) otherSum += val
+                    if (catKey) otherSumByCat[catKey] = (otherSumByCat[catKey] || 0) + val
                 }
             })
 
-            if (lastYearSum > 0 && allLastYearMonths.size > 0) {
-                return Math.round(lastYearSum / allLastYearMonths.size)
-            }
-            if (previousMonthsSum > 0 && allPreviousMonths.size > 0) {
-                return Math.round(previousMonthsSum / allPreviousMonths.size)
-            }
-            if (currentMonthSum > 0 && allCurrentMonthDays.size > 0) {
-                const elapsedDays = Math.max(now.getDate(), allCurrentMonthDays.size)
-                return Math.round((currentMonthSum / elapsedDays) * 30)
-            }
-            if (otherSum > 0 && allOtherMonths.size > 0) {
-                return Math.round(otherSum / allOtherMonths.size)
-            }
-            return 0
+            const result = Object.create(null)
+            const elapsedDays = Math.max(now.getDate(), allCurrentMonthDays.size)
+            allCats.forEach(catKey => {
+                if (lastYearSumByCat[catKey] > 0 && allLastYearMonths.size > 0) {
+                    result[catKey] = Math.round(lastYearSumByCat[catKey] / allLastYearMonths.size)
+                } else if (previousMonthsSumByCat[catKey] > 0 && allPreviousMonths.size > 0) {
+                    result[catKey] = Math.round(previousMonthsSumByCat[catKey] / allPreviousMonths.size)
+                } else if (currentMonthSumByCat[catKey] > 0 && allCurrentMonthDays.size > 0) {
+                    result[catKey] = Math.round((currentMonthSumByCat[catKey] / elapsedDays) * 30)
+                } else if (otherSumByCat[catKey] > 0 && allOtherMonths.size > 0) {
+                    result[catKey] = Math.round(otherSumByCat[catKey] / allOtherMonths.size)
+                } else {
+                    result[catKey] = 0
+                }
+            })
+            return result
+        })
+
+        const getHistoricalSpent = (catId) => {
+            const targetCat = String(catId ?? '').trim()
+            return targetCat ? (historicalSpentByCategory.value[targetCat] || 0) : 0
         }
 
         const syncFilters = debounce((newVal) => {
@@ -6227,8 +6242,8 @@ export default {
             let expense = 0
             chartBaseRows.value.forEach(row => {
                 if (dateColIdForFilter && row[dateColIdForFilter]) {
-                    const dateObj = new Date(row[dateColIdForFilter])
-                    if (!isNaN(dateObj.getTime())) {
+                    const dateObj = parseLocalDate(row[dateColIdForFilter])
+                    if (dateObj) {
                         const m = dateObj.getMonth() + 1
                         const mFilter = monthFilters.value.find(x => x.month === m)
                         if (mFilter && !mFilter.active) return
@@ -6466,9 +6481,14 @@ export default {
 
             if (!dateColId || !catColId || !amountColDef) return stats
 
-            const sortedRows = [...rows.value].filter(r => r[dateColId]).sort((a, b) => {
-                return new Date(a[dateColId]).getTime() - new Date(b[dateColId]).getTime()
-            })
+            const sortedRows = rows.value
+                .filter(r => r[dateColId])
+                .map(r => {
+                    const dt = parseLocalDate(r[dateColId])
+                    return { row: r, ts: dt ? dt.getTime() : Number.POSITIVE_INFINITY }
+                })
+                .sort((a, b) => a.ts - b.ts)
+                .map(item => item.row)
 
             sortedRows.forEach(row => {
                 const cat = row[catColId]
@@ -6708,6 +6728,7 @@ export default {
                 window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
             }
             currentStorageKey.value = savedKeysList.value[0]
+            lastSyncDate.value = localStorage.getItem(`${currentStorageKey.value}_last_sync_time`) || ''
             loadChartCols()
         }
 
@@ -6742,6 +6763,7 @@ export default {
 
                 window.history.replaceState(null, null, '#ws:' + encodeURIComponent(newKey))
 
+                lastSyncDate.value = localStorage.getItem(`${newKey}_last_sync_time`) || ''
                 loadChartCols()
 
                 rows.value = []
@@ -6926,6 +6948,7 @@ export default {
                 paddingBottom.value = 0
 
                 window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
+                lastSyncDate.value = localStorage.getItem(`${currentStorageKey.value}_last_sync_time`) || ''
                 loadChartCols()
 
                 if (tableContainer.value) {
@@ -7155,13 +7178,18 @@ export default {
             }
             if (!monacoLoadPromise) {
                 monacoLoadPromise = (async () => {
-                    await loadScript('https://cdn.jsdelivr.net/npm/monaco-editor@0.58.0/min/vs/loader.js')
-                    await new Promise((resolve, reject) => {
-                        window.require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.58.0/min/vs' } })
-                        window.require(['vs/editor/editor.main'], resolve, reject)
-                    })
-                    monacoLoaded.value = true
-                    return true
+                    try {
+                        await loadScript('https://cdn.jsdelivr.net/npm/monaco-editor@0.58.0/min/vs/loader.js')
+                        await new Promise((resolve, reject) => {
+                            window.require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.58.0/min/vs' } })
+                            window.require(['vs/editor/editor.main'], resolve, reject)
+                        })
+                        monacoLoaded.value = true
+                        return true
+                    } catch (err) {
+                        monacoLoadPromise = null
+                        throw err
+                    }
                 })()
             }
             return monacoLoadPromise
@@ -9572,25 +9600,31 @@ export default {
                 if (model.startsWith('gemini-2.5')) {
                     generationConfig.thinkingConfig = { thinkingBudget: 0 }
                 }
-                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'x-goog-api-key': apiKey
-                    },
-                    body: JSON.stringify({
-                        system_instruction: {
-                            parts: [{ text: AI_SYSTEM_INSTRUCTION }]
+                let res
+                try {
+                    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'x-goog-api-key': apiKey
                         },
-                        contents: [
-                            {
-                                role: 'user',
-                                parts: [{ text: promptText }]
-                            }
-                        ],
-                        generationConfig
+                        body: JSON.stringify({
+                            system_instruction: {
+                                parts: [{ text: AI_SYSTEM_INSTRUCTION }]
+                            },
+                            contents: [
+                                {
+                                    role: 'user',
+                                    parts: [{ text: promptText }]
+                                }
+                            ],
+                            generationConfig
+                        })
                     })
-                })
+                } catch (fetchErr) {
+                    lastError = fetchErr
+                    return { error: fetchErr }
+                }
                 const data = await res.json().catch(() => ({}))
                 if (res.ok) {
                     const rawText = data?.candidates?.[0]?.content?.parts
@@ -11904,8 +11938,8 @@ export default {
             const counts = {}
             chartBaseRows.value.forEach(row => {
                 if (dateColIdForFilter && row[dateColIdForFilter]) {
-                    const dateObj = new Date(row[dateColIdForFilter])
-                    if (!isNaN(dateObj.getTime())) {
+                    const dateObj = parseLocalDate(row[dateColIdForFilter])
+                    if (dateObj) {
                         const m = dateObj.getMonth() + 1
                         const mFilter = monthFilters.value.find(x => x.month === m)
                         if (mFilter && !mFilter.active) return
@@ -11953,8 +11987,8 @@ export default {
             coreFilteredRows.value.forEach(row => {
                 const dateVal = row[dateColId]
                 if (!dateVal) return
-                const dateObj = new Date(dateVal)
-                if (!isNaN(dateObj.getTime())) {
+                const dateObj = parseLocalDate(dateVal)
+                if (dateObj) {
                     const m = dateObj.getMonth() + 1
                     const mFilter = monthFilters.value.find(x => x.month === m)
                     if (mFilter && !mFilter.active) return
@@ -12341,8 +12375,8 @@ export default {
                     chartBaseRows.value.forEach(row => {
                         const rawDate = row?.[dateColId]
                         if (!rawDate) return
-                        const dateObj = new Date(rawDate)
-                        if (Number.isNaN(dateObj.getTime())) return
+                        const dateObj = parseLocalDate(rawDate)
+                        if (!dateObj) return
                         const m = dateObj.getMonth() + 1
                         const mFilter = monthFilters.value.find(x => x.month === m)
                         if (mFilter && !mFilter.active) return
@@ -12986,6 +13020,7 @@ export default {
             }, 60)
         }
 
+        let handleHeatmapTooltipScroll = null
         const renderHeatmapExternalTooltip = ({ chart, tooltip }) => {
             let el = document.getElementById('ty-heatmap-tooltip')
             if (!el) {
@@ -13006,7 +13041,8 @@ export default {
                     transition: 'opacity 0.12s ease'
                 })
                 document.body.appendChild(el)
-                window.addEventListener('scroll', () => { el.style.opacity = '0' }, { passive: true, capture: true })
+                handleHeatmapTooltipScroll = () => { el.style.opacity = '0' }
+                window.addEventListener('scroll', handleHeatmapTooltipScroll, { passive: true, capture: true })
             }
             if (!tooltip || tooltip.opacity === 0 || !chart?.canvas?.isConnected) {
                 el.style.opacity = '0'
@@ -13709,14 +13745,28 @@ export default {
             })
         }
 
+        let syncColWidthsRAF = null
         const syncColumnWidths = () => {
             if (!tableContainer.value) return
             const ths = tableContainer.value.querySelectorAll('thead th')
             const newWidths = {}
+            const prevWidths = colWidths.value || {}
+            let changed = Object.keys(prevWidths).length !== ths.length
             ths.forEach((th, idx) => {
-                newWidths[idx] = th.getBoundingClientRect().width
+                const w = th.getBoundingClientRect().width
+                newWidths[idx] = w
+                if (prevWidths[idx] !== w) changed = true
             })
-            colWidths.value = newWidths
+            if (changed) {
+                colWidths.value = newWidths
+            }
+        }
+        const scheduleSyncColumnWidths = () => {
+            if (syncColWidthsRAF) return
+            syncColWidthsRAF = requestAnimationFrame(() => {
+                syncColWidthsRAF = null
+                syncColumnWidths()
+            })
         }
 
         const showGistTokenTips = () => {
@@ -14087,8 +14137,8 @@ export default {
         }
 
         const getWeekdayStr = (dateStr) => {
-            const d = new Date(dateStr)
-            if (isNaN(d.getTime())) return ''
+            const d = parseLocalDate(dateStr)
+            if (!d) return ''
             let weekday = new Intl.DateTimeFormat(currentLanguage.value, { weekday: 'short' }).format(d)
             if (currentLanguage.value.startsWith('zh')) {
                 weekday = weekday.slice(-1)
@@ -14098,8 +14148,8 @@ export default {
 
         const getDateGroupKey = (dateStr, unit) => {
             if (!dateStr) return translate('Uncategorized')
-            const d = new Date(dateStr)
-            if (isNaN(d.getTime())) return dateStr
+            const d = parseLocalDate(dateStr)
+            if (!d) return dateStr
 
             const y = d.getFullYear()
             const m = String(d.getMonth() + 1).padStart(2, '0')
@@ -14115,7 +14165,7 @@ export default {
                 return `${y}-H${q}`
             } else if (unit === 'week') {
                 const firstDayOfYear = new Date(y, 0, 1)
-                const pastDaysOfYear = (d - firstDayOfYear) / 86400000
+                const pastDaysOfYear = Math.round((d - firstDayOfYear) / 86400000)
                 const weekNum = Math.ceil((pastDaysOfYear + firstDayOfYear.getDay() + 1) / 7)
                 return `${y}-W${String(weekNum).padStart(2, '0')}`
             } else if (unit === 'year') {
@@ -14124,10 +14174,12 @@ export default {
             return `${y}-${m}-${day}${getWeekdayStr(dateStr)}`
         }
 
+        let cleanupGlobalTooltip = null
         const initGlobalTooltip = () => {
+            if (cleanupGlobalTooltip) cleanupGlobalTooltip()
             let moveTimer = null
 
-            document.addEventListener('mouseover', (e) => {
+            const onTooltipMouseOver = (e) => {
                 const target = e.target.closest('[data-tooltip]')
                 if (!target) return
                 const text = target.dataset.tooltip
@@ -14137,9 +14189,9 @@ export default {
                     tooltipState.value.text = text
                     tooltipState.value.show = true
                 }
-            })
+            }
 
-            document.addEventListener('mousemove', (e) => {
+            const onTooltipMouseMove = (e) => {
                 if (tooltipState.value.show && e.target.closest('[data-tooltip]')) {
                     clearTimeout(moveTimer)
                     moveTimer = setTimeout(() => {
@@ -14147,14 +14199,26 @@ export default {
                         tooltipState.value.y = e.clientY
                     }, 500)
                 }
-            })
+            }
 
-            document.addEventListener('mouseout', (e) => {
+            const onTooltipMouseOut = (e) => {
                 if (e.target.closest('[data-tooltip]')) {
                     tooltipState.value.show = false
                     clearTimeout(moveTimer)
                 }
-            })
+            }
+
+            document.addEventListener('mouseover', onTooltipMouseOver)
+            document.addEventListener('mousemove', onTooltipMouseMove)
+            document.addEventListener('mouseout', onTooltipMouseOut)
+
+            cleanupGlobalTooltip = () => {
+                clearTimeout(moveTimer)
+                document.removeEventListener('mouseover', onTooltipMouseOver)
+                document.removeEventListener('mousemove', onTooltipMouseMove)
+                document.removeEventListener('mouseout', onTooltipMouseOut)
+                cleanupGlobalTooltip = null
+            }
         }
 
         let editingCellPrevValue = null
@@ -15556,13 +15620,17 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             }
 
             const videoEl = document.querySelector('#reader video')
-            if (!videoEl || isProcessing.value || videoEl.readyState !== 4) {
+            if (!videoEl || !aiModel || isProcessing.value || videoEl.readyState !== 4) {
                 detectionLoopId = requestAnimationFrame(startAutoCaptureLoop)
                 return
             }
 
             try {
                 const predictions = await aiModel.detect(videoEl)
+                if (!isScannerOpen.value || !isAutoScanEnabled.value) {
+                    stopAutoCaptureLoop()
+                    return
+                }
                 const hasVehicle = predictions.some(p => p.score > 0.5)
 
                 if (hasVehicle) {
@@ -15570,27 +15638,29 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     if (!isCarLocked) {
                         stableFrames++
                         if (stableFrames >= 15) {
-                            console.log('🎯 target stable')
                             isCarLocked = true
                             stableFrames = 0
                             await captureForOCR()
                             await new Promise(resolve => setTimeout(resolve, 2000))
+                            if (!isScannerOpen.value || !isAutoScanEnabled.value) {
+                                stopAutoCaptureLoop()
+                                return
+                            }
                         }
                     }
                 } else {
                     stableFrames = 0
                     emptyFrames++
                     if (emptyFrames >= 15) {
-                        if (isCarLocked) {
-                            console.log('unlocked')
-                        }
                         isCarLocked = false
                     }
                 }
             } catch (e) {
                 console.error("Auto capture loop error:", e)
             }
-            detectionLoopId = requestAnimationFrame(startAutoCaptureLoop)
+            if (isScannerOpen.value && isAutoScanEnabled.value) {
+                detectionLoopId = requestAnimationFrame(startAutoCaptureLoop)
+            }
         }
 
         const stopAutoCaptureLoop = () => {
@@ -15817,30 +15887,36 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
         const append = (char) => {
             const el = activeRow.value?.target
-            if (!el) return
-            const start = activeRow.value.start
-            const end = activeRow.value.end
-            el.value = el.value.slice(0, start) + char + el.value.slice(end)
+            if (!el || !activeRow.value?.row) return
+            const strChar = String(char)
+            const start = Math.max(0, activeRow.value.start ?? el.value.length)
+            const end = Math.max(start, activeRow.value.end ?? start)
+            el.value = el.value.slice(0, start) + strChar + el.value.slice(end)
             activeRow.value.row[activeRow.value.col.id] = el.value
-            activeRow.value.start = start + 1
-            activeRow.value.end = start + 1
+            activeRow.value.start = start + strChar.length
+            activeRow.value.end = start + strChar.length
         }
 
         const backspace = () => {
             const el = activeRow.value?.target
-            if (!el) return
+            if (!el || !activeRow.value?.row) return
             const start = activeRow.value.start > 0 ? activeRow.value.start : el.value.length
             const end = activeRow.value.end > 0 ? activeRow.value.end : el.value.length
-            el.value = el.value.slice(0, start - 1) + el.value.slice(end)
+            if (start <= 0 && end <= 0) return
+            const delStart = start === end ? Math.max(0, start - 1) : start
+            el.value = el.value.slice(0, delStart) + el.value.slice(end)
             activeRow.value.row[activeRow.value.col.id] = el.value
-            activeRow.value.start = start - 1
-            activeRow.value.end = start - 1
+            activeRow.value.start = delStart
+            activeRow.value.end = delStart
         }
 
         const clearAll = () => {
-            if (!activeRow.value) return
+            if (!activeRow.value?.row) return
             activeRow.value.target.value = ''
             activeRow.value.row[activeRow.value.col.id] = ''
+            activeRow.value.start = 0
+            activeRow.value.end = 0
+            onDataEdited()
         }
 
         const doCalc = () => {
@@ -16136,6 +16212,26 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 }
             }
 
+            if (e.key === 'Escape' && (activeTag === 'INPUT' || activeTag === 'TEXTAREA')) {
+                if (cellTextModal.value.isOpen) {
+                    closeCellTextModal()
+                    return
+                }
+                if (aiPromptModal.value.isOpen) {
+                    closeAiPromptModal()
+                    return
+                }
+                if (recurringModal.value.isOpen) {
+                    closeRecurringModal()
+                    return
+                }
+                if (locationPickerModal.value.isOpen) {
+                    closeLocationPicker()
+                    return
+                }
+                return
+            }
+
             if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return
 
             if (e.key === 'Escape') {
@@ -16304,22 +16400,6 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 e.preventDefault()
                 await pasteIntoSelection()
             }
-
-            if (!photoViewer.value.isOpen) return
-
-            if (e.key === 'ArrowRight') {
-                if (photoViewer.value.currentIndex < photoViewer.value.urls.length - 1) {
-                    photoViewer.value.currentIndex++
-                }
-            }
-            else if (e.key === 'ArrowLeft') {
-                if (photoViewer.value.currentIndex > 0) {
-                    photoViewer.value.currentIndex--
-                }
-            }
-            else if (e.key === 'Escape') {
-                photoViewer.value.isOpen = false
-            }
         }
 
         const toggleFullscreen = async () => {
@@ -16432,22 +16512,24 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                                     finalVal = Math.min(5, Math.max(0, Math.round(Number(finalVal) || 0)))
                                 } else if (colType === 'progress') {
                                     finalVal = clampProgress(finalVal)
-                                } else if (['text', 'category', 'number'].includes(colType)) {
+                                } else if (cells.length === 1 && ['text', 'category', 'number'].includes(colType)) {
                                     const mixedMatch = finalVal.match(/^(.*?[^\d\s])\s*(\d+(?:\.\d+)?)\s*$/)
                                     if (mixedMatch) {
                                         const parsedText = mixedMatch[1].trim()
                                         const parsedNumber = mixedMatch[2]
                                         if (colType === 'number') {
-                                            finalVal = parsedNumber
                                             const textCol = columns.value.find(c => c.type === 'text') || columns.value.find(c => c.type === 'category') || columns.value.find(c => c.type === 'note')
-                                            if (textCol && newRows[actualIndex][textCol.id] !== parsedText) {
+                                            const isTextColEmpty = textCol && (newRows[actualIndex][textCol.id] === undefined || newRows[actualIndex][textCol.id] === null || String(newRows[actualIndex][textCol.id]).trim() === '')
+                                            if (isTextColEmpty) {
+                                                finalVal = parsedNumber
                                                 newRows[actualIndex][textCol.id] = parsedText
                                                 hasChanges = true
                                             }
                                         } else {
-                                            finalVal = parsedText
                                             const numCol = columns.value.find(c => c.type === 'number')
-                                            if (numCol && newRows[actualIndex][numCol.id] !== parsedNumber) {
+                                            const isNumColEmpty = numCol && (newRows[actualIndex][numCol.id] === undefined || newRows[actualIndex][numCol.id] === null || String(newRows[actualIndex][numCol.id]).trim() === '')
+                                            if (isNumColEmpty) {
+                                                finalVal = parsedText
                                                 newRows[actualIndex][numCol.id] = parsedNumber
                                                 hasChanges = true
                                             }
@@ -16851,6 +16933,59 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             }
         }, 150)
 
+        const handleBeforePrint = () => {
+            isPrinting.value = true
+            document.documentElement.classList.remove('dark')
+            setTimeout(() => {
+                if (expenseChart.value) expenseChart.value.resize()
+                if (trendChart.value) trendChart.value.resize()
+                if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasHeatmapData.value) {
+                    renderHeatmap(heatmapCanvas.value.getContext('2d'))
+                }
+            }, 10)
+        }
+
+        const handleAfterPrint = () => {
+            isPrinting.value = false
+            if (isDark.value) document.documentElement.classList.add('dark')
+            nextTick(() => {
+                if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasHeatmapData.value) {
+                    renderHeatmap(heatmapCanvas.value.getContext('2d'))
+                }
+            })
+        }
+
+        const handleHashChange = async () => {
+            const hashStr = window.location.hash.slice(1)
+            if (hashStr.startsWith('ws:')) {
+                let wsRaw = hashStr.slice(3)
+                const shouldQuickAdd = wsRaw.endsWith('/add')
+                if (shouldQuickAdd) wsRaw = wsRaw.slice(0, -4)
+                let wsName = ''
+                try {
+                    wsName = decodeURIComponent(wsRaw)
+                } catch {
+                    wsName = ''
+                }
+                if (wsName && wsName !== currentStorageKey.value) {
+                    currentStorageKey.value = wsName
+                    await changeStorageKey()
+                }
+                if (shouldQuickAdd) {
+                    window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
+                    setTimeout(() => { addRow() }, 400)
+                }
+            } else if (hashStr.startsWith('data:') || hashStr.startsWith('gist:')) {
+                await loadData()
+                initChartColumns()
+                refreshYearFilters()
+                if (isChartOpen.value) {
+                    debouncedUpdateChart.cancel()
+                    debouncedUpdateChart()
+                }
+            }
+        }
+
         onMounted(async () => {
             if (import.meta.env.PROD && globalThis.location.protocol === 'https:' && !document.querySelector('script[src*="cloudflareinsights.com/beacon.min.js"]')) {
                 const cfScript = document.createElement('script')
@@ -16897,26 +17032,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 }
             }
 
-            window.addEventListener('beforeprint', () => {
-                isPrinting.value = true
-                document.documentElement.classList.remove('dark')
-                setTimeout(() => {
-                    if (expenseChart.value) expenseChart.value.resize()
-                    if (trendChart.value) trendChart.value.resize()
-                    if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasHeatmapData.value) {
-                        renderHeatmap(heatmapCanvas.value.getContext('2d'))
-                    }
-                }, 10)
-            })
-            window.addEventListener('afterprint', () => {
-                isPrinting.value = false
-                if (isDark.value) document.documentElement.classList.add('dark')
-                nextTick(() => {
-                    if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasHeatmapData.value) {
-                        renderHeatmap(heatmapCanvas.value.getContext('2d'))
-                    }
-                })
-            })
+            window.addEventListener('beforeprint', handleBeforePrint)
+            window.addEventListener('afterprint', handleAfterPrint)
             window.addEventListener('resize', handleHeatmapResize)
             window.addEventListener('keydown', handleKeydown)
             window.addEventListener('mouseup', handleMouseUp)
@@ -16927,24 +17044,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             window.addEventListener('online', handleOnline)
             window.addEventListener('offline', handleOffline)
             window.addEventListener('focus', handleWindowFocus)
-            window.addEventListener('hashchange', async () => {
-                const hashStr = window.location.hash.slice(1)
-                if (hashStr.startsWith('ws:')) {
-                    const wsName = decodeURIComponent(hashStr.slice(3))
-                    if (wsName && wsName !== currentStorageKey.value) {
-                        currentStorageKey.value = wsName
-                        changeStorageKey()
-                    }
-                } else if (hashStr.startsWith('data:') || hashStr.startsWith('gist:')) {
-                    await loadData()
-                    initChartColumns()
-                    refreshYearFilters()
-                    if (isChartOpen.value) {
-                        debouncedUpdateChart.cancel()
-                        debouncedUpdateChart()
-                    }
-                }
-            })
+            window.addEventListener('hashchange', handleHashChange)
             document.addEventListener('visibilitychange', handleAppResume)
 
             resizeObserver = new ResizeObserver((entries) => {
@@ -16976,7 +17076,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                         averageRowHeight = sum / sampleSize
                     }
                 }
-                syncColumnWidths()
+                scheduleSyncColumnWidths()
             })
 
             await loadData()
@@ -17015,6 +17115,10 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             debouncedUpdateChart.cancel()
             syncFilters.cancel()
             handleHeatmapResize.cancel()
+            scheduleGoogleSheetsTranslate.cancel()
+            window.removeEventListener('beforeprint', handleBeforePrint)
+            window.removeEventListener('afterprint', handleAfterPrint)
+            window.removeEventListener('hashchange', handleHashChange)
             window.removeEventListener('resize', handleHeatmapResize)
             window.removeEventListener('keydown', handleKeydown)
             window.removeEventListener('mouseup', handleMouseUp)
@@ -17026,10 +17130,63 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             window.removeEventListener('offline', handleOffline)
             window.removeEventListener('focus', handleWindowFocus)
             document.removeEventListener('visibilitychange', handleAppResume)
+            if (handleHeatmapTooltipScroll) {
+                window.removeEventListener('scroll', handleHeatmapTooltipScroll, { capture: true })
+                handleHeatmapTooltipScroll = null
+            }
+            if (cleanupGlobalTooltip) cleanupGlobalTooltip()
+            if (resizeObserver) {
+                resizeObserver.disconnect()
+                resizeObserver = null
+            }
+            if (syncColWidthsRAF) {
+                cancelAnimationFrame(syncColWidthsRAF)
+                syncColWidthsRAF = null
+            }
+            if (scrollRAF) {
+                cancelAnimationFrame(scrollRAF)
+                scrollRAF = null
+            }
+            if (heatmapChartInstance) {
+                heatmapChartInstance.destroy()
+                heatmapChartInstance = null
+            }
+            if (expenseChart.value) {
+                expenseChart.value.destroy()
+                expenseChart.value = null
+            }
+            if (trendChart.value) {
+                trendChart.value.destroy()
+                trendChart.value = null
+            }
+            closeScanner()
+            stopDragging()
+            if (audioCtx) {
+                try { audioCtx.close() } catch {}
+                audioCtx = null
+            }
             disposeNoteEditor()
             disposeGlobalNoteEditor()
             if (totpTimer) clearInterval(totpTimer)
             clearTimeout(copiedTotpTimer)
+            clearTimeout(filterClickTimer)
+            clearTimeout(scrollHideTimer)
+            clearTimeout(scanCooldownTimer)
+            clearTimeout(legendClickTimer)
+            clearTimeout(touchSelection?.timer)
+            rowTranslateTimers.forEach(t => clearTimeout(t))
+            rowTranslateTimers.clear()
+            rowAiTimers.forEach(t => clearTimeout(t))
+            rowAiTimers.clear()
+            if (sharedFileInput) {
+                sharedFileInput.remove()
+                sharedFileInput = null
+            }
+            if (sharedAttachInput) {
+                sharedAttachInput.remove()
+                sharedAttachInput = null
+            }
+            document.getElementById('ty-heatmap-tooltip')?.remove()
             document.body.style.overflow = ''
         })
 
