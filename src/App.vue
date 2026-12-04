@@ -13846,8 +13846,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     img.src = event.target.result
                     img.onload = () => {
                         const canvas = document.createElement('canvas')
-                        const MAX_WIDTH = 1280
-                        const MAX_HEIGHT = 1280
+                        const MAX_WIDTH = 1920
+                        const MAX_HEIGHT = 1920
                         const ratio = Math.min(
                             MAX_WIDTH / img.width,
                             MAX_HEIGHT / img.height,
@@ -13861,7 +13861,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                         ctx.imageSmoothingEnabled = true
                         ctx.imageSmoothingQuality = 'high'
                         ctx.drawImage(img, 0, 0, targetWidth, targetHeight)
-                        resolve(canvas.toDataURL('image/jpeg', 0.8))
+                        resolve(canvas.toDataURL('image/jpeg', 0.9))
                     }
                     img.onerror = reject
                 }
