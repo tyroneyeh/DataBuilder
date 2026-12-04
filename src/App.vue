@@ -13698,7 +13698,7 @@ export default {
                 const ONE_MB = 1000 * 1000
                 if (sizeInBytes > ONE_MB) {
                     const sizeInMB = (sizeInBytes / ONE_MB).toFixed(2)
-                    showConfirm(translate(`Backup failed: Data size (${sizeInMB}MB) exceeds the 1MB limit.`), 1)
+                    showConfirm(translate('Backup failed: Data size ({size}MB) exceeds the 1MB limit.', { size: sizeInMB }), 1)
                     return
                 }
 
@@ -15310,7 +15310,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 startAutoCaptureLoop()
 
             } catch (error) {
-                showConfirm(translate('AI Model load failed: ' + error.message), 1)
+                showConfirm(translate('AI Model load failed: {error}', { error: error.message }), 1)
             } finally {
                 isProcessing.value = 0
             }
