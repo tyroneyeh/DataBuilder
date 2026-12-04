@@ -5048,14 +5048,34 @@ export default {
         const queryOsmNearbyAndAddress = async (lat, lng) => {
             const lang = currentLanguage.value || 'zh-TW'
             const overpassQuery = `[out:json][timeout:8];(nwr(around:150,${lat},${lng})["shop"]["name"];nwr(around:150,${lat},${lng})["amenity"]["name"];nwr(around:150,${lat},${lng})["tourism"]["name"];nwr(around:150,${lat},${lng})["leisure"]["name"];nwr(around:150,${lat},${lng})["office"]["name"];nwr(around:150,${lat},${lng})["craft"]["name"];nwr(around:150,${lat},${lng})["healthcare"]["name"];nwr(around:150,${lat},${lng})["historic"]["name"];);out center tags 25;`
-            const overpassUrl = 'https://overpass-api.de/api/interpreter'
+            const overpassEndpoints = [
+                'https://overpass.nchc.org.tw/api/interpreter',
+                'https://overpass-api.de/api/interpreter',
+                'https://overpass.kumi.systems/api/interpreter',
+                'https://overpass.private.coffee/api/interpreter'
+            ]
             const nominatimUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=${encodeURIComponent(lang)}`
+            const queryOverpass = async () => {
+                let lastErr = null
+                for (const endpoint of overpassEndpoints) {
+                    try {
+                        return await fetchJsonWithTimeout(endpoint, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                                'Accept': 'application/json'
+                            },
+                            body: 'data=' + encodeURIComponent(overpassQuery)
+                        }, 8000)
+                    } catch (err) {
+                        lastErr = err
+                        console.warn('Overpass endpoint failed:', endpoint, err)
+                    }
+                }
+                throw lastErr || new Error('All Overpass endpoints failed')
+            }
             const [overpassRes, nominatimRes] = await Promise.allSettled([
-                fetchJsonWithTimeout(overpassUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-                    body: 'data=' + encodeURIComponent(overpassQuery)
-                }, 8000),
+                queryOverpass(),
                 fetchJsonWithTimeout(nominatimUrl, {}, 8000)
             ])
             const nomData = nominatimRes.status === 'fulfilled' ? nominatimRes.value : null
