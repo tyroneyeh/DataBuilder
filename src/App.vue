@@ -5045,72 +5045,22 @@ export default {
                 clearTimeout(timer)
             }
         }
-        const queryOsmNearbyAndAddress = async (lat, lng) => {
+        const queryNominatimLocation = async (lat, lng) => {
             const lang = currentLanguage.value || 'zh-TW'
-            const overpassQuery = `[out:json][timeout:8];(nwr(around:150,${lat},${lng})["shop"]["name"];nwr(around:150,${lat},${lng})["amenity"]["name"];nwr(around:150,${lat},${lng})["tourism"]["name"];nwr(around:150,${lat},${lng})["leisure"]["name"];nwr(around:150,${lat},${lng})["office"]["name"];nwr(around:150,${lat},${lng})["craft"]["name"];nwr(around:150,${lat},${lng})["healthcare"]["name"];nwr(around:150,${lat},${lng})["historic"]["name"];);out center tags 25;`
-            const overpassEndpoints = [
-                'https://overpass.osm.ch/api/interpreter',
-                'https://overpass-api.de/api/interpreter',
-                'https://overpass.kumi.systems/api/interpreter',
-                'https://overpass.private.coffee/api/interpreter'
-            ]
             const nominatimUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=${encodeURIComponent(lang)}`
-            const queryOverpass = async () => {
-                let lastErr = null
-                for (const endpoint of overpassEndpoints) {
-                    try {
-                        return await fetchJsonWithTimeout(endpoint, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-                                'Accept': 'application/json'
-                            },
-                            body: 'data=' + encodeURIComponent(overpassQuery)
-                        }, 8000)
-                    } catch (err) {
-                        lastErr = err
-                        console.warn('Overpass endpoint failed:', endpoint, err)
-                    }
-                }
-                throw lastErr || new Error('All Overpass endpoints failed')
-            }
-            const [overpassRes, nominatimRes] = await Promise.allSettled([
-                queryOverpass(),
-                fetchJsonWithTimeout(nominatimUrl, {}, 8000)
-            ])
-            const nomData = nominatimRes.status === 'fulfilled' ? nominatimRes.value : null
+            const nomData = await fetchJsonWithTimeout(nominatimUrl, {}, 8000)
             const address = formatOsmAddress(nomData)
             const places = []
-            const seen = new Set()
-            const isZh = /^zh/i.test(lang)
-            const primaryLang = lang.split('-')[0].toLowerCase()
-            const addPlace = (name, distance, subtext = '', addr = '', pLat = null, pLng = null) => {
-                const clean = String(name || '').trim()
-                if (!clean) return
-                const key = clean.toLowerCase()
-                if (seen.has(key)) return
-                seen.add(key)
-                places.push({ name: clean, distance, subtext, address: addr || address, lat: pLat, lng: pLng })
-            }
-            const elements = overpassRes.status === 'fulfilled' ? (overpassRes.value?.elements || []) : []
-            for (const el of elements) {
-                const tags = el?.tags || {}
-                const name = tags[`name:${lang}`]
-                    || (isZh ? (tags['name:zh-Hant'] || tags['name:zh'] || tags.name) : (tags[`name:${primaryLang}`] || tags.name))
-                if (!name) continue
-                const pLat = el.lat ?? el.center?.lat
-                const pLng = el.lon ?? el.center?.lon
-                const distance = (Number.isFinite(pLat) && Number.isFinite(pLng))
-                    ? calcDistanceMeters(lat, lng, pLat, pLng)
-                    : null
-                const category = tags.shop || tags.amenity || tags.tourism || tags.leisure || tags.office || ''
-                const addrParts = [tags['addr:street'] || '', tags['addr:housenumber'] || ''].filter(Boolean).join('')
-                addPlace(name, distance, [category, addrParts || address].filter(Boolean).join(' · '), addrParts || address, pLat, pLng)
-            }
             if (nomData?.name && nomData.name !== nomData?.address?.road) {
-                addPlace(nomData.name, 0, [nomData.type, address].filter(Boolean).join(' · '), address, lat, lng)
+                places.push({
+                    name: nomData.name,
+                    distance: 0,
+                    subtext: [nomData.type, address].filter(Boolean).join(' · '),
+                    address,
+                    lat,
+                    lng
+                })
             }
-            places.sort((a, b) => (a.distance ?? 9999) - (b.distance ?? 9999))
             return { places: places.slice(0, 8), address, source: 'OpenStreetMap' }
         }
         const locationCoordsCache = new Map()
@@ -5185,17 +5135,19 @@ export default {
                     return
                 }
                 let result = null
-                try {
-                    result = await queryOsmNearbyAndAddress(lat, lng)
-                } catch (err) {
-                    console.warn('OSM lookup failed:', err)
-                }
                 const mapsKey = googleMapsKey.value.trim()
-                if ((!result || (!result.places.length && !result.address)) && mapsKey) {
+                if (mapsKey) {
                     try {
                         result = await queryGooglePlacesNearby(lat, lng, mapsKey)
                     } catch (err) {
                         console.warn('Google Places lookup failed:', err)
+                    }
+                }
+                if (!result || (!result.places.length && !result.address)) {
+                    try {
+                        result = await queryNominatimLocation(lat, lng)
+                    } catch (err) {
+                        console.warn('Nominatim lookup failed:', err)
                     }
                 }
                 const places = result?.places || []
