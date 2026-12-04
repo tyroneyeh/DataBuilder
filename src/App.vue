@@ -7965,9 +7965,9 @@ export default {
 
                 const idIndex = headers.indexOf('ID')
                 const rowId = (idIndex !== -1 && rowArray[idIndex]) ? rowArray[idIndex] : generateId()
-                const newRow = { id: rowId, note: '', isExpanded: false };
+                const newRow = { id: rowId, note: '', isExpanded: false }
 
-                (columnsData || []).forEach(col => {
+                columnsData?.forEach(col => {
                     const colIndex = headers.indexOf(col.label)
                     if (colIndex !== -1 && rowArray[colIndex] !== undefined && rowArray[colIndex] !== '') {
                         let val = rowArray[colIndex]
@@ -8106,8 +8106,8 @@ export default {
             let wroteTranslateFormulas = false
 
             const rows2D = (rowsData || []).map((row, rowIdx) => {
-                const rowArray = [row.id];
-                (columnsData || []).forEach(c => {
+                const rowArray = [row.id]
+                columnsData?.forEach(c => {
                     if (isCalcType(c.type) || c.type === 'exchange' || c.type === 'stock') {
                         rowArray.push(getRowNumericValue(row, c, 0, columnsData))
                     } else if (c.type === 'tags') {
@@ -8150,8 +8150,8 @@ export default {
             const endRow = (rowsData || []).length + 1
 
             if ((columnsData || []).some(col => isNumericType(col.type))) {
-                const totalRow = [translate('Total')];
-                (columnsData || []).forEach((col, index) => {
+                const totalRow = [translate('Total')]
+                columnsData?.forEach((col, index) => {
                     if (isNumericType(col.type)) {
                         const colIndex = index + 1
                         const colLetter = getColumnLetter(colIndex)
@@ -8253,9 +8253,9 @@ export default {
                 if (!cloudRows.length) break
 
                 const cloudById = new Map(cloudRows.map(r => [String(r.id), r]))
-                let hasPending = false;
+                let hasPending = false
 
-                (rowsData || []).forEach((row, idx) => {
+                rowsData?.forEach((row, idx) => {
                     const cloudRow = cloudById.get(String(row.id)) || cloudRows[idx]
                     if (!cloudRow) return
                     tCols.forEach(col => {
@@ -12583,7 +12583,7 @@ export default {
                 if (expenseChart.value.$lastSignature === doughnutSignature) {
                     return
                 }
-                const currentLabels = expenseChart.value.data.labels || [];
+                const currentLabels = expenseChart.value.data.labels || []
                 const isLabelsChanged = currentLabels.length !== labels.length || !currentLabels.every((val, index) => val === labels[index])
 
                 expenseChart.value.data.labels = labels
@@ -13197,11 +13197,11 @@ export default {
                         backgroundColor: (context) => {
                             const value = Math.abs(context.dataset.data[context.dataIndex]?.v || 0)
                             if (value === 0) return (isDark.value && !isPrinting.value) ? 'rgba(31, 41, 55, 1)' : 'rgba(235, 237, 240, 1)'
-                            const maxVal = currentMaxValue || 1;
+                            const maxVal = currentMaxValue || 1
                             const alpha = 0.2 + (value / maxVal) * 0.8
                             return chartViewMode.value === 'income'
                                 ? `rgba(16, 185, 129, ${alpha})`
-                                : `rgba(99, 102, 241, ${alpha})`;
+                                : `rgba(99, 102, 241, ${alpha})`
                         },
                         borderWidth: 0,
                         borderRadius: 2,
@@ -13236,7 +13236,7 @@ export default {
                             callbacks: {
                                 title: () => '',
                                 label: (context) => {
-                                    const item = context.raw;
+                                    const item = context.raw
                                     if (isSummaryCountMode.value) {
                                         return `${item.date}${getWeekdayStr(item.date)}: ${translate('{count} items').replace('{count}', item.v)}`
                                     }
