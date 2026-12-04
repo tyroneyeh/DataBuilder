@@ -8038,6 +8038,22 @@ export default {
                 return val
             }
 
+            const pad2 = (n) => String(n).padStart(2, '0')
+            const normalizeSheetDate = (val) => {
+                const s = String(val ?? '').trim()
+                if (!s) return ''
+                if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10)
+                let m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/)
+                if (m) return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`
+                m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/)
+                if (m) return `${m[3]}-${pad2(m[1])}-${pad2(m[2])}`
+                m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})$/)
+                if (m) return `${new Date().getFullYear()}-${pad2(m[1])}-${pad2(m[2])}`
+                const d = new Date(s)
+                if (!isNaN(d)) return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+                return `'${s}`
+            }
+
             const headers = ['ID', ...(columnsData || []).map(c => sanitizeSheetCell(c.label)), translate('Note')]
             let wroteTranslateFormulas = false
 
@@ -8072,6 +8088,8 @@ export default {
                     } else if (c.type === 'ai') {
                         const existingVal = String(row[c.id] ?? '').trim()
                         rowArray.push(/^=AI\(/i.test(existingVal) ? '' : sanitizeSheetCell(row[c.id] ?? ''))
+                    } else if (c.type === 'date') {
+                        rowArray.push(normalizeSheetDate(row[c.id]))
                     } else {
                         rowArray.push(sanitizeSheetCell(row[c.id] ?? ''))
                     }
