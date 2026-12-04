@@ -477,7 +477,7 @@
             <tr class="print:break-inside-avoid">
                 <th class="print-nowrap sticky top-0 left-0 z-20 print:static bg-gray-200 dark:bg-gray-800 print:bg-gray-100 border border-gray-300 dark:border-gray-600 print:px-1.5 print:w-px text-center text-gray-600 dark:text-gray-300 font-semibold shadow-[2px_0_4px_rgba(0,0,0,0.05)] print:shadow-none" :data-tooltip="translate('Total')">#<span v-if="!isPrinting">{{ filteredRows.length }}</span></th>
                 <th v-for="(col, index) in columns" :key="col.id" :data-col-index="index" class="group pr-8 sticky top-0 z-20 print:static overflow-hidden print:overflow-visible border border-gray-300 dark:border-gray-600 text-left text-nowrap font-semibold cursor-grab transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 print:text-black print:min-w-0 print:bg-gray-100 select-none [-webkit-touch-callout:none] md:touch-none landscape:touch-none active:scale-[0.98] active:bg-gray-200 dark:active:bg-gray-600 active:shadow-inner active:cursor-grabbing"
-                    :class="[['number', 'date', 'time', 'multiply', 'multiply3', 'minus', 'add', 'divide', 'category', 'photo', 'checkbox', 'color'].includes(col.type) ? 'max-w-[140px]' : 'min-w-[140px]',
+                    :class="[['number', 'date', 'time', 'multiply', 'multiply3', 'minus', 'add', 'divide', 'category', 'photo', 'attachment', 'checkbox', 'color'].includes(col.type) ? 'max-w-[140px]' : 'min-w-[140px]',
                         editingColId === col.id ? 'cursor-text active:cursor-text' : ''
                     ]" @pointerdown.stop.prevent="startDragging('columns', index, $event)">
 
@@ -929,22 +929,46 @@
                             @keydown="focusNextInput($event, row.id, col.id)"
                         >
                     </div>
-                    <div v-else-if="col.type === 'photo'" class="flex items-center sm:justify-center print:justify-start flex-1 min-w-0 sm:w-full gap-2 overflow-x-auto max-w-full" :class="{'justify-end': !row[col.id]?.length}">
-
-                        <template v-if="row[col.id]?.length">
-
-                            <div v-for="(imgSrc, idx) in row[col.id]" :key="idx" class="relative group/photo inline-block shrink-0">
-                                <img :src="imgSrc" @click="viewPhoto(row[col.id], idx, { rowId: row.id, colId: col.id })" class="h-6 object-cover rounded border border-gray-200 dark:border-gray-600 cursor-pointer shadow-sm active:scale-95 transition-transform" alt="" />
+                    <div v-else-if="col.type === 'photo'" class="flex items-center sm:justify-center print:justify-start flex-1 min-w-0 sm:w-full gap-2" :class="{'justify-end': !row[col.id]?.length}">
+                        <template v-if="isPrinting">
+                            <div v-for="(imgSrc, idx) in row[col.id]" :key="idx" class="inline-block shrink-0">
+                                <img :src="imgSrc" class="h-6 object-cover rounded border border-gray-200 print:border-gray-400" alt="" />
                             </div>
-
-                            <button v-if="!isPrinting" @click="triggerPhotoUpload(row, col.id)" class="shrink-0 flex items-center justify-center bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 border border-dashed border-gray-300 dark:border-gray-500 rounded text-gray-400 hover:text-indigo-500 transition-colors active:scale-95">
+                        </template>
+                        <template v-else-if="row[col.id]?.length">
+                            <button type="button" tabindex="-1" @click.stop="viewPhoto(row[col.id], 0, { rowId: row.id, colId: col.id })"
+                                class="inline-flex items-center gap-1 px-2 py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-800/50 border border-indigo-200 dark:border-indigo-700/50 rounded text-xs text-indigo-600 dark:text-indigo-400 transition-colors"
+                                :data-tooltip="`${row[col.id].length} ${translate('Photo')}`">
+                                🖼️ <span class="font-semibold">{{ row[col.id].length }}</span>
+                            </button>
+                            <button @click="triggerPhotoUpload(row, col.id)" class="shrink-0 flex items-center justify-center bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 border border-dashed border-gray-300 dark:border-gray-500 rounded text-gray-400 hover:text-indigo-500 transition-colors active:scale-95">
                                 ➕
                             </button>
                         </template>
-
                         <template v-else>
                             <button v-if="!isPrinting" @click="triggerPhotoUpload(row, col.id)" class="px-3 py-1.5 sm:py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-800/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-700/50 rounded-md text-sm transition-colors flex items-center gap-1 shadow-sm active:scale-95 shrink-0">
                                 📷 <span class="hidden sm:inline">{{ translate('Photo') }}</span>
+                            </button>
+                        </template>
+                    </div>
+
+                    <div v-else-if="col.type === 'attachment'" class="flex items-center sm:justify-center print:justify-start flex-1 min-w-0 sm:w-full gap-1.5 overflow-x-auto max-w-full sm:max-w-[220px]" :class="{'justify-end': !row[col.id]?.length}">
+                        <template v-if="isPrinting">
+                            <span class="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{{ getAttachmentNames(row[col.id]).join(', ') }}</span>
+                        </template>
+                        <template v-else>
+                            <template v-if="row[col.id]?.length">
+                                <button type="button" tabindex="-1" @click.stop="openAttachmentList(row, col.id)"
+                                    class="inline-flex items-center gap-1 px-2 py-1 bg-teal-50 hover:bg-teal-100 dark:bg-teal-900/30 dark:hover:bg-teal-800/50 border border-teal-200 dark:border-teal-700/50 rounded text-xs text-teal-600 dark:text-teal-400 transition-colors"
+                                    :data-tooltip="`${row[col.id].length} ${translate('Attachment')}`">
+                                    📎 <span class="font-semibold">{{ row[col.id].length }}</span>
+                                </button>
+                                <button @click="triggerAttachmentUpload(row, col.id)" class="shrink-0 flex items-center justify-center bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 border border-dashed border-gray-300 dark:border-gray-500 rounded text-gray-400 hover:text-teal-500 transition-colors active:scale-95">
+                                    ➕
+                                </button>
+                            </template>
+                            <button v-else @click="triggerAttachmentUpload(row, col.id)" class="px-3 py-1.5 sm:py-1 bg-teal-50 hover:bg-teal-100 dark:bg-teal-900/30 dark:hover:bg-teal-800/50 text-teal-600 dark:text-teal-400 border border-teal-200 dark:border-teal-700/50 rounded-md text-sm transition-colors flex items-center gap-1 shadow-sm active:scale-95">
+                                📎 <span class="hidden sm:inline">{{ translate('Attachment') }}</span>
                             </button>
                         </template>
                     </div>
@@ -1563,6 +1587,23 @@
                         <option value="">{{ translate('All') }}</option>
                         <option value="has_photo">🖼️ {{ translate('Photo') }}</option>
                         <option value="no_photo">🚫 {{ translate('No Photo') }}</option>
+                    </select>
+                    <button
+                        v-show="columnFilters[col.id]"
+                        @click="clearFilter(col.id)"
+                        class="absolute right-6 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center"
+                        :title="translate('Clear filter')"
+                    >✖</button>
+                </div>
+
+                <div v-else-if="col.type === 'attachment' && !isPrinting" class="relative">
+                    <select
+                        v-model="columnFilters[col.id]"
+                        class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner pr-8 cursor-pointer"
+                    >
+                        <option value="">{{ translate('All') }}</option>
+                        <option value="has_file">📎 {{ translate('Attachment') }}</option>
+                        <option value="no_file">🚫 {{ translate('No files') }}</option>
                     </select>
                     <button
                         v-show="columnFilters[col.id]"
@@ -2853,12 +2894,138 @@
             {{ photoViewer.currentIndex + 1 }} / {{ photoViewer.urls.length }}
         </div>
         <button
+            v-if="photoViewer.rowId && photoViewer.colId && photoViewer.urls.length > 1"
+            type="button"
+            @click.stop="clearAllPhotosInViewer"
+            class="text-white bg-black/50 hover:bg-red-600/80 rounded-full w-9 h-9 flex items-center justify-center text-sm transition-colors"
+            :data-tooltip="translate('Clear')"
+        >🗑🗑</button>
+        <button
             v-if="photoViewer.rowId && photoViewer.colId"
             type="button"
             @click.stop="deletePhotoInViewer"
             class="text-white bg-black/50 hover:bg-red-600/80 rounded-full w-9 h-9 flex items-center justify-center text-sm transition-colors"
             :data-tooltip="translate('Delete')"
         >🗑</button>
+    </div>
+</div>
+
+<div v-if="attachmentViewer.isOpen"
+    class="fixed inset-0 bg-black/90 z-[100] flex items-center justify-center p-4 cursor-pointer select-none"
+    @click="closeAttachmentViewer">
+
+    <button
+        v-if="attachmentViewerFiles.length > 1 && attachmentViewer.index > 0"
+        @click.stop="stepAttachmentViewer(-1)"
+        class="absolute left-4 top-1/2 -translate-y-1/2 text-white hover:text-blue-400 transition-colors bg-black/40 hover:bg-black/70 rounded-full p-2 z-10"
+    >
+        <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+    </button>
+
+    <div v-if="attachmentViewerFile" class="max-w-full max-h-[90vh] flex flex-col items-center gap-3 cursor-default" @click.stop>
+        <img
+            v-if="(attachmentViewerFile.type || '').startsWith('image/')"
+            :src="attachmentViewerFile.data"
+            class="max-w-full max-h-[75vh] object-contain rounded shadow-2xl"
+            alt=""
+        />
+        <video
+            v-else-if="(attachmentViewerFile.type || '').startsWith('video/')"
+            :src="attachmentViewerFile.data"
+            controls
+            class="max-w-full max-h-[75vh] rounded shadow-2xl"
+        ></video>
+        <audio
+            v-else-if="(attachmentViewerFile.type || '').startsWith('audio/')"
+            :src="attachmentViewerFile.data"
+            controls
+            class="w-full max-w-md"
+        ></audio>
+        <div v-else class="flex flex-col items-center gap-3 text-white">
+            <span class="text-7xl">{{ getAttachmentIcon(attachmentViewerFile) }}</span>
+            <div v-if="(attachmentViewerFile.type || '') === 'application/pdf'" class="w-full max-w-3xl">
+                <iframe :src="attachmentViewerFile.data" class="w-full h-[70vh] rounded bg-white"></iframe>
+            </div>
+        </div>
+        <div class="flex items-center gap-3 text-white">
+            <span class="text-sm truncate max-w-[50vw]">{{ attachmentViewerFile.name }}</span>
+            <span class="text-xs text-white/60 shrink-0">{{ formatAttachmentSize(attachmentViewerFile.size) }}</span>
+        </div>
+    </div>
+
+    <button
+        v-if="attachmentViewerFiles.length > 1 && attachmentViewer.index < attachmentViewerFiles.length - 1"
+        @click.stop="stepAttachmentViewer(1)"
+        class="absolute right-4 top-1/2 -translate-y-1/2 text-white hover:text-blue-400 transition-colors bg-black/40 hover:bg-black/70 rounded-full p-2 z-10"
+    >
+        <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+    </button>
+
+    <button class="absolute top-4 right-4 text-white hover:text-red-400 transition-colors z-10" @click.stop="closeAttachmentViewer">✖</button>
+
+    <div class="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
+        <div
+            v-if="attachmentViewerFiles.length > 1"
+            class="text-white bg-black/50 px-4 py-1 rounded-full text-sm tracking-widest cursor-default"
+            @click.stop
+        >
+            {{ attachmentViewer.index + 1 }} / {{ attachmentViewerFiles.length }}
+        </div>
+        <button
+            v-if="attachmentViewerFile"
+            type="button"
+            @click.stop="downloadAttachment(attachmentViewerFile)"
+            class="text-white bg-black/50 hover:bg-blue-600/80 rounded-full w-9 h-9 flex items-center justify-center text-sm transition-colors"
+            :data-tooltip="translate('Download')"
+        >⬇</button>
+        <button
+            v-if="attachmentViewer.rowId && attachmentViewer.colId"
+            type="button"
+            @click.stop="deleteAttachmentInViewer"
+            class="text-white bg-black/50 hover:bg-red-600/80 rounded-full w-9 h-9 flex items-center justify-center text-sm transition-colors"
+            :data-tooltip="translate('Delete')"
+        >🗑</button>
+    </div>
+</div>
+
+<div v-if="attachmentList.isOpen"
+    class="fixed inset-0 bg-black/70 z-[100] flex items-center justify-center p-4"
+    @click.self="closeAttachmentList">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md max-h-[70vh] flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+            <span class="font-semibold text-gray-800 dark:text-gray-100">{{ translate('Attachment') }} ({{ attachmentListFiles.length }})</span>
+            <button class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-xl leading-none" @click="closeAttachmentList">✖</button>
+        </div>
+        <div class="flex-1 overflow-y-auto p-2">
+            <button v-for="(file, idx) in attachmentListFiles" :key="idx" type="button"
+                @click="previewAttachmentFromList(idx)"
+                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-left">
+                <span class="text-2xl shrink-0">{{ getAttachmentIcon(file) }}</span>
+                <span class="flex-1 min-w-0">
+                    <span class="block truncate text-sm text-gray-800 dark:text-gray-100">{{ file.name }}</span>
+                    <span class="block text-xs text-gray-400 dark:text-gray-500">{{ formatAttachmentSize(file.size) }}</span>
+                </span>
+                <button type="button" tabindex="-1"
+                    @click.stop="deleteAttachmentFromList(idx)"
+                    class="shrink-0 text-gray-300 hover:text-red-500 dark:hover:text-red-400 transition-colors px-1"
+                    :data-tooltip="translate('Delete')">🗑</button>
+            </button>
+            <div v-if="!attachmentListFiles.length" class="text-center text-gray-400 dark:text-gray-500 py-8 text-sm">
+                {{ translate('No files') }}
+            </div>
+        </div>
+        <div class="px-4 py-3 border-t border-gray-200 dark:border-gray-700 flex gap-2">
+            <button v-if="attachmentList.rowId"
+                @click="triggerAttachmentUpload(rows.find(r => r.id === attachmentList.rowId), attachmentList.colId)"
+                class="flex-1 px-3 py-2 bg-teal-50 hover:bg-teal-100 dark:bg-teal-900/30 dark:hover:bg-teal-800/50 text-teal-600 dark:text-teal-400 border border-teal-200 dark:border-teal-700/50 rounded-md text-sm transition-colors">
+                ➕ {{ translate('Attachment') }}
+            </button>
+            <button v-if="attachmentListFiles.length"
+                @click="clearAllAttachments"
+                class="px-3 py-2 bg-red-50 hover:bg-red-100 dark:bg-red-900/30 dark:hover:bg-red-800/50 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700/50 rounded-md text-sm transition-colors">
+                🗑 {{ translate('Clear') }}
+            </button>
+        </div>
     </div>
 </div>
 <div v-if="!isPrinting"
@@ -3806,7 +3973,8 @@ export default {
                 location: 'text-rose-600 dark:text-rose-400',
                 weather: 'text-sky-600 dark:text-sky-400',
                 totp: 'text-violet-600 dark:text-violet-400',
-                mood: 'text-pink-600 dark:text-pink-400'
+                mood: 'text-pink-600 dark:text-pink-400',
+                attachment: 'text-teal-600 dark:text-teal-400'
             }
             return map[type] || 'text-gray-400 dark:text-gray-500'
         }
@@ -3819,6 +3987,7 @@ export default {
                 checkbox: 'Checkbox',
                 category: 'Category',
                 photo: 'Photo',
+                attachment: 'Attachment',
                 password: 'Password',
                 totp: 'TOTP',
                 url: 'URL',
@@ -3862,13 +4031,14 @@ export default {
                 {value: 'time', label: translate('Time')},
                 {value: 'updatedAt', label: translate('Updated At')},
                 {value: 'checkbox', label: translate('Checkbox')},
-                {value: 'photo', label: translate('Photo')}
+                {value: 'photo', label: translate('Photo')},
+                {value: 'attachment', label: translate('Attachment')}
             ]
             if (columns.value.some(col => ['text', 'category'].includes(col.type))) {
                 opts.push({value: 'translate', label: translate('Translate')})
                 opts.push({value: 'stock', label: translate('TW Stock')})
             }
-            if (columns.value.some(col => !['photo', 'ai'].includes(col.type))) {
+            if (columns.value.some(col => !['photo', 'ai', 'attachment'].includes(col.type))) {
                 opts.push({value: 'ai', label: translate('AI')})
             }
             if (columns.value.some(col => isNumericType(col.type) && col.type !== 'exchange')) {
@@ -4443,6 +4613,9 @@ export default {
                         const s = String(p ?? '')
                         return `${s.length}:${s.slice(0, 24)}:${s.slice(-16)}`
                     }).join(',')}]`)
+                } else if (col.type === 'attachment') {
+                    const list = Array.isArray(val) ? val : []
+                    parts.push(`${col.id}:[${list.map(f => `${f?.name || ''}:${f?.size || 0}`).join(',')}]`)
                 } else if (Array.isArray(val)) {
                     parts.push(`${col.id}:[${val.map(v => String(v ?? '')).join('\u001f')}]`)
                 } else {
@@ -5322,7 +5495,7 @@ export default {
 
         const numberColumns = computed(() => columns.value.filter(col => isNumericType(col.type)))
         const translatableColumns = computed(() => columns.value.filter(col => ['text', 'category'].includes(col.type)))
-        const aiSourceColumns = computed(() => columns.value.filter(col => !['photo', 'ai'].includes(col.type)))
+        const aiSourceColumns = computed(() => columns.value.filter(col => !['photo', 'ai', 'attachment'].includes(col.type)))
         const weatherSourceColumns = computed(() => columns.value.filter(col => ['location', 'text', 'category'].includes(col.type)))
         const exchangeSourceColumns = computed(() => columns.value.filter(col => isNumericType(col.type) && col.type !== 'exchange'))
 
@@ -5857,6 +6030,12 @@ export default {
                             const hasPhoto = Array.isArray(rawValue) && rawValue.length > 0
                             if (filterTextStr === 'has_photo') return hasPhoto
                             if (filterTextStr === 'no_photo') return !hasPhoto
+                            return true
+                        }
+                        if (colDef.type === 'attachment') {
+                            const hasFile = Array.isArray(rawValue) && rawValue.length > 0
+                            if (filterTextStr === 'has_file') return hasFile
+                            if (filterTextStr === 'no_file') return !hasFile
                             return true
                         }
                         if (colDef.type === 'checkbox') {
@@ -7547,7 +7726,7 @@ export default {
                         let val = rowArray[colIndex]
                         if (col.type === 'number') {
                             val = parseFloat(val.toString().replace(/,/g, '')) || null
-                        } else if (col.type === 'photo') {
+                        } else if (col.type === 'photo' || col.type === 'attachment') {
                             val = []
                         } else if (col.type === 'tags') {
                             val = normalizeTags(val)
@@ -7565,7 +7744,7 @@ export default {
                         newRow[col.id] = val
                     } else {
                         if (col.type === 'number') newRow[col.id] = null
-                        else if (col.type === 'photo' || col.type === 'tags') newRow[col.id] = []
+                        else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
                         else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                         else if (col.type === 'color') newRow[col.id] = '#3b82f6'
                         else newRow[col.id] = ''
@@ -7661,7 +7840,7 @@ export default {
                         rowArray.push(getRowNumericValue(row, c))
                     } else if (c.type === 'tags') {
                         rowArray.push(normalizeTags(row[c.id]).join(', '))
-                    } else if (c.type === 'photo') {
+                    } else if (c.type === 'photo' || c.type === 'attachment') {
                         const val = row[c.id]
                         const count = Array.isArray(val) ? val.length : (val ? 1 : 0)
                         rowArray.push(count || '')
@@ -8195,6 +8374,8 @@ export default {
                 if (isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') {
                     const calc = getRowNumericValue(row, col)
                     val = calc ? calc.toLocaleString() : ''
+                } else if (col.type === 'attachment') {
+                    val = getAttachmentNames(row[col.id]).join(', ')
                 } else if (col.type === 'tags') {
                     val = Array.isArray(row[col.id]) ? row[col.id].join(', ') : ''
                 } else if (col.type === 'checkbox') {
@@ -8715,7 +8896,7 @@ export default {
                 rows.value.forEach(row => {
                     if (newColType.value === 'number') row[newColId] = null
                     else if (newColType.value === 'checkbox') row[newColId] = false
-                    else if (newColType.value === 'photo' || newColType.value === 'tags') row[newColId] = []
+                    else if (newColType.value === 'photo' || newColType.value === 'tags' || newColType.value === 'attachment') row[newColId] = []
                     else if (newColType.value === 'rating' || newColType.value === 'progress') row[newColId] = 0
                     else if (newColType.value === 'color') row[newColId] = '#3b82f6'
                     else row[newColId] = ''
@@ -8943,7 +9124,7 @@ export default {
             const srcLabel = srcColObj?.label || col.sourceCol
             const contextLines = []
             columns.value.forEach(c => {
-                if (c.id === col.id || c.type === 'photo' || c.type === 'password') return
+                if (c.id === col.id || c.type === 'photo' || c.type === 'password' || c.type === 'attachment') return
                 const val = getColumnDisplayTextForAi(row, c)
                 if (!val) return
                 const marker = c.id === col.sourceCol ? ' (Target)' : ''
@@ -9805,7 +9986,7 @@ export default {
                 if (col.type === 'date') newRow[col.id] = todayDate
                 else if (col.type === 'time') newRow[col.id] = currentTime
                 else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
-                else if (col.type === 'photo' || col.type === 'tags') newRow[col.id] = []
+                else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
                 else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                 else if (col.type === 'color') newRow[col.id] = '#3b82f6'
                 else if (col.type === 'checkbox') newRow[col.id] = false
@@ -10478,7 +10659,7 @@ export default {
         const isSameRecurringContent = (rowA, rowB, dateColId) => {
             if (rowA[dateColId] !== rowB[dateColId]) return false
             for (const col of columns.value) {
-                if (col.id === dateColId || isCalcType(col.type) || col.type === 'translate' || col.type === 'ai' || col.type === 'exchange' || col.type === 'stock' || col.type === 'photo' || col.type === 'updatedAt' || col.type === 'weather') continue
+                if (col.id === dateColId || isCalcType(col.type) || col.type === 'translate' || col.type === 'ai' || col.type === 'exchange' || col.type === 'stock' || col.type === 'photo' || col.type === 'attachment' || col.type === 'updatedAt' || col.type === 'weather') continue
                 const valA = rowA[col.id] ?? ''
                 const valB = rowB[col.id] ?? ''
                 if (Array.isArray(valA) || Array.isArray(valB)) {
@@ -10658,7 +10839,7 @@ export default {
             const list = Array.isArray(row[col.id]) ? row[col.id] : []
             return list.map((src, idx) => getPhotoExportFileName(col, rowIndex, idx, src))
         }
-        const hasPhotosToExport = () => columns.value.some(col => col.type === 'photo' && rows.value.some(row => Array.isArray(row[col.id]) && row[col.id].length > 0))
+        const hasPhotosToExport = () => columns.value.some(col => (col.type === 'photo' || col.type === 'attachment') && rows.value.some(row => Array.isArray(row[col.id]) && row[col.id].length > 0))
         const downloadBlob = (blob, filename) => {
             const url = URL.createObjectURL(blob)
             const link = document.createElement('a')
@@ -10685,10 +10866,27 @@ export default {
                 })
             })
         }
+        const addAttachmentsToZip = (zip) => {
+            const folder = zip.folder('attachments')
+            columns.value.forEach(col => {
+                if (col.type !== 'attachment') return
+                rows.value.forEach((row, rowIndex) => {
+                    const list = Array.isArray(row[col.id]) ? row[col.id] : []
+                    list.forEach((file, fileIndex) => {
+                        const dataUrl = String(file?.data || '')
+                        const base64 = dataUrl.split(',')[1]
+                        if (!base64) return
+                        const safeName = sanitizeExportFileName(file.name || `file_${fileIndex + 1}`)
+                        folder.file(`${sanitizeExportFileName(col.label || 'attachment')}_${col.id}_r${rowIndex + 1}_${fileIndex + 1}_${safeName}`, base64, { base64: true })
+                    })
+                })
+            })
+        }
         const createExportZipBlob = async (fileContent) => {
             const zip = new JSZip()
             zip.file(exportDataFileName(), fileContent)
             addPhotosToZip(zip)
+            addAttachmentsToZip(zip)
             return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })
         }
 
@@ -10713,6 +10911,8 @@ export default {
                     cleanRow[col.label] = row[col.id] || ''
                 } else if (col.type === 'photo') {
                     cleanRow[col.label] = getPhotoCellExportValue(row, col, rowIndex)
+                } else if (col.type === 'attachment') {
+                    cleanRow[col.label] = getAttachmentNames(row[col.id])
                 } else {
                     cleanRow[col.label] = row[col.id] || ''
                 }
@@ -10798,6 +10998,8 @@ export default {
                         rowData.push(normalizeTags(row[col.id]).join(', '))
                     } else if (col.type === 'photo') {
                         rowData.push(getPhotoCellExportValue(row, col, idx).join('; '))
+                    } else if (col.type === 'attachment') {
+                        rowData.push(getAttachmentNames(row[col.id]).join('; '))
                     } else {
                         rowData.push(row[col.id] || '')
                     }
@@ -11060,6 +11262,8 @@ export default {
                             newRow[col.id] = formatTime(val)
                         } else if (col.type === 'photo') {
                             newRow[col.id] = resolvePhotoImportValue(val, photoFileMap)
+                        } else if (col.type === 'attachment') {
+                            newRow[col.id] = []
                         } else {
                             newRow[col.id] = String(val)
                         }
@@ -11070,7 +11274,7 @@ export default {
                         hasNumberColumn.value = true
                     } else if (col.type === 'rating' || col.type === 'progress') {
                         newRow[col.id] = 0
-                    } else if (col.type === 'tags' || col.type === 'photo') {
+                    } else if (col.type === 'tags' || col.type === 'photo' || col.type === 'attachment') {
                         newRow[col.id] = []
                     } else if (col.type === 'color') {
                         newRow[col.id] = '#3b82f6'
@@ -13719,6 +13923,205 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             sharedFileInput.click()
         }
 
+        const attachmentList = ref({ isOpen: false, rowId: null, colId: null })
+        const attachmentListFiles = computed(() => {
+            if (!attachmentList.value.isOpen || !attachmentList.value.rowId || !attachmentList.value.colId) return []
+            const row = rows.value.find(r => r.id === attachmentList.value.rowId)
+            const val = row?.[attachmentList.value.colId]
+            return Array.isArray(val) ? val : []
+        })
+        const openAttachmentList = (row, colId) => {
+            attachmentList.value = { isOpen: true, rowId: row.id, colId }
+        }
+        const closeAttachmentList = () => {
+            attachmentList.value.isOpen = false
+        }
+        const previewAttachmentFromList = (index) => {
+            const { rowId, colId } = attachmentList.value
+            attachmentList.value.isOpen = false
+            attachmentViewer.value = { isOpen: true, rowId, colId, index }
+        }
+        const deleteAttachmentFromList = async (index) => {
+            const { rowId, colId } = attachmentList.value
+            if (!rowId || !colId) return
+            const row = rows.value.find(r => r.id === rowId)
+            if (!row || !Array.isArray(row[colId])) return
+            if (!await showConfirm(translate('Are you sure you want to delete this file?'))) return
+            row[colId].splice(index, 1)
+            onDataEdited('rows')
+            if (!row[colId].length) attachmentList.value.isOpen = false
+        }
+        const clearAllAttachments = async () => {
+            const { rowId, colId } = attachmentList.value
+            if (!rowId || !colId) return
+            const row = rows.value.find(r => r.id === rowId)
+            if (!row || !Array.isArray(row[colId]) || !row[colId].length) return
+            if (!await showConfirm(translate('Delete all files?'))) return
+            row[colId] = []
+            onDataEdited('rows')
+            attachmentList.value.isOpen = false
+        }
+        const attachmentViewer = ref({ isOpen: false, rowId: null, colId: null, index: 0 })
+        const attachmentViewerFiles = computed(() => {
+            if (!attachmentViewer.value.isOpen || !attachmentViewer.value.rowId || !attachmentViewer.value.colId) return []
+            const row = rows.value.find(r => r.id === attachmentViewer.value.rowId)
+            const val = row?.[attachmentViewer.value.colId]
+            return Array.isArray(val) ? val : []
+        })
+        const attachmentViewerFile = computed(() => attachmentViewerFiles.value[attachmentViewer.value.index] || null)
+        const openAttachment = (row, colId, index) => {
+            attachmentViewer.value = { isOpen: true, rowId: row.id, colId, index }
+        }
+        const closeAttachmentViewer = () => {
+            attachmentViewer.value.isOpen = false
+        }
+        const stepAttachmentViewer = (direction) => {
+            const len = attachmentViewerFiles.value.length
+            const next = attachmentViewer.value.index + direction
+            if (next >= 0 && next < len) attachmentViewer.value.index = next
+        }
+        const getAttachmentIcon = (file) => {
+            const t = file?.type || ''
+            if (t.startsWith('image/')) return '🖼️'
+            if (t.startsWith('video/')) return '🎬'
+            if (t.startsWith('audio/')) return '🎵'
+            if (t === 'application/pdf') return '📕'
+            if (/zip|compressed|x-rar|x-7z/.test(t)) return '🗜️'
+            if (/word|document/.test(t)) return '📘'
+            if (/sheet|excel|csv/.test(t)) return '📗'
+            if (/presentation|powerpoint/.test(t)) return '📙'
+            if (/text\//.test(t)) return '📄'
+            return '📎'
+        }
+        const getAttachmentNames = (val) => {
+            if (!Array.isArray(val)) return []
+            return val.map(f => f?.name || '').filter(Boolean)
+        }
+        const formatAttachmentSize = (bytes) => {
+            const n = Number(bytes) || 0
+            if (n < 1024) return `${n} B`
+            if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+            return `${(n / 1024 / 1024).toFixed(1)} MB`
+        }
+        const downloadAttachment = (file) => {
+            if (!file?.data) return
+            const link = document.createElement('a')
+            link.href = file.data
+            link.download = file.name || 'file'
+            document.body.appendChild(link)
+            link.click()
+            link.remove()
+        }
+        const deleteAttachmentInViewer = async () => {
+            const { rowId, colId, index } = attachmentViewer.value
+            if (!rowId || !colId) return
+            const row = rows.value.find(r => r.id === rowId)
+            if (!row || !Array.isArray(row[colId])) return
+            if (!await showConfirm(translate('Are you sure you want to delete this file?'))) return
+            row[colId].splice(index, 1)
+            onDataEdited('rows')
+            const remaining = row[colId].length
+            if (!remaining) {
+                attachmentViewer.value.isOpen = false
+            } else {
+                attachmentViewer.value.index = Math.min(index, remaining - 1)
+            }
+        }
+        const compressImageFile = (file) => {
+            return new Promise((resolve) => {
+                const reader = new FileReader()
+                reader.onload = (event) => {
+                    const img = new Image()
+                    img.onload = () => {
+                        try {
+                            const MAX = 1920
+                            const ratio = Math.min(MAX / img.width, MAX / img.height, 1)
+                            const w = Math.max(1, Math.round(img.width * ratio))
+                            const h = Math.max(1, Math.round(img.height * ratio))
+                            const canvas = document.createElement('canvas')
+                            canvas.width = w
+                            canvas.height = h
+                            const ctx = canvas.getContext('2d')
+                            ctx.imageSmoothingEnabled = true
+                            ctx.imageSmoothingQuality = 'high'
+                            ctx.drawImage(img, 0, 0, w, h)
+                            canvas.toBlob(async (blob) => {
+                                if (blob && blob.type.startsWith('image/') && blob.size < file.size) {
+                                    const data = await new Promise((res, rej) => {
+                                        const r = new FileReader()
+                                        r.onload = () => res(r.result)
+                                        r.onerror = rej
+                                        r.readAsDataURL(blob)
+                                    })
+                                    resolve({ data, type: blob.type, size: blob.size })
+                                } else {
+                                    resolve(null)
+                                }
+                            }, 'image/webp', 0.85)
+                        } catch {
+                            resolve(null)
+                        }
+                    }
+                    img.onerror = () => resolve(null)
+                    img.src = event.target.result
+                }
+                reader.onerror = () => resolve(null)
+                reader.readAsDataURL(file)
+            })
+        }
+        const needsImageCompression = (file) => {
+            const t = file?.type || ''
+            const n = file?.name || ''
+            return /^image\/(png|bmp|x-ms-bmp|tiff?)$/i.test(t) || /\.(png|bmp|tiff?)$/i.test(n)
+        }
+        let sharedAttachInput
+        const triggerAttachmentUpload = (row, colId) => {
+            if (!sharedAttachInput) {
+                sharedAttachInput = document.createElement('input')
+                sharedAttachInput.type = 'file'
+                sharedAttachInput.multiple = true
+                sharedAttachInput.style.display = 'none'
+                document.body.appendChild(sharedAttachInput)
+            }
+            sharedAttachInput.value = ''
+            sharedAttachInput.onchange = async (e) => {
+                const files = e.target.files
+                if (!files || files.length === 0) return
+                if (!Array.isArray(row[colId])) row[colId] = []
+                for (const f of files) {
+                    if (f.size > 50 * 1024 * 1024) {
+                        showConfirm(translate('File is too large.'), 1)
+                        continue
+                    }
+                    let name = f.name || 'file'
+                    let type = f.type || ''
+                    let size = f.size || 0
+                    let data = null
+                    if (needsImageCompression(f)) {
+                        const compressed = await compressImageFile(f)
+                        if (compressed) {
+                            data = compressed.data
+                            type = compressed.type
+                            size = compressed.size
+                            const ext = type === 'image/webp' ? 'webp' : 'jpg'
+                            name = name.replace(/\.[^.]+$/, '') + '.' + ext
+                        }
+                    }
+                    if (!data) {
+                        data = await new Promise((resolve, reject) => {
+                            const reader = new FileReader()
+                            reader.onload = () => resolve(reader.result)
+                            reader.onerror = reject
+                            reader.readAsDataURL(f)
+                        })
+                    }
+                    row[colId].push({ name, type, size, data })
+                }
+                onDataEdited('rows')
+            }
+            sharedAttachInput.click()
+        }
+
         const viewPhoto = (urls, currentIndex, context = null) => {
             photoViewer.value = {
                 isOpen: true,
@@ -13809,6 +14212,17 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 photoViewerTouch.swiped = false
                 return
             }
+            photoViewer.value.isOpen = false
+        }
+
+        const clearAllPhotosInViewer = async () => {
+            const { rowId, colId } = photoViewer.value
+            if (!rowId || !colId) return
+            const row = rows.value.find(r => r.id === rowId)
+            if (!row || !Array.isArray(row[colId]) || !row[colId].length) return
+            if (!await showConfirm(translate('Delete all files?'))) return
+            row[colId] = []
+            onDataEdited('rows')
             photoViewer.value.isOpen = false
         }
 
@@ -14300,6 +14714,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 if (isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') {
                     const calc = getRowNumericValue(row, col)
                     val = calc ? calc.toLocaleString() : ''
+                } else if (col.type === 'attachment') {
+                    val = getAttachmentNames(row[col.id]).join(', ')
                 } else if (col.type === 'tags') {
                     val = Array.isArray(row[col.id]) ? row[col.id].join(', ') : ''
                 } else if (col.type === 'mood') {
@@ -14436,11 +14852,11 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     link = `${window.location.origin}${window.location.pathname}#gist:${gistValue}`
                 } else {
                     const payload = { workspace: currentStorageKey.value, columns: toRaw(columns.value), rows: toRaw(rows.value), note: globalNotes.value, budgets: toRaw(categoryBudgets.value) }
-                    if (photoCols.length > 0) {
-                        const photoColIds = new Set(photoCols.map(c => c.id))
+                    const strippedColIds = new Set([...photoCols, ...columns.value.filter(c => c.type === 'attachment')].map(c => c.id))
+                    if (strippedColIds.size > 0) {
                         payload.rows = payload.rows.map(r => {
                             const cleaned = { ...r }
-                            photoColIds.forEach(id => delete cleaned[id])
+                            strippedColIds.forEach(id => delete cleaned[id])
                             return cleaned
                         })
                     }
@@ -14502,6 +14918,9 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                             }
                         })
                     }
+                    delete rawRowData[col.id]
+                })
+                columns.value.filter(col => col.type === 'attachment').forEach(col => {
                     delete rawRowData[col.id]
                 })
                 delete rawRowData.id
@@ -15079,6 +15498,44 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     navigatePhotoViewer(-1)
                     return
                 }
+                if (e.key === 'Delete' || e.key === 'Backspace') {
+                    e.preventDefault()
+                    deletePhotoInViewer()
+                    return
+                }
+                return
+            }
+
+            if (attachmentViewer.value.isOpen) {
+                if (e.key === 'Escape') {
+                    e.preventDefault()
+                    attachmentViewer.value.isOpen = false
+                    return
+                }
+                if (e.key === 'Delete' || e.key === 'Backspace') {
+                    e.preventDefault()
+                    deleteAttachmentInViewer()
+                    return
+                }
+                if (e.key === 'ArrowRight') {
+                    e.preventDefault()
+                    stepAttachmentViewer(1)
+                    return
+                }
+                if (e.key === 'ArrowLeft') {
+                    e.preventDefault()
+                    stepAttachmentViewer(-1)
+                    return
+                }
+                return
+            }
+
+            if (attachmentList.value.isOpen) {
+                if (e.key === 'Escape') {
+                    e.preventDefault()
+                    attachmentList.value.isOpen = false
+                    return
+                }
                 return
             }
 
@@ -15292,7 +15749,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 return
             }
 
-            if ((e.key === 'Delete' || e.key === 'Backspace') && selectedBox.value) {
+            if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.altKey && selectedBox.value) {
                 handleDelete()
                 e.preventDefault()
             }
@@ -15388,7 +15845,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     for (let c = minCol; c <= maxCol; c++) {
                         const colId = columns.value[c].id
                         const colType = columns.value[c].type
-                        if (!isCalcType(colType) && colType !== 'exchange' && colType !== 'stock' && colType !== 'photo') {
+                        if (!isCalcType(colType) && colType !== 'exchange' && colType !== 'stock' && colType !== 'photo' && colType !== 'attachment') {
                             let newVal = ''
                             if (isSingleValue) {
                                 newVal = singleValue
@@ -15425,7 +15882,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                         const newRow = { id: generateId(), note: '', isExpanded: false }
                         columns.value.forEach(col => {
                             if (col.type === 'number') newRow[col.id] = null
-                            else if (col.type === 'photo' || col.type === 'tags') newRow[col.id] = []
+                            else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
                             else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                             else if (col.type === 'color') newRow[col.id] = '#3b82f6'
                             else if (col.type === 'checkbox') newRow[col.id] = false
@@ -15448,7 +15905,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                         if (targetColIndex < columns.value.length) {
                             const targetColId = columns.value[targetColIndex].id
                             const colType = columns.value[targetColIndex].type
-                            if (!isCalcType(colType) && colType !== 'exchange' && colType !== 'stock' && colType !== 'photo') {
+                            if (!isCalcType(colType) && colType !== 'exchange' && colType !== 'stock' && colType !== 'photo' && colType !== 'attachment') {
                                 let finalVal = cellValue.trim()
                                 if (colType === 'tags') {
                                     finalVal = normalizeTags(finalVal)
@@ -15712,6 +16169,9 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     } else {
                         cellValue = String(cellValue).replace(/\r?\n/g, ' ')
                     }
+                    if (columns.value[c].type === 'attachment' && Array.isArray(filteredRows.value[r]?.[colId])) {
+                        cellValue = getAttachmentNames(filteredRows.value[r][colId]).join(', ')
+                    }
                     rowData.push(cellValue)
                 }
                 tsvLines.push(rowData.join('\t'))
@@ -15780,8 +16240,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     for (let c = minCol; c <= maxCol; c++) {
                         const colId = columns.value[c].id
                         const colType = columns.value[c].type
-                        if (!isCalcType(colType) && colType !== 'exchange' && colType !== 'stock' && colType !== 'photo' && filteredRows.value[r]) {
-                            if (colType === 'tags') filteredRows.value[r][colId] = []
+                        if (!isCalcType(colType) && colType !== 'exchange' && colType !== 'stock' && filteredRows.value[r]) {
+                            if (colType === 'tags' || colType === 'photo' || colType === 'attachment') filteredRows.value[r][colId] = []
                             else if (colType === 'rating' || colType === 'progress') filteredRows.value[r][colId] = 0
                             else if (colType === 'checkbox') filteredRows.value[r][colId] = false
                             else filteredRows.value[r][colId] = ''
@@ -16311,6 +16771,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             viewPhoto,
             removePhoto,
             deletePhotoInViewer,
+            clearAllPhotosInViewer,
             triggerPhotoUpload,
             stepPhotoViewer,
             navigatePhotoViewer,
@@ -16319,6 +16780,25 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             onPhotoViewerTouchStart,
             onPhotoViewerTouchEnd,
             onPhotoViewerClick,
+            attachmentViewer,
+            attachmentViewerFiles,
+            attachmentViewerFile,
+            attachmentList,
+            attachmentListFiles,
+            openAttachmentList,
+            closeAttachmentList,
+            previewAttachmentFromList,
+            deleteAttachmentFromList,
+            clearAllAttachments,
+            openAttachment,
+            closeAttachmentViewer,
+            stepAttachmentViewer,
+            getAttachmentIcon,
+            getAttachmentNames,
+            formatAttachmentSize,
+            downloadAttachment,
+            deleteAttachmentInViewer,
+            triggerAttachmentUpload,
             columnFilters,
             activeFilterCol,
             dateRangeFilters,
