@@ -8311,8 +8311,10 @@ export default {
 
             } catch (error) {
                 console.error('Google Sheets Import Error:', error)
-                showConfirm('Sync failed. You might not have permission, or token expired.', 1)
-                clearGoogleToken()
+                showConfirm('Sync failed: ' + (error?.message || String(error)), 1)
+                if (String(error?.message || '').includes('authorization') || String(error?.message || '').includes('token')) {
+                    clearGoogleToken()
+                }
             } finally {
                 isProcessing.value = 0
             }
