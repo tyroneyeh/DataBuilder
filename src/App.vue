@@ -5064,13 +5064,13 @@ export default {
             const seen = new Set()
             const isZh = /^zh/i.test(lang)
             const primaryLang = lang.split('-')[0].toLowerCase()
-            const addPlace = (name, distance, subtext = '', addr = '') => {
+            const addPlace = (name, distance, subtext = '', addr = '', pLat = null, pLng = null) => {
                 const clean = String(name || '').trim()
                 if (!clean) return
                 const key = clean.toLowerCase()
                 if (seen.has(key)) return
                 seen.add(key)
-                places.push({ name: clean, distance, subtext, address: addr || address })
+                places.push({ name: clean, distance, subtext, address: addr || address, lat: pLat, lng: pLng })
             }
             const elements = overpassRes.status === 'fulfilled' ? (overpassRes.value?.elements || []) : []
             for (const el of elements) {
@@ -5085,10 +5085,10 @@ export default {
                     : null
                 const category = tags.shop || tags.amenity || tags.tourism || tags.leisure || tags.office || ''
                 const addrParts = [tags['addr:street'] || '', tags['addr:housenumber'] || ''].filter(Boolean).join('')
-                addPlace(name, distance, [category, addrParts || address].filter(Boolean).join(' · '), addrParts || address)
+                addPlace(name, distance, [category, addrParts || address].filter(Boolean).join(' · '), addrParts || address, pLat, pLng)
             }
             if (nomData?.name && nomData.name !== nomData?.address?.road) {
-                addPlace(nomData.name, 0, [nomData.type, address].filter(Boolean).join(' · '), address)
+                addPlace(nomData.name, 0, [nomData.type, address].filter(Boolean).join(' · '), address, lat, lng)
             }
             places.sort((a, b) => (a.distance ?? 9999) - (b.distance ?? 9999))
             return { places: places.slice(0, 8), address, source: 'OpenStreetMap' }
@@ -5101,12 +5101,27 @@ export default {
             locationPickerModal.value.rowId = null
             locationPickerModal.value.colId = ''
         }
-        const applyPickedLocation = (item) => {
+        const applyPickedLocation = async (item) => {
             const row = rows.value.find(r => r.id === locationPickerModal.value.rowId)
             const colId = locationPickerModal.value.colId
-            const pickedLat = locationPickerModal.value.lat
-            const pickedLng = locationPickerModal.value.lng
+            let pickedLat = locationPickerModal.value.lat
+            let pickedLng = locationPickerModal.value.lng
             if (row && colId && item) {
+                if (Number.isFinite(item.lat) && Number.isFinite(item.lng)) {
+                    pickedLat = item.lat
+                    pickedLng = item.lng
+                    if (isOnline.value) {
+                        try {
+                            const lang = encodeURIComponent(currentLanguage.value || 'zh-TW')
+                            const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pickedLat}&lon=${pickedLng}&zoom=18&addressdetails=1&accept-language=${lang}`
+                            const nomData = await fetchJsonWithTimeout(nomUrl, {}, 8000)
+                            const fullAddr = formatOsmAddress(nomData)
+                            if (fullAddr) item.address = fullAddr
+                        } catch (err) {
+                            console.warn('Nominatim reverse geocode failed:', err)
+                        }
+                    }
+                }
                 let finalVal = ''
                 if (item.isAddress || item.isCoords) {
                     finalVal = item.value || ''
@@ -5150,19 +5165,17 @@ export default {
                     return
                 }
                 let result = null
+                try {
+                    result = await queryOsmNearbyAndAddress(lat, lng)
+                } catch (err) {
+                    console.warn('OSM lookup failed:', err)
+                }
                 const mapsKey = googleMapsKey.value.trim()
-                if (mapsKey) {
+                if ((!result || (!result.places.length && !result.address)) && mapsKey) {
                     try {
                         result = await queryGooglePlacesNearby(lat, lng, mapsKey)
                     } catch (err) {
-                        console.warn('Google Places lookup failed, falling back to OpenStreetMap:', err)
-                    }
-                }
-                if (!result || (!result.places.length && !result.address)) {
-                    try {
-                        result = await queryOsmNearbyAndAddress(lat, lng)
-                    } catch (err) {
-                        console.warn('OSM lookup failed:', err)
+                        console.warn('Google Places lookup failed:', err)
                     }
                 }
                 const places = result?.places || []
