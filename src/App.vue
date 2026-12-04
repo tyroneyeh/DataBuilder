@@ -604,7 +604,8 @@
 
                     <label v-if="!isPrinting"
                         @click.stop="handleMobileLabelClick($event, row, col)"
-                        :title="col.label"
+                        :title="isCalcType(col.type) && getCalcFormulaText(col) ? col.label + ': ' + getCalcFormulaText(col) : col.label"
+                        :data-tooltip="isCalcType(col.type) && getCalcFormulaText(col) ? col.label + ': ' + getCalcFormulaText(col) : ''"
                         class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 flex items-center justify-end gap-1 text-right text-gray-500 dark:text-gray-400 font-bold text-sm transition-colors"
                         :class="{'cursor-pointer hover:text-blue-600 dark:hover:text-blue-400': ['category', 'number'].includes(col.type) || isCellTextExpandable(col.type)}"
                     >
@@ -1456,7 +1457,7 @@
                 { 'sm:border border-gray-100 sm:border-gray-300 dark:border-gray-600 last:border-b-0 sm:last:border-b': !['password', 'totp'].includes(col.type) }
             ]">
 
-            <span v-if="!isPrinting" :title="col.label" class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 truncate text-right text-gray-500 dark:text-gray-400 font-bold text-sm">{{ col.label }}</span>
+            <span v-if="!isPrinting" :title="isCalcType(col.type) && getCalcFormulaText(col) ? col.label + ': ' + getCalcFormulaText(col) : col.label" :data-tooltip="isCalcType(col.type) && getCalcFormulaText(col) ? col.label + ': ' + getCalcFormulaText(col) : ''" class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 truncate text-right text-gray-500 dark:text-gray-400 font-bold text-sm">{{ col.label }}</span>
 
             <div class="relative flex-1 min-w-0 w-full" :class="{'text-right': isNumericType(col.type)}">
 
