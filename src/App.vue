@@ -15080,6 +15080,9 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     if (focusedRowIdx !== -1) {
                         e.preventDefault()
                         selectEntireRows(focusedRowIdx, focusedRowIdx)
+                        if (['INPUT', 'TEXTAREA'].includes(activeTag)) {
+                            document.activeElement.blur()
+                        }
                         return
                     }
                     if (selectedBox.value && !['INPUT', 'TEXTAREA'].includes(activeTag)) {
