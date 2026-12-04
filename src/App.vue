@@ -8486,7 +8486,7 @@ export default {
             })
         }
 
-        const getValidGoogleToken = async () => {
+        const getValidGoogleToken = async (allowInteractive = true) => {
             const isReady = await initGoogleClient()
             if (!isReady) throw new Error('Google Client not initialized.')
 
@@ -8504,6 +8504,7 @@ export default {
                     localStorage.setItem('TY_GOOGLE_ACCESS_TOKEN', token)
                     return token
                 } catch (silentErr) {
+                    if (!allowInteractive) throw silentErr
                     if (silentErr?.type === 'popup_closed') {
                         throw new Error('Google authorization was cancelled or failed.')
                     }
@@ -8571,10 +8572,14 @@ export default {
             if (!force && shouldPromptGoogleAutoSync() && !await showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'))) return false
 
             try {
-                await getValidGoogleToken()
+                await getValidGoogleToken(force)
                 return true
             } catch (error) {
-                showConfirm('❌ ' + translate('Failed to sync TO Google Sheets!') + error, 1)
+                if (force) {
+                    showConfirm('❌ ' + translate('Failed to sync TO Google Sheets!') + error, 1)
+                } else {
+                    console.warn('Auto Google sync auth failed:', error)
+                }
                 if (error.message?.includes('authorization') || error.message?.includes('token')) {
                     clearGoogleToken()
                 }
