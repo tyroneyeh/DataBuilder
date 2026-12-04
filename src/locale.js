@@ -1073,7 +1073,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "{count} 件のワークシートの Google スプレッドシートへの同期に失敗しました！",
         "Balance": "収支",
         "Decimals": "小数桁数",
-        "Auto": "自動"
+        "Auto": "自動",
+        "Another operation is in progress. Please wait.": "別の操作が進行中です。しばらくお待ちください。"
     },
     "ko": {
         "This Year": "올해",
@@ -1431,7 +1432,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "{count}개의 워크시트를 Google 시트에 동기화하지 못했습니다!",
         "Balance": "잔액",
         "Decimals": "소수 자릿수",
-        "Auto": "자동"
+        "Auto": "자동",
+        "Another operation is in progress. Please wait.": "다른 작업이 진행 중입니다. 잠시 기다려 주세요."
     },
     "es": {
         "This Year": "Este año",
@@ -1789,7 +1791,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "¡Error al sincronizar {count} hojas con Google Sheets!",
         "Balance": "Saldo",
         "Decimals": "Decimales",
-        "Auto": "Automático"
+        "Auto": "Automático",
+        "Another operation is in progress. Please wait.": "Hay otra operación en curso. Por favor, espere."
     },
     "fr": {
         "This Year": "Cette année",
@@ -2147,7 +2150,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "Échec de la synchronisation de {count} feuilles vers Google Sheets !",
         "Balance": "Solde",
         "Decimals": "Décimales",
-        "Auto": "Auto"
+        "Auto": "Auto",
+        "Another operation is in progress. Please wait.": "Une autre opération est en cours. Veuillez patienter."
     },
     "de": {
         "This Year": "Dieses Jahr",
@@ -2505,7 +2509,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "Synchronisierung von {count} Arbeitsblättern mit Google Sheets fehlgeschlagen!",
         "Balance": "Saldo",
         "Decimals": "Dezimalstellen",
-        "Auto": "Auto"
+        "Auto": "Auto",
+        "Another operation is in progress. Please wait.": "Ein anderer Vorgang wird ausgeführt. Bitte warten."
     },
     "it": {
         "This Year": "Quest’anno",
@@ -2863,7 +2868,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "Impossibile sincronizzare {count} fogli con Google Sheets!",
         "Balance": "Saldo",
         "Decimals": "Decimali",
-        "Auto": "Auto"
+        "Auto": "Auto",
+        "Another operation is in progress. Please wait.": "Un'altra operazione è in corso. Attendere prego."
     },
     "pt": {
         "This Year": "Este ano",
@@ -3221,7 +3227,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "Falha ao sincronizar {count} planilhas com o Google Sheets!",
         "Balance": "Saldo",
         "Decimals": "Casas decimais",
-        "Auto": "Auto"
+        "Auto": "Auto",
+        "Another operation is in progress. Please wait.": "Outra operação está em andamento. Aguarde."
     },
     "ru": {
         "This Year": "Этот год",
@@ -3579,7 +3586,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "Не удалось синхронизировать {count} листов с Google Sheets!",
         "Balance": "Баланс",
         "Decimals": "Знаки после запятой",
-        "Auto": "Авто"
+        "Auto": "Авто",
+        "Another operation is in progress. Please wait.": "Выполняется другая операция. Пожалуйста, подождите."
     },
     "id": {
         "This Year": "Tahun ini",
@@ -3937,7 +3945,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "Gagal menyinkronkan {count} lembar kerja ke Google Sheets!",
         "Balance": "Saldo",
         "Decimals": "Desimal",
-        "Auto": "Otomatis"
+        "Auto": "Otomatis",
+        "Another operation is in progress. Please wait.": "Operasi lain sedang berlangsung. Harap tunggu."
     },
     "vi": {
         "This Year": "Năm nay",
@@ -4295,7 +4304,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "Không thể đồng bộ {count} trang tính lên Google Sheets!",
         "Balance": "Số dư",
         "Decimals": "Chữ số thập phân",
-        "Auto": "Tự động"
+        "Auto": "Tự động",
+        "Another operation is in progress. Please wait.": "Một thao tác khác đang được thực hiện. Vui lòng đợi."
     },
     "th": {
         "This Year": "ปีนี้",
@@ -4653,7 +4663,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "ซิงค์ {count} เวิร์กชีตไปยัง Google Sheets ไม่สำเร็จ!",
         "Balance": "ยอดคงเหลือ",
         "Decimals": "ทศนิยม",
-        "Auto": "อัตโนมัติ"
+        "Auto": "อัตโนมัติ",
+        "Another operation is in progress. Please wait.": "กำลังดำเนินการอื่นอยู่ โปรดรอสักครู่"
     },
     "ms": {
         "This Year": "Tahun ini",
@@ -5011,7 +5022,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "Gagal menyegerakkan {count} lembaran kerja ke Google Sheets!",
         "Balance": "Baki",
         "Decimals": "Perpuluhan",
-        "Auto": "Auto"
+        "Auto": "Auto",
+        "Another operation is in progress. Please wait.": "Operasi lain sedang berjalan. Sila tunggu."
     },
     "tr": {
         "This Year": "Bu yıl",
@@ -5369,7 +5381,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "{count} çalışma sayfası Google Sheets ile senkronize edilemedi!",
         "Balance": "Bakiye",
         "Decimals": "Ondalık basamak",
-        "Auto": "Otomatik"
+        "Auto": "Otomatik",
+        "Another operation is in progress. Please wait.": "Başka bir işlem devam ediyor. Lütfen bekleyin."
     },
     "ar": {
         "This Year": "هذه السنة",
@@ -5727,7 +5740,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "فشلت مزامنة {count} من أوراق العمل مع Google Sheets!",
         "Balance": "الرصيد",
         "Decimals": "المنازل العشرية",
-        "Auto": "تلقائي"
+        "Auto": "تلقائي",
+        "Another operation is in progress. Please wait.": "هناك عملية أخرى قيد التنفيذ. يرجى الانتظار."
     },
     "hi": {
         "This Year": "इस साल",
@@ -6085,7 +6099,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "{count} वर्कशीट को Google Sheets से सिंक करने में विफल!",
         "Balance": "शेष राशि",
         "Decimals": "दशमलव",
-        "Auto": "स्वतः"
+        "Auto": "स्वतः",
+        "Another operation is in progress. Please wait.": "एक अन्य कार्य प्रगति पर है। कृपया प्रतीक्षा करें।"
     },
     "pl": {
         "This Year": "Ten rok",
@@ -6443,7 +6458,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "Nie udało się zsynchronizować {count} arkuszy z Google Sheets!",
         "Balance": "Saldo",
         "Decimals": "Miejsca dziesiętne",
-        "Auto": "Auto"
+        "Auto": "Auto",
+        "Another operation is in progress. Please wait.": "Trwa inna operacja. Proszę czekać."
     },
     "nl": {
         "This Year": "Dit jaar",
@@ -6801,7 +6817,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "Synchroniseren van {count} werkbladen met Google Sheets mislukt!",
         "Balance": "Saldo",
         "Decimals": "Decimalen",
-        "Auto": "Auto"
+        "Auto": "Auto",
+        "Another operation is in progress. Please wait.": "Er is een andere bewerking bezig. Een ogenblik geduld."
     },
     "uk": {
         "This Year": "Цей рік",
@@ -7159,7 +7176,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "Не вдалося синхронізувати {count} аркушів із Google Sheets!",
         "Balance": "Баланс",
         "Decimals": "Десяткові знаки",
-        "Auto": "Авто"
+        "Auto": "Авто",
+        "Another operation is in progress. Please wait.": "Виконується інша операція. Будь ласка, зачекайте."
     },
     "tl": {
         "This Year": "Ngayong taon",
@@ -7517,7 +7535,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "Nabigong i-sync ang {count} worksheet sa Google Sheets!",
         "Balance": "Balanse",
         "Decimals": "Desimal",
-        "Auto": "Auto"
+        "Auto": "Auto",
+        "Another operation is in progress. Please wait.": "May isa pang operasyon na kasalukuyang ginagawa. Mangyaring maghintay."
     },
     "sv": {
         "This Year": "I år",
@@ -7875,7 +7894,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "Misslyckades med att synkronisera {count} kalkylblad till Google Sheets!",
         "Balance": "Saldo",
         "Decimals": "Decimaler",
-        "Auto": "Auto"
+        "Auto": "Auto",
+        "Another operation is in progress. Please wait.": "En annan åtgärd pågår. Vänta."
     },
     "cs": {
         "This Year": "Tento rok",
@@ -8233,7 +8253,8 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "Nepodařilo se synchronizovat {count} listů do Google Sheets!",
         "Balance": "Zůstatek",
         "Decimals": "Desetinná místa",
-        "Auto": "Auto"
+        "Auto": "Auto",
+        "Another operation is in progress. Please wait.": "Probíhá jiná operace. Prosím čekejte."
     },
     "ta": {
         "This Year": "இந்த ஆண்டு",
@@ -8591,6 +8612,7 @@ export const translations = {
         "Failed to sync {count} worksheets to Google Sheets!": "{count} தாள்களை Google Sheets உடன் ஒத்திசைக்க முடியவில்லை!",
         "Balance": "இருப்பு",
         "Decimals": "தசம இடங்கள்",
-        "Auto": "தானியங்கி"
+        "Auto": "தானியங்கி",
+        "Another operation is in progress. Please wait.": "மற்றொரு செயல்பாடு நடைபெற்று வருகிறது. தயவுசெய்து காத்திருக்கவும்."
     }
 }
