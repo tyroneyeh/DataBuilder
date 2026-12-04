@@ -4984,10 +4984,12 @@ export default {
         const queryGooglePlacesNearby = async (lat, lng, apiKey) => {
             const gmaps = await loadGoogleMapsPlacesSdk(apiKey)
             const { Place, SearchNearbyRankPreference } = await gmaps.importLibrary('places')
-            const center = typeof gmaps.LatLng === 'function' ? new gmaps.LatLng(lat, lng) : { lat, lng }
+            const circle = typeof gmaps.Circle === 'function'
+                ? new gmaps.Circle({ center: { lat, lng }, radius: 200 })
+                : { center: { lat, lng }, radius: 200 }
             const searchTask = Place.searchNearby({
                 fields: ['displayName', 'formattedAddress', 'location', 'primaryTypeDisplayName'],
-                locationRestriction: { center, radius: 200 },
+                locationRestriction: circle,
                 maxResultCount: 20,
                 rankPreference: SearchNearbyRankPreference?.DISTANCE || 'DISTANCE'
             })
