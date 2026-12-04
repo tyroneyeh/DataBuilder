@@ -935,7 +935,6 @@
 
                             <div v-for="(imgSrc, idx) in row[col.id]" :key="idx" class="relative group/photo inline-block shrink-0">
                                 <img :src="imgSrc" @click="viewPhoto(row[col.id], idx, { rowId: row.id, colId: col.id })" class="h-6 object-cover rounded border border-gray-200 dark:border-gray-600 cursor-pointer shadow-sm active:scale-95 transition-transform" alt="" />
-                                <button v-if="!isPrinting" @click.stop="removePhoto(row, col.id, idx)" class="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-100 sm:opacity-0 group-hover/photo:opacity-100 transition-opacity shadow z-10">✖</button>
                             </div>
 
                             <button v-if="!isPrinting" @click="triggerPhotoUpload(row, col.id)" class="shrink-0 flex items-center justify-center bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 border border-dashed border-gray-300 dark:border-gray-500 rounded text-gray-400 hover:text-indigo-500 transition-colors active:scale-95">
@@ -2845,12 +2844,21 @@
         <button type="button" @click.stop="navigatePhotoViewer(1)" :disabled="!canNavigatePhotoViewer(1)" :title="translate('Next record')" class="w-9 h-9 flex items-center justify-center rounded-full bg-black/40 hover:bg-black/70 text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">▼</button>
     </div>
 
-    <div
-        v-if="photoViewer.urls.length > 1"
-        class="absolute bottom-6 left-1/2 -translate-x-1/2 text-white bg-black/50 px-4 py-1 rounded-full text-sm tracking-widest cursor-default"
-        @click.stop
-    >
-        {{ photoViewer.currentIndex + 1 }} / {{ photoViewer.urls.length }}
+    <div class="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
+        <div
+            v-if="photoViewer.urls.length > 1"
+            class="text-white bg-black/50 px-4 py-1 rounded-full text-sm tracking-widest cursor-default"
+            @click.stop
+        >
+            {{ photoViewer.currentIndex + 1 }} / {{ photoViewer.urls.length }}
+        </div>
+        <button
+            v-if="photoViewer.rowId && photoViewer.colId"
+            type="button"
+            @click.stop="deletePhotoInViewer"
+            class="text-white bg-black/50 hover:bg-red-600/80 rounded-full w-9 h-9 flex items-center justify-center text-sm transition-colors"
+            :data-tooltip="translate('Delete')"
+        >🗑</button>
     </div>
 </div>
 <div v-if="!isPrinting"
@@ -13809,6 +13817,26 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             onDataEdited('rows')
         }
 
+        const deletePhotoInViewer = async () => {
+            const { rowId, colId, currentIndex, urls } = photoViewer.value
+            if (!rowId || !colId) return
+            const row = rows.value.find(r => r.id === rowId)
+            if (!row || !Array.isArray(row[colId])) return
+            const src = urls[currentIndex]
+            const idx = row[colId].indexOf(src)
+            if (idx === -1) return
+            if (!await showConfirm(translate('Are you sure you want to delete this photo?'))) return
+            row[colId].splice(idx, 1)
+            onDataEdited('rows')
+            const remaining = getPhotoViewerRowPhotos(row, colId)
+            if (!remaining.length) {
+                photoViewer.value.isOpen = false
+            } else {
+                photoViewer.value.urls = remaining
+                photoViewer.value.currentIndex = Math.min(currentIndex, remaining.length - 1)
+            }
+        }
+
         const resizeImage = (file) => {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader()
@@ -16282,6 +16310,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             photoViewerRowIndex,
             viewPhoto,
             removePhoto,
+            deletePhotoInViewer,
             triggerPhotoUpload,
             stepPhotoViewer,
             navigatePhotoViewer,
