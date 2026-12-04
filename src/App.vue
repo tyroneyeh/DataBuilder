@@ -16347,6 +16347,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             isDragging,
             startCell,
             endCell,
+            selectedBox,
             isCellSelected,
             handleMouseDown,
             handleMouseEnter,
