@@ -3024,19 +3024,22 @@
             <button class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-xl leading-none" @click="closeAttachmentList">✖</button>
         </div>
         <div class="flex-1 overflow-y-auto p-2">
-            <button v-for="(file, idx) in attachmentListFiles" :key="idx" type="button"
-                @click="previewAttachmentFromList(idx)"
-                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-left">
-                <span class="text-2xl shrink-0">{{ getAttachmentIcon(file) }}</span>
-                <span class="flex-1 min-w-0">
-                    <span class="block truncate text-sm text-gray-800 dark:text-gray-100">{{ file.name }}</span>
-                    <span class="block text-xs text-gray-400 dark:text-gray-500">{{ formatAttachmentSize(file.size) }}</span>
-                </span>
+            <div v-for="(file, idx) in attachmentListFiles" :key="idx"
+                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+                <button type="button"
+                    @click="previewAttachmentFromList(idx)"
+                    class="flex-1 min-w-0 flex items-center gap-3 text-left">
+                    <span class="text-2xl shrink-0">{{ getAttachmentIcon(file) }}</span>
+                    <span class="flex-1 min-w-0">
+                        <span class="block truncate text-sm text-gray-800 dark:text-gray-100">{{ file.name }}</span>
+                        <span class="block text-xs text-gray-400 dark:text-gray-500">{{ formatAttachmentSize(file.size) }}</span>
+                    </span>
+                </button>
                 <button type="button" tabindex="-1"
                     @click.stop="deleteAttachmentFromList(idx)"
                     class="shrink-0 text-gray-300 hover:text-red-500 dark:hover:text-red-400 transition-colors px-1"
                     :data-tooltip="translate('Delete')">🗑</button>
-            </button>
+            </div>
             <div v-if="!attachmentListFiles.length" class="text-center text-gray-400 dark:text-gray-500 py-8 text-sm">
                 {{ translate('No files') }}
             </div>
