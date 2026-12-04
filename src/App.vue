@@ -3060,13 +3060,6 @@
     class="fixed bottom-8 right-6 flex flex-col gap-3 z-50 hover:opacity-100 transition-opacity duration-300"
     :class="isScrolling && !isAnyModalOpen ? 'opacity-40 hover:opacity-100 translate-x-0' : 'opacity-0 pointer-events-none translate-x-12'">
 
-    <button
-        @click="scrollToFilters"
-        class="w-10 h-10 bg-gray-800 dark:bg-gray-700 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-blue-600 dark:hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all active:scale-90"
-        :data-tooltip="translate('Go to filters')"
-    >
-        <span class="leading-none">🔍</span>
-    </button>
     <button v-if="googleClientId && isOnline && canAutoSyncCurrentWorkspace"
         @click="checkAndAutoSyncAll(1)"
         class="w-10 h-10 bg-gray-800 dark:bg-gray-700 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-blue-600 dark:hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all active:scale-90"
@@ -3097,6 +3090,14 @@
         :data-tooltip="translate('Scroll to Bottom')"
     >
         <span class="leading-none rotate-180">⌅</span>
+    </button>
+
+    <button
+        @click="scrollToFilters"
+        class="w-10 h-10 bg-gray-800 dark:bg-gray-700 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-blue-600 dark:hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all active:scale-90"
+        :data-tooltip="translate('Go to filters')"
+    >
+        <span class="leading-none">🔍</span>
     </button>
 </div>
 <div v-if="!isPrinting && selectionBarVisible && selectedBox && !isAnyModalOpen"
