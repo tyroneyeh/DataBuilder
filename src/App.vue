@@ -225,15 +225,19 @@
                             <span class="text-xs bg-gray-100 dark:bg-gray-600 text-gray-500 dark:text-gray-300 px-1.5 py-0.5 rounded-md font-normal flex-shrink-0 shadow-sm">
                                 {{ item.count }} {{ translate('Items') }}
                             </span>
+
+                            <div class="text-xs text-gray-400 dark:text-gray-500 font-medium">
+                                {{ item.percentage }}%
+                            </div>
                         </span>
                     </div>
-                    <div class="text-right pl-4">
+                    <div class="text-right pl-4 flex flex-col items-end">
                         <div class="text-gray-900 dark:text-white font-bold tracking-tight text-nowrap" :data-tooltip="isChartPrivacyMode ? '***' : item.value.toLocaleString()">
                             {{ isChartPrivacyMode ? '***' : formatNumber(item.value) }}
-                            <span v-if="item.budget" class="text-xs text-gray-400 font-normal ml-1">/ {{ isChartPrivacyMode ? '***' : formatNumber(item.budget) }}</span>
                         </div>
-                        <div class="text-xs text-gray-400 dark:text-gray-500 font-medium">
-                            {{ item.percentage }}%
+                        <div v-if="item.budget" class="text-xs text-gray-400 dark:text-gray-500 font-normal text-nowrap"
+                            :data-tooltip="item.budget > 0 ? translate('Budget') + ': ' + (isChartPrivacyMode ? '***' : formatNumber(item.budget)) + ' (' + (isChartPrivacyMode ? '***' : legendBudgetPct(item)) + ')' : ''">
+                            {{ translate('Budget') }} {{ isChartPrivacyMode ? '***' : formatNumber(item.budget) }}
                         </div>
                     </div>
                 </div>
