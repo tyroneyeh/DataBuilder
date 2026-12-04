@@ -3313,8 +3313,9 @@ const renderBarcodeEl = async (el, binding) => {
     const format = String(value.format || 'CODE128').toUpperCase()
     const large = Boolean(value.large)
     const size = Number(value.size) || (large ? 260 : 96)
+    const isDarkMode = document.documentElement.classList.contains('dark')
     el.innerHTML = ''
-    el._barcodeKey = `${format}|${size}|${large ? 1 : 0}|${text}`
+    el._barcodeKey = `${format}|${size}|${large ? 1 : 0}|${isDarkMode ? 'd' : 'l'}|${text}`
     if (!text) {
         const span = document.createElement('span')
         span.className = 'text-[10px] text-gray-300 dark:text-gray-600 select-none'
@@ -3341,11 +3342,11 @@ const renderBarcodeEl = async (el, binding) => {
                 displayValue: true,
                 height: large ? 96 : 34,
                 width: large ? 2.2 : 1.2,
-                margin: 0,
+                margin: large ? 16 : 8,
                 fontSize: large ? 18 : 11,
                 textMargin: large ? 4 : 2,
                 lineColor: '#111827',
-                background: 'transparent'
+                background: isDarkMode ? '#ffffff' : 'transparent'
             })
         }
     } catch (e) {
@@ -3357,7 +3358,8 @@ const barcodeDirective = {
     mounted(el, binding) { renderBarcodeEl(el, binding.value) },
     updated(el, binding) {
         const v = binding.value || {}
-        const key = `${String(v.format || 'CODE128').toUpperCase()}|${Number(v.size) || 0}|${v.large ? 1 : 0}|${String(v.text ?? '').trim()}`
+        const themeKey = document.documentElement.classList.contains('dark') ? 'd' : 'l'
+        const key = `${String(v.format || 'CODE128').toUpperCase()}|${Number(v.size) || 0}|${v.large ? 1 : 0}|${themeKey}|${String(v.text ?? '').trim()}`
         if (el._barcodeKey !== key) renderBarcodeEl(el, binding.value)
     }
 }
