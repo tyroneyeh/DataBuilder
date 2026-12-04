@@ -7917,7 +7917,7 @@ export default {
 
                 const idIndex = headers.indexOf('ID')
                 const rowId = (idIndex !== -1 && rowArray[idIndex]) ? rowArray[idIndex] : generateId()
-                const newRow = { id: rowId, note: '', isExpanded: false }
+                const newRow = { id: rowId, note: '', isExpanded: false };
 
                 (columnsData || []).forEach(col => {
                     const colIndex = headers.indexOf(col.label)
@@ -8205,7 +8205,7 @@ export default {
                 if (!cloudRows.length) break
 
                 const cloudById = new Map(cloudRows.map(r => [String(r.id), r]))
-                let hasPending = false
+                let hasPending = false;
 
                 (rowsData || []).forEach((row, idx) => {
                     const cloudRow = cloudById.get(String(row.id)) || cloudRows[idx]
