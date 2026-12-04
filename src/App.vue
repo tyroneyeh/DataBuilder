@@ -589,8 +589,11 @@
                 </td>
 
                 <td v-for="(col, colIndex) in columns" :key="col.id"
+                    :data-row-index="windowStart + index"
+                    :data-col-index="colIndex"
                     @mousedown="handleMouseDown(windowStart + index, colIndex, $event)"
                     @mouseenter="handleMouseEnter(windowStart + index, colIndex)"
+                    @touchstart="handleCellTouchStart(windowStart + index, colIndex, $event)"
                     v-bind="getSelectionStyles(windowStart + index, colIndex)"
                     class="cursor-cell group/cell border-b sm:border print:border border-gray-100 sm:border-gray-300 dark:border-gray-700 px-4 sm:px-0 bg-white dark:bg-gray-800 print:bg-transparent group-hover:bg-gray-50 dark:group-hover:bg-gray-700/50 print:group-hover:bg-transparent transition-colors flex items-center justify-between sm:table-cell print:table-cell last:border-b-0 sm:last:border-b print:last:border-b">
 
@@ -2895,6 +2898,14 @@
         <span class="leading-none rotate-180">⌅</span>
     </button>
 </div>
+<div v-if="!isPrinting && selectionBarVisible && selectedBox && !isAnyModalOpen"
+    class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1.5 bg-white dark:bg-gray-800 rounded-full shadow-xl border border-gray-200 dark:border-gray-700 px-2 py-1.5">
+    <button type="button" @click="copySelectedCells" class="px-3 py-1.5 rounded-full text-sm font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 active:scale-95 transition-transform" :data-tooltip="translate('Copy')">{{ translate('Copy') }}</button>
+    <button type="button" @click="pasteIntoSelection" class="px-3 py-1.5 rounded-full text-sm font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 active:scale-95 transition-transform" :data-tooltip="translate('Paste')">{{ translate('Paste') }}</button>
+    <button type="button" @click="cutSelectedCells" class="px-3 py-1.5 rounded-full text-sm font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 active:scale-95 transition-transform" :data-tooltip="translate('Cut')">{{ translate('Cut') }}</button>
+    <button type="button" @click="handleDelete" class="px-3 py-1.5 rounded-full text-sm font-medium bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400 active:scale-95 transition-transform" :data-tooltip="translate('Delete')">{{ translate('Delete') }}</button>
+    <button type="button" @click="selectionBarVisible = false" class="w-7 h-7 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 active:scale-95 transition-transform" :data-tooltip="translate('Close')">✖</button>
+</div>
 <footer v-if="!isPrinting" class="items-center text-center text-sm text-gray-600 dark:text-gray-400 mt-4 mb-4 transition-colors">
     <a href="https://ty-db.pages.dev" class="hover:text-gray-800 dark:hover:text-gray-200"><template v-if="showBadges && !failedBadges.version">&nbsp;<img @error="failedBadges.version = true" class="inline pb-1" :src="'https://img.shields.io/github/package-json/v/tyroneyeh/DataBuilder?label=' + '&copy;' + new Date().getFullYear() + ' ' + translate('TY Data Builder')" alt="Version" referrerpolicy="no-referrer"></template></a>
     <div v-if="showBadges && (!failedBadges.lastCommit || !failedBadges.jsdelivr)" class="flex w-full justify-end">
@@ -4277,6 +4288,8 @@ export default {
         const startCell = ref(null)
         const endCell = ref(null)
         const isCopied = ref(false)
+        const selectionBarVisible = ref(false)
+        let suppressNextMouseDown = false
         const observedRows = new WeakSet()
         const colWidths = ref({})
         const filterContainer = ref(null)
@@ -15253,91 +15266,15 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
                 if (!selectedBox.value) return
                 e.preventDefault()
-
-                const { minRow, maxRow, minCol, maxCol } = selectedBox.value
-                const tsvLines = []
-
-                for (let r = minRow; r <= maxRow; r++) {
-                    const rowData = []
-                    for (let c = minCol; c <= maxCol; c++) {
-                        const colId = columns.value[c].id
-                        let cellValue = filteredRows.value[r] ? filteredRows.value[r][colId] : ''
-
-                        if (cellValue === undefined || cellValue === null) {
-                            cellValue = ''
-                        } else {
-                            cellValue = String(cellValue).replace(/\r?\n/g, ' ')
-                        }
-
-                        rowData.push(cellValue)
-                    }
-                    tsvLines.push(rowData.join('\t'))
-                }
-
-                const finalClipboardText = tsvLines.join('\n')
-
-                try {
-                    await navigator.clipboard.writeText(finalClipboardText)
-                    isCopied.value = true
-                    console.log('Copy successful')
-                } catch (err) {
-                    console.error('Copy failed:', err)
-                }
+                await copySelectedCells()
             } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'x') {
                 if (!selectedBox.value) return
                 e.preventDefault()
-
-                const { minRow, maxRow, minCol, maxCol } = selectedBox.value
-                const tsvLines = []
-
-                for (let r = minRow; r <= maxRow; r++) {
-                    const rowData = []
-                    for (let c = minCol; c <= maxCol; c++) {
-                        const colId = columns.value[c].id
-                        let cellValue = filteredRows.value[r] ? filteredRows.value[r][colId] : ''
-
-                        if (cellValue === undefined || cellValue === null) {
-                            cellValue = ''
-                        } else {
-                            cellValue = String(cellValue).replace(/\r?\n/g, ' ')
-                        }
-
-                        rowData.push(cellValue)
-                    }
-                    tsvLines.push(rowData.join('\t'))
-                }
-
-                const finalClipboardText = tsvLines.join('\n')
-
-                try {
-                    await navigator.clipboard.writeText(finalClipboardText)
-                    handleDelete()
-                    isCopied.value = true
-                } catch (err) {
-                    console.error('Cut failed:', err)
-                }
+                await cutSelectedCells()
             } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
                 if (!selectedBox.value && !startCell.value) return
                 e.preventDefault()
-
-                try {
-                    const pasteText = await navigator.clipboard.readText()
-                    if (!pasteText) return
-                    const mockEvent = {
-                        clipboardData: {
-                            getData: () => pasteText
-                        },
-                        preventDefault: () => {}
-                    }
-                    const targetRowIndex = selectedBox.value ? selectedBox.value.minRow : startCell.value.row
-                    const targetColIndex = selectedBox.value ? selectedBox.value.minCol : startCell.value.col
-                    const targetColId = columns.value[targetColIndex].id
-
-                    handlePaste(mockEvent, targetRowIndex, targetColId)
-
-                } catch (err) {
-                    console.error('Paste failed:', err)
-                }
+                await pasteIntoSelection()
             }
 
             if (!photoViewer.value.isOpen) return
@@ -15589,6 +15526,9 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
         }
 
         const handleMouseDown = (rowIndex, colIndex, e) => {
+            if (!suppressNextMouseDown) {
+                selectionBarVisible.value = false
+            }
             isCopied.value = false
             if (e && e.shiftKey) {
                 e.preventDefault()
@@ -15621,6 +15561,150 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
         const handleMouseUp = () => {
             if (isDragging.value) {
                 isDragging.value = false
+            }
+        }
+
+        const touchSelection = { active: false, timer: null, x: 0, y: 0, row: -1, col: -1 }
+        const TOUCH_SELECT_DELAY = 450
+        const TOUCH_SLOP = 10
+
+        const clearTouchSelectionTimer = () => {
+            if (touchSelection.timer) {
+                clearTimeout(touchSelection.timer)
+                touchSelection.timer = null
+            }
+        }
+
+        const handleCellTouchStart = (rowIndex, colIndex, e) => {
+            if (confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen || cellTextModal.value.isOpen || locationPickerModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen) return
+            const touch = e.touches && e.touches[0]
+            if (!touch) return
+            touchSelection.x = touch.clientX
+            touchSelection.y = touch.clientY
+            touchSelection.row = rowIndex
+            touchSelection.col = colIndex
+            clearTouchSelectionTimer()
+            touchSelection.timer = setTimeout(() => {
+                touchSelection.timer = null
+                if (touchSelection.row === -1) return
+                const activeTag = document.activeElement?.tagName
+                if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
+                    document.activeElement.blur()
+                }
+                isCopied.value = false
+                startCell.value = { row: touchSelection.row, col: touchSelection.col }
+                endCell.value = { row: touchSelection.row, col: touchSelection.col }
+                touchSelection.active = true
+                isDragging.value = true
+            }, TOUCH_SELECT_DELAY)
+        }
+
+        const handleSelectionTouchMove = (e) => {
+            if (!touchSelection.active) {
+                if (touchSelection.timer && e.touches && e.touches[0]) {
+                    const t = e.touches[0]
+                    if (Math.hypot(t.clientX - touchSelection.x, t.clientY - touchSelection.y) > TOUCH_SLOP) {
+                        clearTouchSelectionTimer()
+                        touchSelection.row = -1
+                    }
+                }
+                return
+            }
+            if (e.cancelable) e.preventDefault()
+            const t = e.touches && e.touches[0]
+            if (!t) return
+            const container = tableContainer.value
+            if (container) {
+                const rect = container.getBoundingClientRect()
+                if (t.clientY < rect.top + 48) container.scrollTop -= 14
+                else if (t.clientY > rect.bottom - 48) container.scrollTop += 14
+            }
+            const el = document.elementFromPoint(t.clientX, t.clientY)
+            const td = el && el.closest ? el.closest('td[data-row-index][data-col-index]') : null
+            if (td) {
+                const r = parseInt(td.dataset.rowIndex, 10)
+                const c = parseInt(td.dataset.colIndex, 10)
+                if (!Number.isNaN(r) && !Number.isNaN(c)) {
+                    endCell.value = { row: r, col: c }
+                }
+            }
+        }
+
+        const handleSelectionTouchEnd = () => {
+            const wasActive = touchSelection.active
+            clearTouchSelectionTimer()
+            touchSelection.active = false
+            touchSelection.row = -1
+            if (isDragging.value) {
+                isDragging.value = false
+            }
+            if (wasActive) {
+                selectionBarVisible.value = !!selectedBox.value
+                suppressNextMouseDown = true
+                setTimeout(() => { suppressNextMouseDown = false }, 600)
+            }
+        }
+
+        const getSelectedTsv = () => {
+            const box = selectedBox.value
+            if (!box) return ''
+            const { minRow, maxRow, minCol, maxCol } = box
+            const tsvLines = []
+            for (let r = minRow; r <= maxRow; r++) {
+                const rowData = []
+                for (let c = minCol; c <= maxCol; c++) {
+                    const colId = columns.value[c].id
+                    let cellValue = filteredRows.value[r] ? filteredRows.value[r][colId] : ''
+                    if (cellValue === undefined || cellValue === null) {
+                        cellValue = ''
+                    } else {
+                        cellValue = String(cellValue).replace(/\r?\n/g, ' ')
+                    }
+                    rowData.push(cellValue)
+                }
+                tsvLines.push(rowData.join('\t'))
+            }
+            return tsvLines.join('\n')
+        }
+
+        const copySelectedCells = async () => {
+            if (!selectedBox.value) return
+            try {
+                await navigator.clipboard.writeText(getSelectedTsv())
+                isCopied.value = true
+            } catch (err) {
+                console.error('Copy failed:', err)
+            }
+        }
+
+        const cutSelectedCells = async () => {
+            if (!selectedBox.value) return
+            try {
+                await navigator.clipboard.writeText(getSelectedTsv())
+                handleDelete()
+                isCopied.value = true
+            } catch (err) {
+                console.error('Cut failed:', err)
+            }
+        }
+
+        const pasteIntoSelection = async () => {
+            if (!selectedBox.value && !startCell.value) return
+            try {
+                const pasteText = await navigator.clipboard.readText()
+                if (!pasteText) return
+                const mockEvent = {
+                    clipboardData: {
+                        getData: () => pasteText
+                    },
+                    preventDefault: () => {}
+                }
+                const targetRowIndex = selectedBox.value ? selectedBox.value.minRow : startCell.value.row
+                const targetColIndex = selectedBox.value ? selectedBox.value.minCol : startCell.value.col
+                const targetColId = columns.value[targetColIndex].id
+                handlePaste(mockEvent, targetRowIndex, targetColId)
+            } catch (err) {
+                console.error('Paste failed:', err)
             }
         }
 
@@ -15805,6 +15889,9 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             window.addEventListener('resize', handleHeatmapResize)
             window.addEventListener('keydown', handleKeydown)
             window.addEventListener('mouseup', handleMouseUp)
+            window.addEventListener('touchmove', handleSelectionTouchMove, { passive: false })
+            window.addEventListener('touchend', handleSelectionTouchEnd)
+            window.addEventListener('touchcancel', handleSelectionTouchEnd)
             window.addEventListener('online', handleOnline)
             window.addEventListener('offline', handleOffline)
             window.addEventListener('focus', handleWindowFocus)
@@ -15899,6 +15986,9 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             window.removeEventListener('resize', handleHeatmapResize)
             window.removeEventListener('keydown', handleKeydown)
             window.removeEventListener('mouseup', handleMouseUp)
+            window.removeEventListener('touchmove', handleSelectionTouchMove)
+            window.removeEventListener('touchend', handleSelectionTouchEnd)
+            window.removeEventListener('touchcancel', handleSelectionTouchEnd)
             window.removeEventListener('online', handleOnline)
             window.removeEventListener('offline', handleOffline)
             window.removeEventListener('focus', handleWindowFocus)
@@ -16260,6 +16350,12 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             isCellSelected,
             handleMouseDown,
             handleMouseEnter,
+            handleCellTouchStart,
+            copySelectedCells,
+            cutSelectedCells,
+            pasteIntoSelection,
+            handleDelete,
+            selectionBarVisible,
             isCopied,
             observeRow,
             calcValue,
