@@ -1093,7 +1093,7 @@
             <tr v-if="(isPrinting && row.isExpanded && row.note) || (!isPrinting && row.isExpanded)" class="block sm:table-row print:table-row bg-blue-50/30 dark:bg-indigo-900/20 print:bg-transparent rounded-b-lg sm:rounded-none">
                 <td class="hidden sm:table-cell print:table-cell left-0 z-10 print:static bg-blue-50/80 dark:bg-indigo-900/40 print:bg-transparent border sm:border print:border border-gray-300 dark:border-gray-700"><input type="text" v-model="row.label" @change="onDataEdited" @click="speakFeedback($event.target.value)" class="w-full min-w-0 text-right truncate bg-transparent outline-none focus:border-blue-500 p-2 text-base print:py-0 print:text-sm text-gray-800 dark:text-white dark:placeholder-gray-500"></td>
                 <td :colspan="columns.length + 1" class="block sm:table-cell print:table-cell border-t sm:border print:border border-gray-200 sm:border-gray-300 dark:border-gray-700 px-4 py-3 sm:py-2 shadow-inner dark:shadow-none">
-                    <div class="flex flex-col">
+                    <div class="flex flex-col" :data-note-editor-scope="'note-' + row.id">
                         <div v-if="isPrinting" class="text-sm text-gray-700 dark:text-gray-200" v-html="renderNoteMarkdown(row.note)"></div>
                         <template v-else>
                             <div
@@ -1706,7 +1706,7 @@
     </div>
 </div>
 
-<div v-if="!isPrinting || isPrinting && globalNotes">
+<div v-if="!isPrinting || isPrinting && globalNotes" data-note-editor-scope="global">
     <div v-if="isPrinting" class="text-sm text-gray-700 dark:text-gray-200 break-words" v-html="renderNoteMarkdown(globalNotes)"></div>
     <template v-else>
         <div
@@ -3928,7 +3928,8 @@ export default {
             }
         }
         const onGlobalNotesBlur = () => {
-            if (!globalNotesUseMonaco.value) globalNotesFocused.value = false
+            if (globalNotesUseMonaco.value || isCoarsePointerNow()) return
+            globalNotesFocused.value = false
         }
         const isScannerOpen = ref(false)
         const scanningTarget = ref(null)
@@ -6853,6 +6854,7 @@ export default {
                 if (target) target.note = noteEditor.getValue()
             })
             noteEditor.onDidBlurEditorText(() => {
+                if (isCoarsePointerNow()) return
                 setTimeout(() => {
                     if (noteEditor?.hasTextFocus() || activeColorPicker.value) return
                     disposeNoteEditor()
@@ -6863,8 +6865,26 @@ export default {
             })
             noteEditor.focus()
         }
+        const isCoarsePointerNow = () => window.matchMedia('(pointer: coarse)').matches
         const onNoteBlur = (row) => {
-            if (!noteUseMonaco.value) editingNoteId.value = null
+            if (noteUseMonaco.value || isCoarsePointerNow()) return
+            editingNoteId.value = null
+        }
+        const handleNoteOutsidePointerDown = (e) => {
+            const t = e.target
+            const inScope = (scope) => !!(t && t.closest && t.closest(`[data-note-editor-scope="${scope}"]`))
+            if (editingNoteId.value != null && !inScope('note-' + editingNoteId.value)) {
+                if (noteUseMonaco.value) disposeNoteEditor()
+                editingNoteId.value = null
+                noteUseMonaco.value = false
+                onDataEdited()
+            }
+            if ((globalNotesFocused.value || globalNotesUseMonaco.value) && !inScope('global')) {
+                if (globalNotesUseMonaco.value) disposeGlobalNoteEditor()
+                globalNotesFocused.value = false
+                globalNotesUseMonaco.value = false
+                onDataEdited()
+            }
         }
         const startNoteEdit = async (row) => {
             disposeNoteEditor()
@@ -6927,6 +6947,7 @@ export default {
                 globalNotes.value = globalNoteEditor.getValue()
             })
             globalNoteEditor.onDidBlurEditorText(() => {
+                if (isCoarsePointerNow()) return
                 setTimeout(() => {
                     if (globalNoteEditor?.hasTextFocus() || activeColorPicker.value) return
                     disposeGlobalNoteEditor()
@@ -15889,6 +15910,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             window.addEventListener('resize', handleHeatmapResize)
             window.addEventListener('keydown', handleKeydown)
             window.addEventListener('mouseup', handleMouseUp)
+            window.addEventListener('pointerdown', handleNoteOutsidePointerDown)
             window.addEventListener('touchmove', handleSelectionTouchMove, { passive: false })
             window.addEventListener('touchend', handleSelectionTouchEnd)
             window.addEventListener('touchcancel', handleSelectionTouchEnd)
@@ -15986,6 +16008,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             window.removeEventListener('resize', handleHeatmapResize)
             window.removeEventListener('keydown', handleKeydown)
             window.removeEventListener('mouseup', handleMouseUp)
+            window.removeEventListener('pointerdown', handleNoteOutsidePointerDown)
             window.removeEventListener('touchmove', handleSelectionTouchMove)
             window.removeEventListener('touchend', handleSelectionTouchEnd)
             window.removeEventListener('touchcancel', handleSelectionTouchEnd)
