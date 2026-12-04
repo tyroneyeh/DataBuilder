@@ -4984,9 +4984,10 @@ export default {
         const queryGooglePlacesNearby = async (lat, lng, apiKey) => {
             const gmaps = await loadGoogleMapsPlacesSdk(apiKey)
             const { Place, SearchNearbyRankPreference } = await gmaps.importLibrary('places')
+            const center = typeof gmaps.LatLng === 'function' ? new gmaps.LatLng(lat, lng) : { lat, lng }
             const searchTask = Place.searchNearby({
                 fields: ['displayName', 'formattedAddress', 'location', 'primaryTypeDisplayName'],
-                locationRestriction: { center: { lat, lng }, radius: 200 },
+                locationRestriction: { center, radius: 200 },
                 maxResultCount: 20,
                 rankPreference: SearchNearbyRankPreference?.DISTANCE || 'DISTANCE'
             })
@@ -5013,7 +5014,9 @@ export default {
                     name,
                     address: addr,
                     subtext: [typeLabel, addr].filter(Boolean).join(' · '),
-                    distance
+                    distance,
+                    lat: Number.isFinite(pLat) ? pLat : null,
+                    lng: Number.isFinite(pLng) ? pLng : null
                 })
             }
             places.sort((a, b) => (a.distance ?? 9999) - (b.distance ?? 9999))
