@@ -1999,6 +1999,17 @@
                     <pre class="text-xs sm:text-sm font-mono pr-12 mt-2" :class="isFullscreen ? 'whitespace-pre w-full max-w-full overflow-x-auto' : 'whitespace-pre-wrap'"><code contenteditable class="focus:outline-none" @input="outputToScreen = $event.target.innerText">{{ outputToScreen }}</code></pre>
                 </div>
 
+                <div v-if="hasMediaToExport()" class="flex flex-wrap gap-4 text-sm text-gray-600 dark:text-gray-300">
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                        <input type="checkbox" v-model="exportIncludePhotos" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                        🖼️ {{ translate('Photo') }}
+                    </label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                        <input type="checkbox" v-model="exportIncludeAttachments" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                        📎 {{ translate('Attachment') }}
+                    </label>
+                </div>
+
                 <button class="bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-800/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-700 px-5 py-2.5 rounded-xl transition-all font-bold shadow-sm active:scale-95 w-full sm:w-auto flex items-center justify-center gap-2" @click="downloadFile(outputToScreen)">
                     📥 {{ translate('Download') }}
                 </button>
@@ -3789,6 +3800,8 @@ export default {
         const formulaB = ref('')
         const formulaC = ref('')
         const outputToScreen = ref('')
+        const exportIncludePhotos = ref(true)
+        const exportIncludeAttachments = ref(true)
         const outputType = ref('json')
         const fileInput = ref(null)
 
@@ -10839,7 +10852,10 @@ export default {
             const list = Array.isArray(row[col.id]) ? row[col.id] : []
             return list.map((src, idx) => getPhotoExportFileName(col, rowIndex, idx, src))
         }
-        const hasPhotosToExport = () => columns.value.some(col => (col.type === 'photo' || col.type === 'attachment') && rows.value.some(row => Array.isArray(row[col.id]) && row[col.id].length > 0))
+        const hasMediaData = (type) => columns.value.some(col => col.type === type && rows.value.some(row => Array.isArray(row[col.id]) && row[col.id].length > 0))
+        const hasMediaToExport = () => hasMediaData('photo') || hasMediaData('attachment')
+        const hasPhotosToExport = () => (exportIncludePhotos.value && hasMediaData('photo'))
+            || (exportIncludeAttachments.value && hasMediaData('attachment'))
         const downloadBlob = (blob, filename) => {
             const url = URL.createObjectURL(blob)
             const link = document.createElement('a')
@@ -10853,6 +10869,7 @@ export default {
         }
         const exportDataFileName = () => `${sanitizeExportFileName(currentStorageKey.value)}_${new Date().toISOString().slice(0, 10)}.${outputType.value}`
         const addPhotosToZip = (zip) => {
+            if (!exportIncludePhotos.value) return
             const folder = zip.folder('photos')
             columns.value.forEach(col => {
                 if (col.type !== 'photo') return
@@ -10867,6 +10884,7 @@ export default {
             })
         }
         const addAttachmentsToZip = (zip) => {
+            if (!exportIncludeAttachments.value) return
             const folder = zip.folder('attachments')
             columns.value.forEach(col => {
                 if (col.type !== 'attachment') return
@@ -10910,9 +10928,9 @@ export default {
                 } else if (col.type === 'date' || col.type === 'time') {
                     cleanRow[col.label] = row[col.id] || ''
                 } else if (col.type === 'photo') {
-                    cleanRow[col.label] = getPhotoCellExportValue(row, col, rowIndex)
+                    cleanRow[col.label] = exportIncludePhotos.value ? getPhotoCellExportValue(row, col, rowIndex) : []
                 } else if (col.type === 'attachment') {
-                    cleanRow[col.label] = getAttachmentNames(row[col.id])
+                    cleanRow[col.label] = exportIncludeAttachments.value ? getAttachmentNames(row[col.id]) : []
                 } else {
                     cleanRow[col.label] = row[col.id] || ''
                 }
@@ -10997,9 +11015,9 @@ export default {
                     } else if (col.type === 'tags') {
                         rowData.push(normalizeTags(row[col.id]).join(', '))
                     } else if (col.type === 'photo') {
-                        rowData.push(getPhotoCellExportValue(row, col, idx).join('; '))
+                        rowData.push(exportIncludePhotos.value ? getPhotoCellExportValue(row, col, idx).join('; ') : '')
                     } else if (col.type === 'attachment') {
-                        rowData.push(getAttachmentNames(row[col.id]).join('; '))
+                        rowData.push(exportIncludeAttachments.value ? getAttachmentNames(row[col.id]).join('; ') : '')
                     } else {
                         rowData.push(row[col.id] || '')
                     }
@@ -16639,6 +16657,10 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             numberColumns,
             outputToScreen,
             outputType,
+            exportIncludePhotos,
+            exportIncludeAttachments,
+            hasPhotosToExport,
+            hasMediaToExport,
             downloadFile,
             columnTotals,
             areAllExpanded,
