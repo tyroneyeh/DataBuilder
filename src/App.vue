@@ -1017,7 +1017,7 @@
                                         'pr-8 sm:pr-0 sm:pl-10': col.type === 'date' && row[col.id],
                                         'pr-6': (col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id])),
                                         '[-webkit-text-security:disc]': col.type === 'totp' || (col.type === 'password' && !unlockedPasswordCells.has(`${row.id}-${col.id}`)),
-                                        'pr-11': col.type === 'totp'
+                                        'pr-20 sm:pr-0': col.type === 'totp'
                                     }"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @input="formatNumberInput(row, col)"
