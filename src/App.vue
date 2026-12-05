@@ -3442,6 +3442,33 @@ export default {
 
         const isProcessing = ref(0)
         const db = new SimpleDB()
+        const sheetSyncSnapshotDb = new SimpleDB('snapshots', 'ty-db-sheet-snapshots')
+        const sheetSyncSnapshotCache = new Map()
+        const getSheetSyncSnapshot = async (spreadsheetId, workspaceKey) => {
+            const key = `${spreadsheetId}::${workspaceKey}`
+            if (sheetSyncSnapshotCache.has(key)) return sheetSyncSnapshotCache.get(key)
+            try {
+                const snap = await sheetSyncSnapshotDb.get(key)
+                if (snap) sheetSyncSnapshotCache.set(key, snap)
+                return snap || null
+            } catch {
+                return null
+            }
+        }
+        const saveSheetSyncSnapshot = async (spreadsheetId, workspaceKey, snap) => {
+            const key = `${spreadsheetId}::${workspaceKey}`
+            sheetSyncSnapshotCache.set(key, snap)
+            try {
+                await sheetSyncSnapshotDb.set(key, snap)
+            } catch {}
+        }
+        const clearSheetSyncSnapshot = async (spreadsheetId, workspaceKey) => {
+            const key = `${spreadsheetId}::${workspaceKey}`
+            sheetSyncSnapshotCache.delete(key)
+            try {
+                await sheetSyncSnapshotDb.remove(key)
+            } catch {}
+        }
         const currentStorageKey = ref('')
         const columnFilters = ref({})
         const appliedFilters = ref({})
@@ -8034,14 +8061,14 @@ export default {
             })
 
             if (res.status === 404 || res.status === 400) {
-                return { rows: [] }
+                return { rows: [], rawValues: [] }
             }
             if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
 
             const data = await res.json()
             const values = data.values
 
-            if (!values || values.length < 2) return { rows: [] }
+            if (!values || values.length < 2) return { rows: [], rawValues: values || [] }
 
             const headers = values[0]
             const fetchedRows = []
@@ -8094,7 +8121,7 @@ export default {
                 fetchedRows.push(newRow)
             }
 
-            return { rows: fetchedRows }
+            return { rows: fetchedRows, rawValues: values }
         }
 
         const getGoogleSheetMeta = async (url, sheetTitle = currentStorageKey.value) => {
@@ -8255,6 +8282,46 @@ export default {
             const sheetMeta = await getGoogleSheetMeta(url, workspaceKey)
             let sheetId = sheetMeta.sheetId
             let metadataId = sheetMeta.metadataId
+            const lastColLetter = getColumnLetter(headers.length - 1)
+            const hasTotalRow = (columnsData || []).some(col => isNumericType(col.type))
+            const localDataRows = hasTotalRow ? rows2D.slice(0, -1) : rows2D
+            const localTotalRow = hasTotalRow ? rows2D[rows2D.length - 1] : null
+
+            const stripLeadingQuote = (v) => (typeof v === 'string' && v.startsWith("'") ? v.slice(1) : v)
+            const normalizeCellForDiff = (val, colType = null, isLocal = false) => {
+                let v = isLocal ? stripLeadingQuote(val) : val
+                if (v === null || v === undefined || v === '') return ''
+                if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE'
+                if (colType === 'date') {
+                    return stripLeadingQuote(normalizeSheetDate(v))
+                }
+                if (typeof v === 'number') return Number.isFinite(v) ? String(v) : ''
+                const str = String(v)
+                if (/^(true|false)$/i.test(str.trim())) return str.trim().toUpperCase()
+                if (colType && isNumericType(colType)) {
+                    const cleanedNum = str.trim().replace(/,/g, '')
+                    if (/^[+-]?\d+(\.\d+)?$/.test(cleanedNum)) {
+                        const num = Number(cleanedNum)
+                        if (Number.isFinite(num)) return String(num)
+                    }
+                }
+                if (/^[+-]?\d+(\.\d+)?$/.test(str.trim())) {
+                    const num = Number(str.trim())
+                    if (Number.isFinite(num)) return String(num)
+                }
+                return str
+            }
+            const colTypesBySheetCol = [null, ...(columnsData || []).map(c => c.type), 'note']
+            const isSheetRowEqual = (localRow, cloudRow, cloudIsFromPush = false) => {
+                for (let c = 0; c < headers.length; c++) {
+                    const a = normalizeCellForDiff(localRow[c], colTypesBySheetCol[c], true)
+                    const b = normalizeCellForDiff(cloudRow?.[c], colTypesBySheetCol[c], cloudIsFromPush)
+                    if (a !== b) return false
+                }
+                return true
+            }
+
+            let syncedIncrementally = false
 
             if (!sheetMeta.exists) {
                 const addSheetRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`, {
@@ -8267,20 +8334,199 @@ export default {
                 if (!addSheetRes.ok) throw new Error('Failed to create new worksheet')
                 const addSheetData = await addSheetRes.json()
                 sheetId = addSheetData.replies?.[0]?.addSheet?.properties?.sheetId ?? null
-            } else {
-                await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(tabName)}:clear`, {
-                    method: 'POST',
-                    headers: { 'Authorization': `Bearer ${token}` }
-                })
+            } else if (sheetId !== null && sheetId !== undefined && localDataRows.length > 0) {
+                try {
+                    let cloudValues = null
+                    let cloudIsFromPush = false
+                    const localSnap = await getSheetSyncSnapshot(spreadsheetId, workspaceKey)
+                    if (
+                        localSnap
+                        && localSnap.syncTs > 0
+                        && sheetMeta.updatedAt > 0
+                        && localSnap.syncTs === sheetMeta.updatedAt
+                        && Array.isArray(localSnap.values)
+                    ) {
+                        cloudValues = localSnap.values
+                        cloudIsFromPush = localSnap.fromPush !== false
+                    } else {
+                        const existingRes = await fetch(
+                            `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(tabName)}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`,
+                            { headers: { 'Authorization': `Bearer ${token}` } }
+                        )
+                        if (existingRes.ok) {
+                            const existingJson = await existingRes.json()
+                            cloudValues = existingJson.values || []
+                        }
+                    }
+                    if (cloudValues) {
+                        const cloudHeaders = cloudValues[0] || []
+                        const headersMatch = cloudHeaders.length === headers.length
+                            && headers.every((h, idx) => String(stripLeadingQuote(h)) === String(cloudIsFromPush ? stripLeadingQuote(cloudHeaders[idx] ?? '') : (cloudHeaders[idx] ?? '')))
+
+                        if (headersMatch) {
+                            const localIds = localDataRows.map(r => String(r[0]))
+                            const localIdSet = new Set(localIds)
+                            const totalLabels = new Set([translate('Total'), 'Total', '總計', '总计'])
+
+                            let lastNonEmptyIdx = cloudValues.length - 1
+                            while (lastNonEmptyIdx >= 1 && (!cloudValues[lastNonEmptyIdx] || cloudValues[lastNonEmptyIdx].every(v => v === '' || v === null || v === undefined))) {
+                                lastNonEmptyIdx--
+                            }
+
+                            let cloudTotalRowIdx = -1
+                            if (lastNonEmptyIdx >= 1) {
+                                const lastFirstCell = String(cloudValues[lastNonEmptyIdx]?.[0] ?? '').trim()
+                                if (!localIdSet.has(lastFirstCell) && totalLabels.has(lastFirstCell)) {
+                                    cloudTotalRowIdx = lastNonEmptyIdx
+                                }
+                            }
+
+                            const dataEndIdx = cloudTotalRowIdx >= 1 ? cloudTotalRowIdx - 1 : lastNonEmptyIdx
+                            const cloudDataRows = []
+                            const seenCloudIds = new Set()
+                            let cloudRowsValid = true
+
+                            for (let rIdx = 1; rIdx <= dataEndIdx; rIdx++) {
+                                const rowVals = cloudValues[rIdx] || []
+                                if (rowVals.every(v => v === '' || v === null || v === undefined)) {
+                                    cloudRowsValid = false
+                                    break
+                                }
+                                const idStr = String(rowVals[0] ?? '').trim()
+                                if (!idStr || seenCloudIds.has(idStr)) {
+                                    cloudRowsValid = false
+                                    break
+                                }
+                                seenCloudIds.add(idStr)
+                                cloudDataRows.push({ sheetRowIdx: rIdx, id: idStr, values: rowVals })
+                            }
+
+                            if (cloudRowsValid) {
+                                const deletedIdxs = []
+                                const survivingCloud = []
+                                cloudDataRows.forEach(cr => {
+                                    if (localIdSet.has(cr.id)) survivingCloud.push(cr)
+                                    else deletedIdxs.push(cr.sheetRowIdx)
+                                })
+
+                                // Safe for incremental sync when surviving rows preserve exact prefix order
+                                const orderMatches = survivingCloud.every((cr, i) => localIds[i] === cr.id)
+                                if (orderMatches) {
+                                    if (!hasTotalRow && cloudTotalRowIdx >= 1) {
+                                        deletedIdxs.push(cloudTotalRowIdx)
+                                        cloudTotalRowIdx = -1
+                                    }
+
+                                    if (deletedIdxs.length > 0) {
+                                        deletedIdxs.sort((a, b) => a - b)
+                                        const deleteRanges = []
+                                        for (const idx of deletedIdxs) {
+                                            const prev = deleteRanges[deleteRanges.length - 1]
+                                            if (prev && prev.endIndex === idx) {
+                                                prev.endIndex = idx + 1
+                                            } else {
+                                                deleteRanges.push({ startIndex: idx, endIndex: idx + 1 })
+                                            }
+                                        }
+                                        // Delete from bottom to top so higher row indices stay valid
+                                        deleteRanges.reverse()
+                                        const delRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`, {
+                                            method: 'POST',
+                                            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({
+                                                requests: deleteRanges.map(r => ({
+                                                    deleteDimension: {
+                                                        range: {
+                                                            sheetId,
+                                                            dimension: 'ROWS',
+                                                            startIndex: r.startIndex,
+                                                            endIndex: r.endIndex
+                                                        }
+                                                    }
+                                                }))
+                                            })
+                                        })
+                                        if (!delRes.ok) throw new Error(`Delete rows error (${delRes.status})`)
+                                        if (cloudTotalRowIdx >= 1) {
+                                            const deletedAbove = deletedIdxs.filter(idx => idx < cloudTotalRowIdx).length
+                                            cloudTotalRowIdx -= deletedAbove
+                                        }
+                                    }
+
+                                    const batchData = []
+                                    // Modified existing rows
+                                    for (let i = 0; i < survivingCloud.length; i++) {
+                                        if (!isSheetRowEqual(localDataRows[i], survivingCloud[i].values, cloudIsFromPush)) {
+                                            const rowNum = i + 2
+                                            batchData.push({
+                                                range: `${tabName}!A${rowNum}:${lastColLetter}${rowNum}`,
+                                                values: [localDataRows[i]]
+                                            })
+                                        }
+                                    }
+                                    // Appended new rows at the bottom
+                                    const appendedCount = localDataRows.length - survivingCloud.length
+                                    if (appendedCount > 0) {
+                                        const appendStart = survivingCloud.length + 2
+                                        const appendEnd = localDataRows.length + 1
+                                        batchData.push({
+                                            range: `${tabName}!A${appendStart}:${lastColLetter}${appendEnd}`,
+                                            values: localDataRows.slice(survivingCloud.length)
+                                        })
+                                    }
+                                    // Total row (update if missing, moved, or row count changed)
+                                    if (hasTotalRow && localTotalRow) {
+                                        const targetTotalRowNum = localDataRows.length + 2
+                                        const needsTotalUpdate = cloudTotalRowIdx === -1
+                                            || (cloudTotalRowIdx + 1) !== targetTotalRowNum
+                                            || deletedIdxs.length > 0
+                                            || appendedCount > 0
+                                        if (needsTotalUpdate) {
+                                            batchData.push({
+                                                range: `${tabName}!A${targetTotalRowNum}:${lastColLetter}${targetTotalRowNum}`,
+                                                values: [localTotalRow]
+                                            })
+                                        }
+                                    }
+
+                                    if (batchData.length > 0) {
+                                        const batchRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values:batchUpdate`, {
+                                            method: 'POST',
+                                            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({
+                                                valueInputOption: 'USER_ENTERED',
+                                                data: batchData
+                                            })
+                                        })
+                                        if (!batchRes.ok) throw new Error(`Batch update error (${batchRes.status})`)
+                                    }
+
+                                    syncedIncrementally = true
+                                }
+                            }
+                        }
+                    }
+                } catch (diffErr) {
+                    console.warn('Incremental sheet sync failed, falling back to full overwrite:', diffErr)
+                }
             }
 
-            const updateRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(safeRange)}?valueInputOption=USER_ENTERED`, {
-                method: 'PUT',
-                headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ range: safeRange, majorDimension: 'ROWS', values: sheetDataValues })
-            })
+            if (!syncedIncrementally) {
+                if (sheetMeta.exists) {
+                    await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(tabName)}:clear`, {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    })
+                }
 
-            if (!updateRes.ok) throw new Error(`Write data error (${updateRes.status})`)
+                const updateRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(safeRange)}?valueInputOption=USER_ENTERED`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ range: safeRange, majorDimension: 'ROWS', values: sheetDataValues })
+                })
+
+                if (!updateRes.ok) throw new Error(`Write data error (${updateRes.status})`)
+            }
 
             if (sheetId !== null && sheetId !== undefined) {
                 const metaRequest = metadataId !== null
@@ -8318,6 +8564,16 @@ export default {
                 if (!metaWriteRes.ok) {
                     console.warn(`Failed to write sheet updatedAt metadata (${metaWriteRes.status})`)
                 }
+            }
+
+            if (wroteTranslateFormulas) {
+                await clearSheetSyncSnapshot(spreadsheetId, workspaceKey)
+            } else {
+                await saveSheetSyncSnapshot(spreadsheetId, workspaceKey, {
+                    syncTs,
+                    values: sheetDataValues,
+                    fromPush: true
+                })
             }
 
             return { syncTs, wroteTranslateFormulas }
@@ -8452,6 +8708,13 @@ export default {
                 updatedAt.value = syncTs
                 lastSyncDate.value = syncTs
                 localStorage.setItem(`${originKey}_last_sync_time`, syncTs.toString())
+                if (sheetMeta.updatedAt > 0 && Array.isArray(cloudData.rawValues)) {
+                    await saveSheetSyncSnapshot(sheetMeta.spreadsheetId, originKey, {
+                        syncTs: sheetMeta.updatedAt,
+                        values: cloudData.rawValues,
+                        fromPush: false
+                    })
+                }
                 await saveCurrentWorkspaceNow(originKey)
                 clearWorkspaceTranslateCache()
                 syncAllTranslateColumns()
@@ -8683,6 +8946,13 @@ export default {
                             updatedAt.value = cloudUpdatedAt
                             lastSyncDate.value = cloudUpdatedAt
                             localStorage.setItem(`${originKey}_last_sync_time`, cloudUpdatedAt.toString())
+                            if (Array.isArray(cloudData.rawValues)) {
+                                await saveSheetSyncSnapshot(sheetMeta.spreadsheetId, originKey, {
+                                    syncTs: cloudUpdatedAt,
+                                    values: cloudData.rawValues,
+                                    fromPush: false
+                                })
+                            }
                             await saveCurrentWorkspaceNow(originKey)
                             clearWorkspaceTranslateCache()
                             syncAllTranslateColumns()
@@ -8809,6 +9079,13 @@ export default {
                     data.updatedAt = cloudUpdatedAt
                     await db.set(workspaceKey, data)
                     localStorage.setItem(`${workspaceKey}_last_sync_time`, cloudUpdatedAt.toString())
+                    if (Array.isArray(cloudData.rawValues)) {
+                        await saveSheetSyncSnapshot(sheetMeta.spreadsheetId, workspaceKey, {
+                            syncTs: cloudUpdatedAt,
+                            values: cloudData.rawValues,
+                            fromPush: false
+                        })
+                    }
                     return true
                 }
             }
