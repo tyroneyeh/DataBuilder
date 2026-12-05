@@ -175,6 +175,24 @@ function copySingleFileAndSyncCsp() {
             fs.writeFileSync(targetHtmlPath, html, 'utf8')
             console.log('✓ Copied single-file build to ./index.html')
 
+            const manifestPath = path.resolve(__dirname, '.lazy-chunks')
+            if (fs.existsSync(manifestPath)) {
+                for (const name of fs.readFileSync(manifestPath, 'utf8').split('\n').filter(Boolean)) {
+                    fs.rmSync(path.resolve(__dirname, name), { recursive: true, force: true })
+                }
+            }
+            const copiedChunks = []
+            for (const entry of fs.readdirSync(distDir, { withFileTypes: true })) {
+                if (entry.name === 'index.html') continue
+                const srcPath = path.join(distDir, entry.name)
+                const destPath = path.resolve(__dirname, entry.name)
+                fs.rmSync(destPath, { recursive: true, force: true })
+                fs.cpSync(srcPath, destPath, { recursive: true })
+                copiedChunks.push(entry.name)
+            }
+            fs.writeFileSync(manifestPath, copiedChunks.join('\n') + '\n')
+            console.log('✓ Copied lazy chunks to project root')
+
             const hashes = computeInlineScriptHashes(html)
             syncHeadersCspScriptHashes(headersPath, hashes)
             console.log(`✓ Synced ${hashes.length} inline script SHA-256 hash(es) to ./_headers`)
@@ -191,6 +209,8 @@ export default defineConfig({
         tailwindcss(),
         viteSingleFile({
             removeViteModuleLoader: true,
+            useRecommendedBuildConfig: false,
+            inlinePattern: ['assets/*.css'],
         }),
         serveRootStaticAssets(),
         copySingleFileAndSyncCsp(),
@@ -198,6 +218,7 @@ export default defineConfig({
     build: {
         outDir: distDir,
         emptyOutDir: true,
+        assetsDir: 'assets',
         target: 'es2020',
         minify: 'esbuild',
         sourcemap: false,

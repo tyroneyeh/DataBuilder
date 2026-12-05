@@ -3308,6 +3308,35 @@ import {
 
 const noteMarkdownIt = new MarkdownIt({ html: true, linkify: true, breaks: true })
 
+let qrcodeModulePromise = null
+const loadQRCode = () => {
+    if (!qrcodeModulePromise) {
+        qrcodeModulePromise = import('qrcode')
+            .then(m => m.default || m)
+            .catch(err => { qrcodeModulePromise = null; throw err })
+    }
+    return qrcodeModulePromise
+}
+
+let jsbarcodeModulePromise = null
+const loadJsBarcode = () => {
+    if (!jsbarcodeModulePromise) {
+        jsbarcodeModulePromise = import('jsbarcode/dist/JsBarcode.all.js')
+            .then(() => window.JsBarcode)
+            .catch(err => { jsbarcodeModulePromise = null; throw err })
+    }
+    return jsbarcodeModulePromise
+}
+
+let html5QrcodeModulePromise = null
+const loadHtml5Qrcode = () => {
+    if (!html5QrcodeModulePromise) {
+        html5QrcodeModulePromise = import('html5-qrcode')
+            .catch(err => { html5QrcodeModulePromise = null; throw err })
+    }
+    return html5QrcodeModulePromise
+}
+
 const renderBarcodeEl = async (el, binding) => {
     const value = binding || {}
     const text = String(value.text ?? '').trim()
@@ -3326,14 +3355,14 @@ const renderBarcodeEl = async (el, binding) => {
     }
     try {
         if (format === 'QR' || format === 'QRCODE') {
-            await loadScript('https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js')
-            if (typeof QRCode === 'undefined' || typeof QRCode.toString !== 'function') throw new Error('QR library missing')
+            const QRCode = await loadQRCode()
+            if (!QRCode || typeof QRCode.toString !== 'function') throw new Error('QR library missing')
             const svg = await new Promise((resolve, reject) => {
                 QRCode.toString(text, { type: 'svg', margin: 1, width: size, color: { dark: '#111827', light: '#ffffff' } }, (err, str) => err ? reject(err) : resolve(str))
             })
             el.innerHTML = svg
         } else {
-            await loadScript('https://cdn.jsdelivr.net/npm/jsbarcode/dist/JsBarcode.all.min.js')
+            const JsBarcode = await loadJsBarcode()
             if (typeof JsBarcode !== 'function') throw new Error('JsBarcode library missing')
             const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
             svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
@@ -14382,7 +14411,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             osc.stop(now + 0.19)
         }
 
-        const getFormatsToSupport = () => {
+        const getFormatsToSupport = (Html5QrcodeSupportedFormats) => {
             switch (selectedScanMode.value) {
                 case '1D_PRODUCT':
                     return [
@@ -14481,7 +14510,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
         const openScanner = async () => {
             isProcessing.value = 1
-            await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode/html5-qrcode.min.js')
+            const { Html5Qrcode, Html5QrcodeSupportedFormats } = await loadHtml5Qrcode()
             playBeep()
 
             isScannerOpen.value = true
@@ -14489,8 +14518,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
             await nextTick()
 
-            html5QrCode = new window.Html5Qrcode("reader", {
-                formatsToSupport: getFormatsToSupport()
+            html5QrCode = new Html5Qrcode("reader", {
+                formatsToSupport: getFormatsToSupport(Html5QrcodeSupportedFormats)
             })
 
             const is1D = selectedScanMode.value.startsWith('1D_')
@@ -14541,7 +14570,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
         }
 
         const triggerQRFileUpload = async() => {
-            await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode/html5-qrcode.min.js')
+            const { Html5Qrcode } = await loadHtml5Qrcode()
 
             if (!sharedFileInput) {
                 sharedFileInput = document.createElement('input')
@@ -14586,7 +14615,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                             tempDiv.id = `ty-qr-file-reader-${Date.now()}`
                             tempDiv.style.display = 'none'
                             document.body.appendChild(tempDiv)
-                            const tempScanner = new window.Html5Qrcode(tempDiv.id)
+                            const tempScanner = new Html5Qrcode(tempDiv.id)
                             try {
                                 decodedText = await tempScanner.scanFile(file, false)
                             } catch (err) {
@@ -15515,8 +15544,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
         const generateShareLink = async () => {
             isProcessing.value = 1
             try {
-                await loadScript('https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js')
-                if (typeof QRCode === 'undefined') throw new Error('QRCode library failed to load')
+                const QRCode = await loadQRCode()
+                if (!QRCode || typeof QRCode.toDataURL !== 'function') throw new Error('QRCode library failed to load')
                 let link = ''
                 const photoCols = columns.value.filter(col => col.type === 'photo')
                 const collectedPhotos = []
@@ -15595,8 +15624,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             closeActionMenu()
             isProcessing.value = 1
             try {
-                await loadScript('https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js')
-                if (typeof QRCode === 'undefined') throw new Error('QRCode library failed to load')
+                const QRCode = await loadQRCode()
+                if (!QRCode || typeof QRCode.toDataURL !== 'function') throw new Error('QRCode library failed to load')
                 const rawRowData = { ...toRaw(row) }
                 const photoCols = columns.value.filter(col => col.type === 'photo')
                 const rowPhotos = []
