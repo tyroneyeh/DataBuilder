@@ -90,7 +90,8 @@ input[type="time"] {
     max-width: 100%;
     min-width: 0;
 }
-input::-webkit-calendar-picker-indicator {
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
     opacity: 0;
     transition: opacity 0.2s ease-in-out;
     cursor: pointer;
@@ -99,7 +100,8 @@ input[type="date"]::-webkit-datetime-edit,
 input[type="time"]::-webkit-datetime-edit {
     justify-content: flex-end;
 }
-input:hover::-webkit-calendar-picker-indicator {
+input[type="date"]:hover::-webkit-calendar-picker-indicator,
+input[type="time"]:hover::-webkit-calendar-picker-indicator {
     opacity: 1;
 }
 .dark input::-webkit-calendar-picker-indicator {

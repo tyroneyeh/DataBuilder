@@ -2,18 +2,48 @@
 <div v-if="!isPrinting" class="flex flex-col sm:flex-row bg-gray-50 dark:bg-gray-800/50 rounded-md border border-gray-200 dark:border-gray-700 transition-colors duration-300">
     <div class="flex sm:flex-row flex-wrap w-full sm:flex-1">
         <div class="flex w-full relative">
-            <input
-                type="text"
-                v-model="currentStorageKey"
-                list="storage-key-options"
-                @change="changeStorageKey"
-                @focus="onKeyFocus" @blur="onKeyBlur"
-                :placeholder="translate('Select or create a workspace')"
-                class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
-            >
-            <datalist id="storage-key-options">
-                <option v-for="key in savedKeysList" :key="key" :value="key"></option>
-            </datalist>
+            <div class="relative flex-1 min-w-0">
+                <input
+                    type="text"
+                    v-model="storageKeyInput"
+                    autocomplete="off"
+                    @change="onStorageKeyChange"
+                    @focus="onKeyFocus"
+                    @click="isWorkspaceDropdownOpen = true"
+                    @input="isWorkspaceDropdownOpen = true; workspaceDropdownIndex = -1"
+                    @blur="onKeyBlur"
+                    @keydown="onWorkspaceKeyDown"
+                    :placeholder="translate('Select or create a workspace')"
+                    class="border border-gray-300 dark:border-gray-600 pl-3 pr-8 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+                >
+                <span
+                    class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-400 text-xs transition-transform duration-150"
+                    :class="isWorkspaceDropdownOpen ? 'rotate-180' : ''"
+                >▼</span>
+                <div
+                    v-if="isWorkspaceDropdownOpen && filteredSavedKeysList.length > 0"
+                    class="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-xl rounded-md z-[99] max-h-60 overflow-y-auto py-1"
+                >
+                    <button
+                        v-for="(key, idx) in filteredSavedKeysList"
+                        :key="key"
+                        type="button"
+                        @mousedown.prevent="selectWorkspaceKey(key)"
+                        class="w-full px-3 py-2.5 sm:py-2 text-left text-base sm:text-sm flex items-center justify-between gap-2 transition-colors"
+                        :class="[
+                            idx === workspaceDropdownIndex
+                                ? 'bg-blue-50 dark:bg-gray-700'
+                                : 'hover:bg-gray-100 dark:hover:bg-gray-700',
+                            key === currentStorageKey
+                                ? 'text-blue-600 dark:text-blue-400 font-semibold'
+                                : 'text-gray-700 dark:text-gray-200'
+                        ]"
+                    >
+                        <span class="truncate">{{ key }}</span>
+                        <span v-if="key === currentStorageKey" class="shrink-0 text-xs">✓</span>
+                    </button>
+                </div>
+            </div>
             <button
                 v-if="canUndo"
                 type="button"
@@ -3470,6 +3500,12 @@ export default {
             } catch {}
         }
         const currentStorageKey = ref('')
+        const storageKeyInput = ref('')
+        const isWorkspaceDropdownOpen = ref(false)
+        const workspaceDropdownIndex = ref(-1)
+        watch(currentStorageKey, (newVal) => {
+            storageKeyInput.value = newVal || ''
+        }, { immediate: true })
         const columnFilters = ref({})
         const appliedFilters = ref({})
         const savedKeysList = ref([])
@@ -7733,15 +7769,91 @@ export default {
             toggleRowNoteExpand(row)
         }
 
+        const filteredSavedKeysList = computed(() => {
+            const q = storageKeyInput.value.trim().toLowerCase()
+            if (!q) return savedKeysList.value
+            return savedKeysList.value.filter(key => String(key).toLowerCase().includes(q))
+        })
+
         const onKeyFocus = () => {
-            tempKey.value = currentStorageKey.value
-            currentStorageKey.value = ''
+            storageKeyInput.value = ''
+            isWorkspaceMenuOpen.value = false
+            isWorkspaceDropdownOpen.value = true
+            workspaceDropdownIndex.value = -1
         }
 
         const onKeyBlur = () => {
-            if (currentStorageKey.value.trim() === '') {
-                currentStorageKey.value = tempKey.value
+            isWorkspaceDropdownOpen.value = false
+            workspaceDropdownIndex.value = -1
+            if (storageKeyInput.value.trim() === '') {
+                storageKeyInput.value = currentStorageKey.value
             }
+        }
+
+        const selectWorkspaceKey = async (key) => {
+            const nextKey = String(key || '').trim()
+            isWorkspaceDropdownOpen.value = false
+            workspaceDropdownIndex.value = -1
+            if (!nextKey) {
+                storageKeyInput.value = currentStorageKey.value
+                return
+            }
+            storageKeyInput.value = nextKey
+            if (nextKey === currentStorageKey.value) {
+                if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+                    document.activeElement.blur()
+                }
+                return
+            }
+            currentStorageKey.value = nextKey
+            await changeStorageKey()
+        }
+
+        const onWorkspaceKeyDown = async (e) => {
+            const list = filteredSavedKeysList.value
+            if (e.key === 'ArrowDown') {
+                e.preventDefault()
+                isWorkspaceDropdownOpen.value = true
+                if (list.length > 0) {
+                    workspaceDropdownIndex.value = (workspaceDropdownIndex.value + 1) % list.length
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault()
+                isWorkspaceDropdownOpen.value = true
+                if (list.length > 0) {
+                    workspaceDropdownIndex.value = workspaceDropdownIndex.value <= 0 ? list.length - 1 : workspaceDropdownIndex.value - 1
+                }
+            } else if (e.key === 'Enter') {
+                e.preventDefault()
+                if (isWorkspaceDropdownOpen.value && workspaceDropdownIndex.value >= 0 && list[workspaceDropdownIndex.value]) {
+                    await selectWorkspaceKey(list[workspaceDropdownIndex.value])
+                } else {
+                    await onStorageKeyChange()
+                    e.target?.blur?.()
+                }
+            } else if (e.key === 'Escape') {
+                e.preventDefault()
+                isWorkspaceDropdownOpen.value = false
+                workspaceDropdownIndex.value = -1
+                storageKeyInput.value = currentStorageKey.value
+                e.target?.blur?.()
+            }
+        }
+
+        const onStorageKeyChange = async () => {
+            isWorkspaceDropdownOpen.value = false
+            workspaceDropdownIndex.value = -1
+            const nextKey = storageKeyInput.value.trim()
+            if (!nextKey) {
+                storageKeyInput.value = currentStorageKey.value
+                return
+            }
+            if (nextKey === currentStorageKey.value) {
+                storageKeyInput.value = currentStorageKey.value
+                return
+            }
+            currentStorageKey.value = nextKey
+            await changeStorageKey()
         }
 
         const toggleAllNotes = () => {
@@ -17638,7 +17750,14 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             currentLanguage,
             translate,
             currentStorageKey,
+            storageKeyInput,
+            isWorkspaceDropdownOpen,
+            workspaceDropdownIndex,
+            filteredSavedKeysList,
+            selectWorkspaceKey,
+            onWorkspaceKeyDown,
             changeStorageKey,
+            onStorageKeyChange,
             savedKeysList,
             isWorkspaceMenuOpen,
             workspaceInputRef,
