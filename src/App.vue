@@ -3186,7 +3186,10 @@
     <button type="button" @click="selectionBarVisible = false" class="w-7 h-7 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 active:scale-95 transition-transform" :data-tooltip="translate('Close')">✖</button>
 </div>
 <footer v-if="!isPrinting" class="items-center text-center text-sm text-gray-600 dark:text-gray-400 mt-4 mb-4 transition-colors">
-    <a href="https://ty-db.pages.dev" class="hover:text-gray-800 dark:hover:text-gray-200"><template v-if="showBadges && !failedBadges.version">&nbsp;<img @error="failedBadges.version = true" class="inline pb-1" :src="'https://img.shields.io/github/package-json/v/tyroneyeh/DataBuilder?label=' + encodeURIComponent(`©${new Date().getFullYear()} ${translate('TY Data Builder')}`)" alt="Version" referrerpolicy="no-referrer"></template></a>
+    <a href="https://ty-db.pages.dev" class="inline-flex items-center overflow-hidden rounded text-[11px] leading-none font-medium shadow-xs hover:opacity-90 transition-opacity">
+        <span class="bg-gray-600 dark:bg-gray-700 text-white px-2 py-1">©{{ new Date().getFullYear() }} {{ translate('TY Data Builder') }}</span>
+        <span class="bg-blue-600 dark:bg-blue-500 text-white px-2 py-1 font-mono">v{{ appVersion }}</span>
+    </a>
     <div class="grid grid-cols-[1fr_auto] sm:grid-cols-3 items-center gap-2 mt-1">
         <div class="hidden sm:block"></div>
         <div class="flex items-center justify-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
@@ -3194,10 +3197,16 @@
             <span class="text-gray-300 dark:text-gray-600">·</span>
             <a href="./terms.html" target="_blank" rel="noopener noreferrer" class="hover:text-gray-800 dark:hover:text-gray-200 hover:underline transition-colors">{{ translate('Terms of Service') }}</a>
         </div>
-        <div class="flex justify-end">
-            <a v-if="showBadges && (!failedBadges.lastCommit || !failedBadges.jsdelivr)" href="https://github.com/tyroneyeh/DataBuilder/" class="flex" target="_blank" rel="noopener noreferrer">
-                <img v-if="!failedBadges.lastCommit" @error="failedBadges.lastCommit = true" src="https://img.shields.io/github/last-commit/tyroneyeh/DataBuilder?logo=github" alt="GitHub last commit" referrerpolicy="no-referrer" class="dark:invert"/>
-                <img v-if="!failedBadges.jsdelivr" @error="failedBadges.jsdelivr = true" src="https://data.jsdelivr.com/v1/package/gh/tyroneyeh/DataBuilder/badge?style=rounded" alt="JSDelivr CDN" referrerpolicy="no-referrer" style="object-fit:cover;object-position:-51px" />
+        <div class="flex justify-end items-center gap-1">
+            <a href="https://github.com/tyroneyeh/DataBuilder/" :data-tooltip="appBuildDateTooltip" class="inline-flex items-center overflow-hidden rounded text-[11px] leading-none font-medium shadow-xs hover:opacity-90 transition-opacity" target="_blank" rel="noopener noreferrer">
+                <span class="bg-gray-700 dark:bg-gray-600 text-white px-1.5 py-1 inline-flex items-center gap-1">
+                    <svg class="w-3 h-3 fill-current" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+                    <span>GitHub</span>
+                </span>
+                <span v-if="appBuildRelativeTime" class="bg-emerald-600 dark:bg-emerald-500 text-white px-1.5 py-1">{{ appBuildRelativeTime }}</span>
+            </a>
+            <a v-if="showBadges && !failedBadges.jsdelivr" href="https://github.com/tyroneyeh/DataBuilder/" class="inline-flex overflow-hidden rounded" target="_blank" rel="noopener noreferrer">
+                <img @error="failedBadges.jsdelivr = true" src="https://data.jsdelivr.com/v1/package/gh/tyroneyeh/DataBuilder/badge?style=rounded" alt="JSDelivr CDN" referrerpolicy="no-referrer" class="-ml-[51px] max-w-none" />
             </a>
         </div>
     </div>
@@ -17644,6 +17653,44 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
         }
 
         const isOnline = ref(navigator.onLine)
+        const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''
+        const appBuildDate = typeof __APP_BUILD_DATE__ !== 'undefined' ? __APP_BUILD_DATE__ : ''
+        const appBuildDateTooltip = computed(() => {
+            if (!appBuildDate) return ''
+            const d = new Date(appBuildDate)
+            if (isNaN(d.getTime())) return appBuildDate
+            const p = (n) => String(n).padStart(2, '0')
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+        })
+        const appBuildRelativeTime = computed(() => {
+            if (!appBuildDate) return ''
+            const d = new Date(appBuildDate)
+            if (isNaN(d.getTime())) return appBuildDate
+            const lang = currentLanguage.value || 'en'
+            let rtf
+            try {
+                rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto', style: 'short' })
+            } catch {
+                rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'short' })
+            }
+            const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000))
+            if (diffSec < 60) return rtf.format(0, 'second')
+            const diffMin = Math.floor(diffSec / 60)
+            if (diffMin < 60) return rtf.format(-diffMin, 'minute')
+            const diffHour = Math.floor(diffMin / 60)
+            if (diffHour < 24) return rtf.format(-diffHour, 'hour')
+            const now = new Date()
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+            const target = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+            const diffDays = Math.max(1, Math.round((today - target) / 86400000))
+            if (diffDays < 14) return rtf.format(-diffDays, 'day')
+            if (diffDays < 30) return rtf.format(-Math.round(diffDays / 7), 'week')
+            if (diffDays < 365) {
+                const months = Math.round(diffDays / 30)
+                if (months < 12) return rtf.format(-months, 'month')
+            }
+            return rtf.format(-Math.round(diffDays / 365), 'year')
+        })
         const showBadges = ref(navigator.onLine)
         const failedBadges = reactive({
             version: false,
@@ -18372,6 +18419,10 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             getCalendarCellTooltip,
             toggleCalendarDate,
             isOnline,
+            appVersion,
+            appBuildDate,
+            appBuildDateTooltip,
+            appBuildRelativeTime,
             showBadges,
             failedBadges,
             isCalcType,

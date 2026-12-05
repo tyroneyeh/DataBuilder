@@ -347,10 +347,26 @@ function splitLocalesPlugin() {
     }
 }
 
+function getAppVersion() {
+    try {
+        const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8'))
+        if (pkg.version) return String(pkg.version)
+    } catch {}
+    return '1.0.0'
+}
+
+function getLastCommitDate() {
+    return new Date().toISOString()
+}
+
 export default defineConfig({
     root: path.resolve(__dirname, 'src'),
     base: './',
     publicDir: false,
+    define: {
+        __APP_VERSION__: JSON.stringify(getAppVersion()),
+        __APP_BUILD_DATE__: JSON.stringify(getLastCommitDate()),
+    },
     plugins: [
         splitLocalesPlugin(),
         vue(),
