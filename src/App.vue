@@ -661,7 +661,7 @@
 
                     <div v-else-if="isCalcType(col.type)"
                         class="flex-1 min-w-0 sm:w-full print:w-full print:text-black print:bg-transparent rounded text-right sm:text-right print:text-right text-base print:py-0 print:px-0 print:text-sm print:!text-center"
-                        :class="col.type === 'minus' ? 'text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50/50 dark:bg-emerald-900/30' : (col.type === 'divide' ? 'text-violet-700 dark:text-violet-300 font-semibold bg-violet-50/50 dark:bg-violet-900/30' : 'text-blue-700 dark:text-blue-300 font-semibold bg-blue-50/50 dark:bg-blue-900/30')"
+                        :class="col.type === 'minus' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : (col.type === 'divide' ? 'text-violet-700 dark:text-violet-300 font-semibold' : 'text-blue-700 dark:text-blue-300 font-semibold')"
                         :data-tooltip="getRowNumericValue(row, col).toLocaleString()"
                         @click="speakFeedback($event.target.innerText)">
                         {{ formatColNumber(col, getRowNumericValue(row, col)) }}
@@ -735,7 +735,7 @@
                         </template>
                     </div>
                     <div v-else-if="col.type === 'exchange'"
-                        class="flex-1 min-w-0 sm:w-full print:w-full print:text-black print:bg-transparent rounded text-right sm:text-right print:text-right text-base print:py-0 print:px-0 print:text-sm print:!text-center text-amber-700 dark:text-amber-300 font-semibold bg-amber-50/50 dark:bg-amber-900/30 cursor-pointer"
+                        class="flex-1 min-w-0 sm:w-full print:w-full print:text-black print:bg-transparent rounded text-right sm:text-right print:text-right text-base print:py-0 print:px-0 print:text-sm print:!text-center text-amber-700 dark:text-amber-300 font-semibold cursor-pointer"
                         :data-tooltip="getExchangeCellTooltip(row, col)"
                         @click="speakFeedback($event.target.innerText)">
                         <span v-if="exchangeLoadingBases[(col.fromCurrency || '').toLowerCase()] && !getEffectiveExchangeRate(col)" class="text-xs text-amber-500 animate-pulse">⏳</span>
