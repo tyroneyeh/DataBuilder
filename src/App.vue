@@ -2204,6 +2204,23 @@
                     </div>
                 </div>
 
+                <div class="mt-4 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
+                    <div class="flex items-center justify-between gap-4">
+                        <div>
+                            <div class="text-sm font-bold text-gray-800 dark:text-gray-200 flex items-center">
+                                📅 {{ translate('Insert before future dates') }}
+                            </div>
+                            <div class="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
+                                {{ translate('When enabled, newly added rows are placed before trailing future date/time rows. Turn off to always append at the bottom.') }}
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input type="checkbox" v-model="isInsertBeforeFutureEnabled" class="sr-only peer">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                        </label>
+                    </div>
+                </div>
+
                 <div class="mt-4 p-4 dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                         {{ translate('Google Client ID (OAuth)') }}
@@ -4426,6 +4443,7 @@ export default {
         }
         const newCategoryInput = ref('')
         const isAutoSyncEnabled = ref(localStorage.getItem('ty_auto_sync') && sheetImportUrl.value != '')
+        const isInsertBeforeFutureEnabled = ref(localStorage.getItem('ty_insert_before_future') !== '0')
         const isCalendarPushEnabled = ref(Boolean(localStorage.getItem('ty_calendar_sync') && googleClientId.value))
         const GOOGLE_SYNC_WORKSPACES_KEY = 'TY_GOOGLE_SYNC_WORKSPACES'
         const googleSyncEnabledWorkspaces = ref([])
@@ -5727,6 +5745,9 @@ export default {
 
         watch(isAutoSyncEnabled, (newVal) => {
             newVal ? localStorage.setItem('ty_auto_sync', 1) : localStorage.removeItem('ty_auto_sync')
+        })
+        watch(isInsertBeforeFutureEnabled, (newVal) => {
+            localStorage.setItem('ty_insert_before_future', newVal ? '1' : '0')
         })
 
         watch(googleSyncEnabledWorkspaces, (newVal) => {
@@ -10978,6 +10999,48 @@ export default {
             filterContainer.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
         }
 
+        const jumpTableToRow = async (rowId) => {
+            const total = filteredRows.value.length
+            const targetIdx = filteredRows.value.findIndex(r => String(r.id) === String(rowId))
+            if (targetIdx === -1 || targetIdx >= total - 1) {
+                await jumpTableToBottom()
+                return
+            }
+            const newStart = Math.max(0, targetIdx - 15)
+            const newEnd = Math.min(total, newStart + 50)
+            const safeItemHeight = Math.max(40, averageRowHeight)
+            let pTop = 0
+            for (let i = 0; i < newStart; i++) {
+                const r = filteredRows.value[i]
+                pTop += (r && heightCache[r.id]) || safeItemHeight
+            }
+            let pBottom = 0
+            for (let i = newEnd; i < total; i++) {
+                const r = filteredRows.value[i]
+                pBottom += (r && heightCache[r.id]) || safeItemHeight
+            }
+            if (scrollRAF) {
+                cancelAnimationFrame(scrollRAF)
+                scrollRAF = null
+            }
+            windowStart.value = newStart
+            windowEnd.value = newEnd
+            paddingTop.value = pTop
+            paddingBottom.value = pBottom
+            suppressTableScrollWindowUntil = Date.now() + 600
+
+            await nextTick()
+            if (scrollRAF) {
+                cancelAnimationFrame(scrollRAF)
+                scrollRAF = null
+            }
+            const rowEl = tableContainer.value?.querySelector(`tr[data-id="${rowId}"]`)
+            if (rowEl) {
+                rowEl.scrollIntoView({ block: 'center', behavior: 'auto' })
+            }
+            checkScrollState()
+        }
+
         const addRow = async (anchorRowId = null) => {
 
             const newRowId = generateId()
@@ -10985,6 +11048,7 @@ export default {
             const {todayDate, currentTime} = getDate()
             const nowDateTime = getDateTimeNow()
             const isAppending = anchorRowId == null && !activeMenuRow.value
+            let insertedBeforeFuture = false
 
             columns.value.forEach(col => {
                 if (col.type === 'date') newRow[col.id] = todayDate
@@ -11011,17 +11075,62 @@ export default {
                 }
                 if (anchorRowId == null) activeMenuRow.value = null
             } else {
-                rows.value = [...rows.value, newRow]
+                const dateCol = columns.value.find(col => col.type === 'date')
+                const timeCol = columns.value.find(col => col.type === 'time')
+                const todayTime = dateCol ? parseLocalDate(todayDate)?.getTime() : null
+                const isTimeAfter = (rawTime, refTime) => {
+                    const normalized = normalizeTimeString(rawTime)
+                    return /^\d{2}:\d{2}$/.test(normalized) && /^\d{2}:\d{2}$/.test(refTime) && normalized > refTime
+                }
+                let insertIdx = rows.value.length
+                if (isInsertBeforeFutureEnabled.value && ((dateCol && Number.isFinite(todayTime)) || timeCol)) {
+                    while (insertIdx > 0) {
+                        const prevRow = rows.value[insertIdx - 1]
+                        let isFuture = false
+                        if (dateCol && Number.isFinite(todayTime)) {
+                            const prevDate = parseLocalDate(prevRow?.[dateCol.id])
+                            if (prevDate) {
+                                const prevMs = prevDate.getTime()
+                                if (prevMs > todayTime) {
+                                    isFuture = true
+                                } else if (prevMs === todayTime && timeCol && isTimeAfter(prevRow?.[timeCol.id], currentTime)) {
+                                    isFuture = true
+                                }
+                            }
+                        } else if (timeCol && isTimeAfter(prevRow?.[timeCol.id], currentTime)) {
+                            isFuture = true
+                        }
+                        if (isFuture) {
+                            insertIdx--
+                        } else {
+                            break
+                        }
+                    }
+                }
+                if (insertIdx < rows.value.length) {
+                    insertedBeforeFuture = true
+                    rows.value = [
+                        ...rows.value.slice(0, insertIdx),
+                        newRow,
+                        ...rows.value.slice(insertIdx)
+                    ]
+                } else {
+                    rows.value = [...rows.value, newRow]
+                }
             }
             onDataEdited()
             if (isAppending) {
-                await jumpTableToBottom()
+                if (insertedBeforeFuture) {
+                    await jumpTableToRow(newRowId)
+                } else {
+                    await jumpTableToBottom()
+                }
             } else {
                 windowEnd.value += 1
                 await nextTick()
             }
 
-            if (isAppending) {
+            if (isAppending && !insertedBeforeFuture) {
                 await nextTick()
                 const rowEl = tableContainer.value?.querySelector(`tr[data-id="${newRowId}"]`)
                 if (rowEl) rowEl.scrollIntoView({ block: 'end', behavior: 'auto' })
@@ -11034,7 +11143,7 @@ export default {
                     targetInput.focus({ preventScroll: true })
                     if (scrollTimer) clearTimeout(scrollTimer)
                     scrollTimer = setTimeout(() => {
-                        if (isAppending && tableContainer.value) {
+                        if (isAppending && !insertedBeforeFuture && tableContainer.value) {
                             tableContainer.value.scrollTop = tableContainer.value.scrollHeight
                         }
                         targetInput.scrollIntoView({ behavior: 'instant', block: 'center' })
@@ -18222,6 +18331,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             importFromGoogleSheets,
             exportToGoogleSheets,
             isAutoSyncEnabled,
+            isInsertBeforeFutureEnabled,
             isCalendarPushEnabled,
             googleSyncEnabledWorkspaces,
             displayLastSync,
