@@ -3187,11 +3187,19 @@
 </div>
 <footer v-if="!isPrinting" class="items-center text-center text-sm text-gray-600 dark:text-gray-400 mt-4 mb-4 transition-colors">
     <a href="https://ty-db.pages.dev" class="hover:text-gray-800 dark:hover:text-gray-200"><template v-if="showBadges && !failedBadges.version">&nbsp;<img @error="failedBadges.version = true" class="inline pb-1" :src="'https://img.shields.io/github/package-json/v/tyroneyeh/DataBuilder?label=' + encodeURIComponent(`©${new Date().getFullYear()} ${translate('TY Data Builder')}`)" alt="Version" referrerpolicy="no-referrer"></template></a>
-    <div v-if="showBadges && (!failedBadges.lastCommit || !failedBadges.jsdelivr)" class="flex w-full justify-end">
-    <a href="https://github.com/tyroneyeh/DataBuilder/" class="flex" target="_blank" rel="noopener noreferrer">
-        <img v-if="!failedBadges.lastCommit" @error="failedBadges.lastCommit = true" src="https://img.shields.io/github/last-commit/tyroneyeh/DataBuilder?logo=github" alt="GitHub last commit" referrerpolicy="no-referrer" class="dark:invert"/>
-        <img v-if="!failedBadges.jsdelivr" @error="failedBadges.jsdelivr = true" src="https://data.jsdelivr.com/v1/package/gh/tyroneyeh/DataBuilder/badge?style=rounded" alt="JSDelivr CDN" referrerpolicy="no-referrer" style="object-fit:cover;object-position:-51px" />
-    </a>
+    <div class="grid grid-cols-[1fr_auto] sm:grid-cols-3 items-center gap-2 mt-1">
+        <div class="hidden sm:block"></div>
+        <div class="flex items-center justify-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+            <a href="./privacy.html" target="_blank" rel="noopener noreferrer" class="hover:text-gray-800 dark:hover:text-gray-200 hover:underline transition-colors">{{ translate('Privacy Policy') }}</a>
+            <span class="text-gray-300 dark:text-gray-600">·</span>
+            <a href="./terms.html" target="_blank" rel="noopener noreferrer" class="hover:text-gray-800 dark:hover:text-gray-200 hover:underline transition-colors">{{ translate('Terms of Service') }}</a>
+        </div>
+        <div class="flex justify-end">
+            <a v-if="showBadges && (!failedBadges.lastCommit || !failedBadges.jsdelivr)" href="https://github.com/tyroneyeh/DataBuilder/" class="flex" target="_blank" rel="noopener noreferrer">
+                <img v-if="!failedBadges.lastCommit" @error="failedBadges.lastCommit = true" src="https://img.shields.io/github/last-commit/tyroneyeh/DataBuilder?logo=github" alt="GitHub last commit" referrerpolicy="no-referrer" class="dark:invert"/>
+                <img v-if="!failedBadges.jsdelivr" @error="failedBadges.jsdelivr = true" src="https://data.jsdelivr.com/v1/package/gh/tyroneyeh/DataBuilder/badge?style=rounded" alt="JSDelivr CDN" referrerpolicy="no-referrer" style="object-fit:cover;object-position:-51px" />
+            </a>
+        </div>
     </div>
 </footer>
 <div class="fixed pointer-events-none z-[100] transition-opacity duration-200"

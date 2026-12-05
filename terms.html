@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terms of Service / 服務條款 — TY Data Builder</title>
+    <link rel="icon" href="./favicon.ico">
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --accent: #4f46e5;
+            --badge-bg: #eef2ff;
+            --badge-text: #4338ca;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #0f172a;
+                --card: #1e293b;
+                --text: #e2e8f0;
+                --muted: #94a3b8;
+                --border: #334155;
+                --accent: #818cf8;
+                --badge-bg: #312e81;
+                --badge-text: #c7d2fe;
+            }
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 24px 16px 48px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.75;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 28px 24px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+        }
+        .topbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--border);
+        }
+        .back-link {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .back-link:hover { text-decoration: underline; }
+        .lang-nav {
+            display: flex;
+            gap: 8px;
+            font-size: 13px;
+        }
+        .lang-nav a {
+            color: var(--badge-text);
+            background: var(--badge-bg);
+            padding: 4px 10px;
+            border-radius: 999px;
+            text-decoration: none;
+            font-weight: 600;
+        }
+        h1 { font-size: 1.6rem; margin: 0 0 6px; }
+        h2 { font-size: 1.15rem; margin: 24px 0 8px; color: var(--accent); }
+        p, li { font-size: 0.95rem; }
+        ul { padding-left: 20px; margin: 6px 0 12px; }
+        .meta { font-size: 0.85rem; color: var(--muted); margin-bottom: 18px; }
+        hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+        a { color: var(--accent); }
+        code {
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 0.88em;
+        }
+    </style>
+</head>
+<body>
+    <main class="container">
+        <div class="topbar">
+            <a class="back-link" href="./">← 返回 TY Data Builder / Back to App</a>
+            <nav class="lang-nav" aria-label="Language">
+                <a href="#zh-tw">繁體中文</a>
+                <a href="#en">English</a>
+                <a href="./privacy.html">隱私權政策 / Privacy</a>
+            </nav>
+        </div>
+
+        <section id="zh-tw">
+            <h1>服務條款（Terms of Service）</h1>
+            <div class="meta">最後更新日期：2026 年 12 月 5 日 · 適用網站：TY Data Builder (<code>ty-db.pages.dev</code>)</div>
+
+            <p>使用 TY Data Builder 即表示您同意以下條款。</p>
+
+            <h2>1. 服務性質與免責聲明</h2>
+            <ul>
+                <li>本工具以<strong>「現況（AS-IS）」免費提供</strong>，不對服務之不中斷性、無錯誤性或特定用途適用性提供任何明示或默示保證。</li>
+                <li>因使用或無法使用本工具所導致之任何資料遺失或間接損失，開發者不承擔賠償責任。</li>
+            </ul>
+
+            <h2>2. 資料備份與金鑰保管</h2>
+            <ul>
+                <li>您的資料主要儲存在本機瀏覽器中；清除瀏覽器資料、更換裝置或瀏覽器異常皆可能導致本機資料遺失。請自行定期匯出備份或啟用雲端同步（如 Google Sheets、GitHub Gist）。</li>
+                <li>您需自行妥善保管填入之第三方 API Key、OAuth 權杖及敏感欄位資料（如密碼、TOTP 金鑰）。</li>
+            </ul>
+
+            <h2>3. 第三方資訊與財務數據免責</h2>
+            <ul>
+                <li>本工具整合之<strong>匯率、台股報價、天氣、地圖定位與 AI 產生內容</strong>均來自第三方服務或公開資料，可能存在延遲或誤差，<strong>僅供參考，不構成任何投資、財務或專業建議</strong>。</li>
+                <li>使用第三方服務時，您亦須遵守各該服務供應商之使用條款與額度限制。</li>
+            </ul>
+
+            <h2>4. 條款修訂</h2>
+            <p>開發者得隨時更新本服務條款並公佈於本頁面。若有相關問題，請透過 <a href="https://github.com/tyroneyeh/DataBuilder/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> 聯繫。</p>
+        </section>
+
+        <hr>
+
+        <section id="en" lang="en">
+            <h1>Terms of Service</h1>
+            <div class="meta">Last updated: December 5, 2026 · Applies to: TY Data Builder (<code>ty-db.pages.dev</code>)</div>
+
+            <p>By using TY Data Builder, you agree to the following terms.</p>
+
+            <h2>1. Disclaimer of Warranties</h2>
+            <ul>
+                <li>This tool is provided free of charge on an <strong>"AS-IS"</strong> and <strong>"AS-AVAILABLE"</strong> basis without warranties of any kind, express or implied.</li>
+                <li>The developer shall not be liable for any data loss or indirect damages arising from the use or inability to use this application.</li>
+            </ul>
+
+            <h2>2. Backups &amp; Credentials</h2>
+            <ul>
+                <li>Data is primarily stored locally in your browser. Clearing browser data, switching devices, or browser errors may result in data loss. You are responsible for backing up your data via export or cloud sync (e.g., Google Sheets, GitHub Gist).</li>
+                <li>You are responsible for safeguarding any third-party API keys, OAuth credentials, and sensitive fields (such as passwords or TOTP secrets) you enter.</li>
+            </ul>
+
+            <h2>3. Third-Party &amp; Financial Data Disclaimer</h2>
+            <ul>
+                <li><strong>Exchange rates, stock quotes, weather, geolocation, and AI-generated outputs</strong> are sourced from third-party providers and may be delayed or inaccurate. They are provided <strong>for informational purposes only and do not constitute financial, investment, or professional advice</strong>.</li>
+                <li>Use of third-party integrations is also subject to each provider's terms and usage limits.</li>
+            </ul>
+
+            <h2>4. Changes to Terms</h2>
+            <p>These terms may be updated from time to time on this page. For questions, please open an issue on <a href="https://github.com/tyroneyeh/DataBuilder/issues" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
+        </section>
+    </main>
+</body>
+</html>

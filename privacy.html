@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy / 隱私權政策 — TY Data Builder</title>
+    <link rel="icon" href="./favicon.ico">
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --accent: #4f46e5;
+            --badge-bg: #eef2ff;
+            --badge-text: #4338ca;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #0f172a;
+                --card: #1e293b;
+                --text: #e2e8f0;
+                --muted: #94a3b8;
+                --border: #334155;
+                --accent: #818cf8;
+                --badge-bg: #312e81;
+                --badge-text: #c7d2fe;
+            }
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 24px 16px 48px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.75;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 28px 24px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+        }
+        .topbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--border);
+        }
+        .back-link {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .back-link:hover { text-decoration: underline; }
+        .lang-nav {
+            display: flex;
+            gap: 8px;
+            font-size: 13px;
+        }
+        .lang-nav a {
+            color: var(--badge-text);
+            background: var(--badge-bg);
+            padding: 4px 10px;
+            border-radius: 999px;
+            text-decoration: none;
+            font-weight: 600;
+        }
+        h1 { font-size: 1.6rem; margin: 0 0 6px; }
+        h2 { font-size: 1.15rem; margin: 24px 0 8px; color: var(--accent); }
+        p, li { font-size: 0.95rem; }
+        ul { padding-left: 20px; margin: 6px 0 12px; }
+        .meta { font-size: 0.85rem; color: var(--muted); margin-bottom: 18px; }
+        hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+        a { color: var(--accent); }
+        code {
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 0.88em;
+        }
+    </style>
+</head>
+<body>
+    <main class="container">
+        <div class="topbar">
+            <a class="back-link" href="./">← 返回 TY Data Builder / Back to App</a>
+            <nav class="lang-nav" aria-label="Language">
+                <a href="#zh-tw">繁體中文</a>
+                <a href="#en">English</a>
+                <a href="./terms.html">服務條款 / Terms</a>
+            </nav>
+        </div>
+
+        <section id="zh-tw">
+            <h1>隱私權政策（Privacy Policy）</h1>
+            <div class="meta">最後更新日期：2026 年 12 月 5 日 · 適用網站：TY Data Builder (<code>ty-db.pages.dev</code>)</div>
+
+            <p>TY Data Builder 是一款以<strong>本機優先（Local-First）</strong>為設計原則的純前端資料管理工具。我們非常重視您的隱私，以下說明本工具如何處理您的資料。</p>
+
+            <h2>1. 資料儲存位置</h2>
+            <ul>
+                <li>您在表格中建立的所有工作區、資料列、備註、照片、附件、密碼／TOTP 欄位，以及您自行輸入的第三方 API Key（如 Google Client ID、Gemini API Key、Google Vision / Maps API Key、GitHub Token），<strong>僅儲存在您自己的瀏覽器本機空間（IndexedDB 與 localStorage）</strong>。</li>
+                <li>本服務<strong>不設有任何使用者帳號系統，也不會將您的表格資料上傳或儲存至開發者的伺服器</strong>。</li>
+            </ul>
+
+            <h2>2. Google API 與 OAuth 權限使用說明</h2>
+            <p>僅當您主動設定並授權 Google 同步功能時，瀏覽器才會直接與 Google API 通訊：</p>
+            <ul>
+                <li><strong>Google Sheets</strong>：僅用於讀取與同步您所指定之試算表內容。</li>
+                <li><strong>Google Calendar</strong>：僅用於將您主動觸發的事件推送至您的 Google 日曆。</li>
+                <li>本工具對從 Google API 接收的資訊之使用與傳輸，完全遵守 <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>（包含 Limited Use 限制使用規範）。</li>
+            </ul>
+
+            <h2>3. 其他第三方服務</h2>
+            <p>僅當您主動使用對應功能時，瀏覽器才會向第三方服務發送必要請求：</p>
+            <ul>
+                <li><strong>GitHub Gist</strong>：用於您主動觸發的備份與分享。</li>
+                <li><strong>Google Vision / Gemini / Maps、OpenStreetMap (Nominatim)、Open-Meteo、匯率 API</strong>：用於 OCR 辨識、AI 欄位、地點定位、天氣與匯率查詢。</li>
+                <li><strong>台股報價代理（<code>/api/tw-stock</code>）</strong>：為無狀態（Stateless）即時查詢代理，僅轉發您查詢的股票代號，不記錄個人身分或表格內容。</li>
+                <li><strong>Cloudflare Web Analytics</strong>：用於統計網站基礎流量，採用無 Cookie（Cookie-less）且不跨站追蹤的隱私保護模式。</li>
+            </ul>
+
+            <h2>4. 聯絡方式</h2>
+            <p>若您對本隱私權政策有任何疑問，歡迎透過 GitHub 專案頁面聯繫：<a href="https://github.com/tyroneyeh/DataBuilder/issues" target="_blank" rel="noopener noreferrer">github.com/tyroneyeh/DataBuilder</a>。</p>
+        </section>
+
+        <hr>
+
+        <section id="en" lang="en">
+            <h1>Privacy Policy</h1>
+            <div class="meta">Last updated: December 5, 2026 · Applies to: TY Data Builder (<code>ty-db.pages.dev</code>)</div>
+
+            <p>TY Data Builder is a <strong>Local-First</strong>, client-side web application. Your privacy is important to us. This policy explains how your data is handled.</p>
+
+            <h2>1. Local Data Storage</h2>
+            <ul>
+                <li>All workspaces, rows, notes, photos, attachments, password/TOTP fields, and user-provided API keys (Google Client ID, Gemini, Google Vision/Maps, GitHub Token) are stored <strong>exclusively in your browser's local storage (IndexedDB and localStorage)</strong>.</li>
+                <li>We do <strong>not</strong> operate user accounts and do <strong>not</strong> collect, transmit, or store your table data on any developer-owned server.</li>
+            </ul>
+
+            <h2>2. Google API &amp; OAuth Data Usage</h2>
+            <p>Only when you explicitly configure and authorize Google integration will your browser communicate directly with Google APIs:</p>
+            <ul>
+                <li><strong>Google Sheets</strong>: Used solely to read and sync the spreadsheet you specify.</li>
+                <li><strong>Google Calendar</strong>: Used solely to push events you explicitly choose to send to your calendar.</li>
+                <li>TY Data Builder's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.</li>
+            </ul>
+
+            <h2>3. Third-Party Services</h2>
+            <p>External requests are made directly from your browser only when you actively use the corresponding feature:</p>
+            <ul>
+                <li><strong>GitHub Gist</strong>: For user-initiated backup and sharing.</li>
+                <li><strong>Google Vision / Gemini / Maps, OpenStreetMap (Nominatim), Open-Meteo, Exchange Rate APIs</strong>: For OCR, AI columns, geolocation, weather, and currency conversion.</li>
+                <li><strong>Taiwan Stock Quote Proxy (<code>/api/tw-stock</code>)</strong>: A stateless proxy that forwards only requested stock symbols without logging personal identity or table contents.</li>
+                <li><strong>Cloudflare Web Analytics</strong>: Privacy-first, cookie-less aggregated pageview analytics.</li>
+            </ul>
+
+            <h2>4. Contact</h2>
+            <p>If you have any questions about this Privacy Policy, please reach out via GitHub: <a href="https://github.com/tyroneyeh/DataBuilder/issues" target="_blank" rel="noopener noreferrer">github.com/tyroneyeh/DataBuilder</a>.</p>
+        </section>
+    </main>
+</body>
+</html>

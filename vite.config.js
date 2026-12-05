@@ -19,6 +19,8 @@ const ROOT_STATIC_FILES = new Map([
     ['/web-app-manifest-192x192.png', 'image/png'],
     ['/web-app-manifest-512x512.png', 'image/png'],
     ['/sw.js', 'application/javascript; charset=utf-8'],
+    ['/privacy.html', 'text/html; charset=utf-8'],
+    ['/terms.html', 'text/html; charset=utf-8'],
 ])
 
 function rootStaticMiddleware(req, res, next) {
