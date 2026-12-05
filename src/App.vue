@@ -1185,7 +1185,7 @@
                                 :placeholder="translate('Enter details here...')"
                                 @input="autoHeight($event.target)"
                                 @change="onDataEdited('rows')"
-                                @focus="editingNoteId = row.id"
+                                @focus="editingNoteId !== row.id && startNoteEdit(row)"
                                 @blur="onNoteBlur(row)"
                                 @keydown.escape="$event.target.blur()"
                                 @click="speakFeedback($event.target.value)"

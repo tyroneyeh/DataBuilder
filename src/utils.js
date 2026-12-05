@@ -1,5 +1,58 @@
-import { ref } from 'vue'
-import { translations } from './locale.js'
+import { ref, watch } from 'vue'
+
+const LOCALE_LOADERS = {
+    'zh-TW': () => import('virtual:locale/zh-TW'),
+    'zh-CN': () => import('virtual:locale/zh-CN'),
+    'ja': () => import('virtual:locale/ja'),
+    'ko': () => import('virtual:locale/ko'),
+    'es': () => import('virtual:locale/es'),
+    'fr': () => import('virtual:locale/fr'),
+    'de': () => import('virtual:locale/de'),
+    'it': () => import('virtual:locale/it'),
+    'pt': () => import('virtual:locale/pt'),
+    'ru': () => import('virtual:locale/ru'),
+    'id': () => import('virtual:locale/id'),
+    'vi': () => import('virtual:locale/vi'),
+    'th': () => import('virtual:locale/th'),
+    'ms': () => import('virtual:locale/ms'),
+    'tr': () => import('virtual:locale/tr'),
+    'ar': () => import('virtual:locale/ar'),
+    'hi': () => import('virtual:locale/hi'),
+    'pl': () => import('virtual:locale/pl'),
+    'nl': () => import('virtual:locale/nl'),
+    'uk': () => import('virtual:locale/uk'),
+    'tl': () => import('virtual:locale/tl'),
+    'sv': () => import('virtual:locale/sv'),
+    'cs': () => import('virtual:locale/cs'),
+    'ta': () => import('virtual:locale/ta'),
+}
+
+const SUPPORTED_LOCALES = Object.keys(LOCALE_LOADERS)
+const localeDicts = Object.create(null)
+const localeLoadPromises = new Map()
+const localeVersion = ref(0)
+
+export const loadLocale = (lang) => {
+    if (!lang || lang === 'en' || localeDicts[lang]) return Promise.resolve(true)
+    const loader = LOCALE_LOADERS[lang]
+    if (!loader) return Promise.resolve(false)
+    if (localeLoadPromises.has(lang)) return localeLoadPromises.get(lang)
+    const promise = loader()
+        .then((mod) => {
+            localeDicts[lang] = mod.default || mod
+            localeVersion.value++
+            return true
+        })
+        .catch((err) => {
+            console.warn(`Failed to load locale ${lang}:`, err)
+            return false
+        })
+        .finally(() => {
+            localeLoadPromises.delete(lang)
+        })
+    localeLoadPromises.set(lang, promise)
+    return promise
+}
 
 const loadedScripts = new Map()
 export const loadScript = (src) => {
@@ -32,8 +85,8 @@ const lowerLang = navigator.language.toLowerCase()
 
 let initialLang = 'en'
 
-const exactMatch = Object.keys(translations).find(key => key.toLowerCase() === lowerLang)
-const fuzzyMatch = Object.keys(translations).find(key => lowerLang.startsWith(key.toLowerCase().split('-')[0]))
+const exactMatch = SUPPORTED_LOCALES.find(key => key.toLowerCase() === lowerLang)
+const fuzzyMatch = SUPPORTED_LOCALES.find(key => lowerLang.startsWith(key.toLowerCase().split('-')[0]))
 
 if (exactMatch) {
     initialLang = exactMatch
@@ -44,8 +97,14 @@ if (exactMatch) {
 export const currentLanguage = ref(localStorage.getItem('lang') || initialLang)
 document.documentElement.lang = currentLanguage.value
 
+watch(currentLanguage, (lang) => {
+    document.documentElement.lang = lang
+    loadLocale(lang)
+})
+
 export const translate = (key, params = null) => {
-    const dict = translations[currentLanguage.value]
+    void localeVersion.value
+    const dict = localeDicts[currentLanguage.value]
     let text = (dict && dict[key]) ? dict[key] : key
     if (params) {
         if (Array.isArray(params)) {

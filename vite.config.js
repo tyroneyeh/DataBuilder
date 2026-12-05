@@ -200,11 +200,60 @@ function copySingleFileAndSyncCsp() {
     }
 }
 
+function splitLocalesPlugin() {
+    const VIRTUAL_PREFIX = 'virtual:locale/'
+    const RESOLVED_PREFIX = '\0' + VIRTUAL_PREFIX
+    const localeFilePath = path.resolve(__dirname, 'src', 'locale.js')
+    let cachedMtimeMs = 0
+    let cachedTranslations = null
+
+    const loadTranslations = () => {
+        const stat = fs.statSync(localeFilePath)
+        if (!cachedTranslations || stat.mtimeMs !== cachedMtimeMs) {
+            const raw = fs.readFileSync(localeFilePath, 'utf8')
+            const jsonText = raw.replace(/^\s*export\s+const\s+translations\s*=\s*/, '').replace(/;\s*$/, '')
+            cachedTranslations = new Function(`return (${jsonText})`)()
+            cachedMtimeMs = stat.mtimeMs
+        }
+        return cachedTranslations
+    }
+
+    return {
+        name: 'split-locales-virtual',
+        resolveId(id) {
+            if (id.startsWith(VIRTUAL_PREFIX)) {
+                return RESOLVED_PREFIX + id.slice(VIRTUAL_PREFIX.length)
+            }
+        },
+        load(id) {
+            if (!id.startsWith(RESOLVED_PREFIX)) return null
+            const lang = id.slice(RESOLVED_PREFIX.length)
+            this.addWatchFile(localeFilePath)
+            const all = loadTranslations()
+            const dict = all?.[lang] || {}
+            return `export default ${JSON.stringify(dict)}\n`
+        },
+        handleHotUpdate({ file, server }) {
+            if (path.resolve(file) !== localeFilePath) return
+            cachedTranslations = null
+            const mods = []
+            for (const mod of server.moduleGraph.idToModuleMap.values()) {
+                if (mod.id?.startsWith(RESOLVED_PREFIX)) {
+                    server.moduleGraph.invalidateModule(mod)
+                    mods.push(mod)
+                }
+            }
+            return mods
+        },
+    }
+}
+
 export default defineConfig({
     root: path.resolve(__dirname, 'src'),
     base: './',
     publicDir: false,
     plugins: [
+        splitLocalesPlugin(),
         vue(),
         tailwindcss(),
         viteSingleFile({
@@ -222,5 +271,19 @@ export default defineConfig({
         target: 'es2020',
         minify: 'esbuild',
         sourcemap: false,
+        chunkSizeWarningLimit: 800,
+        rolldownOptions: {
+            output: {
+                codeSplitting: {
+                    groups: [
+                        {
+                            name: 'vendor',
+                            test: /node_modules[\\/](vue|@vue|workbox-window)/,
+                            priority: 20,
+                        },
+                    ],
+                },
+            },
+        },
     },
 })
