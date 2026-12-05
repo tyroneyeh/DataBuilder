@@ -1039,7 +1039,17 @@
                         </span>
 
                         <template v-else>
-                            <div class="relative w-full min-w-0 flex items-center justify-end sm:justify-start print:!text-center">
+                            <div class="relative w-full min-w-0 flex items-center justify-end sm:justify-start print:!text-center"
+                                :class="{ 'gap-1': col.type === 'date' && row[col.id] }">
+                                <span v-if="col.type === 'date' && row[col.id]"
+                                    class="shrink-0 flex items-center gap-1 pointer-events-none select-none">
+                                    <span class="text-gray-400 dark:text-gray-500 text-xs">{{ getWeekdayStr(row[col.id]).trim() }}</span>
+                                    <span v-if="getRelativeDateStr(row[col.id])"
+                                        class="text-[11px] leading-none px-1.5 py-0.5 rounded whitespace-nowrap"
+                                        :class="getRelativeDateClass(row[col.id])">
+                                        {{ getRelativeDateStr(row[col.id]) }}
+                                    </span>
+                                </span>
                                 <input
                                     :ref="(el) => { if (el) inputRefs[`${row.id}-${col.id}`] = el; else delete inputRefs[`${row.id}-${col.id}`] }"
                                     v-model="row[col.id]"
@@ -1047,7 +1057,7 @@
                                     :inputmode="(isScannerOpen && 'none') || (col.type === 'number' && 'decimal') || (col.type === 'tel' && 'tel') || (col.type === 'email' && 'email') || (col.type === 'url' && 'url') || undefined"
                                     :autocomplete="['password', 'totp'].includes(col.type) ? 'new-password' : undefined"
                                     :spellcheck="['password', 'url', 'email', 'totp'].includes(col.type) ? false : undefined"
-                                    :data-tooltip="['password', 'totp'].includes(col.type) ? '' : row[col.id]"
+                                    :data-tooltip="['password', 'totp'].includes(col.type) ? '' : (col.type === 'date' && row[col.id] ? `${row[col.id]}${getWeekdayStr(row[col.id])}${getRelativeDateStr(row[col.id]) ? ' · ' + getRelativeDateStr(row[col.id]) : ''}` : row[col.id])"
                                     :placeholder="col.type === 'number' ? '0' : (col.type === 'totp' ? 'otpauth:// or base32 secret' : (col.type === 'url' ? 'https://...' : (col.type === 'email' ? 'name@example.com' : (col.type === 'tel' ? '0912-345-678' : '...'))))"
                                     class="peer relative z-10 w-full text-right bg-transparent focus:border-blue-500 outline-none px-1 py-2 sm:py-0 text-base print:py-0 print:text-sm"
                                     :class="{
@@ -1057,7 +1067,6 @@
                                         'border-gray-300 dark:border-gray-600 transition-colors text-transparent focus:text-gray-800 dark:focus:text-white caret-blue-500': !isKeyboardOpen && col.type === 'number',
                                         'min-w-0 sm:text-left print:text-left truncate text-gray-800 dark:text-white dark:placeholder-gray-500': isKeyboardOpen || col.type !== 'number',
                                         'sm:w-[70px] sm:max-w-[70px]': ['password', 'totp'].includes(col.type),
-                                        'pr-8 sm:pr-0 sm:pl-10': col.type === 'date' && row[col.id],
                                         'pr-6': (col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id])),
                                         'pr-20 sm:pr-0': col.type === 'totp'
                                     }"
@@ -1087,10 +1096,6 @@
                                             :style="{ width: Math.max(0, Math.min(100, ((getTotpInfo(row, col)?.left || 0) / TOTP_PERIOD) * 100)) + '%' }"></div>
                                     </div>
                                 </div>
-                                <span v-if="col.type === 'date' && row[col.id]"
-                                    class="absolute z-0 text-gray-400 dark:text-gray-500 text-sm pointer-events-none select-none right-1 sm:right-auto sm:left-1">
-                                    {{ getWeekdayStr(row[col.id]) }}
-                                </span>
                             </div>
                             <a v-if="!isPrinting && col.type === 'url' && getSafeUrl(row[col.id])"
                                 :href="getSafeUrl(row[col.id])"
@@ -14683,6 +14688,50 @@ export default {
             }
         }
 
+        let cachedRelativeTimeLang = ''
+        let cachedRelativeTimeFormatter = null
+        const getRelativeDateDiffDays = (dateStr) => {
+            const d = parseLocalDate(dateStr)
+            if (!d) return null
+            const now = new Date()
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+            const target = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+            return Math.round((target - today) / 86400000)
+        }
+        const getRelativeDateStr = (dateStr) => {
+            const diffDays = getRelativeDateDiffDays(dateStr)
+            if (diffDays === null) return ''
+            const lang = currentLanguage.value || 'en'
+            if (!cachedRelativeTimeFormatter || cachedRelativeTimeLang !== lang) {
+                cachedRelativeTimeLang = lang
+                try {
+                    cachedRelativeTimeFormatter = new Intl.RelativeTimeFormat(lang, { numeric: 'auto', style: 'short' })
+                } catch {
+                    cachedRelativeTimeFormatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'short' })
+                }
+            }
+            const absDays = Math.abs(diffDays)
+            if (absDays < 14) {
+                return cachedRelativeTimeFormatter.format(diffDays, 'day')
+            }
+            if (absDays < 30) {
+                return cachedRelativeTimeFormatter.format(Math.round(diffDays / 7), 'week')
+            }
+            if (absDays < 365) {
+                const months = Math.round(diffDays / 30)
+                if (Math.abs(months) < 12) {
+                    return cachedRelativeTimeFormatter.format(months, 'month')
+                }
+            }
+            return cachedRelativeTimeFormatter.format(Math.round(diffDays / 365), 'year')
+        }
+        const getRelativeDateClass = (dateStr) => {
+            const diffDays = getRelativeDateDiffDays(dateStr)
+            if (diffDays === 0) return 'bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300 font-medium'
+            if (diffDays > 0) return 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+            return 'text-gray-400 dark:text-gray-500'
+        }
+
         const getWeekdayStr = (dateStr) => {
             const d = parseLocalDate(dateStr)
             if (!d) return ''
@@ -18140,6 +18189,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             categoryBudgetMap,
             rowRunningBudgetMap,
             getWeekdayStr,
+            getRelativeDateStr,
+            getRelativeDateClass,
             checkAndAutoSync,
             checkAndAutoSyncAll,
             canAutoSyncCurrentWorkspace,
