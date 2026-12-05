@@ -168,8 +168,11 @@ function getNextCommitCount() {
     } catch {}
     try {
         const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8'))
-        const patch = Number(String(pkg.version || '').split('.')[2])
-        if (Number.isFinite(patch) && patch > 0) return patch
+        const parts = String(pkg.version || '').split('.').map(Number)
+        if (parts.length === 3 && Number.isFinite(parts[1]) && Number.isFinite(parts[2])) {
+            const total = parts[1] * 1000 + parts[2]
+            if (total > 0) return total
+        }
     } catch {}
     return 1
 }
