@@ -1042,7 +1042,7 @@
                             <div class="relative w-full min-w-0 flex items-center justify-end sm:justify-start print:!text-center"
                                 :class="{ 'gap-1': col.type === 'date' && row[col.id] }">
                                 <span v-if="col.type === 'date' && row[col.id]"
-                                    class="shrink-0 flex items-center gap-1 pointer-events-none select-none">
+                                    class="pl-2 shrink-0 flex items-center pointer-events-none select-none">
                                     <span class="text-gray-400 dark:text-gray-500 text-xs">{{ getWeekdayStr(row[col.id]).trim() }}</span>
                                     <span v-if="getRelativeDateStr(row[col.id])"
                                         class="text-[11px] leading-none px-1.5 py-0.5 rounded whitespace-nowrap"
