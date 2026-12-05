@@ -2158,7 +2158,7 @@
                         </select>
                         <span class="text-gray-500 dark:text-gray-400 font-bold shrink-0">→</span>
                         <select v-model="exchangeToCurrency" class="w-24 shrink-0 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white dark:bg-gray-700 dark:text-white text-base">
-                            <option v-for="cur in currencyOptions" :key="'To'+cur.code" :value="cur.code">{{ cur.code }}</option>
+                            <option v-for="cur in exchangeToCurrencyOptions" :key="'To'+cur.code" :value="cur.code">{{ cur.code }}</option>
                         </select>
                         <input v-model="exchangeCustomRate" type="number" step="any" min="0" :placeholder="translate('Auto rate')" class="w-24 shrink-0 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 text-sm">
                     </div>
@@ -3571,10 +3571,30 @@ export default {
         const newColTargetLang = ref(currentLanguage.value || 'en')
         const translatingCells = ref({})
         const translatePendingGesture = ref({})
-        const defaultToCur = defaultCurrencyByLang[currentLanguage.value] || 'USD'
+        const getDefaultExchangeCurrencies = (lang = currentLanguage.value) => {
+            const from = defaultCurrencyByLang[lang] || 'USD'
+            const to = from === 'USD' ? 'TWD' : 'USD'
+            return { from, to }
+        }
+        const defaultExchangeCurrencies = getDefaultExchangeCurrencies()
         const exchangeSourceCol = ref('')
-        const exchangeFromCurrency = ref(defaultToCur === 'USD' ? 'JPY' : 'USD')
-        const exchangeToCurrency = ref(defaultToCur)
+        const exchangeFromCurrency = ref(defaultExchangeCurrencies.from)
+        const exchangeToCurrency = ref(defaultExchangeCurrencies.to)
+        const exchangeToCurrencyOptions = computed(() => currencyOptions.filter(cur => cur.code !== exchangeFromCurrency.value))
+        watch(exchangeFromCurrency, (newFrom, oldFrom) => {
+            if (exchangeToCurrency.value === newFrom) {
+                exchangeToCurrency.value = (oldFrom && oldFrom !== newFrom)
+                    ? oldFrom
+                    : (newFrom === 'USD' ? 'TWD' : 'USD')
+            }
+        })
+        watch(currentLanguage, (lang) => {
+            if (!editingColId.value) {
+                const defaults = getDefaultExchangeCurrencies(lang)
+                exchangeFromCurrency.value = defaults.from
+                exchangeToCurrency.value = defaults.to
+            }
+        })
         const exchangeCustomRate = ref('')
         const loadCachedExchangeRates = () => {
             try {
@@ -9702,8 +9722,9 @@ export default {
                     if (!exchangeSourceCol.value) return showConfirm(translate('Please select a source column!'), 1)
                     if (existingCol.id === exchangeSourceCol.value) return showConfirm(translate('Source columns cannot be the same!'), 1)
                     existingCol.sourceCol = exchangeSourceCol.value
-                    existingCol.fromCurrency = exchangeFromCurrency.value || 'USD'
-                    existingCol.toCurrency = exchangeToCurrency.value || 'TWD'
+                    const defaultPair = getDefaultExchangeCurrencies()
+                    existingCol.fromCurrency = exchangeFromCurrency.value || defaultPair.from
+                    existingCol.toCurrency = exchangeToCurrency.value || defaultPair.to
                     const parsedCustom = Number(exchangeCustomRate.value)
                     if (Number.isFinite(parsedCustom) && parsedCustom > 0) existingCol.customRate = parsedCustom
                     else delete existingCol.customRate
@@ -9819,8 +9840,9 @@ export default {
                 newColData.aiPrompt = newColAiPrompt.value.trim()
             } else if (newColType.value === 'exchange') {
                 newColData.sourceCol = exchangeSourceCol.value
-                newColData.fromCurrency = exchangeFromCurrency.value || 'USD'
-                newColData.toCurrency = exchangeToCurrency.value || 'TWD'
+                const defaultPair = getDefaultExchangeCurrencies()
+                newColData.fromCurrency = exchangeFromCurrency.value || defaultPair.from
+                newColData.toCurrency = exchangeToCurrency.value || defaultPair.to
                 const parsedCustom = Number(exchangeCustomRate.value)
                 if (Number.isFinite(parsedCustom) && parsedCustom > 0) {
                     newColData.customRate = parsedCustom
@@ -17901,6 +17923,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             exchangeSourceColumns,
             exchangeFromCurrency,
             exchangeToCurrency,
+            exchangeToCurrencyOptions,
             exchangeCustomRate,
             exchangeLoadingBases,
             getEffectiveExchangeRate,
