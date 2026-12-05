@@ -99,6 +99,29 @@ export const BROWSER_AI_SUPPORTED_LANGS = new Set(['de', 'en', 'es', 'fr', 'ja']
 export const DATE_FNS_LOCALE_MAP = {
     en: 'en-US'
 }
+export const DATE_FNS_LOCALE_LOADERS = {
+    'en-US': () => import('date-fns/locale/en-US'),
+    'zh-TW': () => import('date-fns/locale/zh-TW'),
+    'zh-CN': () => import('date-fns/locale/zh-CN'),
+    'ja': () => import('date-fns/locale/ja'),
+    'ko': () => import('date-fns/locale/ko'),
+    'es': () => import('date-fns/locale/es'),
+    'fr': () => import('date-fns/locale/fr'),
+    'de': () => import('date-fns/locale/de'),
+    'it': () => import('date-fns/locale/it'),
+    'pt': () => import('date-fns/locale/pt'),
+    'ru': () => import('date-fns/locale/ru'),
+    'id': () => import('date-fns/locale/id'),
+    'vi': () => import('date-fns/locale/vi'),
+    'th': () => import('date-fns/locale/th'),
+    'ms': () => import('date-fns/locale/ms'),
+    'tr': () => import('date-fns/locale/tr'),
+    'ar': () => import('date-fns/locale/ar'),
+    'hi': () => import('date-fns/locale/hi'),
+    'pl': () => import('date-fns/locale/pl'),
+    'nl': () => import('date-fns/locale/nl'),
+    'uk': () => import('date-fns/locale/uk')
+}
 
 export const BARCODE_FORMAT_OPTIONS = [
     { value: 'CODE128', label: 'CODE128' },

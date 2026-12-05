@@ -1,7 +1,7 @@
 {
   "name": "ty-data-builder",
   "private": true,
-  "version": "1.0.1144",
+  "version": "1.0.1145",
   "type": "module",
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
@@ -12,6 +12,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "chart.js": "^4.6.2",
+    "chartjs-adapter-date-fns": "^3.0.0",
+    "chartjs-chart-matrix": "^3.1.0",
+    "date-fns": "^4.4.0",
     "esbuild": "^0.28.2",
     "html5-qrcode": "^2.3.8",
     "jsbarcode": "^3.12.3",

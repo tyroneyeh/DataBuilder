@@ -3303,7 +3303,8 @@ import {
     DATE_FNS_LOCALE_MAP,
     BARCODE_FORMAT_OPTIONS,
     BARCODE_1D_FORMATS,
-    BARCODE_FORMAT_HINTS
+    BARCODE_FORMAT_HINTS,
+    DATE_FNS_LOCALE_LOADERS
 } from './constants.js'
 
 const noteMarkdownIt = new MarkdownIt({ html: true, linkify: true, breaks: true })
@@ -3335,6 +3336,38 @@ const loadHtml5Qrcode = () => {
             .catch(err => { html5QrcodeModulePromise = null; throw err })
     }
     return html5QrcodeModulePromise
+}
+
+let chartJsReadyPromise = null
+const chartLocaleCache = {}
+let chartDateLocale = null
+
+const ensureChartJs = async (localeSlug = 'en-US') => {
+    if (!chartJsReadyPromise) {
+        chartJsReadyPromise = Promise.all([
+            import('chart.js'),
+            import('chartjs-chart-matrix'),
+            import('chartjs-adapter-date-fns')
+        ]).then(([chartMod, matrixMod]) => {
+            const { Chart, registerables } = chartMod
+            Chart.register(...registerables)
+            if (matrixMod?.MatrixController) Chart.register(matrixMod.MatrixController, matrixMod.MatrixElement)
+            window.Chart = Chart
+        }).catch(err => { chartJsReadyPromise = null; throw err })
+    }
+    await chartJsReadyPromise
+
+    const slug = DATE_FNS_LOCALE_LOADERS[localeSlug] ? localeSlug : 'en-US'
+    if (!chartLocaleCache[slug]) {
+        const mod = await DATE_FNS_LOCALE_LOADERS[slug]()
+        chartLocaleCache[slug] = mod.default || mod
+    }
+    chartDateLocale = chartLocaleCache[slug]
+    if (!chartLocaleCache['en-US']) {
+        const mod = await DATE_FNS_LOCALE_LOADERS['en-US']()
+        chartLocaleCache['en-US'] = mod.default || mod
+    }
+    return window.Chart
 }
 
 const renderBarcodeEl = async (el, binding) => {
@@ -13229,10 +13262,7 @@ export default {
 
             const useDark = isDark.value && !isPrinting.value
             const textColor = useDark ? '#9ca3af' : '#6b7280'
-            const dateFnsLocaleKey = getDateFnsLocaleSlug(currentLanguage.value).replace('-', '')
-            const safeLocale = window.dateFns?.locale?.[dateFnsLocaleKey]
-                || window.dateFns?.locale?.enUS
-                || window.dateFns?.locale?.zhTW
+            const safeLocale = chartDateLocale || chartLocaleCache['en-US'] || chartLocaleCache['zh-TW']
 
             if (heatmapChartInstance && heatmapChartInstance.ctx === canvasCtx) {
                 heatmapChartInstance.data.datasets[0].data = dataMatrix
@@ -13689,13 +13719,7 @@ export default {
                 hasTrendData.value = false
                 hasHeatmapData.value = Boolean(selectedChartDateColId.value)
                 if (!hasHeatmapData.value) return
-                await loadScript('https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js')
-                const countLocale = getDateFnsLocaleSlug(currentLanguage.value)
-                await Promise.all([
-                    loadScript('https://cdn.jsdelivr.net/npm/chartjs-chart-matrix@3').catch(() => {}),
-                    loadScript('https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js').catch(() => {}),
-                    loadScript(`https://cdn.jsdelivr.net/npm/date-fns@3.6.0/locale/${countLocale}/cdn.min.js`).catch(() => {})
-                ])
+                await ensureChartJs(getDateFnsLocaleSlug(currentLanguage.value))
                 await nextTick()
                 if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value) {
                     renderHeatmap(heatmapCanvas.value.getContext('2d'))
@@ -13709,13 +13733,7 @@ export default {
             let labels = []
             let values = []
 
-            await loadScript('https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js')
-            const dateFnsLocale = getDateFnsLocaleSlug(currentLanguage.value)
-            await Promise.all([
-                loadScript('https://cdn.jsdelivr.net/npm/chartjs-chart-matrix@3').catch(() => {}),
-                loadScript('https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js').catch(() => {}),
-                loadScript(`https://cdn.jsdelivr.net/npm/date-fns@3.6.0/locale/${dateFnsLocale}/cdn.min.js`).catch(() => {})
-            ])
+            await ensureChartJs(getDateFnsLocaleSlug(currentLanguage.value))
 
             if (categoryData && ctxDoughnut) {
                 const MAX_CAT = 12
