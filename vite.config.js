@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -160,6 +161,19 @@ function syncHeadersCspScriptHashes(headersPath, hashes) {
     }
 }
 
+function getNextCommitCount() {
+    try {
+        const count = Number(execSync('git rev-list --count HEAD', { cwd: __dirname, encoding: 'utf8' }).trim())
+        if (Number.isFinite(count) && count >= 0) return count + 1
+    } catch {}
+    try {
+        const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8'))
+        const patch = Number(String(pkg.version || '').split('.')[2])
+        if (Number.isFinite(patch) && patch > 0) return patch
+    } catch {}
+    return 1
+}
+
 function copySingleFileAndSyncCsp() {
     return {
         name: 'copy-singlefile-and-sync-csp',
@@ -168,30 +182,110 @@ function copySingleFileAndSyncCsp() {
             const builtHtmlPath = path.resolve(distDir, 'index.html')
             const targetHtmlPath = path.resolve(__dirname, 'index.html')
             const headersPath = path.resolve(__dirname, '_headers')
+            const targetAssetsDir = path.resolve(__dirname, 'assets')
 
             if (!fs.existsSync(builtHtmlPath)) return
 
-            const html = fs.readFileSync(builtHtmlPath, 'utf8')
+            const nextVer = getNextCommitCount()
+            const existingChunks = new Map()
+            if (fs.existsSync(targetAssetsDir)) {
+                for (const file of fs.readdirSync(targetAssetsDir)) {
+                    const m = file.match(/^(.+)-(\d+)\.js$/)
+                    if (!m) continue
+                    const logicalName = m[1]
+                    const ver = Number(m[2])
+                    const prev = existingChunks.get(logicalName)
+                    if (!prev || ver > prev.ver) {
+                        existingChunks.set(logicalName, {
+                            ver,
+                            content: fs.readFileSync(path.join(targetAssetsDir, file), 'utf8'),
+                        })
+                    }
+                }
+            }
+
+            const distAssetsDir = path.join(distDir, 'assets')
+            const builtChunks = []
+            const usedLogicalNames = new Set()
+
+            if (fs.existsSync(distAssetsDir)) {
+                for (const file of fs.readdirSync(distAssetsDir).sort()) {
+                    const m = file.match(/^(.+)-([A-Za-z0-9_-]{8})\.js$/)
+                    if (!m) continue
+                    const rawBase = m[1]
+                    let logicalName = rawBase
+                    let dupIdx = 2
+                    while (usedLogicalNames.has(logicalName)) {
+                        logicalName = `${rawBase}_${dupIdx++}`
+                    }
+                    usedLogicalNames.add(logicalName)
+                    const existing = existingChunks.get(logicalName)
+                    builtChunks.push({
+                        oldFile: file,
+                        logicalName,
+                        rawCode: fs.readFileSync(path.join(distAssetsDir, file), 'utf8'),
+                        finalCode: '',
+                        ver: existing ? existing.ver : nextVer,
+                    })
+                }
+            }
+
+            const replaceChunkRefs = (text) => {
+                let out = text
+                for (const chunk of builtChunks) {
+                    const newFile = `${chunk.logicalName}-${chunk.ver}.js`
+                    if (chunk.oldFile !== newFile && out.includes(chunk.oldFile)) {
+                        out = out.split(chunk.oldFile).join(newFile)
+                    }
+                }
+                return out
+            }
+
+            for (let pass = 0; pass <= builtChunks.length; pass++) {
+                let bumped = false
+                for (const chunk of builtChunks) {
+                    chunk.finalCode = replaceChunkRefs(chunk.rawCode)
+                    if (chunk.ver !== nextVer) {
+                        const existing = existingChunks.get(chunk.logicalName)
+                        if (!existing || chunk.finalCode !== existing.content) {
+                            chunk.ver = nextVer
+                            bumped = true
+                        }
+                    }
+                }
+                if (!bumped) break
+            }
+
+            const html = replaceChunkRefs(fs.readFileSync(builtHtmlPath, 'utf8'))
             fs.writeFileSync(targetHtmlPath, html, 'utf8')
             console.log('✓ Copied single-file build to ./index.html')
 
-            const manifestPath = path.resolve(__dirname, '.lazy-chunks')
-            if (fs.existsSync(manifestPath)) {
-                for (const name of fs.readFileSync(manifestPath, 'utf8').split('\n').filter(Boolean)) {
-                    fs.rmSync(path.resolve(__dirname, name), { recursive: true, force: true })
-                }
-            }
-            const copiedChunks = []
+            fs.rmSync(targetAssetsDir, { recursive: true, force: true })
+
+            const builtChunkByOldFile = new Map(builtChunks.map((c) => [c.oldFile, c]))
             for (const entry of fs.readdirSync(distDir, { withFileTypes: true })) {
                 if (entry.name === 'index.html') continue
                 const srcPath = path.join(distDir, entry.name)
                 const destPath = path.resolve(__dirname, entry.name)
                 fs.rmSync(destPath, { recursive: true, force: true })
-                fs.cpSync(srcPath, destPath, { recursive: true })
-                copiedChunks.push(entry.name)
+
+                if (entry.isDirectory() && entry.name === 'assets') {
+                    fs.mkdirSync(destPath, { recursive: true })
+                    for (const file of fs.readdirSync(srcPath)) {
+                        const srcFile = path.join(srcPath, file)
+                        const chunk = builtChunkByOldFile.get(file)
+                        if (chunk) {
+                            fs.writeFileSync(path.join(destPath, `${chunk.logicalName}-${chunk.ver}.js`), chunk.finalCode, 'utf8')
+                        } else {
+                            fs.cpSync(srcFile, path.join(destPath, file), { recursive: true })
+                        }
+                    }
+                } else {
+                    fs.cpSync(srcPath, destPath, { recursive: true })
+                }
             }
-            fs.writeFileSync(manifestPath, copiedChunks.join('\n') + '\n')
-            console.log('✓ Copied lazy chunks to project root')
+            const updatedCount = builtChunks.filter((c) => c.ver === nextVer).length
+            console.log(`✓ Copied ${builtChunks.length} lazy chunks to ./assets (${updatedCount} at v${nextVer})`)
 
             const hashes = computeInlineScriptHashes(html)
             syncHeadersCspScriptHashes(headersPath, hashes)
@@ -274,6 +368,12 @@ export default defineConfig({
         chunkSizeWarningLimit: 800,
         rolldownOptions: {
             output: {
+                chunkFileNames: (chunkInfo) => {
+                    if (chunkInfo.facadeModuleId?.includes('virtual:locale/')) {
+                        return 'assets/locale-[name]-[hash].js'
+                    }
+                    return 'assets/[name]-[hash].js'
+                },
                 codeSplitting: {
                     groups: [
                         {
