@@ -1985,7 +1985,7 @@
                 <button @click="exportJson" class="flex bg-slate-700 hover:bg-slate-800 dark:bg-slate-600 dark:hover:bg-slate-500 text-white px-5 py-2.5 rounded-xl transition-all font-bold shadow-sm active:scale-95 w-full sm:w-auto items-center justify-center gap-2">{} {{ translate('Export JSON') }}</button>
                 <button @click="exportCsv" class="flex bg-emerald-500 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl transition-all font-bold shadow-sm active:scale-95 w-full sm:w-auto items-center justify-center gap-2">⊞ {{ translate('Export CSV') }}</button>
                 <button @click="generateShareLink" class="flex bg-indigo-500 hover:bg-indigo-600 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl transition-all font-bold shadow-sm active:scale-95 items-center justify-center gap-2 w-full sm:w-auto">🔗 {{ translate('Share Link & QRCode') }}</button>
-                <button @click="copyQuickAddLink" class="flex bg-pink-500 hover:bg-pink-600 dark:bg-pink-600 dark:hover:bg-pink-700 text-white px-5 py-2.5 rounded-xl transition-all font-bold shadow-sm active:scale-95 w-full sm:w-auto items-center justify-center gap-2">⚡ {{ translate('Quick Add Link') }}</button>
+                <button v-if="!isStandalone" @click="copyQuickAddLink" class="flex bg-pink-500 hover:bg-pink-600 dark:bg-pink-600 dark:hover:bg-pink-700 text-white px-5 py-2.5 rounded-xl transition-all font-bold shadow-sm active:scale-95 w-full sm:w-auto items-center justify-center gap-2">⚡ {{ translate('Quick Add Link') }}</button>
                 <button @click="triggerPrint" :disabled="isProcessing" class="flex-1 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-5 py-2.5 rounded-xl transition-all font-bold shadow-sm active:scale-95 w-full sm:w-auto items-center justify-center gap-2">🖨️ {{ translate('Print') }}</button>
                 <div class="flex w-full gap-2">
                     <button @click="backupToGist" :disabled="isProcessing || !githubToken || !isOnline" class="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white px-4 py-2 rounded-lg transition-all font-bold shadow-sm active:scale-95 flex items-center justify-center gap-2">
@@ -4981,12 +4981,18 @@ export default {
                 return false
             }
         })()
+        const isStandalone = (() => {
+            if (typeof window === 'undefined') return false
+            return (typeof navigator !== 'undefined' && navigator.standalone === true)
+                || Boolean(window.matchMedia?.('(display-mode: standalone)').matches)
+                || Boolean(window.matchMedia?.('(display-mode: minimal-ui)').matches)
+                || Boolean(window.matchMedia?.('(display-mode: window-controls-overlay)').matches)
+                || (typeof document !== 'undefined' && document.referrer.startsWith('android-app://'))
+        })()
         const isIosPwa = (() => {
             if (typeof navigator === 'undefined') return false
             const isIos = /iP(hone|od|ad)/.test(navigator.userAgent)
                 || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-            const isStandalone = navigator.standalone === true
-                || (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches)
             return isIos && isStandalone
         })()
 
@@ -18955,6 +18961,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             shareModal,
             canWebShare,
             canWebShareFiles,
+            isStandalone,
             shareToPlatform,
             shareRow,
             toggleDefaultShareTotalPeriod,
