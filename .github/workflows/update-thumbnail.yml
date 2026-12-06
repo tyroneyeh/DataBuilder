@@ -32,22 +32,16 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-playwright-chromium-
 
-      - name: 📸 使用 Playwright CLI 截圖
+      - name: 🔤 安裝繁體中文字型與 ffmpeg
         run: |
-          # 1. 安裝 Playwright 與其依賴的瀏覽器
-          npx -y playwright@latest install chromium
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk ffmpeg
 
-          # 2. 執行截圖，設定解析度為 1080x700
-          npx -y playwright@latest screenshot https://ty-db.pages.dev databuilder.png \
-            --viewport-size="1080,720" \
-            --timeout=15000 \
-            --wait-for-timeout=3000
-
-          # 3. mobile
-          npx -y playwright@latest screenshot https://ty-db.pages.dev databuilder-mobile.png \
-            --viewport-size="375,667" \
-            --timeout=15000 \
-            --wait-for-timeout=3000
+      - name: 📸 使用 Playwright 截圖與產生 GIF
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install chromium
+          node .github/scripts/capture-thumbnails.mjs
 
       - name: 🔄 同步遠端最新狀態
         run: git pull origin main --rebase --autostash
@@ -56,5 +50,5 @@ jobs:
         uses: stefanzweifel/git-auto-commit-action@v7
         with:
           commit_message: "chore: update thumbnail [skip ci]"
-          file_pattern: databuilder.png databuilder-mobile.png
+          file_pattern: databuilder.png databuilder-mobile.png databuilder-zh-tw.png databuilder-mobile-zh-tw.png databuilder.gif databuilder-mobile.gif databuilder-zh-tw.gif databuilder-mobile-zh-tw.gif
 

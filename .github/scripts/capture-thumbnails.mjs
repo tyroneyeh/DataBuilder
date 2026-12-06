@@ -1,0 +1,124 @@
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { chromium } from 'playwright'
+
+const TARGET_URL = process.env.THUMBNAIL_URL || 'https://ty-db.pages.dev'
+
+const VARIANTS = [
+    {
+        prefix: 'databuilder',
+        lang: 'en-US',
+        timezone: 'UTC',
+        viewport: { width: 1080, height: 720 },
+        isMobile: false,
+    },
+    {
+        prefix: 'databuilder-mobile',
+        lang: 'en-US',
+        timezone: 'UTC',
+        viewport: { width: 375, height: 667 },
+        isMobile: true,
+    },
+    {
+        prefix: 'databuilder-zh-tw',
+        lang: 'zh-TW',
+        timezone: 'Asia/Taipei',
+        viewport: { width: 1080, height: 720 },
+        isMobile: false,
+    },
+    {
+        prefix: 'databuilder-mobile-zh-tw',
+        lang: 'zh-TW',
+        timezone: 'Asia/Taipei',
+        viewport: { width: 375, height: 667 },
+        isMobile: true,
+    },
+]
+
+function buildGifFromFrames(framesDir, outputGif) {
+    execFileSync(
+        'ffmpeg',
+        [
+            '-y',
+            '-framerate', '0.5',
+            '-i', path.join(framesDir, 'frame-%02d.png'),
+            '-vf', 'split[s0][s1];[s0]palettegen=max_colors=128:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3',
+            '-loop', '0',
+            outputGif,
+        ],
+        { stdio: 'inherit' }
+    )
+}
+
+async function captureVariant(browser, variant) {
+    const framesDir = fs.mkdtempSync(path.join(os.tmpdir(), `tydb-${variant.prefix}-`))
+    const context = await browser.newContext({
+        locale: variant.lang,
+        timezoneId: variant.timezone,
+        viewport: variant.viewport,
+        isMobile: variant.isMobile,
+        deviceScaleFactor: 1,
+    })
+
+    try {
+        const page = await context.newPage()
+        await page.goto(TARGET_URL, { waitUntil: 'networkidle', timeout: 30000 })
+
+        const nextBtn = page.locator('div.fixed button.bg-indigo-600').last()
+        await nextBtn.waitFor({ state: 'visible', timeout: 8000 }).catch(() => {})
+        await page.waitForTimeout(1000)
+
+        let frameIdx = 1
+        const saveFrame = async () => {
+            const file = path.join(framesDir, `frame-${String(frameIdx).padStart(2, '0')}.png`)
+            await page.screenshot({ path: file })
+            frameIdx++
+            return file
+        }
+
+        // Capture up to 6 onboarding tour steps
+        for (let step = 0; step < 6; step++) {
+            const visible = await nextBtn.isVisible().catch(() => false)
+            if (!visible) break
+            const framePath = await saveFrame()
+            if (step === 0) {
+                fs.copyFileSync(framePath, `${variant.prefix}.png`)
+            }
+            await nextBtn.click()
+            await page.waitForTimeout(850)
+        }
+
+        // If tour was not visible, still capture static PNG + 1st frame
+        if (frameIdx === 1) {
+            const framePath = await saveFrame()
+            fs.copyFileSync(framePath, `${variant.prefix}.png`)
+        }
+
+        // Expand Summary & Charts for a clean final showcase frame
+        const summaryToggle = page.locator('[data-tour="summary"] > div').first()
+        if (await summaryToggle.isVisible().catch(() => false)) {
+            await summaryToggle.click().catch(() => {})
+            await page.waitForTimeout(1400)
+            await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+            await page.waitForTimeout(400)
+            await saveFrame()
+        }
+
+        buildGifFromFrames(framesDir, `${variant.prefix}.gif`)
+        console.log(`✓ Generated ${variant.prefix}.png and ${variant.prefix}.gif (${frameIdx - 1} frames)`)
+    } finally {
+        await context.close()
+        fs.rmSync(framesDir, { recursive: true, force: true })
+    }
+}
+
+const browser = await chromium.launch()
+try {
+    for (const variant of VARIANTS) {
+        await captureVariant(browser, variant)
+    }
+} finally {
+    await browser.close()
+}
