@@ -13116,7 +13116,10 @@ export default {
             if (!numCol || !dateColId) return null
 
             const trendData = {}
+            const expenseTotalByDate = {}
+            const incomeTotalByDate = {}
             const allCategories = new Set()
+            const expenseCategories = new Set()
             const otherLabel = translate('Others')
             let totalBudgetAmount = 0
 
@@ -13143,19 +13146,27 @@ export default {
                 }
                 const rowBudgetConfig = categoryBudgets.value[catLabel]
                 const isIncomeRow = Boolean(rowBudgetConfig && rowBudgetConfig.type === 'income')
-                if ((chartViewMode.value === 'income') !== isIncomeRow) return
                 if (hiddenCategoryNames.value.includes(catLabel)) return
+
+                const val = getRowNumericValue(row, numCol)
+                if (val === 0) return
+                const adjustedVal = Math.abs(val)
+
+                if (isIncomeRow) {
+                    incomeTotalByDate[dateLabel] = (incomeTotalByDate[dateLabel] || 0) + adjustedVal
+                } else {
+                    expenseTotalByDate[dateLabel] = (expenseTotalByDate[dateLabel] || 0) + adjustedVal
+                    expenseCategories.add(catLabel)
+                }
+
+                if ((chartViewMode.value === 'income') !== isIncomeRow) return
                 if (topCategoriesSet && topCategoriesSet.size > 0 && !topCategoriesSet.has(catLabel)) {
                     catLabel = otherLabel
                 }
-                const val = getRowNumericValue(row, numCol)
-                if (val !== 0) {
-                    const adjustedVal = Math.abs(val)
 
-                    if (!trendData[dateLabel]) trendData[dateLabel] = {}
-                    trendData[dateLabel][catLabel] = (trendData[dateLabel][catLabel] || 0) + adjustedVal
-                    allCategories.add(catLabel)
-                }
+                if (!trendData[dateLabel]) trendData[dateLabel] = {}
+                trendData[dateLabel][catLabel] = (trendData[dateLabel][catLabel] || 0) + adjustedVal
+                allCategories.add(catLabel)
             })
 
             Object.values(categoryBudgets.value).forEach(config => {
@@ -13169,7 +13180,10 @@ export default {
 
             return {
                 trendData,
+                expenseTotalByDate,
+                incomeTotalByDate,
                 categories: Array.from(allCategories),
+                expenseCategories: Array.from(expenseCategories),
                 totalBudget: totalBudgetAmount
             }
         }
@@ -13714,24 +13728,17 @@ export default {
 
             const datasets = isTotalLine
                 ? (() => {
-                    const totalColor = '#6366f1'
-                    const visibleCategories = trendObj.categories.filter(cat => !hiddenCategoryNames.value.includes(cat))
-                    const totalValues = labels.map(dateLabel =>
-                        visibleCategories.reduce((sum, cat) => sum + (trendObj.trendData[dateLabel]?.[cat] || 0), 0)
-                    )
-                    return [{
-                        label: translate('Total'),
-                        data: totalValues,
-                        backgroundColor: 'rgba(99, 102, 241, 0.12)',
-                        borderColor: totalColor,
+                    const makeLineStyle = (color, fillColor) => ({
+                        backgroundColor: fillColor,
+                        borderColor: color,
                         borderWidth: 2.5,
                         fill: 'origin',
                         tension: 0.4,
                         pointBackgroundColor: (context) => {
                             const label = context.chart.data.labels[context.dataIndex]
-                            return label === selectedChartDate.value ? totalColor : '#fff'
+                            return label === selectedChartDate.value ? color : '#fff'
                         },
-                        pointBorderColor: totalColor,
+                        pointBorderColor: color,
                         pointBorderWidth: (context) => {
                             const label = context.chart.data.labels[context.dataIndex]
                             return label === selectedChartDate.value ? 3 : 2
@@ -13740,12 +13747,40 @@ export default {
                             const label = context.chart.data.labels[context.dataIndex]
                             return label === selectedChartDate.value ? 6 : 3
                         }
+                    })
+                    const showIncomeSeries = Boolean(
+                        hasIncomeCategories.value ||
+                        Object.keys(trendObj.incomeTotalByDate || {}).length > 0
+                    )
+                    const expenseValues = labels.map(dateLabel => trendObj.expenseTotalByDate?.[dateLabel] || 0)
+                    if (showIncomeSeries) {
+                        const incomeValues = labels.map(dateLabel => trendObj.incomeTotalByDate?.[dateLabel] || 0)
+                        return [
+                            {
+                                label: translate('Expense'),
+                                datasetKey: 'expense',
+                                data: expenseValues,
+                                ...makeLineStyle('#6366f1', 'rgba(99, 102, 241, 0.12)')
+                            },
+                            {
+                                label: translate('Income'),
+                                datasetKey: 'income',
+                                data: incomeValues,
+                                ...makeLineStyle('#10b981', 'rgba(16, 185, 129, 0.12)')
+                            }
+                        ]
+                    }
+                    return [{
+                        label: translate('Total'),
+                        datasetKey: 'total',
+                        data: expenseValues,
+                        ...makeLineStyle('#6366f1', 'rgba(99, 102, 241, 0.12)')
                     }]
                 })()
                 : trendObj.categories.map((cat, index) => {
                     const color = bgColors[index % bgColors.length]
                     const dataValues = labels.map(dateLabel => {
-                        return trendObj.trendData[dateLabel][cat] || 0
+                        return trendObj.trendData[dateLabel]?.[cat] || 0
                     })
                     return {
                         label: cat,
@@ -13775,7 +13810,20 @@ export default {
 
             if (!hiddenCategoryNames.value.length && trendChartType.value !== 'line') {
                 let baseTotalMonthlyBudget = 0
-                trendObj.categories.forEach(cat => {
+                const budgetCategories = isTotalLine
+                    ? (() => {
+                        const set = new Set(trendObj.expenseCategories || [])
+                        Object.entries(categoryBudgets.value || {}).forEach(([cat, cfg]) => {
+                            if (cfg && typeof cfg === 'object' && cfg.type === 'income') return
+                            const rawVal = cfg && typeof cfg === 'object' ? (cfg.budget || cfg.amount || 0) : cfg
+                            const parsed = calcValue(rawVal)
+                            if (Number.isFinite(parsed) && parsed > 0) set.add(cat)
+                        })
+                        return Array.from(set)
+                    })()
+                    : trendObj.categories
+
+                budgetCategories.forEach(cat => {
                     const catSettings = categoryBudgets.value[cat]
                     if (catSettings && typeof catSettings === 'object' && catSettings.type === 'income') {
                         return
@@ -13798,10 +13846,11 @@ export default {
                     baseTotalMonthlyBudget += baseBudget
                 })
                 const periodTotalBudget = baseTotalMonthlyBudget * currentBudgetMultiplier.value
-                if (periodTotalBudget > 0 && chartViewMode.value !== 'income') {
+                if (periodTotalBudget > 0 && (isTotalLine || chartViewMode.value !== 'income')) {
                     const pointBudget = periodTotalBudget
                     datasets.push({
                         label: translate('Budget'),
+                        datasetKey: 'budget',
                         data: labels.map(() => Math.round(pointBudget)),
                         type: 'line',
                         borderColor: '#ef4444',
@@ -13922,7 +13971,16 @@ export default {
                                         return `${label}: ${val !== null && val !== undefined ? val.toLocaleString() : ''}`
                                     },
                                     footer: (tooltipItems) => {
-                                        if (tooltipItems.length === 0 || trendChartType.value === 'total') return null
+                                        if (tooltipItems.length === 0) return null
+                                        if (trendChartType.value === 'total') {
+                                            const incomeItem = tooltipItems.find(item => item.dataset.datasetKey === 'income')
+                                            const expenseItem = tooltipItems.find(item => item.dataset.datasetKey === 'expense')
+                                            if (!incomeItem || !expenseItem) return null
+                                            if (isChartPrivacyMode.value) return `${translate('Balance')}: ***`
+                                            const net = (incomeItem.parsed.y || 0) - (expenseItem.parsed.y || 0)
+                                            const sign = net > 0 ? '+' : ''
+                                            return `${translate('Balance')}: ${sign}${net.toLocaleString()}`
+                                        }
                                         if (isChartPrivacyMode.value) return translate('Total') + ': ***'
                                         let total = 0
                                         tooltipItems.forEach((tooltipItem) => {
@@ -14741,11 +14799,16 @@ export default {
                 return
             }
             const trendObj = getTrendChartData(topCategories)
-            const nextHasTrendData = Boolean(trendObj && Object.keys(trendObj.trendData).length > 0 && selectedChartDateColId.value)
+            const trendLabelsSet = new Set(Object.keys(trendObj?.trendData || {}))
+            if (trendChartType.value === 'total' && trendObj) {
+                Object.keys(trendObj.expenseTotalByDate || {}).forEach(k => trendLabelsSet.add(k))
+                Object.keys(trendObj.incomeTotalByDate || {}).forEach(k => trendLabelsSet.add(k))
+            }
+            const nextHasTrendData = Boolean(trendObj && trendLabelsSet.size > 0 && selectedChartDateColId.value)
             hasTrendData.value = nextHasTrendData
             hasHeatmapData.value = nextHasTrendData
             if (nextHasTrendData) {
-                const sortedLabels = Object.keys(trendObj.trendData).sort((a, b) => a.localeCompare(b))
+                const sortedLabels = Array.from(trendLabelsSet).sort((a, b) => a.localeCompare(b))
                 await nextTick()
                 updateTrend(ctxLine, sortedLabels, trendObj)
             } else if (trendChart.value) {
