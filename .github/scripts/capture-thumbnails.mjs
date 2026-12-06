@@ -42,7 +42,7 @@ function buildGifFromFrames(framesDir, outputGif) {
         'ffmpeg',
         [
             '-y',
-            '-framerate', '0.5',
+            '-framerate', '1/3',
             '-i', path.join(framesDir, 'frame-%02d.png'),
             '-vf', 'split[s0][s1];[s0]palettegen=max_colors=128:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3',
             '-loop', '0',
