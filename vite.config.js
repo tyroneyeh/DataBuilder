@@ -348,24 +348,35 @@ function splitLocalesPlugin() {
     }
 }
 
-function getAppVersion() {
+function getAppVersion(isBuild = false) {
+    let pkgVersion = ''
     try {
         const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8'))
-        if (pkg.version) return String(pkg.version)
+        if (pkg.version) pkgVersion = String(pkg.version)
     } catch {}
-    return '1.0.0'
+    if (isBuild) {
+        const match = pkgVersion.match(/^(\d+)\.(\d+)\.(\d+)$/)
+        const major = match ? match[1] : '1'
+        const nextCount = getNextCommitCount()
+        if (Number.isFinite(nextCount) && nextCount > 0) {
+            const minor = Math.floor(nextCount / 1000)
+            const patch = nextCount % 1000
+            return `${major}.${minor}.${patch}`
+        }
+    }
+    return pkgVersion || '1.0.0'
 }
 
 function getLastCommitDate() {
     return new Date().toISOString()
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
     root: path.resolve(__dirname, 'src'),
     base: './',
     publicDir: false,
     define: {
-        __APP_VERSION__: JSON.stringify(getAppVersion()),
+        __APP_VERSION__: JSON.stringify(getAppVersion(command === 'build')),
         __APP_BUILD_DATE__: JSON.stringify(getLastCommitDate()),
     },
     plugins: [
@@ -409,4 +420,4 @@ export default defineConfig({
             },
         },
     },
-})
+}))
