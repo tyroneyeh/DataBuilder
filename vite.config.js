@@ -8,6 +8,7 @@ import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import { fetchTwStockQuotes } from './functions/api/tw-stock.js'
+import { chromeAiCommitPlugin } from './scripts/dev-commit-helper.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const distDir = path.resolve(__dirname, 'node_modules', '.vite-build')
@@ -378,6 +379,7 @@ export default defineConfig({
         }),
         serveRootStaticAssets(),
         copySingleFileAndSyncCsp(),
+        chromeAiCommitPlugin(__dirname),
     ],
     build: {
         outDir: distDir,
