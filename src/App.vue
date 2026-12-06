@@ -1,5 +1,5 @@
 <template>
-<div v-if="!isPrinting" class="flex flex-col sm:flex-row bg-gray-50 dark:bg-gray-800/50 rounded-md border border-gray-200 dark:border-gray-700 transition-colors duration-300">
+<div v-if="!isPrinting" data-tour="workspace" class="flex flex-col sm:flex-row bg-gray-50 dark:bg-gray-800/50 rounded-md border border-gray-200 dark:border-gray-700 transition-colors duration-300">
     <div class="flex sm:flex-row flex-wrap w-full sm:flex-1">
         <div class="flex w-full relative">
             <div class="relative flex-1 min-w-0">
@@ -76,6 +76,7 @@
                 <button type="button" @click="openWorkspaceModal('add')" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 transition-colors">➕ {{ translate('Add') }}</button>
                 <button type="button" @click="openWorkspaceModal('rename')" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 transition-colors">✏️ {{ translate('Rename') }}</button>
                 <button type="button" @click="deleteWorkspace" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-gray-700 text-left flex items-center gap-2 transition-colors">✖ {{ translate('Delete') }}</button>
+                <button type="button" @click="startOnboardingTour(true)" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 text-left flex items-center gap-2 border-t border-gray-100 dark:border-gray-700 transition-colors">📖 {{ translate('User Guide') }}</button>
             </div>
         </div>
 
@@ -83,7 +84,7 @@
 
 </div>
 
-<div class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-8 print:border-none print:shadow-none" v-show="hasNumberColumn || isSummaryCountMode">
+<div data-tour="summary" class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-8 print:border-none print:shadow-none" v-show="hasNumberColumn || isSummaryCountMode">
     <div v-if="!isPrinting"
         @click="toggleChart"
         class="px-2 text-lg font-bold text-gray-700 dark:text-gray-300 flex justify-between items-center transition-colors select-none"
@@ -502,6 +503,7 @@
 <h3 v-if="isPrinting" class="font-bold text-center">{{ currentStorageKey }}</h3>
 
 <div ref="tableContainer"
+        data-tour="table"
         @scroll="handleTableScroll"
         :style="!isPrinting && lockedTableMinHeight ? { minHeight: lockedTableMinHeight + 'px' } : undefined"
         class="[overflow-anchor:none] mb-2 border-none sm:border border-gray-300 dark:border-gray-700 sm:rounded shadow-none sm:shadow-sm bg-gray-50 dark:bg-gray-800/50 sm:bg-transparent dark:sm:bg-transparent transition-colors duration-300 max-h-[80vh] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden overflow-y-auto overflow-x-hidden sm:overflow-x-auto print:overflow-visible print:block print:h-auto print:max-h-none"
@@ -1257,7 +1259,7 @@
         </tbody>
 
         <tbody v-if="!isPrinting" key="action-add-row" class="block sm:table-row-group">
-            <tr class="flex sm:table-row bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent border border-gray-200 dark:border-gray-700 sm:border-none rounded-lg sm:rounded-none overflow-hidden">
+            <tr data-tour="add-row" class="flex sm:table-row bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent border border-gray-200 dark:border-gray-700 sm:border-none rounded-lg sm:rounded-none overflow-hidden">
                 <td @click="addRow()" class="left-0 sm:border-0 border-gray-300 dark:border-gray-700 p-0 text-center cursor-pointer bg-green-50 dark:bg-green-900/20 hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors group shadow-[2px_0_4px_rgba(0,0,0,0.02)] flex-shrink-0 flex items-center justify-center w-16 sm:w-auto">
                     <button class="w-full h-full min-h-[50px] sm:min-h-[40px] flex items-center justify-center focus:outline-none outline-none">
                         <span class="text-green-600 dark:text-green-500 font-bold text-2xl sm:text-xl group-hover:scale-125 transition-transform">+</span>
@@ -1968,7 +1970,7 @@
             </div>
         </div>
     </div>
-    <div class="w-full bg-white dark:bg-gray-800 p-2 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm transition-colors duration-300">
+    <div data-tour="settings" class="w-full bg-white dark:bg-gray-800 p-2 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm transition-colors duration-300">
         <div @click="isFeaturesOpen = !isFeaturesOpen; outputToScreen = ''" class="flex items-center justify-between cursor-pointer group select-none">
             <h3 class="font-extrabold text-lg flex items-center gap-2 text-gray-800 dark:text-white transition-colors">🛠️ {{ translate('Features') }}</h3>
             <div class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 group-hover:text-indigo-500 group-hover:bg-indigo-50 dark:group-hover:bg-gray-600 transition-all">
@@ -2063,7 +2065,7 @@
             </div>
         </div>
     </div>
-    <div class="w-full bg-white dark:bg-gray-800 p-2 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm transition-colors duration-300">
+    <div data-tour="settings" class="w-full bg-white dark:bg-gray-800 p-2 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm transition-colors duration-300">
         <div @click="isSettingsOpen = !isSettingsOpen" class="flex items-center justify-between cursor-pointer group select-none">
             <h3 class="font-extrabold text-lg flex items-center gap-2 text-gray-800 dark:text-white transition-colors">⚙️ {{ translate('Settings') }}</h3>
             <div class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 group-hover:text-indigo-500 group-hover:bg-indigo-50 dark:group-hover:bg-gray-600 transition-all">
@@ -2109,7 +2111,7 @@
                         <option value="ar">العربية</option>
                     </select>
                 </div>
-                <div class="flex flex-col md:flex-row md:items-end gap-4 mb-4 w-full px-1">
+                <div data-tour="add-column" class="flex flex-col md:flex-row md:items-end gap-4 mb-4 w-full px-1">
                     <div class="flex flex-col flex-1 min-w-0">
                         <span class="text-sm text-gray-600 dark:text-gray-400 mb-1">{{ translate('Column Name') }}</span>
                         <input v-model="newColLabel" type="text" :placeholder="translate('e.g., Discount')" class="w-full border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400">
@@ -2221,7 +2223,7 @@
                     </div>
                 </div>
 
-                <div class="mt-4 p-4 dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
+                <div data-tour="settings-sync" class="mt-4 p-4 dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                         {{ translate('Google Client ID (OAuth)') }}
                     </label>
@@ -2591,6 +2593,46 @@
 
         </div>
 
+    </div>
+</div>
+<div v-if="onboardingTour.isOpen && !isPrinting" class="fixed inset-0 z-[119]" @click="closeOnboardingTour">
+    <div v-if="onboardingTour.rect"
+        class="fixed z-[120] pointer-events-none rounded-xl border-2 border-indigo-400 transition-all duration-300 ease-out"
+        :style="{
+            top: onboardingTour.rect.top + 'px',
+            left: onboardingTour.rect.left + 'px',
+            width: onboardingTour.rect.width + 'px',
+            height: onboardingTour.rect.height + 'px',
+            boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.58)'
+        }"></div>
+    <div v-else class="fixed inset-0 bg-black/55 z-[119]"></div>
+    <div @click.stop
+        class="fixed z-[121] w-[calc(100vw-24px)] max-w-sm bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 p-4 transition-all duration-300"
+        :style="onboardingTour.cardStyle">
+        <div class="flex items-start justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xl shrink-0">{{ onboardingTourSteps[onboardingTour.step]?.icon }}</span>
+                <h3 class="text-base font-bold text-gray-900 dark:text-white truncate">{{ onboardingTourSteps[onboardingTour.step]?.title }}</h3>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300">{{ onboardingTour.step + 1 }} / {{ onboardingTourSteps.length }}</span>
+                <button type="button" @click="closeOnboardingTour" class="w-6 h-6 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">✖</button>
+            </div>
+        </div>
+        <p class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed mb-4">{{ onboardingTourSteps[onboardingTour.step]?.desc }}</p>
+        <div class="flex items-center justify-between gap-2">
+            <button type="button" @click="closeOnboardingTour" class="text-xs font-medium text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 px-2 py-1.5 rounded transition-colors">
+                {{ translate('Skip') }}
+            </button>
+            <div class="flex items-center gap-2">
+                <button v-if="onboardingTour.step > 0" type="button" @click="prevOnboardingStep" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
+                    {{ translate('Previous') }}
+                </button>
+                <button type="button" @click="nextOnboardingStep" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors">
+                    {{ onboardingTour.step < onboardingTourSteps.length - 1 ? translate('Next') : translate('Done') }}
+                </button>
+            </div>
+        </div>
     </div>
 </div>
 <div v-if="confirmModal.isOpen"
@@ -4745,10 +4787,164 @@ export default {
             includeLink: false,
             sharedPlatforms: {}
         })
+        const onboardingTour = reactive({
+            isOpen: false,
+            step: 0,
+            rect: null,
+            cardStyle: {}
+        })
+        const onboardingTourSteps = computed(() => [
+            {
+                selector: '[data-tour="workspace"]',
+                icon: '🗂️',
+                title: translate('Workspaces'),
+                desc: translate('Switch or create multiple independent tables (expenses, tasks, stocks, journal) stored locally in your browser. Click ••• to add, rename, delete, or replay this guide.')
+            },
+            {
+                selector: '[data-tour="summary"]',
+                icon: '📊',
+                title: translate('Summary & Charts'),
+                desc: translate('Expand to filter rows, track monthly budgets, and view pie charts, trends, heatmaps, or calendar views.')
+            },
+            {
+                selector: '[data-tour="table"]',
+                icon: '📝',
+                title: translate('Table & Row Menu'),
+                desc: translate('Click any cell to edit directly. Open the ••• menu on any row for Markdown notes, recurring schedules, Google Calendar push, or sharing.')
+            },
+            {
+                selector: '[data-tour="add-row"]',
+                icon: '➕',
+                title: translate('Quick Add Row'),
+                desc: translate('Click here anytime to add a new row. While scrolling long tables, floating quick buttons also appear on the bottom-right.')
+            },
+            {
+                selector: '[data-tour="add-column"]',
+                requireSettingsOpen: true,
+                icon: '🧱',
+                title: translate('Add & Manage Columns'),
+                desc: translate('Enter a column name, choose a data type (Text, Number, Date, Category, Formula, Exchange Rate, AI, etc.), and click Add. You can also drag table headers to reorder or double-click them to edit.')
+            },
+            {
+                selector: '[data-tour="settings-sync"]',
+                requireSettingsOpen: true,
+                icon: '☁️',
+                title: translate('Cloud Sync & Settings'),
+                desc: translate('Connect Google Sheets, Google Calendar, or GitHub Gist to back up and sync across devices, and customize theme, language, and summary preferences below.')
+            }
+        ])
+        const updateOnboardingRect = () => {
+            if (!onboardingTour.isOpen) return
+            const stepCfg = onboardingTourSteps.value[onboardingTour.step]
+            const el = stepCfg?.selector ? document.querySelector(stepCfg.selector) : null
+            const vw = window.innerWidth
+            const vh = window.innerHeight
+            const cardW = Math.min(384, vw - 24)
+            const estCardH = 195
+            if (!el || el.offsetParent === null) {
+                onboardingTour.rect = null
+                onboardingTour.cardStyle = {
+                    top: `${Math.max(12, Math.round((vh - estCardH) / 2))}px`,
+                    left: `${Math.max(12, Math.round((vw - cardW) / 2))}px`
+                }
+                return
+            }
+            const r = el.getBoundingClientRect()
+            const pad = 6
+            const top = Math.max(4, r.top - pad)
+            const left = Math.max(4, r.left - pad)
+            const width = Math.min(vw - 8, r.width + pad * 2)
+            const height = Math.min(vh - 8, r.height + pad * 2)
+            onboardingTour.rect = { top, left, width, height }
+
+            const spaceBelow = vh - (top + height)
+            const spaceAbove = top
+            let cardTop
+            if (spaceBelow >= estCardH + 16) {
+                cardTop = top + height + 12
+            } else if (spaceAbove >= estCardH + 16) {
+                cardTop = top - estCardH - 12
+            } else {
+                cardTop = Math.max(12, Math.round((vh - estCardH) / 2))
+            }
+            const cardLeft = Math.min(vw - cardW - 12, Math.max(12, Math.round(left + width / 2 - cardW / 2)))
+            onboardingTour.cardStyle = {
+                top: `${Math.max(12, Math.min(vh - estCardH - 12, cardTop))}px`,
+                left: `${cardLeft}px`
+            }
+        }
+        let onboardingSavedSettingsOpen = null
+        const goToOnboardingStep = async (idx) => {
+            const total = onboardingTourSteps.value.length
+            if (idx < 0 || idx >= total) return
+            onboardingTour.step = idx
+            const stepCfg = onboardingTourSteps.value[idx]
+            let expandedSettingsNow = false
+            if (stepCfg?.requireSettingsOpen && !isSettingsOpen.value) {
+                isSettingsOpen.value = true
+                expandedSettingsNow = true
+            }
+            await nextTick()
+            const scrollAndMeasure = () => {
+                if (!onboardingTour.isOpen || onboardingTour.step !== idx) return
+                const el = stepCfg?.selector ? document.querySelector(stepCfg.selector) : null
+                if (el && el.offsetParent !== null) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                    setTimeout(updateOnboardingRect, 320)
+                }
+                updateOnboardingRect()
+            }
+            if (expandedSettingsNow) {
+                setTimeout(scrollAndMeasure, 360)
+            } else {
+                scrollAndMeasure()
+            }
+        }
+        const startOnboardingTour = (manual = false) => {
+            isWorkspaceMenuOpen.value = false
+            if (!manual && localStorage.getItem('ty_onboarding_done')) return
+            onboardingSavedSettingsOpen = isSettingsOpen.value
+            onboardingTour.isOpen = true
+            goToOnboardingStep(0)
+        }
+        const closeOnboardingTour = () => {
+            onboardingTour.isOpen = false
+            onboardingTour.rect = null
+            if (onboardingSavedSettingsOpen !== null) {
+                isSettingsOpen.value = onboardingSavedSettingsOpen
+                onboardingSavedSettingsOpen = null
+            }
+            localStorage.setItem('ty_onboarding_done', '1')
+        }
+        const nextOnboardingStep = () => {
+            if (onboardingTour.step < onboardingTourSteps.value.length - 1) {
+                goToOnboardingStep(onboardingTour.step + 1)
+            } else {
+                closeOnboardingTour()
+            }
+        }
+        const prevOnboardingStep = () => {
+            if (onboardingTour.step > 0) {
+                goToOnboardingStep(onboardingTour.step - 1)
+            }
+        }
+        const handleOnboardingKeydown = (e) => {
+            if (!onboardingTour.isOpen) return
+            if (e.key === 'Escape') {
+                e.preventDefault()
+                closeOnboardingTour()
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault()
+                nextOnboardingStep()
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault()
+                prevOnboardingStep()
+            }
+        }
         const isAnyModalOpen = computed(() => Boolean(
             confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen ||
             cellTextModal.value.isOpen || locationPickerModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
-            moodPicker.value.isOpen || scanningTarget.value || isScannerOpen.value
+            moodPicker.value.isOpen || onboardingTour.isOpen || scanningTarget.value || isScannerOpen.value
         ))
         const shareSettings = reactive((() => {
             try {
@@ -18040,6 +18236,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             window.addEventListener('focus', handleWindowFocus)
             window.addEventListener('hashchange', handleHashChange)
             window.addEventListener('pagehide', handlePageHide)
+            window.addEventListener('resize', updateOnboardingRect)
+            window.addEventListener('keydown', handleOnboardingKeydown)
             document.addEventListener('visibilitychange', handleAppResume)
 
             resizeObserver = new ResizeObserver((entries) => {
@@ -18101,6 +18299,14 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 setTimeout(() => {
                     addRow()
                 }, 400)
+            } else if (
+                !localStorage.getItem('ty_onboarding_done')
+                && !window.location.hash.startsWith('#data:')
+                && !window.location.hash.startsWith('#gist:')
+            ) {
+                setTimeout(() => {
+                    startOnboardingTour(false)
+                }, 600)
             }
         })
 
@@ -18125,6 +18331,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             window.removeEventListener('offline', handleOffline)
             window.removeEventListener('focus', handleWindowFocus)
             window.removeEventListener('pagehide', handlePageHide)
+            window.removeEventListener('resize', updateOnboardingRect)
+            window.removeEventListener('keydown', handleOnboardingKeydown)
             document.removeEventListener('visibilitychange', handleAppResume)
             if (calendarAutoPushTimer) {
                 clearTimeout(calendarAutoPushTimer)
@@ -18607,6 +18815,12 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             isInsertBeforeFutureEnabled,
             isCalendarPushEnabled,
             googleCalendarEnabledWorkspaces,
+            onboardingTour,
+            onboardingTourSteps,
+            startOnboardingTour,
+            closeOnboardingTour,
+            nextOnboardingStep,
+            prevOnboardingStep,
             googleSyncEnabledWorkspaces,
             displayLastSync,
             getCheckboxProgressClass,
