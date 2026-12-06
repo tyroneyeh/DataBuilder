@@ -5088,6 +5088,7 @@ export default {
         }
 
         let isInitializing = true
+        let isRestoringScroll = false
         let scrollRAF
         let heightCache = {}
         let averageRowHeight = 53
@@ -7033,7 +7034,7 @@ export default {
         watch(filteredRows, () => {
             const total = filteredRows.value.length
 
-            if (windowStart.value >= total || total === 0) {
+            if (windowStart.value >= total || total === 0 || (total > 0 && windowEnd.value <= windowStart.value)) {
                 windowStart.value = 0
                 windowEnd.value = Math.min(50, total)
                 paddingTop.value = 0
@@ -7046,7 +7047,7 @@ export default {
             }
 
             nextTick(() => {
-                if (!tableContainer.value) return
+                if (!tableContainer.value || isRestoringScroll) return
 
                 const maxScroll = Math.max(0, tableContainer.value.scrollHeight - tableContainer.value.clientHeight)
                 if (tableContainer.value.scrollTop > maxScroll + 50) {
@@ -7236,6 +7237,8 @@ export default {
         const changeStorageKey = async (options = {}) => {
             const isBlankNew = Boolean(options && typeof options === 'object' && options.blank)
             debouncedSave.cancel()
+            saveScrollPosition.cancel()
+            clearRestoreScrollTimers()
             if (calendarAutoPushTimer) {
                 clearTimeout(calendarAutoPushTimer)
                 calendarAutoPushTimer = null
@@ -7243,7 +7246,18 @@ export default {
             pendingCalendarRowIds.clear()
             isInitializing = true
             try {
+                if (scrollRAF) {
+                    cancelAnimationFrame(scrollRAF)
+                    scrollRAF = null
+                }
+                heightCache = {}
+                averageRowHeight = 53
                 windowStart.value = 0
+                windowEnd.value = 50
+                paddingTop.value = 0
+                paddingBottom.value = 0
+                yearFilters.value = []
+                monthFilters.value = []
                 releaseFilterLayoutLock()
                 isFilterFocused.value = false
                 isDragging.value = false
@@ -7253,6 +7267,9 @@ export default {
                 if (activeRow !== undefined) activeRow.value = null
                 if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
                     document.activeElement.blur()
+                }
+                if (tableContainer.value) {
+                    tableContainer.value.scrollTop = 0
                 }
 
                 let newKey = currentStorageKey.value.trim()
@@ -7368,6 +7385,7 @@ export default {
                 }
                 const createBlank = workspaceModal.value.isBlank
                 await saveCurrentWorkspaceNow()
+                flushScrollPosition(currentStorageKey.value)
                 closeWorkspaceModal()
                 currentStorageKey.value = newName
                 await changeStorageKey({ blank: createBlank })
@@ -7434,6 +7452,8 @@ export default {
             googleSyncEnabledWorkspaces.value = googleSyncEnabledWorkspaces.value.filter(key => key !== targetKey)
 
             debouncedSave.cancel()
+            saveScrollPosition.cancel()
+            clearRestoreScrollTimers()
             isInitializing = true
             try {
                 currentStorageKey.value = savedKeysList.value[0]
@@ -7444,12 +7464,15 @@ export default {
                 globalNotes.value = ''
                 categoryBudgets.value = {}
                 heightCache = {}
+                averageRowHeight = 53
                 windowStart.value = 0
                 releaseFilterLayoutLock()
                 isFilterFocused.value = false
                 windowEnd.value = 50
                 paddingTop.value = 0
                 paddingBottom.value = 0
+                yearFilters.value = []
+                monthFilters.value = []
 
                 window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
                 lastSyncDate.value = parseInt(localStorage.getItem(`${currentStorageKey.value}_last_sync_time`), 10) || 0
@@ -8111,6 +8134,7 @@ export default {
                 }
                 return
             }
+            flushScrollPosition(currentStorageKey.value)
             currentStorageKey.value = nextKey
             await changeStorageKey()
         }
@@ -8158,6 +8182,7 @@ export default {
                 storageKeyInput.value = currentStorageKey.value
                 return
             }
+            flushScrollPosition(currentStorageKey.value)
             currentStorageKey.value = nextKey
             await changeStorageKey()
         }
@@ -10037,7 +10062,7 @@ export default {
             }
 
             await nextTick()
-            restoreScrollPosition()
+            await restoreScrollPosition()
         }
 
         const startDragging = (type, identifier, event) => {
@@ -12557,6 +12582,8 @@ export default {
 
         const clearStorage = async () => {
             if(await showConfirm(translate('Are you sure you want to clear all data?') +' '+ currentStorageKey.value)) {
+                saveScrollPosition.cancel()
+                clearRestoreScrollTimers()
                 localStorage.removeItem(`${currentStorageKey.value}_scrollTop`)
                 await db.remove(currentStorageKey.value)
 
@@ -14918,6 +14945,10 @@ export default {
         }
 
         const handleTableScroll = (e, isProgrammatic = false) => {
+            if (isRestoringScroll) {
+                checkScrollState()
+                return
+            }
             if (!isProgrammatic) {
                 isScrolling.value = true
 
@@ -14935,7 +14966,9 @@ export default {
             const scrollTop = target.scrollTop
             const clientHeight = target.clientHeight
 
-            saveScrollPosition(scrollTop)
+            if (!isProgrammatic && !isInitializing) {
+                saveScrollPosition(currentStorageKey.value, scrollTop)
+            }
 
             scrollRAF = requestAnimationFrame(() => {
                 checkScrollState()
@@ -17066,31 +17099,167 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             onDataEdited()
         }
 
-        const saveScrollPosition = debounce((scrollTop) => {
-            if (!currentStorageKey.value) return
-            localStorage.setItem(`${currentStorageKey.value}_scrollTop`, scrollTop)
+        let restoreScrollTimers = []
+        let restoreScrollToken = 0
+        let cleanupRestoreAbortListeners = null
+
+        const clearRestoreScrollTimers = () => {
+            restoreScrollToken++
+            restoreScrollTimers.forEach(id => clearTimeout(id))
+            restoreScrollTimers = []
+            if (cleanupRestoreAbortListeners) {
+                cleanupRestoreAbortListeners()
+                cleanupRestoreAbortListeners = null
+            }
+            isRestoringScroll = false
+        }
+
+        const saveScrollPosition = debounce((storageKey, scrollTop) => {
+            if (!storageKey || storageKey !== currentStorageKey.value || isInitializing || isRestoringScroll) return
+            localStorage.setItem(`${storageKey}_scrollTop`, scrollTop)
         }, 300)
 
-        const restoreScrollPosition = () => {
-            if (!tableContainer.value || !currentStorageKey.value) return
-            const savedTop = localStorage.getItem(`${currentStorageKey.value}_scrollTop`)
-            if (!savedTop) return
+        const flushScrollPosition = (storageKey = currentStorageKey.value) => {
+            saveScrollPosition.cancel()
+            if (!storageKey || !tableContainer.value || isInitializing || isRestoringScroll) return
+            localStorage.setItem(`${storageKey}_scrollTop`, tableContainer.value.scrollTop)
+        }
 
-            const targetTop = parseFloat(savedTop)
-            if (targetTop <= 0) return
-            tableContainer.value.scrollTop = targetTop
+        const computeVirtualWindowForScrollTop = (scrollTop, clientHeight) => {
+            const total = filteredRows.value.length
+            if (total <= 50) {
+                return { start: 0, end: total, pTop: 0, pBottom: 0 }
+            }
 
-            setTimeout(() => {
-                if (tableContainer.value) {
-                    tableContainer.value.scrollTop = targetTop
+            const buffer = 25
+            const thead = tableContainer.value?.querySelector('thead')
+            const headerHeight = thead ? thead.getBoundingClientRect().height : 0
+            const safeItemHeight = Math.max(40, averageRowHeight)
+
+            const getRowHeight = (index) => {
+                const rowId = filteredRows.value[index]?.id
+                return (rowId != null && heightCache[rowId]) || safeItemHeight
+            }
+
+            let currentY = headerHeight
+            let start = -1
+            let end = total
+            let pTopAtStart = 0
+
+            for (let i = 0; i < total; i++) {
+                const h = getRowHeight(i)
+                if (start === -1 && currentY + h > scrollTop) {
+                    start = i
+                    pTopAtStart = currentY
                 }
-            }, 50)
-
-            setTimeout(() => {
-                if (tableContainer.value) {
-                    tableContainer.value.scrollTop = targetTop
+                currentY += h
+                if (start !== -1 && currentY > scrollTop + clientHeight) {
+                    end = i + 1
+                    break
                 }
-            }, 200)
+            }
+
+            if (start === -1) {
+                end = total
+                const estimatedItems = Math.ceil(clientHeight / safeItemHeight)
+                start = Math.max(0, total - estimatedItems)
+                let preciseTop = currentY
+                for (let i = total - 1; i >= start; i--) {
+                    preciseTop -= getRowHeight(i)
+                }
+                pTopAtStart = Math.max(headerHeight, preciseTop)
+            }
+
+            const newStart = Math.max(0, start - buffer)
+            const newEnd = Math.min(total, end + buffer * 2)
+
+            let pTop = pTopAtStart - headerHeight
+            for (let i = start - 1; i >= newStart; i--) {
+                pTop -= getRowHeight(i)
+            }
+            pTop = Math.max(0, pTop)
+
+            let pBottom = 0
+            for (let i = newEnd; i < total; i++) {
+                pBottom += getRowHeight(i)
+            }
+
+            return { start: newStart, end: newEnd, pTop, pBottom }
+        }
+
+        const restoreScrollPosition = async () => {
+            clearRestoreScrollTimers()
+            saveScrollPosition.cancel()
+            const expectedKey = currentStorageKey.value
+            const el = tableContainer.value
+            if (!el || !expectedKey) return
+
+            const savedTop = localStorage.getItem(`${expectedKey}_scrollTop`)
+            const targetTop = savedTop ? parseFloat(savedTop) : 0
+            if (!Number.isFinite(targetTop) || targetTop <= 0) {
+                el.scrollTop = 0
+                checkScrollState()
+                return
+            }
+
+            const token = ++restoreScrollToken
+            isRestoringScroll = true
+
+            const abortRestore = () => {
+                if (token === restoreScrollToken) {
+                    clearRestoreScrollTimers()
+                }
+            }
+            el.addEventListener('wheel', abortRestore, { passive: true, once: true })
+            el.addEventListener('touchstart', abortRestore, { passive: true, once: true })
+            el.addEventListener('pointerdown', abortRestore, { passive: true, once: true })
+            cleanupRestoreAbortListeners = () => {
+                el.removeEventListener('wheel', abortRestore)
+                el.removeEventListener('touchstart', abortRestore)
+                el.removeEventListener('pointerdown', abortRestore)
+            }
+
+            const applyTargetScroll = async (isFinal = false) => {
+                if (token !== restoreScrollToken || currentStorageKey.value !== expectedKey || !tableContainer.value) return
+                const container = tableContainer.value
+                if (scrollRAF) {
+                    cancelAnimationFrame(scrollRAF)
+                    scrollRAF = null
+                }
+
+                const clientHeight = container.clientHeight || window.innerHeight || 600
+                const { start, end, pTop, pBottom } = computeVirtualWindowForScrollTop(targetTop, clientHeight)
+                let windowChanged = false
+                if (windowStart.value !== start) { windowStart.value = start; windowChanged = true }
+                if (windowEnd.value !== end) { windowEnd.value = end; windowChanged = true }
+                if (paddingTop.value !== pTop) { paddingTop.value = pTop; windowChanged = true }
+                if (paddingBottom.value !== pBottom) { paddingBottom.value = pBottom; windowChanged = true }
+
+                if (windowChanged) {
+                    await nextTick()
+                }
+                if (token !== restoreScrollToken || currentStorageKey.value !== expectedKey || !tableContainer.value) return
+
+                void tableContainer.value.scrollHeight
+                tableContainer.value.scrollTop = targetTop
+                checkScrollState()
+
+                if (isFinal) {
+                    restoreScrollTimers.push(setTimeout(() => {
+                        if (token === restoreScrollToken) {
+                            clearRestoreScrollTimers()
+                        }
+                    }, 50))
+                }
+            }
+
+            await applyTargetScroll(false)
+            if (token !== restoreScrollToken) return
+
+            restoreScrollTimers.push(
+                setTimeout(() => { void applyTargetScroll(false) }, 60),
+                setTimeout(() => { void applyTargetScroll(true) }, 200)
+            )
         }
 
         const selectAllTableCells = () => {
@@ -18037,11 +18206,13 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 checkAndAutoSyncAll()
                 flushPendingCalendarSyncs(false)
             } else if (document.visibilityState === 'hidden') {
+                flushScrollPosition()
                 flushPendingLocalSave()
                 flushPendingCalendarSyncs(true)
             }
         }
         const handlePageHide = () => {
+            flushScrollPosition()
             flushPendingLocalSave()
             flushPendingCalendarSyncs(true)
         }
@@ -18158,6 +18329,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     wsName = ''
                 }
                 if (wsName && wsName !== currentStorageKey.value) {
+                    flushScrollPosition(currentStorageKey.value)
                     currentStorageKey.value = wsName
                     await changeStorageKey()
                 }
@@ -18313,6 +18485,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
         onUnmounted(() => {
             debouncedSave.cancel()
             saveScrollPosition.cancel()
+            clearRestoreScrollTimers()
             debouncedUpdateChart.cancel()
             syncFilters.cancel()
             handleHeatmapResize.cancel()
