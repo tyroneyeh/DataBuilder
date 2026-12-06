@@ -6946,8 +6946,11 @@ export default {
         })
 
         const displayLastSync = computed(() => {
-            if (!lastSyncDate.value) return translate('Never synced')
-            const dateObj = new Date(lastSyncDate.value)
+            const raw = lastSyncDate.value
+            if (!raw) return translate('Never synced')
+            const ts = typeof raw === 'number' ? raw : (/^\d+$/.test(String(raw).trim()) ? Number(raw) : raw)
+            const dateObj = new Date(ts)
+            if (isNaN(dateObj.getTime())) return translate('Never synced')
             return dateObj.toLocaleString(undefined, {
                 year: 'numeric',
                 month: '2-digit',
@@ -7028,7 +7031,7 @@ export default {
                 window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
             }
             currentStorageKey.value = savedKeysList.value[0]
-            lastSyncDate.value = localStorage.getItem(`${currentStorageKey.value}_last_sync_time`) || ''
+            lastSyncDate.value = parseInt(localStorage.getItem(`${currentStorageKey.value}_last_sync_time`), 10) || 0
             loadChartCols()
         }
 
@@ -7068,7 +7071,7 @@ export default {
 
                 window.history.replaceState(null, null, '#ws:' + encodeURIComponent(newKey))
 
-                lastSyncDate.value = localStorage.getItem(`${newKey}_last_sync_time`) || ''
+                lastSyncDate.value = parseInt(localStorage.getItem(`${newKey}_last_sync_time`), 10) || 0
                 loadChartCols()
 
                 rows.value = []
@@ -7253,7 +7256,7 @@ export default {
                 paddingBottom.value = 0
 
                 window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
-                lastSyncDate.value = localStorage.getItem(`${currentStorageKey.value}_last_sync_time`) || ''
+                lastSyncDate.value = parseInt(localStorage.getItem(`${currentStorageKey.value}_last_sync_time`), 10) || 0
                 loadChartCols()
 
                 if (tableContainer.value) {
