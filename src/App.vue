@@ -2280,17 +2280,37 @@
                             </label>
                         </div>
                     </div>
-                    <div v-if="googleClientId" class="flex items-center justify-between pt-3">
-                        <div>
-                            <div class="text-sm font-bold text-gray-800 dark:text-gray-200 flex items-center">
-                                <span class="icon-mask icon-calendar-push w-5 h-5 bg-current block mr-1"></span>
-                                {{ translate('Push to Google Calendar') }}
+                    <div v-if="googleClientId" class="pt-3 border-t border-gray-200 dark:border-gray-600 mt-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <div class="text-sm font-bold text-gray-800 dark:text-gray-200 flex items-center">
+                                    <span class="icon-mask icon-calendar-push w-5 h-5 bg-current block mr-1"></span>
+                                    {{ translate('Push to Google Calendar') }}
+                                </div>
+                                <div class="text-xs text-gray-500 dark:text-gray-400 mt-1 mr-4 leading-relaxed">
+                                    {{ translate('When enabled, adding to calendar uses Google Calendar API directly. Checked worksheets below will auto-sync edited rows to Google Calendar.') }}
+                                </div>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                <input type="checkbox" :disabled="!googleClientId" v-model="isCalendarPushEnabled" class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-500 peer-checked:bg-blue-500"></div>
+                            </label>
+                        </div>
+                        <div v-if="isCalendarPushEnabled" class="mt-3 pt-3 border-t border-gray-200 dark:border-gray-600">
+                            <div class="text-xs font-bold text-gray-700 dark:text-gray-300">{{ translate('Worksheets to auto-push') }}</div>
+                            <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">{{ translate('Only checked worksheets with a date column will auto-push edited rows to Google Calendar.') }}</div>
+                            <div class="mt-2 max-h-28 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-600 bg-white/60 dark:bg-gray-900/30 p-2 space-y-1">
+                                <label v-for="key in savedKeysList" :key="'cal-' + key" class="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                                    <input
+                                        type="checkbox"
+                                        v-model="googleCalendarEnabledWorkspaces"
+                                        :value="key"
+                                        class="w-3.5 h-3.5 text-blue-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500 cursor-pointer"
+                                    >
+                                    <span class="truncate">{{ key }}</span>
+                                </label>
                             </div>
                         </div>
-                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                            <input type="checkbox" :disabled="!googleClientId" v-model="isCalendarPushEnabled" class="sr-only peer">
-                            <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-500 peer-checked:bg-blue-500"></div>
-                        </label>
                     </div>
                     <div v-if="isAutoSyncEnabled && displayLastSync" class="mt-3 pt-3 border-t border-gray-200 dark:border-gray-600 flex items-center text-xs text-gray-500 dark:text-gray-400">
                         <svg class="w-3.5 h-3.5 mr-1 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -4470,7 +4490,17 @@ export default {
                 googleSyncEnabledWorkspaces.value = parsedSyncWorkspaces.filter(key => typeof key === 'string' && key.trim())
             }
         } catch {}
+        const GOOGLE_CALENDAR_WORKSPACES_KEY = 'TY_GOOGLE_CALENDAR_WORKSPACES'
+        const googleCalendarEnabledWorkspaces = ref([])
+        try {
+            const parsedCalWorkspaces = JSON.parse(localStorage.getItem(GOOGLE_CALENDAR_WORKSPACES_KEY) || '[]')
+            if (Array.isArray(parsedCalWorkspaces)) {
+                googleCalendarEnabledWorkspaces.value = parsedCalWorkspaces.filter(key => typeof key === 'string' && key.trim())
+            }
+        } catch {}
         const isGoogleSheetSyncEnabled = (key) => googleSyncEnabledWorkspaces.value.includes(key)
+        const isGoogleCalendarAutoPushEnabled = (key = currentStorageKey.value) =>
+            Boolean(isCalendarPushEnabled.value && googleClientId.value.trim() && googleCalendarEnabledWorkspaces.value.includes(key))
         const canAutoSyncCurrentWorkspace = computed(() => isGoogleSheetSyncEnabled(currentStorageKey.value))
         const lastSyncDate = ref('')
         const updatedAt = ref('')
@@ -4967,12 +4997,8 @@ export default {
         }
         const stampModifiedRowsUpdatedAt = () => {
             const updatedAtCols = columns.value.filter(c => c.type === 'updatedAt')
-            if (!updatedAtCols.length) {
-                syncRowUpdatedAtSnapshots()
-                return false
-            }
-            const nowStr = getDateTimeNow()
-            let anyStamped = false
+            const nowStr = updatedAtCols.length ? getDateTimeNow() : ''
+            const modifiedIds = []
             const seenIds = new Set()
             for (const row of rows.value) {
                 if (!row || row.id == null) continue
@@ -4980,14 +5006,15 @@ export default {
                 const fp = getRowContentFingerprint(row)
                 const prevFp = rowContentSnapshots.get(row.id)
                 if (prevFp === undefined || prevFp !== fp) {
-                    if (touchRowUpdatedAt(row, nowStr)) anyStamped = true
+                    modifiedIds.push(row.id)
+                    if (updatedAtCols.length) touchRowUpdatedAt(row, nowStr)
                     rowContentSnapshots.set(row.id, fp)
                 }
             }
             for (const id of rowContentSnapshots.keys()) {
                 if (!seenIds.has(id)) rowContentSnapshots.delete(id)
             }
-            return anyStamped
+            return modifiedIds
         }
 
         const resetHistory = () => {
@@ -5771,11 +5798,19 @@ export default {
             localStorage.setItem(GOOGLE_SYNC_WORKSPACES_KEY, JSON.stringify(newVal || []))
         }, { deep: true })
 
+        watch(googleCalendarEnabledWorkspaces, (newVal) => {
+            localStorage.setItem(GOOGLE_CALENDAR_WORKSPACES_KEY, JSON.stringify(newVal || []))
+        }, { deep: true })
+
         watch(savedKeysList, (newVal) => {
             const keys = Array.isArray(newVal) ? newVal : []
             const filtered = googleSyncEnabledWorkspaces.value.filter(key => keys.includes(key))
             if (filtered.length !== googleSyncEnabledWorkspaces.value.length) {
                 googleSyncEnabledWorkspaces.value = filtered
+            }
+            const filteredCal = googleCalendarEnabledWorkspaces.value.filter(key => keys.includes(key))
+            if (filteredCal.length !== googleCalendarEnabledWorkspaces.value.length) {
+                googleCalendarEnabledWorkspaces.value = filteredCal
             }
         }, { deep: true })
 
@@ -6927,12 +6962,16 @@ export default {
             if (target && typeof target === 'object') target = 'rows'
             updatedAt.value = Date.now()
             if (target === 'rows' || target === 'both') {
+                let modifiedIds = []
                 if (!isRestoringHistory) {
-                    stampModifiedRowsUpdatedAt()
+                    modifiedIds = stampModifiedRowsUpdatedAt()
                 }
                 triggerRef(rows)
                 syncAllTranslateColumns()
                 syncAllStockColumns()
+                if (!isRestoringHistory && modifiedIds.length) {
+                    queueCalendarAutoPushForRows(modifiedIds)
+                }
             }
             if (target === 'columns' || target === 'both') {
                 triggerRef(columns)
@@ -6998,6 +7037,11 @@ export default {
         const changeStorageKey = async (options = {}) => {
             const isBlankNew = Boolean(options && typeof options === 'object' && options.blank)
             debouncedSave.cancel()
+            if (calendarAutoPushTimer) {
+                clearTimeout(calendarAutoPushTimer)
+                calendarAutoPushTimer = null
+            }
+            pendingCalendarRowIds.clear()
             isInitializing = true
             try {
                 windowStart.value = 0
@@ -9452,9 +9496,44 @@ export default {
             }
         }
 
-        const addToCalendar = async (eventData) => {
+        const hasRowMeaningfulCalendarContent = (row) => {
+            if (!row) return false
+            if (row.note && String(row.note).trim() !== '') return true
+            for (const col of columns.value) {
+                if (['date', 'time', 'updatedAt', 'photo', 'password', 'totp'].includes(col.type)) continue
+                const val = row[col.id]
+                if (col.type === 'checkbox') {
+                    if (val === true) return true
+                } else if (col.type === 'tags' || col.type === 'attachment') {
+                    if (Array.isArray(val) && val.length > 0) return true
+                } else if (col.type === 'rating' || col.type === 'progress') {
+                    if (Number(val) > 0) return true
+                } else if (col.type === 'number') {
+                    if (val !== null && val !== '' && val !== undefined && Number(val) !== 0) return true
+                } else if (isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') {
+                    if (getRowNumericValue(row, col) !== 0) return true
+                } else if (col.type === 'color') {
+                    continue
+                } else if (val !== null && val !== undefined && String(val).trim() !== '') {
+                    return true
+                }
+            }
+            return false
+        }
+
+        const buildCalendarEventFingerprint = (eventData) => {
+            return JSON.stringify([
+                eventData.title,
+                eventData.description,
+                eventData.apiStart,
+                eventData.apiEnd,
+                eventData.rrule || ''
+            ])
+        }
+
+        const addToCalendar = async (eventData, { row = null, silent = false, keepalive = false } = {}) => {
             if (!navigator.onLine) return false
-            const url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
+            const baseUrl = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
             const eventBody = {
                 summary: eventData.title,
                 description: eventData.description,
@@ -9467,32 +9546,142 @@ export default {
             }
 
             try {
-                isProcessing.value = 1
-                const token = await getValidGoogleToken()
-                const response = await fetch(url, {
-                    method: 'POST',
+                if (!silent) isProcessing.value = 1
+                const token = await getValidGoogleToken(!silent)
+                const existingEventId = row?.calendarEventId ? String(row.calendarEventId) : ''
+                let method = existingEventId ? 'PATCH' : 'POST'
+                let url = existingEventId ? `${baseUrl}/${encodeURIComponent(existingEventId)}` : baseUrl
+
+                let response = await fetch(url, {
+                    method,
+                    keepalive: Boolean(keepalive),
                     headers: {
                         'Authorization': `Bearer ${token}`,
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify(eventBody)
                 })
+                if (existingEventId && (response.status === 404 || response.status === 410)) {
+                    if (row) delete row.calendarEventId
+                    method = 'POST'
+                    url = baseUrl
+                    response = await fetch(url, {
+                        method,
+                        keepalive: Boolean(keepalive),
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(eventBody)
+                    })
+                }
                 if (!response.ok) {
                     if (response.status === 401 || response.status === 403) {
                         clearGoogleToken()
                     }
-                    throw new Error(`HTTP ${response.status}`)
+                    let detail = `HTTP ${response.status}`
+                    try {
+                        const errJson = await response.json()
+                        if (errJson?.error?.message) detail = `${detail}: ${errJson.error.message}`
+                    } catch {}
+                    throw new Error(detail)
                 }
-                await response.json()
-                showConfirm('📅 ' + translate('Added to Google Calendar!'), 1)
+                const savedEvent = await response.json()
+                if (row) {
+                    if (savedEvent?.id) row.calendarEventId = savedEvent.id
+                    row.calendarSyncHash = buildCalendarEventFingerprint(eventData)
+                    debouncedSave()
+                }
+                if (!silent) {
+                    showConfirm('📅 ' + translate('Added to Google Calendar!'), 1)
+                }
                 return true
             } catch (error) {
-                console.error('Google Calendar Error:', error)
-                showConfirm('❌ ' + translate('Failed to add to Google Calendar!') + ` (${error.message || error})`, 1)
+                if (silent) {
+                    console.warn('Google Calendar Auto-Push Error:', error)
+                } else {
+                    console.error('Google Calendar Error:', error)
+                    showConfirm('❌ ' + translate('Failed to add to Google Calendar!') + ` (${error.message || error})`, 1)
+                }
                 return false
             } finally {
-                isProcessing.value = 0
+                if (!silent) isProcessing.value = 0
             }
+        }
+
+        const deleteCalendarEventById = async (eventId, { keepalive = false } = {}) => {
+            if (!eventId || !navigator.onLine || !isCalendarPushEnabled.value || !googleClientId.value.trim()) return false
+            try {
+                const token = await getValidGoogleToken(false)
+                const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`
+                const res = await fetch(url, {
+                    method: 'DELETE',
+                    keepalive: Boolean(keepalive),
+                    headers: { 'Authorization': `Bearer ${token}` }
+                })
+                return res.ok || res.status === 404 || res.status === 410
+            } catch (error) {
+                console.warn('Google Calendar Delete Error:', error)
+                return false
+            }
+        }
+
+        const pendingCalendarRowIds = new Set()
+        let calendarAutoPushTimer = null
+        let isFlushingCalendarSync = false
+
+        const flushPendingCalendarSyncs = async (keepalive = false) => {
+            if (calendarAutoPushTimer) {
+                clearTimeout(calendarAutoPushTimer)
+                calendarAutoPushTimer = null
+            }
+            if (isFlushingCalendarSync || pendingCalendarRowIds.size === 0) return
+            if (!navigator.onLine || !hasDateColumn.value || !isGoogleCalendarAutoPushEnabled()) return
+            if (keepalive && (!googleAccessToken.value || Date.now() >= googleTokenExpiresAt.value)) return
+
+            isFlushingCalendarSync = true
+            try {
+                const targetIds = Array.from(pendingCalendarRowIds)
+                for (const rowId of targetIds) {
+                    const row = rows.value.find(r => r && String(r.id) === String(rowId))
+                    if (!row || !hasRowMeaningfulCalendarContent(row)) {
+                        pendingCalendarRowIds.delete(rowId)
+                        continue
+                    }
+                    const eventData = buildCalendarEventFromRow(row)
+                    const fp = buildCalendarEventFingerprint(eventData)
+                    if (row.calendarEventId && row.calendarSyncHash === fp) {
+                        pendingCalendarRowIds.delete(rowId)
+                        continue
+                    }
+                    const ok = await addToCalendar(eventData, { row, silent: true, keepalive })
+                    if (ok) {
+                        pendingCalendarRowIds.delete(rowId)
+                    } else {
+                        break
+                    }
+                }
+            } finally {
+                isFlushingCalendarSync = false
+            }
+        }
+
+        const queueCalendarAutoPushForRows = (rowIds) => {
+            if (!Array.isArray(rowIds) || rowIds.length === 0) return
+            if (!hasDateColumn.value || !isGoogleCalendarAutoPushEnabled()) return
+            let added = false
+            for (const rowId of rowIds) {
+                const row = rows.value.find(r => r && String(r.id) === String(rowId))
+                if (!row || !hasRowMeaningfulCalendarContent(row)) continue
+                pendingCalendarRowIds.add(row.id)
+                added = true
+            }
+            if (!added) return
+            if (calendarAutoPushTimer) clearTimeout(calendarAutoPushTimer)
+            calendarAutoPushTimer = setTimeout(() => {
+                calendarAutoPushTimer = null
+                flushPendingCalendarSyncs(false)
+            }, 3000)
         }
 
         const pushRowToCalendar = async (targetRow = null) => {
@@ -9503,7 +9692,7 @@ export default {
             const eventData = buildCalendarEventFromRow(row)
 
             if (isCalendarPushEnabled.value && googleClientId.value.trim() && navigator.onLine) {
-                await addToCalendar(eventData)
+                await addToCalendar(eventData, { row, silent: false })
                 return
             }
 
@@ -11911,8 +12100,14 @@ export default {
         const removeRow = (idToRemove) => {
             if (!idToRemove) idToRemove = activeMenuRow.value?.id
             if (!idToRemove) return
+            const targetRow = rows.value.find(row => row.id === idToRemove)
+            const calEventId = targetRow?.calendarEventId
+            pendingCalendarRowIds.delete(idToRemove)
             rows.value = rows.value.filter(row => row.id !== idToRemove).map(row => toRaw(row))
             onDataEdited()
+            if (calEventId && isGoogleCalendarAutoPushEnabled()) {
+                deleteCalendarEventById(calEventId)
+            }
             closeActionMenu()
         }
 
@@ -17629,13 +17824,27 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             return 'bg-transparent'
         }
 
+        const flushPendingLocalSave = () => {
+            if (!isInitializing && debouncedSave.isPending?.()) {
+                saveCurrentWorkspaceNow()
+            }
+        }
+
         const handleAppResume = () => {
             if (document.visibilityState === 'visible') {
                 biometricVerifiedAt = 0
                 unlockedPasswordCells.clear()
                 processRecurringRows(true)
                 checkAndAutoSyncAll()
+                flushPendingCalendarSyncs(false)
+            } else if (document.visibilityState === 'hidden') {
+                flushPendingLocalSave()
+                flushPendingCalendarSyncs(true)
             }
+        }
+        const handlePageHide = () => {
+            flushPendingLocalSave()
+            flushPendingCalendarSyncs(true)
         }
 
         const deleteCategoryBudget = async (categoryName) => {
@@ -17827,6 +18036,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             window.addEventListener('offline', handleOffline)
             window.addEventListener('focus', handleWindowFocus)
             window.addEventListener('hashchange', handleHashChange)
+            window.addEventListener('pagehide', handlePageHide)
             document.addEventListener('visibilitychange', handleAppResume)
 
             resizeObserver = new ResizeObserver((entries) => {
@@ -17911,7 +18121,12 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             window.removeEventListener('online', handleOnline)
             window.removeEventListener('offline', handleOffline)
             window.removeEventListener('focus', handleWindowFocus)
+            window.removeEventListener('pagehide', handlePageHide)
             document.removeEventListener('visibilitychange', handleAppResume)
+            if (calendarAutoPushTimer) {
+                clearTimeout(calendarAutoPushTimer)
+                calendarAutoPushTimer = null
+            }
             if (handleHeatmapTooltipScroll) {
                 window.removeEventListener('scroll', handleHeatmapTooltipScroll, { capture: true })
                 handleHeatmapTooltipScroll = null
@@ -18388,6 +18603,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             isAutoSyncEnabled,
             isInsertBeforeFutureEnabled,
             isCalendarPushEnabled,
+            googleCalendarEnabledWorkspaces,
             googleSyncEnabledWorkspaces,
             displayLastSync,
             getCheckboxProgressClass,

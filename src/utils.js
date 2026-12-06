@@ -125,6 +125,7 @@ export const debounce = (func, delay) => {
     const debounced = (...args) => {
         clearTimeout(timer)
         timer = setTimeout(() => {
+            timer = null
             func(...args)
         }, delay)
     }
@@ -132,6 +133,7 @@ export const debounce = (func, delay) => {
         clearTimeout(timer)
         timer = null
     }
+    debounced.isPending = () => timer !== null
     return debounced
 }
 
