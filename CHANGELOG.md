@@ -1,0 +1,81 @@
+# Changelog
+
+[繁體中文](./CHANGELOG-zh-tw.md) | **English**
+
+This file documents the major new features of **TY Data Builder**.
+
+---
+
+## 2026-12
+
+- **Interactive Onboarding Tour**: Added a guided walkthrough for first-time users.
+- **Barcode Display Column**: Added a barcode column type supporting multiple formats (including `CODE39`), format tips, and dark mode background adaptation.
+- **Attachment Column & ZIP Photo Restore**: Added file attachment uploads and list management, optional photo/attachment toggles when exporting, and ZIP photo import restoration.
+- **Biometric & 2FA Security Enhancements**: Integrated WebAuthn biometric unlocking (with grace period) and automatic export masking for password columns; added a real-time countdown progress bar and copy feedback for TOTP codes.
+- **Markdown Notes & Expanded Cell Editor**: Added Markdown rendering and editing for row and global notes, expand buttons for long text/notes, text-selection speech readout, previous/next row navigation, and delete/arrow-key navigation in the photo viewer.
+- **Numeric & Date Enhancements**: Added customizable decimal places for number columns, multi-level chained recalculation and mobile formula tooltips for calculated columns, relative date display, and an "insert before future dates" option.
+- **Keyboard Shortcuts & Mobile Selection Bar**: Added `Shift+Space` to select entire rows, `Ctrl+F` to focus filters, quick row insertion/reordering, a "go to filters" button, and a floating copy/cut/paste selection bar for touch devices.
+- **Charts, Sync & Legal Pages**: Added a net balance indicator and rank numbers to the pie chart, budget display in legends, combined income/expense/budget lines in the total trend chart, per-worksheet auto-sync selection for Google Sheets, Privacy Policy (`/privacy`) and Terms of Service (`/terms`) pages, and lazy-loaded npm dependencies.
+
+---
+
+## 2026-11
+
+- **Smart & Extended Column Types**: Added **AI columns** (Chrome Built-in AI & Gemini API), **Translate columns** (browser built-in translator with Google Sheets fallback), **live Exchange Rate conversion**, **Taiwan Stock quotes**, **Location / Map picker**, **Weather auto-fetch**, **Password**, `updatedAt` timestamps, and rich column types (URL, Phone, Email, Rating, Progress, Tags, Color, Mood).
+- **Heatmap & Calendar Views**: Added annual Heatmap and Calendar view modes with item-count mode, net amount display, income/expense filtering, recorded days counter, summary visibility toggle panel, and privacy mode to mask chart/total amounts.
+- **Major Budget System Upgrade**: Added income/expense category types, custom category colors, a budget chart view with a total budget trend line, historical spending auto-estimation, row-level running budget tracking, and single-budget deletion.
+- **Workspace & Editing Productivity**: Added full workspace management (add, blank workspace, rename, delete), **Recurring items** auto-creation, **Undo/Redo** history, `Ctrl+A` select all, OR filter conditions, and checkbox progress filtering.
+- **Social Sharing & External Integrations**: Added social sharing (Threads, X/Twitter, Facebook, etc., with photo support, custom header/footer, period totals, and recorded days), Quick Add links, **Google Calendar push**, and daily two-way Google Sheets auto-sync with cloud metadata timestamp comparison.
+- **Build & Security Modernization**: Migrated from CDN scripts to a **Vite** build pipeline, added CSP, Permissions-Policy, and HSTS security headers, and improved Service Worker update notifications.
+
+---
+
+## 2026-10
+
+- **Two-Way Google Sheets Sync**: Integrated Google OAuth login with one-click push to Google Sheets (auto-creating worksheet tabs) and pull/restore from spreadsheets.
+- **In-Table Budget Tracking**: Added category budget tracking and percentage visualization directly in the table.
+- **Date & Paste Improvements**: Added weekday labels to date fields, automatic date/time population on pasted rows, and URL hash synchronization for workspaces.
+
+---
+
+## 2026-09
+
+- **Initial Category Budgets**: Introduced per-category budget settings with progress bars.
+- **Note Filtering**: Added filtering support for row notes.
+
+---
+
+## 2026-06 – 2026-08
+
+- **Quick Add Button** (2026-06): Added a dedicated quick-add button and refined responsive button layouts.
+- *(2026-07 – 2026-08 focused on scanner closing reliability, scroll positioning, and cache header maintenance.)*
+
+---
+
+## 2026-05
+
+- **Dynamic Workspace & Column Count Improvements**: Refined dynamic workspace handling and column count synchronization (primarily refactoring and stability updates).
+
+---
+
+## 2026-04
+
+- **GitHub Gist Cloud Backup & Restore**: Added PAT and Gist ID settings for one-click compressed JSON cloud backup and restore.
+- **Barcode / QR Code Scanner & Sharing**: Integrated camera scanning for 1D retail/logistics barcodes and 2D QR codes (with torch, zoom, image file recognition, and beep feedback), plus share link and QR code generation modals.
+- **OCR & Edge AI Auto-Capture**: Integrated Google Vision API and multi-language Tesseract.js OCR, combined with TensorFlow.js (COCO-SSD) object detection for automatic capture.
+- **Photo Column & Multi-Image Viewer**: Added multi-photo columns with client-side compression, thumbnail previews, and a multi-image lightbox viewer.
+- **Custom Calculator Keyboard & Advanced Formulas**: Added inline math evaluation, a custom popup calculator keyboard, +/- sign toggling, and 3-column multiply (`multiply3`) and subtraction (`minus`) calculated columns.
+- **Global Notes & Advanced Filtering**: Added table-wide Global Notes, per-column filter inputs, and date range filtering.
+- **Spreadsheet-Style Selection & Clipboard**: Added `Shift`-drag multi-cell selection, batch copy/cut/paste/delete, multi-file batch import, and fullscreen export preview.
+- **Chart Upgrades & PWA Polish**: Added bar/line trend chart toggling, day/week/month/quarter/half-year/year grouping, click-to-filter chart dates, PWA manifest/icons, and Workbox update prompts.
+- **Voice Feedback**: Added configurable speech rate, pitch, volume, test sound, and click-to-speak readout.
+
+---
+
+## 2026-03
+
+- **Initial Dynamic Data Table Release**: Launched the core table with dynamic column/row creation, renaming, and drag-and-drop reordering; text, number, date, time, checkbox, and category columns; row notes; and multiplication formula columns.
+- **Multi-Workspace & Local Persistence**: Added multi-workspace switching and upgraded local storage to IndexedDB (`SimpleDB`) with scroll position persistence.
+- **Import / Export & Utilities**: Added CSV/JSON export and file import, merge duplicates, row duplication (including without-date copy), compressed share links, print mode, and scroll-to-top/bottom buttons.
+- **Initial Data Visualization**: Integrated Chart.js pie charts (with center totals and percentage labels) and trend line charts with year/month filters.
+- **i18n, Dark Mode & Offline Support**: Added dark mode, multi-language translations, and Service Worker offline caching.
