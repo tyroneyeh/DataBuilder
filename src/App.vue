@@ -1042,7 +1042,7 @@
 
                         <template v-else>
                             <div class="relative w-full min-w-0 flex items-center justify-end sm:justify-start print:!text-center"
-                                :class="{ 'gap-1': col.type === 'date' && row[col.id] }">
+                                :class="{ 'gap-1': (col.type === 'date' && row[col.id]) || col.type === 'totp' }">
                                 <span v-if="col.type === 'date' && row[col.id]"
                                     class="pl-2 shrink-0 flex items-center pointer-events-none select-none">
                                     <span class="text-gray-400 dark:text-gray-500 text-xs">{{ getWeekdayStr(row[col.id]).trim() }}</span>
@@ -1068,9 +1068,9 @@
                                         'text-indigo-600 dark:text-indigo-400 underline decoration-indigo-300 dark:decoration-indigo-700': col.type === 'url' && row[col.id],
                                         'border-gray-300 dark:border-gray-600 transition-colors text-transparent focus:text-gray-800 dark:focus:text-white caret-blue-500': !isKeyboardOpen && col.type === 'number',
                                         'min-w-0 sm:text-left print:text-left truncate text-gray-800 dark:text-white dark:placeholder-gray-500': isKeyboardOpen || col.type !== 'number',
-                                        'sm:w-[70px] sm:max-w-[70px]': ['password', 'totp'].includes(col.type),
-                                        'pr-6': (col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id])),
-                                        'pr-20 sm:pr-0': col.type === 'totp'
+                                        'sm:pr-10': col.type === 'password',
+                                        'flex-1': col.type === 'totp',
+                                        'pr-6': (col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id]))
                                     }"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @input="formatNumberInput(row, col)"
@@ -1082,7 +1082,7 @@
                                 <span v-if="!isKeyboardOpen && col.type === 'number'" class="absolute z-0 px-1 right-0 text-gray-800 dark:text-gray-200 pointer-events-none transition-opacity duration-150 peer-focus:opacity-0">
                                     {{ hasColDecimals(col) ? formatColNumber(col, row[col.id]) : toLocaleString(row[col.id]) }}
                                 </span>
-                                <div v-if="col.type === 'totp'" class="absolute right-1 top-1/2 -translate-y-1/2 z-20 flex flex-col items-end pointer-events-auto">
+                                <div v-if="col.type === 'totp'" class="shrink-0 z-20 flex flex-col items-end pointer-events-auto">
                                     <button type="button" tabindex="-1"
                                         class="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-violet-50 dark:bg-violet-900/40 border border-violet-200 dark:border-violet-700/50 text-violet-700 dark:text-violet-300"
                                         :data-tooltip="translate('Copy')"
@@ -1126,7 +1126,7 @@
                                 tabindex="-1"
                                 @click.stop="scanningTarget = { row, col }"
                                 class="sm:absolute opacity-100 sm:opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity shrink-0 flex z-10 [@media(pointer:coarse)_and_(orientation:landscape)]:hidden"
-                                :class="{'sm:right-0': col.type === 'category', 'sm:right-5': isCellTextExpandable(col.type) && col.type !== 'url', 'sm:right-12': col.type === 'url'}"
+                                :class="{'sm:right-0': col.type === 'category', 'sm:right-5': isCellTextExpandable(col.type) && col.type !== 'url', 'sm:right-12': col.type === 'url', 'sm:right-20': col.type === 'totp'}"
                             >
                                 <span class="icon-mask icon-camera w-5 h-5 bg-current block"></span>
                             </button>
