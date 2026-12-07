@@ -125,15 +125,17 @@ export const DATE_FNS_LOCALE_LOADERS = {
 
 export const BARCODE_FORMAT_OPTIONS = [
     { value: 'CODE128', label: 'CODE128' },
+    { value: 'CODE39', label: 'CODE39' },
     { value: 'EAN13', label: 'EAN-13' },
     { value: 'EAN8', label: 'EAN-8' },
     { value: 'UPC', label: 'UPC-A' },
     { value: 'ITF14', label: 'ITF-14' },
     { value: 'QR', label: 'QR Code' }
 ]
-export const BARCODE_1D_FORMATS = { CODE128: 'CODE128', EAN13: 'EAN13', EAN8: 'EAN8', UPC: 'UPC', ITF14: 'ITF14' }
+export const BARCODE_1D_FORMATS = { CODE128: 'CODE128', CODE39: 'CODE39', EAN13: 'EAN13', EAN8: 'EAN8', UPC: 'UPC', ITF14: 'ITF14' }
 export const BARCODE_FORMAT_HINTS = {
     CODE128: 'ASCII text (letters, digits, symbols)',
+    CODE39: 'A-Z, 0-9, -.$/+%*',
     EAN13: '13 digits',
     EAN8: '8 digits',
     UPC: '12 digits',
