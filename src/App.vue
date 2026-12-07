@@ -5220,6 +5220,7 @@ export default {
         }
 
         const resetHistory = () => {
+            debouncedPushHistory.cancel()
             syncRowUpdatedAtSnapshots()
             const snap = createHistorySnapshot()
             if (snap) {
@@ -5248,6 +5249,23 @@ export default {
             }
             historyIndex.value = historyStack.length - 1
             historyLength.value = historyStack.length
+        }
+
+        let hasPendingHistoryPush = false
+        const debouncedPushHistory = debounce(() => {
+            hasPendingHistoryPush = false
+            pushHistory()
+        }, 300)
+        const schedulePushHistory = () => {
+            if (isInitializing || isRestoringHistory) return
+            hasPendingHistoryPush = true
+            debouncedPushHistory()
+        }
+        const flushPendingHistoryPush = () => {
+            if (!hasPendingHistoryPush) return
+            hasPendingHistoryPush = false
+            debouncedPushHistory.cancel()
+            pushHistory()
         }
 
         const applyHistorySnapshot = (serialized) => {
@@ -5279,12 +5297,14 @@ export default {
         }
 
         const undo = () => {
+            flushPendingHistoryPush()
             if (!canUndo.value) return
             historyIndex.value -= 1
             applyHistorySnapshot(historyStack[historyIndex.value])
         }
 
         const redo = () => {
+            flushPendingHistoryPush()
             if (!canRedo.value) return
             historyIndex.value += 1
             applyHistorySnapshot(historyStack[historyIndex.value])
@@ -7181,7 +7201,7 @@ export default {
             if (target === 'columns' || target === 'both') {
                 triggerRef(columns)
             }
-            pushHistory()
+            schedulePushHistory()
             debouncedSave()
         }
 
@@ -7778,20 +7798,46 @@ export default {
             if (noteUseMonaco.value || isCoarsePointerNow()) return
             editingNoteId.value = null
         }
+        let editingNoteInitialValue = null
+        let globalNotesInitialValue = null
+        watch(editingNoteId, (newId) => {
+            if (newId != null) {
+                const targetRow = rows.value.find(r => r.id === newId)
+                editingNoteInitialValue = String(targetRow?.note ?? '')
+            } else {
+                editingNoteInitialValue = null
+            }
+        })
+        watch(globalNotesFocused, (focused) => {
+            if (focused) {
+                globalNotesInitialValue = String(globalNotes.value ?? '')
+            } else {
+                globalNotesInitialValue = null
+            }
+        })
         const handleNoteOutsidePointerDown = (e) => {
             const t = e.target
             const inScope = (scope) => !!(t && t.closest && t.closest(`[data-note-editor-scope="${scope}"]`))
             if (editingNoteId.value != null && !inScope('note-' + editingNoteId.value)) {
+                const closingId = editingNoteId.value
+                const initialVal = editingNoteInitialValue
                 if (noteUseMonaco.value) disposeNoteEditor()
                 editingNoteId.value = null
                 noteUseMonaco.value = false
-                onDataEdited()
+                const currentVal = String(rows.value.find(r => r.id === closingId)?.note ?? '')
+                if (initialVal === null || currentVal !== initialVal) {
+                    setTimeout(() => onDataEdited('rows'), 0)
+                }
             }
             if ((globalNotesFocused.value || globalNotesUseMonaco.value) && !inScope('global')) {
+                const initialVal = globalNotesInitialValue
                 if (globalNotesUseMonaco.value) disposeGlobalNoteEditor()
                 globalNotesFocused.value = false
                 globalNotesUseMonaco.value = false
-                onDataEdited()
+                const currentVal = String(globalNotes.value ?? '')
+                if (initialVal === null || currentVal !== initialVal) {
+                    setTimeout(() => onDataEdited('rows'), 0)
+                }
             }
         }
         const startNoteEdit = async (row) => {
@@ -18519,23 +18565,37 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             initChartColumns()
             refreshYearFilters()
             initGlobalTooltip()
-            checkAndAutoSyncAll()
 
             if ('speechSynthesis' in globalThis) {
                 speechSynthesis.speak(new SpeechSynthesisUtterance(""))
             }
 
             isInitializing = false
-            resetHistory()
-            await refreshBrowserAiAvailability()
-            processRecurringRows(true)
-            refreshAllExchangeColumns(false)
-            refreshAllStockColumns(false)
-            syncAllTranslateColumns()
             if (isChartOpen.value) {
                 debouncedUpdateChart.cancel()
                 debouncedUpdateChart()
             }
+
+            const runWhenIdle = (fn, timeout = 500) => {
+                if (typeof window.requestIdleCallback === 'function') {
+                    window.requestIdleCallback(() => fn(), { timeout })
+                } else {
+                    setTimeout(fn, 0)
+                }
+            }
+
+            runWhenIdle(() => {
+                resetHistory()
+                processRecurringRows(true)
+            }, 400)
+
+            runWhenIdle(async () => {
+                checkAndAutoSyncAll()
+                await refreshBrowserAiAvailability()
+                refreshAllExchangeColumns(false)
+                refreshAllStockColumns(false)
+                syncAllTranslateColumns()
+            }, 800)
 
             if (window.location.hash.endsWith('/add')) {
                 window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
@@ -18556,6 +18616,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
         onUnmounted(() => {
             debouncedSave.cancel()
+            debouncedPushHistory.cancel()
             saveScrollPosition.cancel()
             clearRestoreScrollTimers()
             debouncedUpdateChart.cancel()
