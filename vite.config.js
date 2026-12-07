@@ -24,8 +24,14 @@ const ROOT_STATIC_FILES = new Map([
     ['/terms.html', 'text/html; charset=utf-8'],
 ])
 
+const ROOT_STATIC_REWRITES = new Map([
+    ['/privacy', '/privacy.html'],
+    ['/terms', '/terms.html'],
+])
+
 function rootStaticMiddleware(req, res, next) {
-    const urlPath = (req.url || '').split('?')[0]
+    const rawPath = (req.url || '').split('?')[0]
+    const urlPath = ROOT_STATIC_REWRITES.get(rawPath) || rawPath
     const contentType = ROOT_STATIC_FILES.get(urlPath)
     if (!contentType) return next()
 

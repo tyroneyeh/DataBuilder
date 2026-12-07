@@ -3255,9 +3255,9 @@
     <div class="grid grid-cols-[1fr_auto] sm:grid-cols-3 items-center gap-2 mt-1">
         <div class="hidden sm:block"></div>
         <div class="flex items-center justify-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-            <a href="./privacy.html" target="_blank" rel="noopener noreferrer" class="hover:text-gray-800 dark:hover:text-gray-200 hover:underline transition-colors">{{ translate('Privacy Policy') }}</a>
+            <a href="./privacy" target="_blank" rel="noopener noreferrer" class="hover:text-gray-800 dark:hover:text-gray-200 hover:underline transition-colors">{{ translate('Privacy Policy') }}</a>
             <span class="text-gray-300 dark:text-gray-600">·</span>
-            <a href="./terms.html" target="_blank" rel="noopener noreferrer" class="hover:text-gray-800 dark:hover:text-gray-200 hover:underline transition-colors">{{ translate('Terms of Service') }}</a>
+            <a href="./terms" target="_blank" rel="noopener noreferrer" class="hover:text-gray-800 dark:hover:text-gray-200 hover:underline transition-colors">{{ translate('Terms of Service') }}</a>
         </div>
         <div class="flex justify-end items-center gap-1">
             <a href="https://github.com/tyroneyeh/DataBuilder/" :data-tooltip="appBuildDateTooltip" class="inline-flex items-center overflow-hidden rounded text-[11px] leading-none font-medium shadow-xs hover:opacity-90 transition-opacity" target="_blank" rel="noopener noreferrer">
