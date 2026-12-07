@@ -1046,10 +1046,10 @@
                                 <span v-if="col.type === 'date' && row[col.id]"
                                     class="pl-2 shrink-0 flex items-center pointer-events-none select-none">
                                     <span class="text-gray-400 dark:text-gray-500 text-xs">{{ getWeekdayStr(row[col.id]).trim() }}</span>
-                                    <span v-if="getRelativeDateStr(row[col.id])"
+                                    <span v-if="getRelativeDateStr(row[col.id], row)"
                                         class="text-[11px] leading-none px-1.5 py-0.5 rounded whitespace-nowrap"
-                                        :class="getRelativeDateClass(row[col.id])">
-                                        {{ getRelativeDateStr(row[col.id]) }}
+                                        :class="getRelativeDateClass(row[col.id], row)">
+                                        {{ getRelativeDateStr(row[col.id], row) }}
                                     </span>
                                 </span>
                                 <input
@@ -1059,7 +1059,7 @@
                                     :inputmode="(isScannerOpen && 'none') || (col.type === 'number' && 'decimal') || (col.type === 'tel' && 'tel') || (col.type === 'email' && 'email') || (col.type === 'url' && 'url') || undefined"
                                     :autocomplete="['password', 'totp'].includes(col.type) ? 'new-password' : undefined"
                                     :spellcheck="['password', 'url', 'email', 'totp'].includes(col.type) ? false : undefined"
-                                    :data-tooltip="['password', 'totp'].includes(col.type) ? '' : (col.type === 'date' && row[col.id] ? `${row[col.id]}${getWeekdayStr(row[col.id])}${getRelativeDateStr(row[col.id]) ? ' · ' + getRelativeDateStr(row[col.id]) : ''}` : row[col.id])"
+                                    :data-tooltip="['password', 'totp'].includes(col.type) ? '' : (col.type === 'date' && row[col.id] ? `${row[col.id]}${getWeekdayStr(row[col.id])}${getRelativeDateStr(row[col.id], row) ? ' · ' + getRelativeDateStr(row[col.id], row) : ''}` : row[col.id])"
                                     :placeholder="col.type === 'number' ? '0' : (col.type === 'totp' ? 'otpauth:// or base32 secret' : (col.type === 'url' ? 'https://...' : (col.type === 'email' ? 'name@example.com' : (col.type === 'tel' ? '0912-345-678' : '...'))))"
                                     class="peer relative z-10 w-full text-right bg-transparent focus:border-blue-500 outline-none px-1 py-2 sm:py-0 text-base print:py-0 print:text-sm"
                                     :class="{
@@ -7269,6 +7269,10 @@ export default {
                 clearTimeout(calendarAutoPushTimer)
                 calendarAutoPushTimer = null
             }
+            if (relativeNowTimer) {
+                clearInterval(relativeNowTimer)
+                relativeNowTimer = null
+            }
             pendingCalendarRowIds.clear()
             isInitializing = true
             try {
@@ -9948,6 +9952,10 @@ export default {
             if (calendarAutoPushTimer) {
                 clearTimeout(calendarAutoPushTimer)
                 calendarAutoPushTimer = null
+            }
+            if (relativeNowTimer) {
+                clearInterval(relativeNowTimer)
+                relativeNowTimer = null
             }
             if (isFlushingCalendarSync || pendingCalendarRowIds.size === 0) return
             if (!navigator.onLine || !hasDateColumn.value || !isGoogleCalendarAutoPushEnabled()) return
@@ -15559,17 +15567,33 @@ export default {
 
         let cachedRelativeTimeLang = ''
         let cachedRelativeTimeFormatter = null
-        const getRelativeDateDiffDays = (dateStr) => {
+        const relativeNowTick = ref(Date.now())
+        let relativeNowTimer = null
+        const getRelativeDateInfo = (dateStr, row = null) => {
             const d = parseLocalDate(dateStr)
             if (!d) return null
-            const now = new Date()
+            const nowMs = relativeNowTick.value
+            const now = new Date(nowMs)
             const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-            const target = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-            return Math.round((target - today) / 86400000)
+            const targetDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+            const diffDays = Math.round((targetDay - today) / 86400000)
+
+            let diffMin = null
+            if (row) {
+                const timeCol = columns.value.find(c => c.type === 'time')
+                const normalizedTime = timeCol && row[timeCol.id] ? normalizeTimeString(row[timeCol.id]) : ''
+                const timeMatch = normalizedTime.match(/^(\d{2}):(\d{2})$/)
+                if (timeMatch) {
+                    const targetDateTime = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(timeMatch[1]), Number(timeMatch[2]))
+                    diffMin = Math.round((targetDateTime.getTime() - nowMs) / 60000)
+                }
+            }
+            return { diffDays, diffMin }
         }
-        const getRelativeDateStr = (dateStr) => {
-            const diffDays = getRelativeDateDiffDays(dateStr)
-            if (diffDays === null) return ''
+        const getRelativeDateStr = (dateStr, row = null) => {
+            const info = getRelativeDateInfo(dateStr, row)
+            if (!info) return ''
+            const { diffDays, diffMin } = info
             const lang = currentLanguage.value || 'en'
             if (!cachedRelativeTimeFormatter || cachedRelativeTimeLang !== lang) {
                 cachedRelativeTimeLang = lang
@@ -15577,6 +15601,18 @@ export default {
                     cachedRelativeTimeFormatter = new Intl.RelativeTimeFormat(lang, { numeric: 'auto', style: 'short' })
                 } catch {
                     cachedRelativeTimeFormatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'short' })
+                }
+            }
+            if (diffMin !== null) {
+                const absMin = Math.abs(diffMin)
+                if (absMin < 1) {
+                    return cachedRelativeTimeFormatter.format(0, 'second')
+                }
+                if (absMin < 60) {
+                    return cachedRelativeTimeFormatter.format(diffMin, 'minute')
+                }
+                if (absMin < 1440) {
+                    return cachedRelativeTimeFormatter.format(Math.round(diffMin / 60), 'hour')
                 }
             }
             const absDays = Math.abs(diffDays)
@@ -15594,8 +15630,13 @@ export default {
             }
             return cachedRelativeTimeFormatter.format(Math.round(diffDays / 365), 'year')
         }
-        const getRelativeDateClass = (dateStr) => {
-            const diffDays = getRelativeDateDiffDays(dateStr)
+        const getRelativeDateClass = (dateStr, row = null) => {
+            const info = getRelativeDateInfo(dateStr, row)
+            if (!info) return 'text-gray-400 dark:text-gray-500'
+            const { diffDays, diffMin } = info
+            if (diffMin !== null && diffMin > 0) {
+                return 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+            }
             if (diffDays === 0) return 'bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300 font-medium'
             if (diffDays > 0) return 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
             return 'text-gray-400 dark:text-gray-500'
@@ -18508,6 +18549,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
         const handleAppResume = () => {
             if (document.visibilityState === 'visible') {
+                relativeNowTick.value = Date.now()
                 biometricVerifiedAt = 0
                 unlockedPasswordCells.clear()
                 processRecurringRows(true)
@@ -18719,6 +18761,11 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             window.addEventListener('resize', updateOnboardingRect)
             window.addEventListener('keydown', handleOnboardingKeydown)
             document.addEventListener('visibilitychange', handleAppResume)
+            if (!relativeNowTimer) {
+                relativeNowTimer = setInterval(() => {
+                    relativeNowTick.value = Date.now()
+                }, 60000)
+            }
 
             resizeObserver = new ResizeObserver((entries) => {
                 let heightChanged = false
@@ -18840,6 +18887,10 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             if (calendarAutoPushTimer) {
                 clearTimeout(calendarAutoPushTimer)
                 calendarAutoPushTimer = null
+            }
+            if (relativeNowTimer) {
+                clearInterval(relativeNowTimer)
+                relativeNowTimer = null
             }
             if (handleHeatmapTooltipScroll) {
                 window.removeEventListener('scroll', handleHeatmapTooltipScroll, { capture: true })
