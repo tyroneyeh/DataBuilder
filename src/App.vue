@@ -4902,7 +4902,6 @@ export default {
         }
         const startOnboardingTour = (manual = false) => {
             isWorkspaceMenuOpen.value = false
-            if (!manual && localStorage.getItem('ty_onboarding_done')) return
             onboardingSavedSettingsOpen = isSettingsOpen.value
             onboardingTour.isOpen = true
             goToOnboardingStep(0)
@@ -4914,7 +4913,6 @@ export default {
                 isSettingsOpen.value = onboardingSavedSettingsOpen
                 onboardingSavedSettingsOpen = null
             }
-            localStorage.setItem('ty_onboarding_done', '1')
         }
         const nextOnboardingStep = () => {
             if (onboardingTour.step < onboardingTourSteps.value.length - 1) {
@@ -18541,7 +18539,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     addRow()
                 }, 400)
             } else if (
-                !localStorage.getItem('ty_onboarding_done')
+                columns.value.length === 0
                 && !window.location.hash.startsWith('#data:')
                 && !window.location.hash.startsWith('#gist:')
             ) {
