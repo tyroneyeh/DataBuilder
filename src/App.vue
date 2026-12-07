@@ -18663,6 +18663,41 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     hasTrendData.value = true
                 }
             }
+            if (isChartOpen.value && !isSummaryCountMode.value && isPieChartOpen.value) {
+                const categoryData = getChartData()
+                if (categoryData) {
+                    const entries = chartViewMode.value === 'budget'
+                        ? Object.entries(categoryBudgets.value)
+                            .filter(([, config]) => config && config.type !== 'income' && calcValue(config.amount) > 0)
+                            .map(([cat, config]) => [cat, calcValue(config.amount)])
+                            .sort((a, b) => b[1] - a[1])
+                        : Object.entries(categoryData)
+                            .filter(([, val]) => chartViewMode.value === 'expense' ? val < 0 : val > 0)
+                            .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+                    const total = entries.reduce((sum, [, val]) => sum + Math.abs(val), 0)
+                    customLegendItems.value = entries.map(([label, realValue], index) => {
+                        const rawBudget = calcValue(
+                            categoryBudgets.value[label]?.amount ||
+                            categoryBudgets.value[label]?.budget ||
+                            categoryBudgets.value[label] ||
+                            0
+                        )
+                        const isFallback = rawBudget === 0
+                        const baseBudget = isFallback ? getHistoricalSpent(label) : rawBudget
+                        return {
+                            index,
+                            text: label,
+                            value: realValue,
+                            percentage: total > 0 ? ((Math.abs(realValue) / total) * 100).toFixed(1) : '0.0',
+                            color: getCategoryColor(label, index),
+                            hidden: false,
+                            budget: Math.round(baseBudget * (Number(currentBudgetMultiplier.value) || 1)),
+                            isFallback,
+                            count: categoryCounts.value[label] || 0
+                        }
+                    })
+                }
+            }
             isInitialDataLoaded.value = true
             await nextTick()
             await restoreScrollPosition()
