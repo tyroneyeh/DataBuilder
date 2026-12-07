@@ -13576,17 +13576,17 @@ export default {
                     }
 
                     const activeMonths = new Set()
+                    const inactiveMonths = new Set(monthFilters.value.filter(x => !x.active).map(x => x.month))
+                    const inactiveYears = new Set(yearFilters.value.filter(x => !x.active).map(x => x.year))
                     chartBaseRows.value.forEach(row => {
                         const rawDate = row?.[dateColId]
                         if (!rawDate) return
                         const dateObj = parseLocalDate(rawDate)
                         if (!dateObj) return
                         const m = dateObj.getMonth() + 1
-                        const mFilter = monthFilters.value.find(x => x.month === m)
-                        if (mFilter && !mFilter.active) return
+                        if (inactiveMonths.has(m)) return
                         const y = dateObj.getFullYear()
-                        const yFilter = yearFilters.value.find(x => x.year === y)
-                        if (yFilter && !yFilter.active) return
+                        if (inactiveYears.has(y)) return
                         activeMonths.add(`${y}-${m}`)
                     })
 
@@ -13633,12 +13633,16 @@ export default {
                 if (chart.$lastLegendStr !== newItemsStr) {
                     chart.$lastLegendStr = newItemsStr
                     const currentHidden = rawItems.filter(i => i.hidden).map(i => i.text)
-                    Promise.resolve().then(() => {
-                        customLegendItems.value = rawItems
-                        if (hiddenCategoryNames.value.join(',') !== currentHidden.join(',')) {
-                            hiddenCategoryNames.value = currentHidden
-                        }
-                    })
+                    customLegendItems.value = rawItems
+                    if (hiddenCategoryNames.value.join(',') !== currentHidden.join(',')) {
+                        requestAnimationFrame(() => {
+                            setTimeout(() => {
+                                if (hiddenCategoryNames.value.join(',') !== currentHidden.join(',')) {
+                                    hiddenCategoryNames.value = currentHidden
+                                }
+                            }, 0)
+                        })
+                    }
                 }
             }
         }
@@ -13662,7 +13666,7 @@ export default {
         const toggleLegend = (index) => {
             legendClickCount++
             if (legendClickCount === 1) {
-                legendClickTimer = setTimeout(async () => {
+                legendClickTimer = setTimeout(() => {
                     legendClickCount = 0
                     if (expenseChart.value) {
                         expenseChart.value.toggleDataVisibility(index)
@@ -13681,20 +13685,23 @@ export default {
                         if (i === index && !currentVisible) isAlreadyIsolated = false
                         if (i !== index && currentVisible) isAlreadyIsolated = false
                     }
-                    for (let i = 0; i < totalItems; i++) {
-                        const currentVisible = chart.getDataVisibility(i)
-                        let targetVisibility
-                        if (isAlreadyIsolated) {
-                            targetVisibility = true
-                        } else {
-                            targetVisibility = (i === index)
-                        }
-
-                        if (currentVisible !== targetVisibility) {
-                            chart.toggleDataVisibility(i)
-                        }
-                    }
-                    chart.update()
+                    customLegendItems.value = customLegendItems.value.map(item => ({
+                        ...item,
+                        hidden: isAlreadyIsolated ? false : item.index !== index
+                    }))
+                    requestAnimationFrame(() => {
+                        setTimeout(() => {
+                            if (!expenseChart.value) return
+                            for (let i = 0; i < totalItems; i++) {
+                                const currentVisible = chart.getDataVisibility(i)
+                                const targetVisibility = isAlreadyIsolated ? true : (i === index)
+                                if (currentVisible !== targetVisibility) {
+                                    chart.toggleDataVisibility(i)
+                                }
+                            }
+                            chart.update()
+                        }, 0)
+                    })
                 }
             }
         }
