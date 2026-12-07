@@ -1363,7 +1363,7 @@
                 activeMenuRow.note && activeMenuRow.note.trim() !== '' ? 'text-white bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 shadow-sm' : 'text-blue-500 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-gray-700'
             ]"
             class="px-3 py-3 sm:py-2 text-base sm:text-sm text-left flex items-center transition-colors">📝 {{ activeMenuRow.note && activeMenuRow.note.trim() !== '' && !activeMenuRow.isExpanded ? translate('Note (*)') : translate('Note') }}</button>
-        <button @click="addRow()" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center transition-colors">➕ {{ translate('Add') }}</button><button @click="copyRow(0)" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center transition-colors">📄 {{ translate('Copy') }}</button>
+        <button @click="addRow(null, { blankDateTime: true })" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center transition-colors">➕ {{ translate('Add') }}</button><button @click="copyRow(0)" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center transition-colors">📄 {{ translate('Copy') }}</button>
         <button v-if="hasDateColumn" @click="copyRow(1)" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center transition-colors">📄 {{ translate('Copy (no date)') }}</button>
         <button v-if="hasDateColumn" @click="openRecurringModal()"
             :class="activeMenuRow.recurring?.frequency ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 font-medium' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'"
@@ -11596,18 +11596,19 @@ export default {
             checkScrollState()
         }
 
-        const addRow = async (anchorRowId = null) => {
+        const addRow = async (anchorRowId = null, options = {}) => {
 
             const newRowId = generateId()
             const newRow = {id: newRowId, note: '', isExpanded: areAllExpanded.value}
             const {todayDate, currentTime} = getDate()
             const nowDateTime = getDateTimeNow()
             const isAppending = anchorRowId == null && !activeMenuRow.value
+            const blankDateTime = Boolean(options?.blankDateTime)
             let insertedBeforeFuture = false
 
             columns.value.forEach(col => {
-                if (col.type === 'date') newRow[col.id] = todayDate
-                else if (col.type === 'time') newRow[col.id] = currentTime
+                if (col.type === 'date') newRow[col.id] = blankDateTime ? '' : todayDate
+                else if (col.type === 'time') newRow[col.id] = blankDateTime ? '' : currentTime
                 else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
                 else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
                 else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
