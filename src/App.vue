@@ -225,7 +225,7 @@
                     :class="{'opacity-40 grayscale': item.hidden}"
                 >
                     <div class="flex items-center space-x-3 overflow-hidden w-full">
-                        <span class="w-8 h-8 rounded-full flex-shrink-0 relative flex items-center justify-center"
+                        <span v-if="customLegendItems.some(i => i.budget > 0)" class="w-8 h-8 rounded-full flex-shrink-0 relative flex items-center justify-center"
                             :data-tooltip="item.budget > 0 ? translate('Budget') + ': ' + (isChartPrivacyMode ? '***' : formatNumber(item.budget)) + ' (' + (isChartPrivacyMode ? '***' : legendBudgetPct(item)) + ')' : ''"
                         >
                             <template v-if="item.budget > 0">
@@ -240,7 +240,6 @@
                                     :class="Math.abs(item.value) > item.budget ? 'text-red-500 dark:text-red-400' : 'text-gray-600 dark:text-gray-300'"
                                 >{{ isChartPrivacyMode ? '***' : legendBudgetPct(item) }}</span>
                             </template>
-                            <span v-else class="w-4 h-4 rounded-full" :style="{backgroundColor: item.color}"></span>
                         </span>
 
                         <span
