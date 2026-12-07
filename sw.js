@@ -2,6 +2,7 @@ const VERSION_CHECK_TIMEOUT_MS = 3000
 const CACHE_PREFIX = 'ty-data-builder-'
 const CACHE_NAME = `${CACHE_PREFIX}v2`
 const APP_SHELL_URL = new URL('./', self.location.href).href
+const APP_SHELL_PATH = new URL('./', self.location.href).pathname
 
 const ALLOWED_CACHE_ORIGINS = new Set([
     self.location.origin,
@@ -171,6 +172,10 @@ self.addEventListener('fetch', (event) => {
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return
     if (request.mode === 'navigate') {
         if (url.origin !== self.location.origin) return
+        const isAppShellPath =
+            url.pathname === APP_SHELL_PATH ||
+            url.pathname === `${APP_SHELL_PATH}index.html`
+        if (!isAppShellPath) return
         event.respondWith(staleWhileRevalidateNavigation(event))
         return
     }
