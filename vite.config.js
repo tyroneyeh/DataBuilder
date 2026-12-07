@@ -374,18 +374,35 @@ function getAppVersion(isBuild = false) {
 }
 
 function getLastCommitDate() {
+    try {
+        const out = execSync('git log -1 --format=%cI', {
+            cwd: __dirname,
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim()
+        if (out) return out
+    } catch {}
     return new Date().toISOString()
+}
+
+function injectAppMetaPlugin(isBuild) {
+    return {
+        name: 'inject-app-meta',
+        transformIndexHtml() {
+            return [
+                { tag: 'meta', attrs: { name: 'app-version', content: getAppVersion(isBuild) }, injectTo: 'head' },
+                { tag: 'meta', attrs: { name: 'app-build-date', content: getLastCommitDate() }, injectTo: 'head' },
+            ]
+        },
+    }
 }
 
 export default defineConfig(({ command }) => ({
     root: path.resolve(__dirname, 'src'),
     base: './',
     publicDir: false,
-    define: {
-        __APP_VERSION__: JSON.stringify(getAppVersion(command === 'build')),
-        __APP_BUILD_DATE__: JSON.stringify(getLastCommitDate()),
-    },
     plugins: [
+        injectAppMetaPlugin(command === 'build'),
         splitLocalesPlugin(),
         vue(),
         tailwindcss(),

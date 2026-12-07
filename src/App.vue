@@ -18349,8 +18349,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
         }
 
         const isOnline = ref(navigator.onLine)
-        const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''
-        const appBuildDate = typeof __APP_BUILD_DATE__ !== 'undefined' ? __APP_BUILD_DATE__ : ''
+        const appVersion = document.querySelector('meta[name="app-version"]')?.getAttribute('content') || ''
+        const appBuildDate = document.querySelector('meta[name="app-build-date"]')?.getAttribute('content') || ''
         const appBuildDateTooltip = computed(() => {
             if (!appBuildDate) return ''
             const d = new Date(appBuildDate)
