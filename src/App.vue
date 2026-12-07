@@ -7282,8 +7282,6 @@ export default {
                 windowEnd.value = 50
                 paddingTop.value = 0
                 paddingBottom.value = 0
-                yearFilters.value = []
-                monthFilters.value = []
                 releaseFilterLayoutLock()
                 isFilterFocused.value = false
                 isDragging.value = false
@@ -7313,8 +7311,8 @@ export default {
                 lastSyncDate.value = parseInt(localStorage.getItem(`${newKey}_last_sync_time`), 10) || 0
                 loadChartCols()
 
-                rows.value = []
                 if (isBlankNew) {
+                    rows.value = []
                     columns.value = []
                     colCount.value = 0
                     categoryBudgets.value = {}
@@ -7337,7 +7335,6 @@ export default {
                     isSettingsOpen.value = true
                 }
 
-                await nextTick()
                 await loadData(1)
             } finally {
                 isInitializing = false
@@ -14293,7 +14290,7 @@ export default {
             const scrollEl = heatmapScrollContainer.value
             const availWidth = scrollEl && scrollEl.clientWidth > 0
                 ? Math.max(240, scrollEl.clientWidth - 16)
-                : Math.max(280, window.innerWidth - 32)
+                : Math.max(240, window.innerWidth - 50)
             const isMobileWidth = availWidth < 640
 
             let targetPitch
