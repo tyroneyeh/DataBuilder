@@ -11603,6 +11603,43 @@ export default {
             checkScrollState()
         }
 
+        const findInsertBeforeFutureIndex = (todayDate, currentTime) => {
+            let insertIdx = rows.value.length
+            if (!isInsertBeforeFutureEnabled.value) return insertIdx
+            const dateCol = columns.value.find(col => col.type === 'date')
+            const timeCol = columns.value.find(col => col.type === 'time')
+            const todayTime = dateCol ? parseLocalDate(todayDate)?.getTime() : null
+            const isTimeAfter = (rawTime, refTime) => {
+                const normalized = normalizeTimeString(rawTime)
+                return /^\d{2}:\d{2}$/.test(normalized) && /^\d{2}:\d{2}$/.test(refTime) && normalized > refTime
+            }
+            if ((dateCol && Number.isFinite(todayTime)) || timeCol) {
+                while (insertIdx > 0) {
+                    const prevRow = rows.value[insertIdx - 1]
+                    let isFuture = false
+                    if (dateCol && Number.isFinite(todayTime)) {
+                        const prevDate = parseLocalDate(prevRow?.[dateCol.id])
+                        if (prevDate) {
+                            const prevMs = prevDate.getTime()
+                            if (prevMs > todayTime) {
+                                isFuture = true
+                            } else if (prevMs === todayTime && timeCol && isTimeAfter(prevRow?.[timeCol.id], currentTime)) {
+                                isFuture = true
+                            }
+                        }
+                    } else if (timeCol && isTimeAfter(prevRow?.[timeCol.id], currentTime)) {
+                        isFuture = true
+                    }
+                    if (isFuture) {
+                        insertIdx--
+                    } else {
+                        break
+                    }
+                }
+            }
+            return insertIdx
+        }
+
         const addRow = async (anchorRowId = null, options = {}) => {
 
             const newRowId = generateId()
@@ -11638,38 +11675,7 @@ export default {
                 }
                 if (anchorRowId == null) activeMenuRow.value = null
             } else {
-                const dateCol = columns.value.find(col => col.type === 'date')
-                const timeCol = columns.value.find(col => col.type === 'time')
-                const todayTime = dateCol ? parseLocalDate(todayDate)?.getTime() : null
-                const isTimeAfter = (rawTime, refTime) => {
-                    const normalized = normalizeTimeString(rawTime)
-                    return /^\d{2}:\d{2}$/.test(normalized) && /^\d{2}:\d{2}$/.test(refTime) && normalized > refTime
-                }
-                let insertIdx = rows.value.length
-                if (isInsertBeforeFutureEnabled.value && ((dateCol && Number.isFinite(todayTime)) || timeCol)) {
-                    while (insertIdx > 0) {
-                        const prevRow = rows.value[insertIdx - 1]
-                        let isFuture = false
-                        if (dateCol && Number.isFinite(todayTime)) {
-                            const prevDate = parseLocalDate(prevRow?.[dateCol.id])
-                            if (prevDate) {
-                                const prevMs = prevDate.getTime()
-                                if (prevMs > todayTime) {
-                                    isFuture = true
-                                } else if (prevMs === todayTime && timeCol && isTimeAfter(prevRow?.[timeCol.id], currentTime)) {
-                                    isFuture = true
-                                }
-                            }
-                        } else if (timeCol && isTimeAfter(prevRow?.[timeCol.id], currentTime)) {
-                            isFuture = true
-                        }
-                        if (isFuture) {
-                            insertIdx--
-                        } else {
-                            break
-                        }
-                    }
-                }
+                const insertIdx = findInsertBeforeFutureIndex(todayDate, currentTime)
                 if (insertIdx < rows.value.length) {
                     insertedBeforeFuture = true
                     rows.value = [
@@ -12146,11 +12152,14 @@ export default {
             const clonedRow = structuredClone(originalRow)
             clonedRow.id = generateId()
             delete clonedRow.recurring
+            delete clonedRow.calendarEventId
+            delete clonedRow.calendarSyncHash
             const nowDateTime = getDateTimeNow()
             for (const column of columns.value) {
                 if (column.type === 'updatedAt') clonedRow[column.id] = nowDateTime
             }
             const isAppendToEnd = ignoreDate || !columns.value.some(col => col.type === 'date')
+            let insertedBeforeFuture = false
 
             if (isAppendToEnd) {
                 const {todayDate, currentTime} = getDate()
@@ -12158,7 +12167,17 @@ export default {
                     if (column.type === 'date') clonedRow[column.id] = todayDate
                     else if (column.type === 'time') clonedRow[column.id] = currentTime
                 }
-                rows.value = [...rows.value, clonedRow]
+                const insertIdx = findInsertBeforeFutureIndex(todayDate, currentTime)
+                if (insertIdx < rows.value.length) {
+                    insertedBeforeFuture = true
+                    rows.value = [
+                        ...rows.value.slice(0, insertIdx),
+                        clonedRow,
+                        ...rows.value.slice(insertIdx)
+                    ]
+                } else {
+                    rows.value = [...rows.value, clonedRow]
+                }
             } else {
                 rows.value = [
                     ...rows.value.slice(0, index + 1),
@@ -12169,13 +12188,10 @@ export default {
 
             onDataEdited()
             if (isAppendToEnd) {
-                const total = rows.value.length
-                windowEnd.value = total
-                windowStart.value = Math.max(0, total - 50)
-
-                await nextTick()
-                if (tableContainer.value) {
-                    tableContainer.value.scrollTop = tableContainer.value.scrollHeight
+                if (insertedBeforeFuture) {
+                    await jumpTableToRow(clonedRow.id)
+                } else {
+                    await jumpTableToBottom()
                 }
             } else {
                 windowEnd.value += 1
