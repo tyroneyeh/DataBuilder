@@ -1304,7 +1304,7 @@
         class="absolute w-full mt-1 bg-white dark:bg-gray-800 shadow-lg max-h-48 overflow-y-auto transform-gpu translate-z-0 z-50"
     >
         <li
-            v-for="(val, index) in getUniqueValues(activeRow.col.id)"
+            v-for="(val, index) in activeCategoryOptions"
             :key="val"
             @mousedown="selectOption(val)"
             @mouseover="activeDropdownIndex = index"
@@ -8389,73 +8389,76 @@ export default {
             }
         }
 
-        const getUniqueValues = (colId) => {
+        const computeUniqueValuesForCol = (colId, targetRow = null) => {
+            if (!colId) return []
             const timeColumn = columns.value.find(c => c.type === 'time')
-            const actualTimeColId = timeColumn ? timeColumn.id : null
+            const actualTimeColId = (targetRow && timeColumn) ? timeColumn.id : null
 
             const parseTimeToMins = (timeString) => {
-                if (!timeString || String(timeString).trim() === '') {
-                    return null
-                }
-                const match = String(timeString).trim().match(/(\d{1,2}):(\d{2})/)
-                if (match) {
-                    const h = parseInt(match[1], 10)
-                    const m = parseInt(match[2], 10)
-                    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
-                        return h * 60 + m
-                    }
+                if (!timeString) return null
+                const str = String(timeString).trim()
+                if (!str) return null
+                const colonIdx = str.indexOf(':')
+                if (colonIdx <= 0) return null
+                const h = parseInt(str.slice(Math.max(0, colonIdx - 2), colonIdx), 10)
+                const m = parseInt(str.slice(colonIdx + 1, colonIdx + 3), 10)
+                if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+                    return h * 60 + m
                 }
                 return null
             }
 
-            const now = new Date()
-            let currentMins = now.getHours() * 60 + now.getMinutes()
-
-            if (actualTimeColId && activeRow.value && activeRow.value.row) {
-                const currentTimeStr = activeRow.value.row[actualTimeColId]
-                const parsedMins = parseTimeToMins(currentTimeStr)
-                if (parsedMins !== null) {
-                    currentMins = parsedMins
-                }
+            let currentMins = 0
+            if (actualTimeColId) {
+                const now = new Date()
+                currentMins = now.getHours() * 60 + now.getMinutes()
+                const parsedMins = parseTimeToMins(targetRow[actualTimeColId])
+                if (parsedMins !== null) currentMins = parsedMins
             }
 
-            const timeDiffMap = {}
-            const frequencyMap = {}
-            const validValues = []
+            const timeDiffMap = Object.create(null)
+            const frequencyMap = Object.create(null)
+            const uniqueSet = new Set()
 
             const isMainCategoryCol = (colId === mainCatColId.value)
             if (isMainCategoryCol && categoryBudgets.value) {
                 Object.keys(categoryBudgets.value).forEach(cat => {
-                    if (cat.trim() !== '') validValues.push(cat)
+                    const trimmed = cat.trim()
+                    if (trimmed !== '') uniqueSet.add(trimmed)
                 })
             }
 
-            rows.value.forEach(row => {
+            const rowList = rows.value
+            for (let i = 0; i < rowList.length; i++) {
+                const row = rowList[i]
                 const val = row[colId]
-                if (val !== null && val !== undefined && String(val).trim() !== '') {
+                if (val !== null && val !== undefined) {
                     const strVal = String(val).trim()
+                    if (strVal !== '') {
+                        frequencyMap[strVal] = (frequencyMap[strVal] || 0) + 1
+                        uniqueSet.add(strVal)
 
-                    frequencyMap[strVal] = (frequencyMap[strVal] || 0) + 1
-                    validValues.push(strVal)
-
-                    if (actualTimeColId) {
-                        const rowMins = parseTimeToMins(row[actualTimeColId])
-                        if (rowMins !== null) {
-                            let diff = Math.abs(currentMins - rowMins)
-                            if (diff > 12 * 60) diff = 24 * 60 - diff
-
-                            if (timeDiffMap[strVal] === undefined || diff < timeDiffMap[strVal]) {
-                                timeDiffMap[strVal] = diff
+                        if (actualTimeColId) {
+                            const rowMins = parseTimeToMins(row[actualTimeColId])
+                            if (rowMins !== null) {
+                                let diff = Math.abs(currentMins - rowMins)
+                                if (diff > 720) diff = 1440 - diff
+                                if (timeDiffMap[strVal] === undefined || diff < timeDiffMap[strVal]) {
+                                    timeDiffMap[strVal] = diff
+                                }
                             }
                         }
                     }
                 }
-            })
+            }
 
-            const uniqueValues = [...new Set(validValues)]
+            const uniqueValues = Array.from(uniqueSet)
+            if (!targetRow) {
+                return uniqueValues.sort(compareCategoryFilterValues)
+            }
+
             const TIME_THRESHOLD = 60
-
-            const sortedValues = uniqueValues.sort((a, b) => {
+            return uniqueValues.sort((a, b) => {
                 const freqA = frequencyMap[a] || 0
                 const freqB = frequencyMap[b] || 0
 
@@ -8468,28 +8471,37 @@ export default {
 
                     if (isAMatch && !isBMatch) return -1
                     if (!isAMatch && isBMatch) return 1
-                    if (freqA !== freqB) {
-                        return freqB - freqA
-                    }
-
+                    if (freqA !== freqB) return freqB - freqA
                     return diffA - diffB
                 }
 
                 return freqB - freqA
             })
+        }
 
-            if (!activeRow.value || !activeRow.value.row) {
-                return sortedValues.slice().sort(compareCategoryFilterValues)
+        const activeCategoryBaseOptions = computed(() => {
+            const active = activeRow.value
+            if (!active || !active.col || active.col.type !== 'category') return []
+            return computeUniqueValuesForCol(active.col.id, active.row || null)
+        })
+
+        const activeCategoryOptions = computed(() => {
+            const base = activeCategoryBaseOptions.value
+            const active = activeRow.value
+            if (!active || !active.row || !active.col) return base
+            const currentInput = String(active.row[active.col.id] || '').trim().toLowerCase()
+            if (!currentInput) return base
+            return base.filter(option => String(option).toLowerCase().includes(currentInput))
+        })
+
+        const getUniqueValues = (colId) => {
+            if (activeRow.value?.col?.id === colId && activeRow.value?.col?.type === 'category') {
+                return activeCategoryOptions.value
             }
-
+            const base = computeUniqueValuesForCol(colId, activeRow.value?.row || null)
+            if (!activeRow.value || !activeRow.value.row) return base
             const currentInput = String(activeRow.value.row[colId] || '').trim().toLowerCase()
-            if (currentInput) {
-                return sortedValues.filter(option => {
-                    return String(option).toLowerCase().includes(currentInput)
-                })
-            }
-
-            return sortedValues
+            return currentInput ? base.filter(option => String(option).toLowerCase().includes(currentInput)) : base
         }
 
         const decompressFromBase64 = async (base64) => {
@@ -11853,7 +11865,7 @@ export default {
             if (!allowedKeys.includes(event.key)) return
 
             const isDropdownActive = activeRow.value !== null
-            const options = isDropdownActive ? getUniqueValues(activeRow.value.col.id) : []
+            const options = isDropdownActive ? activeCategoryOptions.value : []
 
             if (!event.shiftKey && isDropdownActive && options.length > 0) {
                 if (event.key === 'ArrowDown') {
@@ -17170,33 +17182,46 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             speakFeedback(translate('This is a test message.'), false, true)
         }
 
+        let openMenuRaf = null
         const openGlobalMenu = (event, row, col) => {
+            if (openMenuRaf) {
+                cancelAnimationFrame(openMenuRaf)
+                openMenuRaf = null
+            }
             if (row && col && (!event || event.type === 'focus')) {
                 tempKey.value = String(row[col.id] ?? '')
             }
             if (!col || !['number', 'category'].includes(col.type)) {
-                isKeyboardOpen.value = false
-                activeRow.value = null
-                activeDropdownIndex.value = -1
+                if (isKeyboardOpen.value) isKeyboardOpen.value = false
+                if (activeRow.value !== null) activeRow.value = null
+                if (activeDropdownIndex.value !== -1) activeDropdownIndex.value = -1
                 return
             }
             const isLabel = !event || ['LABEL', 'SPAN'].includes(event.target.tagName)
             const target = isLabel ? inputRefs.value[`${row.id}-${col.id}`] : event.target
-            activeRow.value = {target, row, col, start: target.selectionStart, end: target.selectionEnd}
-            const rect = target.getBoundingClientRect()
+            if (!target) return
+            const selStart = target.selectionStart
+            const selEnd = target.selectionEnd
 
-            menuStyle.value = {
-                top: `${rect.bottom + window.scrollY}px`
-            }
+            openMenuRaf = requestAnimationFrame(() => {
+                openMenuRaf = null
+                if (!target.isConnected) return
+                const rect = target.getBoundingClientRect()
+                const nextStyle = {
+                    top: `${rect.bottom + window.scrollY}px`
+                }
 
-            isKeyboardOpen.value = false
-            if (col.type !== 'category' && isLabel) {
-                target.inputMode = target.inputMode === 'decimal' ? 'none' : 'decimal'
-                isKeyboardOpen.value = target.inputMode === 'none'
-            } else {
-                menuStyle.value.left = `${rect.left + window.scrollX}px`
-                menuStyle.value.width = `${rect.width}px`
-            }
+                isKeyboardOpen.value = false
+                if (col.type !== 'category' && isLabel) {
+                    target.inputMode = target.inputMode === 'decimal' ? 'none' : 'decimal'
+                    isKeyboardOpen.value = target.inputMode === 'none'
+                } else {
+                    nextStyle.left = `${rect.left + window.scrollX}px`
+                    nextStyle.width = `${rect.width}px`
+                }
+                menuStyle.value = nextStyle
+                activeRow.value = { target, row, col, start: selStart, end: selEnd }
+            })
         }
 
         const selectOption = (opt) => {
@@ -18908,6 +18933,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             handleFileUpload,
             adjustNumber,
             getUniqueValues,
+            activeCategoryOptions,
             toggleChart,
             canOpenSummary,
             isSummaryCountMode,
