@@ -10103,9 +10103,9 @@ export default {
                         {id: 'col_4', label: translate('Subtotal'), type: 'multiply', opA: 'col_2', opB: 'col_3'}
                     ]
                     rows.value = [
-                        {id: 'row_1', col_1: 'Apple', col_2: 30, col_3: 2, note: '', isExpanded: false},
-                        {id: 'row_2', col_1: 'Bread', col_2: 50, col_3: 1, note: '', isExpanded: false},
-                        {id: 'row_3', col_1: 'Milk', col_2: 45, col_3: 3, note: '', isExpanded: false}
+                        {id: 'row_1', col_1: translate('Apple'), col_2: 30, col_3: 2, note: '', isExpanded: false},
+                        {id: 'row_2', col_1: translate('Bread'), col_2: 50, col_3: 1, note: '', isExpanded: false},
+                        {id: 'row_3', col_1: translate('Milk'), col_2: 45, col_3: 3, note: '', isExpanded: false}
                     ]
                     if (currentStorageKey.value === 'ty-db') isChartOpen.value = true
                     if (!isWebDriver) shouldShowOnboardingAfterSample = true
