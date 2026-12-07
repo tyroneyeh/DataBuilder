@@ -84,7 +84,7 @@
 
 </div>
 
-<div data-tour="summary" class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-8 print:border-none print:shadow-none" v-show="hasNumberColumn || isSummaryCountMode">
+<div v-if="isInitialDataLoaded" data-tour="summary" class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-8 print:border-none print:shadow-none" v-show="hasNumberColumn || isSummaryCountMode">
     <div v-if="!isPrinting"
         @click="toggleChart"
         class="px-2 text-lg font-bold text-gray-700 dark:text-gray-300 flex justify-between items-center transition-colors select-none"
@@ -502,7 +502,7 @@
 
 <h3 v-if="isPrinting" class="font-bold text-center">{{ currentStorageKey }}</h3>
 
-<div ref="tableContainer"
+<div v-if="isInitialDataLoaded" ref="tableContainer"
         data-tour="table"
         @scroll="handleTableScroll"
         :style="!isPrinting && lockedTableMinHeight ? { minHeight: lockedTableMinHeight + 'px' } : undefined"
@@ -4157,6 +4157,7 @@ export default {
         const fileInput = ref(null)
 
         const isChartOpen = ref(localStorage.getItem('ty_chart_open'))
+        const isInitialDataLoaded = ref(false)
         const isFilterOpen = ref(localStorage.getItem('ty_filter_open') !== '0')
         const isPieChartOpen = ref(localStorage.getItem('ty_chart_pie_open') !== '0')
         const isTrendChartOpen = ref(localStorage.getItem('ty_chart_trend_open') !== '0')
@@ -18656,6 +18657,15 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             await loadData()
             initChartColumns()
             refreshYearFilters()
+            if (selectedChartDateColId.value && rows.value.some(r => r && r[selectedChartDateColId.value])) {
+                hasHeatmapData.value = true
+                if (!isSummaryCountMode.value && selectedChartNumColId.value) {
+                    hasTrendData.value = true
+                }
+            }
+            isInitialDataLoaded.value = true
+            await nextTick()
+            await restoreScrollPosition()
             initGlobalTooltip()
 
             if ('speechSynthesis' in globalThis) {
@@ -18967,6 +18977,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             isSummaryCountMode,
             hasHeatmapData,
             isChartOpen,
+            isInitialDataLoaded,
             isFilterOpen,
             isPieChartOpen,
             isTrendChartOpen,
