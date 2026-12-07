@@ -1,5 +1,5 @@
 <template>
-<div v-if="!isPrinting" data-tour="workspace" class="flex flex-col sm:flex-row bg-gray-50 dark:bg-gray-800/50 rounded-md border border-gray-200 dark:border-gray-700 transition-colors duration-300">
+<div v-if="!isPrinting" data-tour="workspace" class="sticky top-0 z-30 [@media(pointer:coarse)_and_(orientation:landscape)]:static flex flex-col sm:flex-row bg-gray-50/95 dark:bg-gray-900/95 backdrop-blur-sm shadow-sm rounded-md border border-gray-200 dark:border-gray-700 transition-colors duration-300">
     <div class="flex sm:flex-row flex-wrap w-full sm:flex-1">
         <div class="flex w-full relative">
             <div class="relative flex-1 min-w-0">
