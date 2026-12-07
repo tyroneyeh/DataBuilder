@@ -7344,8 +7344,9 @@ export default {
             }
             refreshYearFilters(true)
             if (isChartOpen.value) {
+                precomputeChartLayoutState()
                 debouncedUpdateChart.cancel()
-                debouncedUpdateChart()
+                updateChart()
             }
             const switchedKey = currentStorageKey.value
             const scheduleIdle = (fn, timeout = 500) => {
@@ -13181,9 +13182,14 @@ export default {
             isChartOpen.value = !isChartOpen.value
             isChartOpen.value ? localStorage.setItem('ty_chart_open', 1) : localStorage.removeItem('ty_chart_open')
             if (isChartOpen.value) {
+                precomputeChartLayoutState()
                 debouncedUpdateChart.cancel()
-                debouncedUpdateChart()
-                if (expenseChart.value) expenseChart.value.resize()
+                setTimeout(() => {
+                    if (isChartOpen.value) {
+                        updateChart()
+                        if (expenseChart.value) expenseChart.value.resize()
+                    }
+                }, 0)
             }
         }
 
@@ -14831,6 +14837,99 @@ export default {
             if (expenseChart.value) expenseChart.value.update('none')
             if (trendChart.value) trendChart.value.update('none')
             if (heatmapChartInstance) heatmapChartInstance.update('none')
+        }
+
+        const precomputeChartLayoutState = () => {
+            if (!canOpenSummary.value) {
+                hasTrendData.value = false
+                hasHeatmapData.value = false
+                customLegendItems.value = []
+                return
+            }
+            if (isSummaryCountMode.value) {
+                const dateCols = columns.value.filter(c => c.type === 'date')
+                if (!dateCols.some(c => c.id === selectedChartDateColId.value)) {
+                    selectedChartDateColId.value = dateCols[0]?.id || ''
+                }
+                hasTrendData.value = false
+                hasHeatmapData.value = Boolean(selectedChartDateColId.value)
+                if (hasHeatmapData.value && heatmapViewMode.value === 'heatmap') {
+                    const { weekCount, recordedDays } = getOfficialTimeMatrixData()
+                    heatmapRecordedDays.value = recordedDays
+                    const layout = computeHeatmapLayout(weekCount)
+                    heatmapWrapperStyle.value = { width: layout.widthCss, height: layout.heightCss }
+                }
+                return
+            }
+
+            const categoryData = getChartData()
+            const MAX_CAT = 12
+            const topCategories = new Set()
+            let entries = []
+
+            if (categoryData) {
+                entries = chartViewMode.value === 'budget'
+                    ? Object.entries(categoryBudgets.value)
+                        .filter(([, config]) => config && config.type !== 'income' && calcValue(config.amount) > 0)
+                        .map(([cat, config]) => [cat, calcValue(config.amount)])
+                        .sort((a, b) => b[1] - a[1])
+                    : Object.entries(categoryData)
+                        .filter(([, val]) => chartViewMode.value === 'expense' ? val < 0 : val > 0)
+                        .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+
+                entries.forEach((item, index) => {
+                    if (index < MAX_CAT) topCategories.add(item[0])
+                })
+
+                const total = entries.reduce((sum, [, val]) => sum + Math.abs(val), 0)
+                const hiddenSet = new Set(hiddenCategoryNames.value)
+                customLegendItems.value = entries.map(([label, realValue], index) => {
+                    const rawBudget = calcValue(
+                        categoryBudgets.value[label]?.amount ||
+                        categoryBudgets.value[label]?.budget ||
+                        categoryBudgets.value[label] ||
+                        0
+                    )
+                    const isFallback = rawBudget === 0
+                    const baseBudget = isFallback ? getHistoricalSpent(label) : rawBudget
+                    return {
+                        index,
+                        text: label,
+                        value: realValue,
+                        percentage: total > 0 ? ((Math.abs(realValue) / total) * 100).toFixed(1) : '0.0',
+                        color: getCategoryColor(label, index),
+                        hidden: hiddenSet.has(label),
+                        budget: Math.round(baseBudget * (Number(currentBudgetMultiplier.value) || 1)),
+                        isFallback,
+                        count: categoryCounts.value[label] || 0
+                    }
+                })
+            } else {
+                customLegendItems.value = []
+            }
+
+            if (!entries.length) {
+                hasTrendData.value = false
+                hasHeatmapData.value = false
+                return
+            }
+
+            const trendObj = getTrendChartData(topCategories)
+            const trendLabelsSet = new Set(Object.keys(trendObj?.trendData || {}))
+            if (trendChartType.value === 'total' && trendObj) {
+                Object.keys(trendObj.expenseTotalByDate || {}).forEach(k => trendLabelsSet.add(k))
+                Object.keys(trendObj.incomeTotalByDate || {}).forEach(k => trendLabelsSet.add(k))
+            }
+            const nextHasTrendData = Boolean(trendObj && trendLabelsSet.size > 0 && selectedChartDateColId.value)
+            hasTrendData.value = nextHasTrendData
+            hasHeatmapData.value = nextHasTrendData
+
+            if (nextHasTrendData && heatmapViewMode.value === 'heatmap') {
+                const { weekCount, recordedDays } = getOfficialTimeMatrixData()
+                heatmapRecordedDays.value = recordedDays
+                const layout = computeHeatmapLayout(weekCount)
+                heatmapWrapperStyle.value = { width: layout.widthCss, height: layout.heightCss }
+            }
         }
 
         const updateChart = async (unit) => {
@@ -18657,46 +18756,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             await loadData()
             initChartColumns()
             refreshYearFilters()
-            if (selectedChartDateColId.value && rows.value.some(r => r && r[selectedChartDateColId.value])) {
-                hasHeatmapData.value = true
-                if (!isSummaryCountMode.value && selectedChartNumColId.value) {
-                    hasTrendData.value = true
-                }
-            }
-            if (isChartOpen.value && !isSummaryCountMode.value && isPieChartOpen.value) {
-                const categoryData = getChartData()
-                if (categoryData) {
-                    const entries = chartViewMode.value === 'budget'
-                        ? Object.entries(categoryBudgets.value)
-                            .filter(([, config]) => config && config.type !== 'income' && calcValue(config.amount) > 0)
-                            .map(([cat, config]) => [cat, calcValue(config.amount)])
-                            .sort((a, b) => b[1] - a[1])
-                        : Object.entries(categoryData)
-                            .filter(([, val]) => chartViewMode.value === 'expense' ? val < 0 : val > 0)
-                            .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
-                    const total = entries.reduce((sum, [, val]) => sum + Math.abs(val), 0)
-                    customLegendItems.value = entries.map(([label, realValue], index) => {
-                        const rawBudget = calcValue(
-                            categoryBudgets.value[label]?.amount ||
-                            categoryBudgets.value[label]?.budget ||
-                            categoryBudgets.value[label] ||
-                            0
-                        )
-                        const isFallback = rawBudget === 0
-                        const baseBudget = isFallback ? getHistoricalSpent(label) : rawBudget
-                        return {
-                            index,
-                            text: label,
-                            value: realValue,
-                            percentage: total > 0 ? ((Math.abs(realValue) / total) * 100).toFixed(1) : '0.0',
-                            color: getCategoryColor(label, index),
-                            hidden: false,
-                            budget: Math.round(baseBudget * (Number(currentBudgetMultiplier.value) || 1)),
-                            isFallback,
-                            count: categoryCounts.value[label] || 0
-                        }
-                    })
-                }
+            if (isChartOpen.value) {
+                precomputeChartLayoutState()
             }
             isInitialDataLoaded.value = true
             await nextTick()
@@ -18710,7 +18771,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             isInitializing = false
             if (isChartOpen.value) {
                 debouncedUpdateChart.cancel()
-                debouncedUpdateChart()
+                updateChart()
             }
 
             const runWhenIdle = (fn, timeout = 500) => {
