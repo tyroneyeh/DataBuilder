@@ -17285,6 +17285,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
         const speakFeedback = (text, isError = false, force = false) => {
             if (!window.speechSynthesis || (!force && !isVoiceEnabled.value)) return
+            if (!force && navigator.userActivation && !navigator.userActivation.hasBeenActive) return
 
             window.speechSynthesis.cancel()
 
@@ -18761,8 +18762,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             await restoreScrollPosition()
             initGlobalTooltip()
 
-            if ('speechSynthesis' in globalThis) {
-                speechSynthesis.speak(new SpeechSynthesisUtterance(""))
+            if ('speechSynthesis' in globalThis && typeof speechSynthesis.getVoices === 'function') {
+                speechSynthesis.getVoices()
             }
 
             isInitializing = false
