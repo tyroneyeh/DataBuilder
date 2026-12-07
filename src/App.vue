@@ -1476,7 +1476,7 @@
     </div>
 </div>
 
-<div ref="filterContainer" :style="{ '--mobile-label-w': mobileCardLabelWidth }" @scroll="handleFilterScroll" @focusin="onFilterFocusIn" @focusout="onFilterFocusOut" class="font-semibold text-gray-700 dark:text-gray-200 print:hidden mt-4 sm:mt-0 bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent rounded-lg border border-gray-200 dark:border-gray-700 sm:border-none shadow-sm sm:shadow-none p-2 sm:p-0 flex flex-col w-full overflow-x-auto">
+<div v-if="isInitialDataLoaded" ref="filterContainer" :style="{ '--mobile-label-w': mobileCardLabelWidth }" @scroll="handleFilterScroll" @focusin="onFilterFocusIn" @focusout="onFilterFocusOut" class="font-semibold text-gray-700 dark:text-gray-200 print:hidden mt-4 sm:mt-0 bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent rounded-lg border border-gray-200 dark:border-gray-700 sm:border-none shadow-sm sm:shadow-none p-2 sm:p-0 flex flex-col w-full overflow-x-auto">
     <div class="flex flex-col items-center sm:flex-row w-full print:flex-row">
 
         <div class="px-2 sm:px-0 py-1.5 bg-gray-100 sm:bg-gray-200 dark:bg-gray-700 dark:sm:bg-gray-800 border-b sm:border-t-2 border-gray-200 sm:border-gray-300 dark:border-gray-600 flex items-center justify-between sm:block sm:text-center shadow-[2px_0_4px_rgba(0,0,0,0.05)] rounded-t-lg sm:rounded-none shrink-0 w-full sm:w-[var(--col-width)]"
@@ -1795,7 +1795,7 @@
     </div>
 </div>
 
-<div v-if="!isPrinting || isPrinting && globalNotes" data-note-editor-scope="global">
+<div v-if="isInitialDataLoaded && (!isPrinting || isPrinting && globalNotes)" data-note-editor-scope="global">
     <div v-if="isPrinting" class="text-sm text-gray-700 dark:text-gray-200 break-words" v-html="renderNoteMarkdown(globalNotes)"></div>
     <template v-else>
         <div
@@ -1863,7 +1863,7 @@
     </button>
 </div>
 
-<div v-if="!isPrinting" class="flex flex-col p-2 gap-2 mt-4 print:hidden">
+<div v-if="isInitialDataLoaded && !isPrinting" class="flex flex-col p-2 gap-2 mt-4 print:hidden">
     <div class="w-full bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm transition-colors duration-300" v-show="!isPrinting || isBudgetOpen">
         <div
             @click="toggleBudget"
@@ -3247,7 +3247,7 @@
     <button type="button" @click="handleDelete" class="px-3 py-1.5 rounded-full text-sm font-medium bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400 active:scale-95 transition-transform" :data-tooltip="translate('Delete')">{{ translate('Delete') }}</button>
     <button type="button" @click="selectionBarVisible = false" class="w-7 h-7 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 active:scale-95 transition-transform" :data-tooltip="translate('Close')">✖</button>
 </div>
-<footer v-if="!isPrinting" class="items-center text-center text-sm text-gray-600 dark:text-gray-400 mt-4 mb-4 transition-colors">
+<footer v-if="isInitialDataLoaded && !isPrinting" class="items-center text-center text-sm text-gray-600 dark:text-gray-400 mt-4 mb-4 transition-colors">
     <a href="https://ty-db.pages.dev" class="inline-flex items-center overflow-hidden rounded text-[11px] leading-none font-medium shadow-xs hover:opacity-90 transition-opacity">
         <span class="bg-gray-600 dark:bg-gray-700 text-white px-2 py-1">©{{ new Date().getFullYear() }} {{ translate('TY Data Builder') }}</span>
         <span class="bg-blue-600 dark:bg-blue-500 text-white px-2 py-1 font-mono">v{{ appVersion }}</span>
