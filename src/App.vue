@@ -7342,18 +7342,34 @@ export default {
                 isInitializing = false
             }
             refreshYearFilters(true)
-            resetHistory()
-            await refreshBrowserAiAvailability()
-            processRecurringRows(true)
-            refreshAllExchangeColumns(false)
-            refreshAllStockColumns(false)
-            syncAllTranslateColumns()
-
             if (isChartOpen.value) {
                 debouncedUpdateChart.cancel()
                 debouncedUpdateChart()
             }
-            checkAndAutoSyncAll()
+            const switchedKey = currentStorageKey.value
+            const scheduleIdle = (fn, timeout = 500) => {
+                if (typeof window.requestIdleCallback === 'function') {
+                    window.requestIdleCallback(() => {
+                        if (currentStorageKey.value === switchedKey) fn()
+                    }, { timeout })
+                } else {
+                    setTimeout(() => {
+                        if (currentStorageKey.value === switchedKey) fn()
+                    }, 0)
+                }
+            }
+            scheduleIdle(() => {
+                resetHistory()
+                processRecurringRows(true)
+            }, 400)
+            scheduleIdle(async () => {
+                checkAndAutoSyncAll()
+                await refreshBrowserAiAvailability()
+                if (currentStorageKey.value !== switchedKey) return
+                refreshAllExchangeColumns(false)
+                refreshAllStockColumns(false)
+                syncAllTranslateColumns()
+            }, 800)
         }
 
         const saveCurrentWorkspaceNow = async (targetKey = currentStorageKey.value) => {
@@ -8187,7 +8203,13 @@ export default {
             }
             flushScrollPosition(currentStorageKey.value)
             currentStorageKey.value = nextKey
-            await changeStorageKey()
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    if (currentStorageKey.value === nextKey) {
+                        changeStorageKey()
+                    }
+                }, 0)
+            })
         }
 
         const onWorkspaceKeyDown = async (e) => {
@@ -8235,7 +8257,13 @@ export default {
             }
             flushScrollPosition(currentStorageKey.value)
             currentStorageKey.value = nextKey
-            await changeStorageKey()
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    if (currentStorageKey.value === nextKey) {
+                        changeStorageKey()
+                    }
+                }, 0)
+            })
         }
 
         const toggleAllNotes = () => {
