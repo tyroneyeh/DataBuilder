@@ -10119,6 +10119,9 @@ export default {
             await restoreScrollPosition()
         }
 
+        let dragMoveRaf = null
+        let lastDragCoords = null
+
         const startDragging = (type, identifier, event) => {
             if (window.matchMedia("(max-width: 768px) and (orientation: portrait)").matches) return
             const isCol = type === 'columns'
@@ -10126,10 +10129,12 @@ export default {
                 id: isCol ? null : identifier,
                 index: isCol ? identifier : -1,
                 element: event.target.closest(isCol ? 'th' : 'tr'),
-                type
+                type,
+                didSwap: false
             }
-            document.body.classList.add('select-none')
-            if (isCol) document.body.classList.add('cursor-col-resize')
+            const dragContainer = tableContainer.value || document.body
+            dragContainer.classList.add('select-none')
+            if (isCol) dragContainer.classList.add('cursor-col-resize')
             if (dragSource.element) {
                 dragSource.element.classList.add('opacity-50', 'bg-indigo-50')
                 if (!isCol) dragSource.element.classList.add('shadow-lg')
@@ -10139,12 +10144,14 @@ export default {
             window.addEventListener('pointercancel', stopDragging)
         }
 
-        const handleDragging = async (event) => {
+        const processDragFrame = async () => {
+            dragMoveRaf = null
+            if (!lastDragCoords) return
+            const { clientX, clientY } = lastDragCoords
             const { type, id, index } = dragSource
             if ((type === 'rows' ? !id : index === -1) || isSwapping) return
 
-            event.preventDefault()
-            const target = document.elementFromPoint(event.clientX, event.clientY)
+            const target = document.elementFromPoint(clientX, clientY)
             if (!target) return
 
             const isCol = type === 'columns'
@@ -10165,23 +10172,48 @@ export default {
                     newList.splice(targetIdx, 0, movedItem)
                     dataList.value = newList
                     if (isCol) dragSource.index = targetIdx
-                    onDataEdited(type)
+                    dragSource.didSwap = true
                     await nextTick()
                     isSwapping = false
                 }
             }
         }
 
+        const handleDragging = (event) => {
+            const { type, id, index } = dragSource
+            if ((type === 'rows' ? !id : index === -1)) return
+
+            event.preventDefault()
+            lastDragCoords = { clientX: event.clientX, clientY: event.clientY }
+            if (!dragMoveRaf) {
+                dragMoveRaf = requestAnimationFrame(processDragFrame)
+            }
+        }
+
         const stopDragging = () => {
+            if (dragMoveRaf) {
+                cancelAnimationFrame(dragMoveRaf)
+                dragMoveRaf = null
+            }
+            lastDragCoords = null
+            const finishedType = dragSource.type
+            const didSwap = Boolean(dragSource.didSwap)
             if (dragSource.element) {
                 dragSource.element.classList.remove('opacity-50', 'bg-indigo-50', 'shadow-lg')
             }
+            const dragContainer = tableContainer.value || document.body
+            dragContainer.classList.remove('select-none', 'cursor-col-resize')
             document.body.classList.remove('select-none', 'cursor-col-resize')
             window.removeEventListener('pointermove', handleDragging)
             window.removeEventListener('pointerup', stopDragging)
             window.removeEventListener('pointercancel', stopDragging)
-            dragSource = { id: null, index: -1, element: null, type: null }
+            dragSource = { id: null, index: -1, element: null, type: null, didSwap: false }
             isSwapping = false
+            if (didSwap && finishedType) {
+                setTimeout(() => {
+                    onDataEdited(finishedType)
+                }, 0)
+            }
         }
 
         const calcColDependsOn = (fromColId, targetColId, visited = new Set()) => {
