@@ -4874,6 +4874,7 @@ export default {
             }
         }
         let onboardingSavedSettingsOpen = null
+        let shouldShowOnboardingAfterSample = false
         const goToOnboardingStep = async (idx) => {
             const total = onboardingTourSteps.value.length
             if (idx < 0 || idx >= total) return
@@ -10007,7 +10008,8 @@ export default {
             } else if (noDefulat) {
                 rows.value = []
             } else {
-                const loadSample = Boolean(globalThis.navigator?.webdriver) || await showConfirm(translate('Load sample columns and data?'))
+                const isWebDriver = Boolean(globalThis.navigator?.webdriver)
+                const loadSample = isWebDriver || await showConfirm(translate('Load sample columns and data?'))
                 if (loadSample) {
                     columns.value = [
                         {id: 'col_1', label: translate('Item'), type: 'category'},
@@ -10021,9 +10023,11 @@ export default {
                         {id: 'row_3', col_1: 'Milk', col_2: 45, col_3: 3, note: '', isExpanded: false}
                     ]
                     if (currentStorageKey.value === 'ty-db') isChartOpen.value = true
+                    if (!isWebDriver) shouldShowOnboardingAfterSample = true
                 } else {
                     columns.value = []
                     rows.value = []
+                    shouldShowOnboardingAfterSample = false
                 }
             }
 
@@ -18539,10 +18543,11 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     addRow()
                 }, 400)
             } else if (
-                columns.value.length === 0
+                shouldShowOnboardingAfterSample
                 && !window.location.hash.startsWith('#data:')
                 && !window.location.hash.startsWith('#gist:')
             ) {
+                shouldShowOnboardingAfterSample = false
                 setTimeout(() => {
                     startOnboardingTour(false)
                 }, 600)
