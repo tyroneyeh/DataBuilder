@@ -9430,13 +9430,17 @@ export default {
 
             const isReady = await initGoogleClient()
             if (!isReady) return false
-            if (!force && shouldPromptGoogleAutoSync() && !await showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'))) return false
+            let userConfirmedPrompt = false
+            if (!force && shouldPromptGoogleAutoSync()) {
+                if (!await showConfirm('🔄 ' + translate('Start automatically syncing data from Google Sheets...'))) return false
+                userConfirmedPrompt = true
+            }
 
             try {
-                await getValidGoogleToken(force)
+                await getValidGoogleToken(Boolean(force || userConfirmedPrompt))
                 return true
             } catch (error) {
-                if (force) {
+                if (force || userConfirmedPrompt) {
                     showConfirm('❌ ' + translate('Failed to sync TO Google Sheets!') + error, 1)
                 } else {
                     console.warn('Auto Google sync auth failed:', error)
@@ -9448,7 +9452,7 @@ export default {
             }
         }
 
-        const checkAndAutoSync = async (force = false, authReady = false) => {
+        const checkAndAutoSync = async (force = false, authReady = false, { notify = force } = {}) => {
             const originKey = currentStorageKey.value
             if (isProcessing.value !== 0 || !navigator.onLine || !isAutoSyncEnabled.value || !sheetImportUrl.value.trim() || !isGoogleSheetSyncEnabled(originKey)) return false
 
@@ -9475,6 +9479,8 @@ export default {
                                 rows.value = cloudData.rows
                                 syncMaxRowId()
                                 syncRowUpdatedAtSnapshots()
+                                const totalRows = filteredRows.value.length
+                                windowEnd.value = Math.min(totalRows, Math.max(windowEnd.value, windowStart.value + 50))
                                 await nextTick()
                             } finally {
                                 isInitializing = false
@@ -9496,7 +9502,7 @@ export default {
                                 debouncedUpdateChart.cancel()
                                 debouncedUpdateChart()
                             }
-                            if (force) {
+                            if (notify) {
                                 showConfirm('⬇️ ' + translate('Successfully synced data from Google Sheets!'), 1)
                             }
                         }
@@ -9527,7 +9533,7 @@ export default {
                                 debouncedUpdateChart.cancel()
                                 debouncedUpdateChart()
                             }
-                            if (force) {
+                            if (notify) {
                                 showConfirm('⬇️ ' + translate('Successfully synced data from Google Sheets!'), 1)
                             }
                             return true
@@ -9537,7 +9543,7 @@ export default {
                     if (sheetMeta.exists && cloudUpdatedAt > 0 && cloudUpdatedAt === localUpdatedAt) {
                         lastSyncDate.value = cloudUpdatedAt
                         localStorage.setItem(`${originKey}_last_sync_time`, cloudUpdatedAt.toString())
-                        if (force) {
+                        if (notify) {
                             showConfirm('✅ ' + translate('Already up to date!'), 1)
                         }
                         return true
@@ -9555,7 +9561,7 @@ export default {
                     lastSyncDate.value = baselineTs
                     localStorage.setItem(`${originKey}_last_sync_time`, baselineTs.toString())
                     await saveCurrentWorkspaceNow(originKey)
-                    if (force) {
+                    if (notify) {
                         showConfirm('🚀 ' + translate('Successfully synced TO Google Sheets!'), 1)
                     }
 
@@ -9682,11 +9688,15 @@ export default {
             }
             if (!dueKeys.length) return false
 
+            if (enabledKeys.includes(currentStorageKey.value) && !dueKeys.includes(currentStorageKey.value)) {
+                dueKeys.unshift(currentStorageKey.value)
+            }
+
             if (!(await ensureGoogleSyncAuth(force))) return false
 
             let synced = false
             if (dueKeys.includes(currentStorageKey.value)) {
-                synced = await checkAndAutoSync(force, true) || synced
+                synced = await checkAndAutoSync(true, true, { notify: Boolean(force) }) || synced
             }
 
             const otherKeys = dueKeys.filter(key => key !== currentStorageKey.value)
