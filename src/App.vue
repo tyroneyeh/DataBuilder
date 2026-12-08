@@ -91,7 +91,7 @@
 
 </div>
 
-<div v-if="isInitialDataLoaded" data-tour="summary" class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-8 print:border-none print:shadow-none" v-show="hasNumberColumn || isSummaryCountMode">
+<div v-if="isInitialDataLoaded" data-tour="summary" class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-8 print:border-none print:shadow-none">
     <div v-if="!isPrinting"
         @click="toggleChart"
         class="px-2 text-lg font-bold text-gray-700 dark:text-gray-300 flex justify-between items-center transition-colors select-none"
@@ -99,7 +99,14 @@
     >
         <span class="flex items-center">📊 {{ translate('Summary') }}</span>
         <div class="flex items-center gap-1">
-            <button v-if="canOpenSummary && isChartOpen"
+            <button v-if="!isPrinting && hasDateColumn && hasFutureDatedRows"
+                type="button"
+                @click.stop="isCollapseFutureEnabled = !isCollapseFutureEnabled"
+                class="w-8 h-8 flex items-center justify-center rounded-full transition-all text-base"
+                :class="isCollapseFutureEnabled ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600'"
+                :data-tooltip="isCollapseFutureEnabled ? translate('Show future dates') : translate('Hide future dates')"
+            >{{ isCollapseFutureEnabled ? '📵' : '📅' }}</button>
+            <button v-if="!isPrinting"
                 type="button"
                 @click.stop="toggleChartPrivacy"
                 class="w-8 h-8 flex items-center justify-center rounded-full transition-all text-base"
@@ -4549,6 +4556,7 @@ export default {
         const newCategoryInput = ref('')
         const isAutoSyncEnabled = ref(localStorage.getItem('ty_auto_sync') && sheetImportUrl.value != '')
         const isInsertBeforeFutureEnabled = ref(localStorage.getItem('ty_insert_before_future') !== '0')
+        const isCollapseFutureEnabled = ref(localStorage.getItem('ty_collapse_future') === '1')
         const isCalendarPushEnabled = ref(Boolean(localStorage.getItem('ty_calendar_sync') && googleClientId.value))
         const GOOGLE_SYNC_WORKSPACES_KEY = 'TY_GOOGLE_SYNC_WORKSPACES'
         const googleSyncEnabledWorkspaces = ref([])
@@ -6041,6 +6049,9 @@ export default {
         watch(isInsertBeforeFutureEnabled, (newVal) => {
             localStorage.setItem('ty_insert_before_future', newVal ? '1' : '0')
         })
+        watch(isCollapseFutureEnabled, (newVal) => {
+            localStorage.setItem('ty_collapse_future', newVal ? '1' : '0')
+        })
 
         watch(googleSyncEnabledWorkspaces, (newVal) => {
             localStorage.setItem(GOOGLE_SYNC_WORKSPACES_KEY, JSON.stringify(newVal || []))
@@ -6718,8 +6729,22 @@ export default {
             return result
         })
 
+        const isRowFutureDated = (row) => {
+            const dateCol = columns.value.find(c => c.type === 'date')
+            if (!dateCol) return false
+            const rowDate = parseLocalDate(row?.[dateCol.id])
+            if (!rowDate) return false
+            const today = parseLocalDate(getDate().todayDate)
+            return Boolean(today) && rowDate.getTime() > today.getTime()
+        }
+
+        const hasFutureDatedRows = computed(() => rows.value.some(isRowFutureDated))
+
         const chartBaseRows = computed(() => {
             let result = coreFilteredRows.value
+            if (isCollapseFutureEnabled.value) {
+                result = result.filter(row => !isRowFutureDated(row))
+            }
             const chartDate = selectedChartDate.value
 
             if (chartDate) {
@@ -19427,6 +19452,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             rows,
             inputRefs,
             hasDateColumn,
+            hasFutureDatedRows,
             hasNumberColumn,
             newColLabel,
             newColType,
@@ -19796,6 +19822,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             exportToGoogleSheets,
             isAutoSyncEnabled,
             isInsertBeforeFutureEnabled,
+            isCollapseFutureEnabled,
             isCalendarPushEnabled,
             googleCalendarEnabledWorkspaces,
             onboardingTour,
