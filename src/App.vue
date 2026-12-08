@@ -3131,7 +3131,7 @@
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-5 transform transition-all flex flex-col max-h-[85vh]">
         <div class="flex items-center justify-between gap-2 mb-2">
             <h3 class="text-base font-bold text-gray-900 dark:text-white flex items-center min-w-0 truncate">
-                <span class="mr-1.5">{{ tdxModal.mode === 'bus' ? '🚌' : (tdxModal.mode === 'tra' ? '🚆' : '🚅') }}</span>
+                <span class="mr-1.5">{{ tdxModal.mode === 'parking' ? '🅿️' : (tdxModal.mode === 'bus' ? '🚌' : (tdxModal.mode === 'tra' ? '🚆' : '🚅')) }}</span>
                 <span class="truncate">{{ tdxModal.title || translate('TDX Transit') }}</span>
             </h3>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -3158,7 +3158,7 @@
             </span>
         </div>
         <div class="mb-3 p-2.5 rounded-lg bg-gray-50 dark:bg-gray-700/40 border border-gray-200 dark:border-gray-700 space-y-2">
-            <div class="grid grid-cols-3 gap-1 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-lg">
+            <div class="grid grid-cols-4 gap-1 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-lg">
                 <button
                     type="button"
                     @click="setTdxPickerMode('thsr')"
@@ -3177,6 +3177,12 @@
                     class="py-1 text-xs font-bold rounded-md transition-all"
                     :class="tdxPicker.mode === 'bus' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
                 >🚌 {{ translate('Bus') }}</button>
+                <button
+                    type="button"
+                    @click="setTdxPickerMode('parking')"
+                    class="py-1 text-xs font-bold rounded-md transition-all"
+                    :class="tdxPicker.mode === 'parking' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
+                >🅿️ {{ translate('Parking') }}</button>
             </div>
             <div v-if="tdxPicker.mode === 'thsr'" class="flex items-center gap-1.5">
                 <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
@@ -3205,13 +3211,24 @@
                     <option v-for="s in tdxTraStations" :key="'tra-st-' + s.id" :value="isTdxZhLocale ? s.zh : (s.en || s.zh)"></option>
                 </datalist>
             </div>
-            <div v-else class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+            <div v-else-if="tdxPicker.mode === 'bus'" class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
                 <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                 <select v-model="tdxPicker.busCity" class="w-24 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
                     <option v-for="c in TDX_BUS_CITIES" :key="'bus-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
                 </select>
                 <input v-model="tdxPicker.busRoute" type="text" :placeholder="translate('Route')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-20 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
                 <input v-model="tdxPicker.busStop" type="text" :placeholder="translate('Stop (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="flex-1 min-w-[80px] text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
+                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
+            </div>
+            <div v-else class="flex items-center gap-1.5">
+                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                <select v-model="tdxPicker.parkingCity" class="w-28 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
+                    <option v-for="c in TDX_BUS_CITIES" :key="'park-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
+                </select>
+                <div class="relative flex-1 min-w-0">
+                    <input v-model="tdxPicker.parkingKeyword" type="text" :placeholder="translate('Parking lot (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
+                    <button v-if="tdxPicker.parkingKeyword" type="button" @click="tdxPicker.parkingKeyword = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                </div>
                 <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
             </div>
         </div>
@@ -3255,6 +3272,39 @@
             <div v-else-if="!tdxVisibleItems.length" class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
                 {{ tdxModal.mode === tdxPicker.mode ? translate('No upcoming departures found.') : '' }}
             </div>
+            <template v-else-if="tdxModal.mode === 'parking'">
+                <div
+                    v-for="(item, idx) in tdxVisibleItems"
+                    :key="'tdx-park-' + idx"
+                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-start justify-between gap-2"
+                >
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ item.name }}</span>
+                            <a
+                                v-if="item.lat != null && item.lng != null"
+                                :href="`https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="text-xs text-sky-600 dark:text-sky-400 hover:underline shrink-0"
+                                title="Google Maps"
+                            >🗺️</a>
+                        </div>
+                        <div v-if="item.address" class="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">{{ item.address }}</div>
+                        <div v-if="item.fare" class="text-[11px] text-gray-400 dark:text-gray-500 line-clamp-2 mt-0.5">{{ item.fare }}</div>
+                    </div>
+                    <span
+                        class="text-xs font-bold px-2 py-1 rounded-full shrink-0 whitespace-nowrap"
+                        :class="item.available === 0
+                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'
+                            : (item.available !== null && item.available !== undefined
+                                ? (item.available <= 10
+                                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
+                                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300')
+                                : 'bg-gray-200 text-gray-600 dark:bg-gray-600 dark:text-gray-300')"
+                    >{{ item.statusText || item.departure }}</span>
+                </div>
+            </template>
             <template v-else-if="tdxModal.mode === 'bus' && tdxBusTab === 'schedule'">
                 <button
                     v-for="(item, idx) in tdxVisibleItems"
@@ -4953,7 +5003,9 @@ export default {
             traDestination: '',
             busCity: 'Taipei',
             busRoute: '',
-            busStop: ''
+            busStop: '',
+            parkingCity: 'Taipei',
+            parkingKeyword: ''
         })
         const loadTdxCacheFromStorage = () => {
             try {
@@ -6029,7 +6081,7 @@ export default {
             const cached = findCachedTdxResult(row, col, false)
             if (!cached || !cached.items?.length) return ''
             const first = cached.items[0]
-            const icon = cached.mode === 'bus' ? '🚌' : (cached.mode === 'tra' ? '🚆' : '🚅')
+            const icon = cached.mode === 'parking' ? '🅿️' : (cached.mode === 'bus' ? '🚌' : (cached.mode === 'tra' ? '🚆' : '🚅'))
             const delaySuffix = first.delayMinutes > 0 ? ` +${first.delayMinutes}m` : ''
             return `${icon} ${first.departure}${delaySuffix}`
         }
@@ -6172,6 +6224,11 @@ export default {
                     if (nearest) {
                         tdxPicker.value.busCity = nearest.code
                     }
+                } else if (tdxPicker.value.mode === 'parking') {
+                    const nearest = findNearestItemByCoords(TDX_BUS_CITIES, lat, lng)
+                    if (nearest) {
+                        tdxPicker.value.parkingCity = nearest.code
+                    }
                 }
             } catch (err) {
                 tdxModal.value.error = err?.message || translate('Unable to get current location.')
@@ -6223,7 +6280,22 @@ export default {
                     traDestination: '',
                     busCity: 'Taipei',
                     busRoute: '',
-                    busStop: ''
+                    busStop: '',
+                    parkingCity: 'Taipei',
+                    parkingKeyword: ''
+                }
+                return
+            }
+            const parkingM = q.match(/^(?:停車|停车场|停車場|停车|車位|车位|parking)\s+(.+)$/i)
+            if (parkingM) {
+                const tokens = parkingM[1].trim().split(/\s+/).filter(Boolean)
+                const cityCode = matchBusCity(tokens[0])
+                tdxPicker.value.mode = 'parking'
+                if (cityCode) {
+                    tdxPicker.value.parkingCity = cityCode
+                    tdxPicker.value.parkingKeyword = tokens.slice(1).join(' ')
+                } else {
+                    tdxPicker.value.parkingKeyword = tokens.join(' ')
                 }
                 return
             }
@@ -6277,6 +6349,12 @@ export default {
                 const d = String(p.traDestination || '').trim()
                 if (!o || !d) return ''
                 return `${zh ? '台鐵' : 'TRA'} ${o}→${d}`
+            }
+            if (p.mode === 'parking') {
+                const cityObj = TDX_BUS_CITIES.find(c => c.code === p.parkingCity)
+                const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : p.parkingCity
+                const kw = String(p.parkingKeyword || '').trim()
+                return `${zh ? '停車' : 'Parking'} ${cityText}${kw ? ' ' + kw : ''}`
             }
             const route = String(p.busRoute || '').trim()
             if (!route) return ''

@@ -17,6 +17,11 @@ const TDX_I18N = {
         'THSR': '高鐵',
         'TRA': '台鐵',
         'Bus': '公車',
+        'Parking': '停車',
+        'Available {avail} / {total}': '剩 {avail} / {total}',
+        'Available {avail}': '剩 {avail} 位',
+        'Full': '已滿',
+        'Enter city (e.g. Parking Taipei 101)': '請輸入縣市，例如：停車 臺北市 府前',
         'Southbound': '南下',
         'Northbound': '北上',
         'Outbound': '去程',
@@ -49,6 +54,11 @@ const TDX_I18N = {
         'THSR': '高铁',
         'TRA': '台铁',
         'Bus': '公交',
+        'Parking': '停车',
+        'Available {avail} / {total}': '余 {avail} / {total}',
+        'Available {avail}': '余 {avail} 位',
+        'Full': '已满',
+        'Enter city (e.g. Parking Taipei 101)': '请输入县市，例如：停车 台北市 府前',
         'Southbound': '南下',
         'Northbound': '北上',
         'Outbound': '去程',
@@ -81,6 +91,11 @@ const TDX_I18N = {
         'THSR': '台湾高鉄',
         'TRA': '台鉄',
         'Bus': 'バス',
+        'Parking': '駐車場',
+        'Available {avail} / {total}': '空 {avail} / {total}',
+        'Available {avail}': '空 {avail} 台',
+        'Full': '満車',
+        'Enter city (e.g. Parking Taipei 101)': '都市を入力してください（例：Parking Taipei 101）',
         'Southbound': '南行',
         'Northbound': '北行',
         'Outbound': '往路',
@@ -113,6 +128,11 @@ const TDX_I18N = {
         'THSR': '대만고속철도',
         'TRA': '대만철도',
         'Bus': '버스',
+        'Parking': '주차',
+        'Available {avail} / {total}': '여유 {avail} / {total}',
+        'Available {avail}': '여유 {avail}대',
+        'Full': '만차',
+        'Enter city (e.g. Parking Taipei 101)': '도시를 입력해 주세요 (예: Parking Taipei 101)',
         'Southbound': '하행',
         'Northbound': '상행',
         'Outbound': '가는 편',
@@ -370,6 +390,23 @@ const parseTransitQuery = (rawQuery, t) => {
             return { mode: 'tra', origin: parts[0], destination: parts[1] }
         }
         return { mode: 'tra', error: t('Enter origin and destination (e.g. TRA Taipei→Hsinchu)') }
+    }
+
+    const parkingMatch = q.match(/^(?:停車|停车场|停車場|停车|車位|车位|parking)\s+(.+)$/i)
+    if (parkingMatch) {
+        const tokens = parkingMatch[1].trim().split(/\s+/).filter(Boolean)
+        if (tokens.length >= 1) {
+            const city = resolveBusCity(tokens[0])
+            if (city) {
+                return {
+                    mode: 'parking',
+                    city,
+                    cityLabel: tokens[0],
+                    keyword: tokens.slice(1).join(' ')
+                }
+            }
+        }
+        return { mode: 'parking', error: t('Enter city (e.g. Parking Taipei 101)') }
     }
 
     const busExplicit = q.match(/^(?:公車|公车|公交|客運|客运|bus)\s+(.+)$/i)
@@ -682,6 +719,103 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }) => {
     }
 }
 
+const queryParking = async (parsed, date, time, limit, token, { useZh, t }) => {
+    const [availRes, infoRes] = await Promise.allSettled([
+        tdxGet(`/v1/Parking/OffStreet/ParkingAvailability/City/${parsed.city}?$format=JSON`, token),
+        tdxGet(`/v1/Parking/OffStreet/CarPark/City/${parsed.city}?$select=CarParkID,Address,FareDescription,CarParkPosition&$format=JSON`, token)
+    ])
+    if (availRes.status === 'rejected') throw availRes.reason
+    const rawAvail = Array.isArray(availRes.value?.ParkingAvailabilities)
+        ? availRes.value.ParkingAvailabilities
+        : (Array.isArray(availRes.value) ? availRes.value : [])
+
+    const infoMap = new Map()
+    if (infoRes.status === 'fulfilled' && infoRes.value) {
+        const infoList = Array.isArray(infoRes.value?.CarParks)
+            ? infoRes.value.CarParks
+            : (Array.isArray(infoRes.value) ? infoRes.value : [])
+        for (const cp of infoList) {
+            if (cp?.CarParkID) infoMap.set(String(cp.CarParkID), cp)
+        }
+    }
+
+    const kwZh = normalizeZh(parsed.keyword || '')
+    const kwEn = String(parsed.keyword || '').trim().toLowerCase()
+
+    const mapped = rawAvail.map(item => {
+        const id = String(item?.CarParkID || '')
+        const meta = infoMap.get(id)
+        const nameZh = String(item?.CarParkName?.Zh_tw || '').trim()
+        const nameEn = String(item?.CarParkName?.En || '').trim()
+        const name = useZh ? (nameZh || nameEn) : (nameEn || nameZh)
+        const address = String(meta?.Address || '').trim()
+        const fare = String(meta?.FareDescription || '').trim()
+        const lat = Number.isFinite(Number(meta?.CarParkPosition?.PositionLat)) ? Number(meta.CarParkPosition.PositionLat) : null
+        const lng = Number.isFinite(Number(meta?.CarParkPosition?.PositionLon)) ? Number(meta.CarParkPosition.PositionLon) : null
+
+        const rawTotal = Number(item?.TotalSpaces)
+        const total = Number.isFinite(rawTotal) && rawTotal > 0 ? Math.round(rawTotal) : null
+        const rawAvailNum = Number(item?.AvailableSpaces)
+        let available = Number.isFinite(rawAvailNum) && rawAvailNum >= 0 ? Math.round(rawAvailNum) : null
+        if (available !== null && total !== null && available > total) available = total
+        if (item?.FullStatus === 1) available = 0
+
+        let statusText = t('No data')
+        let previewText = t('No data')
+        if (available === 0) {
+            statusText = total ? `${t('Full')} (0/${total})` : t('Full')
+            previewText = t('Full')
+        } else if (available !== null) {
+            statusText = total ? t('Available {avail} / {total}', { avail: available, total }) : t('Available {avail}', { avail: available })
+            previewText = total ? `${available}/${total}` : `${available}`
+        }
+
+        return {
+            id,
+            name,
+            nameZh,
+            nameEn,
+            address,
+            fare,
+            lat,
+            lng,
+            available,
+            total,
+            statusText,
+            departure: previewText,
+            arrival: name,
+            type: t('Parking'),
+            note: fare || address
+        }
+    }).filter(x => x.name)
+
+    const filtered = kwZh
+        ? mapped.filter(x =>
+            normalizeZh(x.nameZh).includes(kwZh) ||
+            x.nameEn.toLowerCase().includes(kwEn) ||
+            normalizeZh(x.address).includes(kwZh)
+        )
+        : mapped
+
+    filtered.sort((a, b) => {
+        const avA = a.available === null ? -1 : a.available
+        const avB = b.available === null ? -1 : b.available
+        return avB - avA
+    })
+
+    const maxItems = Math.min(25, Math.max(limit, 15))
+    const items = filtered.slice(0, maxItems).map(({ nameZh, nameEn, ...rest }) => rest)
+    const cityDisplay = useZh ? parsed.cityLabel : parsed.city
+    return {
+        mode: 'parking',
+        title: `${t('Parking')} ${cityDisplay}${parsed.keyword ? ` (${parsed.keyword})` : ''}`,
+        date,
+        baseTime: time,
+        totalCount: filtered.length,
+        items
+    }
+}
+
 export async function onRequestOptions() {
     return new Response(null, { status: 204, headers: CORS_HEADERS })
 }
@@ -725,6 +859,8 @@ export async function handleTdxQuery(body) {
         result = await queryTra(parsed, date, time, limit, token, langBundle)
     } else if (parsed.mode === 'bus') {
         result = await queryBus(parsed, date, time, limit, token, langBundle)
+    } else if (parsed.mode === 'parking') {
+        result = await queryParking(parsed, date, time, limit, token, langBundle)
     } else {
         return { status: 400, data: { error: t('Unsupported transit mode') } }
     }
