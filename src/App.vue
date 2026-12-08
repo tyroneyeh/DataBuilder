@@ -1024,6 +1024,44 @@
                         </template>
                     </div>
 
+                    <div v-else-if="col.type === 'timer'" class="flex items-center justify-end sm:justify-start print:justify-center flex-1 min-w-0 sm:w-full gap-1.5 px-1.5 py-1">
+                        <span v-if="isPrinting" class="text-sm font-mono tabular-nums text-gray-800">{{ formatTimerMs(getTimerElapsedMs(row[col.id])) }}</span>
+                        <template v-else>
+                            <button
+                                type="button"
+                                tabindex="-1"
+                                @click.stop="toggleRowTimer(row, col.id)"
+                                class="w-7 h-7 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-xs shrink-0 transition-all active:scale-90 border"
+                                :class="isTimerRunning(row[col.id])
+                                    ? 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700 animate-pulse'
+                                    : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:hover:bg-emerald-800/50 dark:text-emerald-400 dark:border-emerald-700/60'"
+                                :data-tooltip="isTimerRunning(row[col.id]) ? translate('Pause') : translate('Start')"
+                            >{{ isTimerRunning(row[col.id]) ? '⏸' : '▶' }}</button>
+                            <input
+                                :ref="(el) => { if (el) inputRefs[`${row.id}-${col.id}`] = el; else delete inputRefs[`${row.id}-${col.id}`] }"
+                                type="text"
+                                :value="editingTimerKey === `${row.id}-${col.id}` ? editingTimerDraft : formatTimerMs(getTimerElapsedMs(row[col.id]))"
+                                @focus="startTimerManualEdit(row, col.id)"
+                                @input="editingTimerDraft = $event.target.value"
+                                @blur="commitTimerManualEdit(row, col.id)"
+                                @keydown.enter.prevent="$event.target.blur()"
+                                @keydown.escape="editingTimerKey = null; $event.target.blur()"
+                                @keydown="focusNextInput($event, row.id, col.id)"
+                                placeholder="00:00:00"
+                                class="w-[74px] min-w-0 bg-transparent outline-none font-mono tabular-nums text-sm sm:text-xs text-center rounded px-1 py-0.5 focus:bg-white dark:focus:bg-gray-700 focus:ring-1 focus:ring-indigo-500 transition-colors"
+                                :class="isTimerRunning(row[col.id]) ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-gray-700 dark:text-gray-200 font-medium'"
+                            >
+                            <button
+                                v-if="getTimerElapsedMs(row[col.id]) > 0 || isTimerRunning(row[col.id])"
+                                type="button"
+                                tabindex="-1"
+                                @click.stop="resetRowTimer(row, col.id)"
+                                class="w-6 h-6 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-xs shrink-0 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 dark:hover:text-red-400 transition-colors active:scale-90"
+                                :data-tooltip="translate('Reset')"
+                            >↺</button>
+                        </template>
+                    </div>
+
                     <div v-else-if="col.type === 'barcode'" class="flex items-center justify-center flex-1 min-w-0 sm:w-full h-full px-1"
                         :class="{'cursor-pointer': !isPrinting}"
                         @click.stop="!isPrinting && openCellTextModal(row, col)">
@@ -1306,6 +1344,9 @@
                     </span>
                     <span v-else-if="col.type === 'progress'">
                         {{ columnTotals[col.id] !== undefined ? `${columnTotals[col.id]}%` : '' }}
+                    </span>
+                    <span v-else-if="col.type === 'timer'" class="font-mono tabular-nums">
+                        {{ formatTimerMs(columnTotals[col.id] || 0) }}
                     </span>
                     <span v-else class="text-sm text-gray-600 font-normal">
                         {{ columnFilters[col.id] || '' }}
@@ -1738,6 +1779,25 @@
                         v-show="columnFilters[col.id]"
                         @click="clearFilter(col.id)"
                         class="absolute right-6 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center"
+                        :title="translate('Clear filter')"
+                    >✖</button>
+                </div>
+
+                <div v-else-if="col.type === 'timer' && !isPrinting" class="relative w-full sm:w-auto"
+                    :data-tooltip="formatTimerMs(columnTotals[col.id] || 0)">
+                    <select
+                        v-model="columnFilters[col.id]"
+                        class="w-full min-h-[38px] text-sm font-mono tabular-nums px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-indigo-700 dark:text-indigo-300 transition-colors shadow-inner cursor-pointer pr-8 appearance-none"
+                    >
+                        <option value="" class="bg-white dark:bg-gray-700">⏱️ {{ formatTimerMs(columnTotals[col.id] || 0) }}</option>
+                        <option value="running" class="bg-white dark:bg-gray-700">▶ {{ translate('Running') }}</option>
+                        <option value="recorded" class="bg-white dark:bg-gray-700">⏱️ &gt; 00:00:00</option>
+                        <option value="zero" class="bg-white dark:bg-gray-700">⬜ 00:00:00</option>
+                    </select>
+                    <button
+                        v-show="columnFilters[col.id]"
+                        @click="clearFilter(col.id)"
+                        class="absolute right-6 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center shadow-sm"
                         :title="translate('Clear filter')"
                     >✖</button>
                 </div>
@@ -4390,6 +4450,7 @@ export default {
                 rating: 'Rating',
                 mood: 'Mood',
                 progress: 'Progress',
+                timer: 'Timer',
                 tags: 'Tags',
                 color: 'Color',
                 number: 'Number',
@@ -4423,6 +4484,7 @@ export default {
                 {value: 'barcode', label: translate('Barcode')},
                 {value: 'date', label: translate('Date')},
                 {value: 'time', label: translate('Time')},
+                {value: 'timer', label: translate('Timer')},
                 {value: 'updatedAt', label: translate('Updated At')},
                 {value: 'checkbox', label: translate('Checkbox')},
                 {value: 'photo', label: translate('Photo')},
@@ -6706,6 +6768,13 @@ export default {
                             if (filterTextStr === 'not_started') return pct === 0
                             return true
                         }
+                        if (colDef.type === 'timer') {
+                            if (filterTextStr === 'running') return isTimerRunning(rawValue)
+                            const ms = getTimerElapsedMs(rawValue)
+                            if (filterTextStr === 'recorded') return ms > 0
+                            if (filterTextStr === 'zero') return ms === 0 && !isTimerRunning(rawValue)
+                            return formatTimerMs(ms).includes(filterTextStr)
+                        }
                         if (colDef.type === 'tags') {
                             const tagStr = normalizeTags(rawValue).join(', ')
                             if (!tagStr) return false
@@ -7172,6 +7241,11 @@ export default {
                         const sum = filteredRows.value.reduce((s, row) => s + clampProgress(row[col.id]), 0)
                         totals[col.id] = Math.round(sum / filteredRows.value.length)
                     }
+                    return
+                }
+                if (col.type === 'timer') {
+                    const now = timerTick.value
+                    totals[col.id] = filteredRows.value.reduce((s, row) => s + getTimerElapsedMs(row[col.id], now), 0)
                     return
                 }
 
@@ -7836,6 +7910,119 @@ export default {
                 totpTimer = null
             }
         }, { immediate: true })
+
+        const createEmptyTimer = () => ({ elapsed: 0, runningSince: null })
+        const timerTick = ref(Date.now())
+        let stopwatchInterval = null
+        const editingTimerKey = ref(null)
+        const editingTimerDraft = ref('')
+        const parseTimerDurationMs = (raw) => {
+            if (raw === null || raw === undefined) return 0
+            if (typeof raw === 'number') return Number.isFinite(raw) && raw > 0 ? Math.round(raw * 1000) : 0
+            const s = String(raw).trim()
+            if (!s) return 0
+            if (s.includes(':')) {
+                const parts = s.split(':').map(p => Number(p.trim()))
+                if (parts.some(p => !Number.isFinite(p) || p < 0)) return 0
+                if (parts.length === 3) return Math.round((parts[0] * 3600 + parts[1] * 60 + parts[2]) * 1000)
+                if (parts.length === 2) return Math.round((parts[0] * 60 + parts[1]) * 1000)
+                return Math.round(parts[0] * 1000)
+            }
+            let totalSec = 0
+            let matchedUnit = false
+            const unitRegex = /(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|時|小時|小时|m|min|mins|minute|minutes|分|分鐘|分钟|s|sec|secs|second|seconds|秒)/gi
+            let m
+            while ((m = unitRegex.exec(s)) !== null) {
+                matchedUnit = true
+                const val = Number(m[1])
+                const u = m[2].toLowerCase()
+                if (/^(h|時|小)/.test(u)) totalSec += val * 3600
+                else if (/^(m|分)/.test(u)) totalSec += val * 60
+                else totalSec += val
+            }
+            if (matchedUnit) return Math.max(0, Math.round(totalSec * 1000))
+            const plain = Number(s.replace(/,/g, ''))
+            return Number.isFinite(plain) && plain > 0 ? Math.round(plain * 1000) : 0
+        }
+        const normalizeTimerValue = (val) => {
+            if (val && typeof val === 'object' && !Array.isArray(val)) {
+                const elapsed = Number.isFinite(Number(val.elapsed)) ? Math.max(0, Math.round(Number(val.elapsed))) : 0
+                const runningSince = val.runningSince && Number.isFinite(Number(val.runningSince)) ? Number(val.runningSince) : null
+                return { elapsed, runningSince }
+            }
+            return { elapsed: parseTimerDurationMs(val), runningSince: null }
+        }
+        const isTimerRunning = (val) => Boolean(val && typeof val === 'object' && val.runningSince)
+        const getTimerElapsedMs = (val, nowMs = timerTick.value) => {
+            const t = normalizeTimerValue(val)
+            if (t.runningSince) return Math.max(0, t.elapsed + Math.max(0, nowMs - t.runningSince))
+            return t.elapsed
+        }
+        const formatTimerMs = (ms) => {
+            const totalSec = Math.max(0, Math.floor((Number(ms) || 0) / 1000))
+            const hrs = Math.floor(totalSec / 3600)
+            const mins = Math.floor((totalSec % 3600) / 60)
+            const secs = totalSec % 60
+            return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+        }
+        const hasRunningTimer = computed(() => {
+            const timerColIds = columns.value.filter(c => c.type === 'timer').map(c => c.id)
+            if (!timerColIds.length) return false
+            return rows.value.some(row => timerColIds.some(cid => isTimerRunning(row?.[cid])))
+        })
+        watch(hasRunningTimer, (running) => {
+            if (running && !stopwatchInterval) {
+                timerTick.value = Date.now()
+                stopwatchInterval = setInterval(() => {
+                    timerTick.value = Date.now()
+                }, 1000)
+            } else if (!running && stopwatchInterval) {
+                clearInterval(stopwatchInterval)
+                stopwatchInterval = null
+            }
+        }, { immediate: true })
+        const toggleRowTimer = (row, colId) => {
+            const now = Date.now()
+            const current = normalizeTimerValue(row[colId])
+            if (current.runningSince) {
+                row[colId] = {
+                    elapsed: current.elapsed + Math.max(0, now - current.runningSince),
+                    runningSince: null
+                }
+            } else {
+                row[colId] = {
+                    elapsed: current.elapsed,
+                    runningSince: now
+                }
+                timerTick.value = now
+            }
+            onDataEdited('rows')
+        }
+        const resetRowTimer = (row, colId) => {
+            const current = normalizeTimerValue(row[colId])
+            if (current.elapsed === 0 && !current.runningSince) return
+            row[colId] = createEmptyTimer()
+            onDataEdited('rows')
+        }
+        const startTimerManualEdit = (row, colId) => {
+            editingTimerKey.value = `${row.id}-${colId}`
+            editingTimerDraft.value = formatTimerMs(getTimerElapsedMs(row[colId], Date.now()))
+        }
+        const commitTimerManualEdit = (row, colId) => {
+            const key = `${row.id}-${colId}`
+            if (editingTimerKey.value !== key) return
+            const ms = parseTimerDurationMs(editingTimerDraft.value)
+            const wasRunning = isTimerRunning(row[colId])
+            const now = Date.now()
+            row[colId] = {
+                elapsed: ms,
+                runningSince: wasRunning && ms > 0 ? now : null
+            }
+            editingTimerKey.value = null
+            editingTimerDraft.value = ''
+            timerTick.value = now
+            onDataEdited('rows')
+        }
 
         const editingNoteId = ref(null)
         const monacoLoaded = ref(false)
@@ -8768,6 +8955,8 @@ export default {
                             val = Math.min(5, Math.max(0, Math.round(Number(val) || 0)))
                         } else if (col.type === 'progress') {
                             val = clampProgress(val)
+                        } else if (col.type === 'timer') {
+                            val = normalizeTimerValue(val)
                         } else if (col.type === 'time') {
                             val = normalizeTimeString(val)
                         } else if (col.type === 'checkbox') {
@@ -8780,6 +8969,7 @@ export default {
                         if (col.type === 'number') newRow[col.id] = null
                         else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
                         else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
+                        else if (col.type === 'timer') newRow[col.id] = createEmptyTimer()
                         else if (col.type === 'color') newRow[col.id] = '#3b82f6'
                         else newRow[col.id] = ''
                     }
@@ -9971,6 +10161,8 @@ export default {
                     if (Array.isArray(val) && val.length > 0) return true
                 } else if (col.type === 'rating' || col.type === 'progress') {
                     if (Number(val) > 0) return true
+                } else if (col.type === 'timer') {
+                    if (getTimerElapsedMs(val) > 0 || isTimerRunning(val)) return true
                 } else if (col.type === 'number') {
                     if (val !== null && val !== '' && val !== undefined && Number(val) !== 0) return true
                 } else if (isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') {
@@ -10614,6 +10806,7 @@ export default {
                     else if (newColType.value === 'checkbox') row[newColId] = false
                     else if (newColType.value === 'photo' || newColType.value === 'tags' || newColType.value === 'attachment') row[newColId] = []
                     else if (newColType.value === 'rating' || newColType.value === 'progress') row[newColId] = 0
+                    else if (newColType.value === 'timer') row[newColId] = createEmptyTimer()
                     else if (newColType.value === 'color') row[newColId] = '#3b82f6'
                     else row[newColId] = ''
                 })
@@ -11802,6 +11995,7 @@ export default {
                 else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
                 else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
                 else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
+                else if (col.type === 'timer') newRow[col.id] = createEmptyTimer()
                 else if (col.type === 'color') newRow[col.id] = '#3b82f6'
                 else if (col.type === 'checkbox') newRow[col.id] = false
                 else if (!isCalcType(col.type)) newRow[col.id] = col.type === 'number' ? null : ''
@@ -11962,6 +12156,9 @@ export default {
                 if (col.type === 'rating' || col.type === 'progress') {
                     const n = Number(String(rawVal).replace(/[^\d.-]/g, ''))
                     return Number.isFinite(n) ? n : 0
+                }
+                if (col.type === 'timer') {
+                    return normalizeTimerValue(rawVal)
                 }
                 return String(rawVal).trim()
             }
@@ -13000,6 +13197,8 @@ export default {
                     cleanRow[col.label] = Math.min(5, Math.max(0, Math.round(Number(row[col.id]) || 0)))
                 } else if (col.type === 'progress') {
                     cleanRow[col.label] = clampProgress(row[col.id])
+                } else if (col.type === 'timer') {
+                    cleanRow[col.label] = formatTimerMs(getTimerElapsedMs(row[col.id], Date.now()))
                 } else if (col.type === 'tags') {
                     cleanRow[col.label] = normalizeTags(row[col.id])
                 } else if (col.type === 'date' || col.type === 'time') {
@@ -13092,6 +13291,8 @@ export default {
                         rowData.push(Math.min(5, Math.max(0, Math.round(Number(row[col.id]) || 0))))
                     } else if (col.type === 'progress') {
                         rowData.push(clampProgress(row[col.id]))
+                    } else if (col.type === 'timer') {
+                        rowData.push(formatTimerMs(getTimerElapsedMs(row[col.id], Date.now())))
                     } else if (col.type === 'tags') {
                         rowData.push(normalizeTags(row[col.id]).join(', '))
                     } else if (col.type === 'photo') {
@@ -13434,6 +13635,8 @@ export default {
                             newRow[col.id] = Math.min(5, Math.max(0, Math.round(Number(val) || 0)))
                         } else if (col.type === 'progress') {
                             newRow[col.id] = clampProgress(val)
+                        } else if (col.type === 'timer') {
+                            newRow[col.id] = normalizeTimerValue(val)
                         } else if (col.type === 'tags') {
                             newRow[col.id] = normalizeTags(val)
                         } else if (col.type === 'date') {
@@ -13456,6 +13659,8 @@ export default {
                         hasNumberColumn.value = true
                     } else if (col.type === 'rating' || col.type === 'progress') {
                         newRow[col.id] = 0
+                    } else if (col.type === 'timer') {
+                        newRow[col.id] = createEmptyTimer()
                     } else if (col.type === 'tags' || col.type === 'photo' || col.type === 'attachment') {
                         newRow[col.id] = []
                     } else if (col.type === 'color') {
@@ -18514,6 +18719,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                             if (colType === 'tags') newVal = normalizeTags(newVal)
                             else if (colType === 'rating') newVal = Math.min(5, Math.max(0, Math.round(Number(newVal) || 0)))
                             else if (colType === 'progress') newVal = clampProgress(newVal)
+                            else if (colType === 'timer') newVal = normalizeTimerValue(newVal)
 
                             if (newRows[actualIndex][colId] !== newVal) {
                                 newRows[actualIndex][colId] = newVal
@@ -18542,6 +18748,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                             if (col.type === 'number') newRow[col.id] = null
                             else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
                             else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
+                            else if (col.type === 'timer') newRow[col.id] = createEmptyTimer()
                             else if (col.type === 'color') newRow[col.id] = '#3b82f6'
                             else if (col.type === 'checkbox') newRow[col.id] = false
                             else if (col.type === 'date') newRow[col.id] = todayDate
@@ -18571,6 +18778,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                                     finalVal = Math.min(5, Math.max(0, Math.round(Number(finalVal) || 0)))
                                 } else if (colType === 'progress') {
                                     finalVal = clampProgress(finalVal)
+                                } else if (colType === 'timer') {
+                                    finalVal = normalizeTimerValue(finalVal)
                                 } else if (cells.length === 1 && ['text', 'category', 'number'].includes(colType)) {
                                     const mixedMatch = finalVal.match(/^(.*?[^\d\s])\s*(\d+(?:\.\d+)?)\s*$/)
                                     if (mixedMatch) {
@@ -18831,6 +19040,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     }
                     if (columns.value[c].type === 'attachment' && Array.isArray(filteredRows.value[r]?.[colId])) {
                         cellValue = getAttachmentNames(filteredRows.value[r][colId]).join(', ')
+                    } else if (columns.value[c].type === 'timer') {
+                        cellValue = formatTimerMs(getTimerElapsedMs(filteredRows.value[r]?.[colId], Date.now()))
                     }
                     rowData.push(cellValue)
                 }
@@ -18903,6 +19114,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                         if (!isCalcType(colType) && colType !== 'exchange' && colType !== 'stock' && filteredRows.value[r]) {
                             if (colType === 'tags' || colType === 'photo' || colType === 'attachment') filteredRows.value[r][colId] = []
                             else if (colType === 'rating' || colType === 'progress') filteredRows.value[r][colId] = 0
+                            else if (colType === 'timer') filteredRows.value[r][colId] = createEmptyTimer()
                             else if (colType === 'checkbox') filteredRows.value[r][colId] = false
                             else filteredRows.value[r][colId] = ''
                             if (colType === 'translate' || colType === 'ai') onTranslateCellInput(filteredRows.value[r], columns.value[c])
@@ -19386,6 +19598,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             disposeNoteEditor()
             disposeGlobalNoteEditor()
             if (totpTimer) clearInterval(totpTimer)
+            if (stopwatchInterval) clearInterval(stopwatchInterval)
             clearTimeout(copiedTotpTimer)
             clearTimeout(filterClickTimer)
             clearTimeout(scrollHideTimer)
@@ -19637,6 +19850,15 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             copyTotpCode,
             TOTP_PERIOD,
             copiedTotpKey,
+            isTimerRunning,
+            getTimerElapsedMs,
+            formatTimerMs,
+            toggleRowTimer,
+            resetRowTimer,
+            editingTimerKey,
+            editingTimerDraft,
+            startTimerManualEdit,
+            commitTimerManualEdit,
             editingNoteId,
             noteUseMonaco,
             noteEditorHeight,
