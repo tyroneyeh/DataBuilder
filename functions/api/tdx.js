@@ -545,14 +545,14 @@ const parseTransitQuery = (rawQuery, t) => {
     const busExplicit = q.match(/^(?:公車|公车|公交|客運|客运|bus)\s+(.+)$/i)
     const busBody = busExplicit ? busExplicit[1].trim() : q
     const busTokens = busBody.split(/\s+/).filter(Boolean)
-    if (busTokens.length >= 2) {
+    if (busTokens.length >= 2 || (busExplicit && busTokens.length === 1)) {
         const city = resolveBusCity(busTokens[0])
         if (city) {
             return {
                 mode: 'bus',
                 city,
                 cityLabel: busTokens[0],
-                route: busTokens[1],
+                route: busTokens[1] || '',
                 stop: busTokens.slice(2).join(' ')
             }
         }
@@ -674,6 +674,39 @@ const queryTra = async (parsed, date, time, limit, token, { useZh, t }) => {
 }
 
 const queryBus = async (parsed, date, time, limit, token, { useZh, t }) => {
+    if (!parsed.route) {
+        const routeList = await tdxGet(`/v2/Bus/Route/City/${parsed.city}?$select=RouteName,DepartureStopNameZh,DepartureStopNameEn,DestinationStopNameZh,DestinationStopNameEn&$format=JSON`, token, { ttlSec: 43200 })
+        const rawList = Array.isArray(routeList) ? routeList : []
+        const seen = new Set()
+        const items = []
+        for (const r of rawList) {
+            const routeZh = String(r?.RouteName?.Zh_tw || '').trim()
+            const routeEn = String(r?.RouteName?.En || '').trim()
+            const routeName = useZh ? (routeZh || routeEn) : (routeEn || routeZh)
+            if (!routeName || seen.has(routeName)) continue
+            seen.add(routeName)
+            const depStop = useZh ? (r.DepartureStopNameZh || r.DepartureStopNameEn || '') : (r.DepartureStopNameEn || r.DepartureStopNameZh || '')
+            const destStop = useZh ? (r.DestinationStopNameZh || r.DestinationStopNameEn || '') : (r.DestinationStopNameEn || r.DestinationStopNameZh || '')
+            const note = depStop && destStop ? `${depStop} ↔ ${destStop}` : (destStop || depStop)
+            items.push({
+                kind: 'route',
+                routeName,
+                stopName: routeName,
+                departure: routeName,
+                note
+            })
+        }
+        items.sort((a, b) => a.routeName.localeCompare(b.routeName, undefined, { numeric: true }))
+        return {
+            mode: 'bus',
+            title: `${t('Bus')} ${parsed.cityLabel}`,
+            date,
+            baseTime: time,
+            totalCount: items.length,
+            items,
+            scheduleItems: []
+        }
+    }
     const encodedRoute = encodeURIComponent(parsed.route)
     const exactFilter = encodeURIComponent(`RouteName/Zh_tw eq '${parsed.route.replace(/'/g, "''")}'`)
     const [etaRes, routeRes, scheduleRes] = await Promise.allSettled([
@@ -852,7 +885,7 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }) => {
     }
 }
 
-const queryParking = async (parsed, date, time, limit, token, { useZh, t }) => {
+const queryParking = async (parsed, date, time, limit, token, { useZh, t }, userCoords = null) => {
     const [availRes, infoRes] = await Promise.allSettled([
         tdxGet(`/v1/Parking/OffStreet/ParkingAvailability/City/${parsed.city}?$format=JSON`, token, { ttlSec: 30 }),
         tdxGet(`/v1/Parking/OffStreet/CarPark/City/${parsed.city}?$select=CarParkID,Address,FareDescription,CarParkPosition&$format=JSON`, token, { ttlSec: 43200 })
@@ -874,6 +907,7 @@ const queryParking = async (parsed, date, time, limit, token, { useZh, t }) => {
 
     const kwZh = normalizeZh(parsed.keyword || '')
     const kwEn = String(parsed.keyword || '').trim().toLowerCase()
+    const hasCoords = Boolean(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lng))
 
     const mapped = rawAvail.map(item => {
         const id = String(item?.CarParkID || '')
@@ -885,6 +919,7 @@ const queryParking = async (parsed, date, time, limit, token, { useZh, t }) => {
         const fare = String(meta?.FareDescription || '').trim()
         const lat = Number.isFinite(Number(meta?.CarParkPosition?.PositionLat)) ? Number(meta.CarParkPosition.PositionLat) : null
         const lng = Number.isFinite(Number(meta?.CarParkPosition?.PositionLon)) ? Number(meta.CarParkPosition.PositionLon) : null
+        const distance = (hasCoords && lat !== null && lng !== null) ? haversineMeters(userCoords.lat, userCoords.lng, lat, lng) : null
 
         const rawTotal = Number(item?.TotalSpaces)
         const total = Number.isFinite(rawTotal) && rawTotal > 0 ? Math.round(rawTotal) : null
@@ -912,6 +947,7 @@ const queryParking = async (parsed, date, time, limit, token, { useZh, t }) => {
             fare,
             lat,
             lng,
+            distance,
             available,
             total,
             statusText,
@@ -931,13 +967,17 @@ const queryParking = async (parsed, date, time, limit, token, { useZh, t }) => {
         : mapped
 
     filtered.sort((a, b) => {
+        if (hasCoords) {
+            const dA = a.distance === null ? Infinity : a.distance
+            const dB = b.distance === null ? Infinity : b.distance
+            if (dA !== dB) return dA - dB
+        }
         const avA = a.available === null ? -1 : a.available
         const avB = b.available === null ? -1 : b.available
         return avB - avA
     })
 
-    const maxItems = Math.min(25, Math.max(limit, 15))
-    const items = filtered.slice(0, maxItems).map(({ nameZh, nameEn, ...rest }) => rest)
+    const items = filtered.map(({ nameZh, nameEn, ...rest }) => rest)
     const cityDisplay = useZh ? parsed.cityLabel : parsed.city
     return {
         mode: 'parking',
@@ -1093,7 +1133,10 @@ export async function handleTdxQuery(body) {
     } else if (parsed.mode === 'bus') {
         result = await queryBus(parsed, date, time, limit, token, langBundle)
     } else if (parsed.mode === 'parking') {
-        result = await queryParking(parsed, date, time, limit, token, langBundle)
+        const userCoords = (Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)))
+            ? { lat: Number(body.lat), lng: Number(body.lng) }
+            : null
+        result = await queryParking(parsed, date, time, limit, token, langBundle, userCoords)
     } else if (parsed.mode === 'bike') {
         const userCoords = (Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)))
             ? { lat: Number(body.lat), lng: Number(body.lng) }
