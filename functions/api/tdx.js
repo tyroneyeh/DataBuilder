@@ -42,6 +42,7 @@ const TDX_I18N = {
         'to {dest}': '往{dest}',
         'Arriving': '進站中',
         '{min} min': '約 {min} 分',
+        '{n} stops': '{n} 站',
         'Next {time}': '下班 {time}',
         'Every {min}–{max} min': '每 {min}–{max} 分一班',
         'Every {min} min': '每 {min} 分一班',
@@ -85,6 +86,7 @@ const TDX_I18N = {
         'to {dest}': '往{dest}',
         'Arriving': '即将进站',
         '{min} min': '约 {min} 分',
+        '{n} stops': '{n} 站',
         'Next {time}': '下班 {time}',
         'Every {min}–{max} min': '每 {min}–{max} 分一班',
         'Every {min} min': '每 {min} 分一班',
@@ -589,6 +591,23 @@ const parseTransitQuery = (rawQuery, t) => {
     if (busTokens.length >= 2 || (busExplicit && busTokens.length === 1)) {
         const city = resolveBusCity(busTokens[0])
         if (city) {
+            const restAfterCity = busBody.slice(busTokens[0].length).trim()
+            if (/(?:→|->)/.test(restAfterCity)) {
+                const od = restAfterCity.split(/\s*(?:→|->)\s*/)
+                const originStop = String(od[0] || '').trim()
+                const destStop = String(od[1] || '').trim()
+                if (originStop || destStop) {
+                    return {
+                        mode: 'bus',
+                        city,
+                        cityLabel: busTokens[0],
+                        route: '',
+                        originStop: originStop || destStop,
+                        destStop: originStop ? destStop : '',
+                        stop: ''
+                    }
+                }
+            }
             return {
                 mode: 'bus',
                 city,
@@ -715,6 +734,109 @@ const queryTra = async (parsed, date, time, limit, token, { useZh, t }) => {
 }
 
 const queryBus = async (parsed, date, time, limit, token, { useZh, t }) => {
+    if (!parsed.route && parsed.originStop) {
+        const originRaw = String(parsed.originStop || '').trim()
+        const destRaw = String(parsed.destStop || '').trim()
+        const kwTw = normalizeZh(originRaw).replace(/'/g, "''")
+        const kwAlt = kwTw.replace(/臺/g, '台')
+        const conds = [`contains(s/StopName/Zh_tw,'${kwTw}')`]
+        if (kwAlt !== kwTw) conds.push(`contains(s/StopName/Zh_tw,'${kwAlt}')`)
+        if (/^[a-z0-9\s.-]+$/i.test(originRaw)) {
+            conds.push(`contains(s/StopName/En,'${originRaw.replace(/'/g, "''")}')`)
+        }
+        const filter = encodeURIComponent(`Stops/any(s:${conds.join(' or ')})`)
+        const rawRoutes = await tdxGet(`/v2/Bus/StopOfRoute/City/${parsed.city}?$select=RouteName,Direction,Stops&$filter=${filter}&$format=JSON`, token, { ttlSec: 21600 })
+        const list = Array.isArray(rawRoutes) ? rawRoutes : []
+
+        const oZh = normalizeZh(originRaw)
+        const oEn = originRaw.toLowerCase()
+        const dZh = normalizeZh(destRaw)
+        const dEn = destRaw.toLowerCase()
+        const matchStop = (stopObj, kwZ, kwE) => {
+            const z = normalizeZh(stopObj?.StopName?.Zh_tw || '')
+            const e = String(stopObj?.StopName?.En || '').toLowerCase()
+            return (kwZ && z.includes(kwZ)) || (kwE && e.includes(kwE))
+        }
+
+        const bestByRoute = new Map()
+        for (const r of list) {
+            const routeZh = String(r?.RouteName?.Zh_tw || '').trim()
+            const routeEn = String(r?.RouteName?.En || '').trim()
+            const routeName = useZh ? (routeZh || routeEn) : (routeEn || routeZh)
+            if (!routeName) continue
+            const stops = (Array.isArray(r?.Stops) ? r.Stops : [])
+                .slice()
+                .sort((a, b) => (Number(a?.StopSequence) || 0) - (Number(b?.StopSequence) || 0))
+            if (!stops.length) continue
+
+            if (!destRaw) {
+                const boardIdx = stops.findIndex(s => matchStop(s, oZh, oEn))
+                if (boardIdx < 0) continue
+                const boardName = pickLocalizedName(stops[boardIdx]?.StopName, useZh, originRaw)
+                if (!bestByRoute.has(routeName)) {
+                    bestByRoute.set(routeName, {
+                        kind: 'route',
+                        routeName,
+                        boardStop: boardName,
+                        stopName: routeName,
+                        departure: routeName,
+                        note: boardName,
+                        stopsCount: null
+                    })
+                }
+                continue
+            }
+
+            let bestSpan = Infinity
+            let bestBoard = ''
+            let bestAlight = ''
+            let bestStops = []
+            for (let i = 0; i < stops.length; i++) {
+                if (!matchStop(stops[i], oZh, oEn)) continue
+                for (let j = i + 1; j < stops.length; j++) {
+                    if (!matchStop(stops[j], dZh, dEn)) continue
+                    const span = j - i
+                    if (span < bestSpan) {
+                        bestSpan = span
+                        bestBoard = pickLocalizedName(stops[i]?.StopName, useZh, originRaw)
+                        bestAlight = pickLocalizedName(stops[j]?.StopName, useZh, destRaw)
+                        bestStops = stops.slice(i, j + 1).map(s => pickLocalizedName(s?.StopName, useZh)).filter(Boolean)
+                    }
+                    break
+                }
+            }
+            if (!Number.isFinite(bestSpan)) continue
+            const prev = bestByRoute.get(routeName)
+            if (!prev || bestSpan < prev.stopsCount) {
+                bestByRoute.set(routeName, {
+                    kind: 'route',
+                    routeName,
+                    boardStop: bestBoard,
+                    stopName: routeName,
+                    departure: t('{n} stops', { n: bestSpan }),
+                    note: `${bestBoard} → ${bestAlight}`,
+                    stopsCount: bestSpan,
+                    viaStops: bestStops
+                })
+            }
+        }
+
+        const items = Array.from(bestByRoute.values()).sort((a, b) => {
+            if (a.stopsCount !== null && b.stopsCount !== null && a.stopsCount !== b.stopsCount) {
+                return a.stopsCount - b.stopsCount
+            }
+            return a.routeName.localeCompare(b.routeName, undefined, { numeric: true })
+        })
+        return {
+            mode: 'bus',
+            title: `${t('Bus')} ${parsed.cityLabel} · ${destRaw ? `${originRaw} → ${destRaw}` : originRaw}`,
+            date,
+            baseTime: time,
+            totalCount: items.length,
+            items,
+            scheduleItems: []
+        }
+    }
     if (!parsed.route) {
         const routeList = await tdxGet(`/v2/Bus/Route/City/${parsed.city}?$select=RouteName,DepartureStopNameZh,DepartureStopNameEn,DestinationStopNameZh,DestinationStopNameEn&$format=JSON`, token, { ttlSec: 43200 })
         const rawList = Array.isArray(routeList) ? routeList : []
