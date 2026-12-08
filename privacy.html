@@ -105,13 +105,13 @@
 
         <section id="zh-tw">
             <h1>隱私權政策（Privacy Policy）</h1>
-            <div class="meta">最後更新日期：2026 年 12 月 5 日 · 適用網站：TY Data Builder (<code>ty-db.pages.dev</code>)</div>
+            <div class="meta">最後更新日期：2026 年 12 月 8 日 · 適用網站：TY Data Builder (<code>ty-db.pages.dev</code>)</div>
 
             <p>TY Data Builder 是一款以<strong>本機優先（Local-First）</strong>為設計原則的純前端資料管理工具。我們非常重視您的隱私，以下說明本工具如何處理您的資料。</p>
 
             <h2>1. 資料儲存位置</h2>
             <ul>
-                <li>您在表格中建立的所有工作區、資料列、備註、照片、附件、密碼／TOTP 欄位，以及您自行輸入的第三方 API Key（如 Google Client ID、Gemini API Key、Google Vision / Maps API Key、GitHub Token），<strong>僅儲存在您自己的瀏覽器本機空間（IndexedDB 與 localStorage）</strong>。</li>
+                <li>您在表格中建立的所有工作區、資料列、備註、照片、附件、密碼／TOTP 欄位，以及您自行輸入的第三方 API Key（如 Google Client ID、Gemini API Key、Google Vision / Maps API Key、TDX Client ID / Client Secret、GitHub Token），<strong>僅儲存在您自己的瀏覽器本機空間（IndexedDB 與 localStorage）</strong>。</li>
                 <li>本服務<strong>不設有任何使用者帳號系統，也不會將您的表格資料上傳或儲存至開發者的伺服器</strong>。</li>
             </ul>
 
@@ -129,6 +129,7 @@
                 <li><strong>GitHub Gist</strong>：用於您主動觸發的備份與分享。</li>
                 <li><strong>Google Vision / Gemini / Maps、OpenStreetMap (Nominatim)、Open-Meteo、匯率 API</strong>：用於 OCR 辨識、AI 欄位、地點定位、天氣與匯率查詢。</li>
                 <li><strong>台股報價代理（<code>/api/tw-stock</code>）</strong>：為無狀態（Stateless）即時查詢代理，僅轉發您查詢的股票代號，不記錄個人身分或表格內容。</li>
+                <li><strong>TDX 交通時刻表代理（<code>/api/tdx</code>，BYOK）</strong>：為無狀態 CORS 轉發代理，僅使用您自行填入之 TDX Client ID 與 Client Secret 向交通部 TDX 平台查詢高鐵、台鐵與公車時刻表／即時動態，不會落盤儲存金鑰，亦不記錄個人身分或表格內容。</li>
                 <li><strong>Cloudflare Web Analytics</strong>：用於統計網站基礎流量，採用無 Cookie（Cookie-less）且不跨站追蹤的隱私保護模式。</li>
             </ul>
 
@@ -140,13 +141,13 @@
 
         <section id="en" lang="en">
             <h1>Privacy Policy</h1>
-            <div class="meta">Last updated: December 5, 2026 · Applies to: TY Data Builder (<code>ty-db.pages.dev</code>)</div>
+            <div class="meta">Last updated: December 8, 2026 · Applies to: TY Data Builder (<code>ty-db.pages.dev</code>)</div>
 
             <p>TY Data Builder is a <strong>Local-First</strong>, client-side web application. Your privacy is important to us. This policy explains how your data is handled.</p>
 
             <h2>1. Local Data Storage</h2>
             <ul>
-                <li>All workspaces, rows, notes, photos, attachments, password/TOTP fields, and user-provided API keys (Google Client ID, Gemini, Google Vision/Maps, GitHub Token) are stored <strong>exclusively in your browser's local storage (IndexedDB and localStorage)</strong>.</li>
+                <li>All workspaces, rows, notes, photos, attachments, password/TOTP fields, and user-provided API keys (Google Client ID, Gemini, Google Vision/Maps, TDX Client ID/Secret, GitHub Token) are stored <strong>exclusively in your browser's local storage (IndexedDB and localStorage)</strong>.</li>
                 <li>We do <strong>not</strong> operate user accounts and do <strong>not</strong> collect, transmit, or store your table data on any developer-owned server.</li>
             </ul>
 
@@ -164,6 +165,7 @@
                 <li><strong>GitHub Gist</strong>: For user-initiated backup and sharing.</li>
                 <li><strong>Google Vision / Gemini / Maps, OpenStreetMap (Nominatim), Open-Meteo, Exchange Rate APIs</strong>: For OCR, AI columns, geolocation, weather, and currency conversion.</li>
                 <li><strong>Taiwan Stock Quote Proxy (<code>/api/tw-stock</code>)</strong>: A stateless proxy that forwards only requested stock symbols without logging personal identity or table contents.</li>
+                <li><strong>TDX Transit Timetable Proxy (<code>/api/tdx</code>, BYOK)</strong>: A stateless CORS proxy that forwards your own TDX Client ID/Secret and transit route queries to Taiwan's TDX platform for THSR, TRA, and Bus timetables/live status without storing credentials on disk or logging personal identity or table contents.</li>
                 <li><strong>Cloudflare Web Analytics</strong>: Privacy-first, cookie-less aggregated pageview analytics.</li>
             </ul>
 

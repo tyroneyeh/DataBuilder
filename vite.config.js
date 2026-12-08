@@ -8,6 +8,7 @@ import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import { fetchTwStockQuotes } from './functions/api/tw-stock.js'
+import { handleTdxQuery } from './functions/api/tdx.js'
 import { chromeAiCommitPlugin } from './scripts/dev-commit-helper.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -57,15 +58,41 @@ async function twStockDevMiddleware(req, res, next) {
     }
 }
 
+async function tdxDevMiddleware(req, res, next) {
+    const reqUrl = new URL(req.url || '/', 'http://localhost')
+    if (reqUrl.pathname !== '/api/tdx') return next()
+    if (req.method === 'OPTIONS') {
+        res.statusCode = 204
+        res.end()
+        return
+    }
+    try {
+        const chunks = []
+        for await (const chunk of req) chunks.push(chunk)
+        const raw = Buffer.concat(chunks).toString('utf8')
+        const body = raw ? JSON.parse(raw) : null
+        const { status, data } = await handleTdxQuery(body)
+        res.statusCode = status
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.end(JSON.stringify(data))
+    } catch (err) {
+        res.statusCode = 502
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.end(JSON.stringify({ error: err?.message || 'TDX lookup failed' }))
+    }
+}
+
 function serveRootStaticAssets() {
     return {
         name: 'serve-root-static-assets',
         configureServer(server) {
             server.middlewares.use(twStockDevMiddleware)
+            server.middlewares.use(tdxDevMiddleware)
             server.middlewares.use(rootStaticMiddleware)
         },
         configurePreviewServer(server) {
             server.middlewares.use(twStockDevMiddleware)
+            server.middlewares.use(tdxDevMiddleware)
             server.middlewares.use(rootStaticMiddleware)
         },
     }

@@ -8,6 +8,10 @@ This file documents the major new features of **TY Data Builder**.
 
 ## 2026-12
 
+- **TDX Transit Timetable Column (BYOK)**: Added a Taiwan transit column supporting THSR, TRA (with live delay status), and Bus (live ETA, outbound/inbound direction tabs, and fixed timetables/headways); includes a smart visual route picker, GPS nearest-station detection, multilingual station names, persistent local caching, and one-click departure time fill.
+- **Timer Column**: Added a stopwatch column with start/pause/reset controls, manual duration editing (`HH:MM:SS`, `1h30m`, etc.), timestamp-based persistence across reloads, and live total/status filtering.
+- **Smart Clipboard Paste & URL Quick Add**: Added one-tap "Paste to add a row" (parsing JSON, `key: value`, TSV, and plain text — ideal for iOS Siri Shortcuts + Apple Intelligence), extended `/add?json=...` and `?field=value` URL parameters, and added dynamic PWA Manifest `start_url`.
+- **UX, Localization & Core Web Vitals Optimizations**: Made the workspace bar sticky on scroll, unified the Budget accordion animation, matched Markdown editor height to rendered display height with auto-resize, added direct OpenStreetMap / Google Maps links in the location picker, completed all 24 locale translations, and significantly improved INP and CLS performance.
 - **Interactive Onboarding Tour**: Added a guided walkthrough for first-time users.
 - **Barcode Display Column**: Added a barcode column type supporting multiple formats (including `CODE39`), format tips, and dark mode background adaptation.
 - **Attachment Column & ZIP Photo Restore**: Added file attachment uploads and list management, optional photo/attachment toggles when exporting, and ZIP photo import restoration.

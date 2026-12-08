@@ -1,0 +1,743 @@
+const TDX_TOKEN_URL = 'https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token'
+const TDX_API_BASE = 'https://tdx.transportdata.tw/api/basic'
+
+const CORS_HEADERS = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type'
+}
+
+const tokenCache = new Map()
+let traStationsCache = { data: null, expiresAt: 0 }
+
+const normalizeZh = (s) => String(s || '').trim().replace(/台/g, '臺')
+
+const TDX_I18N = {
+    'zh-TW': {
+        'THSR': '高鐵',
+        'TRA': '台鐵',
+        'Bus': '公車',
+        'Southbound': '南下',
+        'Northbound': '北上',
+        'Outbound': '去程',
+        'Inbound': '返程',
+        'to {dest}': '往{dest}',
+        'Arriving': '進站中',
+        '{min} min': '約 {min} 分',
+        'Next {time}': '下班 {time}',
+        'Every {min}–{max} min': '每 {min}–{max} 分一班',
+        'Every {min} min': '每 {min} 分一班',
+        'Origin departure': '起站發車',
+        'No data': '無資料',
+        'Not departed': '尚未發車',
+        'Traffic detour': '交管不停靠',
+        'Last bus passed': '末班車已過',
+        'No service today': '今日未營運',
+        'Invalid JSON request body': '無效的請求格式',
+        'Missing TDX Client ID or Client Secret': '請先在設定頁填入 TDX Client ID 與 Client Secret',
+        'Missing transit query': '請輸入路線查詢條件',
+        'Enter origin and destination (e.g. THSR Taipei→Zuoying)': '請輸入起訖站，例如：高鐵 台北→左營',
+        'Enter origin and destination (e.g. TRA Taipei→Hsinchu)': '請輸入起訖站，例如：台鐵 台北→新竹',
+        'Enter city and route (e.g. Bus Taipei 307)': '請輸入縣市與路線，例如：公車 台北 307',
+        'Examples: THSR Taipei→Zuoying, TRA Taipei→Hsinchu, Bus Taipei 307': '格式範例：高鐵 台北→左營、台鐵 台北→新竹、公車 台北 307',
+        '{mode} station not found: {name}': '找不到{mode}車站：{name}',
+        'Origin and destination cannot be the same': '起訖站不能相同',
+        'Unsupported transit mode': '不支援的交通模式',
+        'TDX lookup failed': 'TDX 查詢失敗'
+    },
+    'zh-CN': {
+        'THSR': '高铁',
+        'TRA': '台铁',
+        'Bus': '公交',
+        'Southbound': '南下',
+        'Northbound': '北上',
+        'Outbound': '去程',
+        'Inbound': '返程',
+        'to {dest}': '往{dest}',
+        'Arriving': '即将进站',
+        '{min} min': '约 {min} 分',
+        'Next {time}': '下班 {time}',
+        'Every {min}–{max} min': '每 {min}–{max} 分一班',
+        'Every {min} min': '每 {min} 分一班',
+        'Origin departure': '起站发车',
+        'No data': '无资料',
+        'Not departed': '尚未发车',
+        'Traffic detour': '交管不停靠',
+        'Last bus passed': '末班车已过',
+        'No service today': '今日未营运',
+        'Invalid JSON request body': '无效的请求格式',
+        'Missing TDX Client ID or Client Secret': '请先在设置页填写 TDX Client ID 与 Client Secret',
+        'Missing transit query': '请输入路线查询条件',
+        'Enter origin and destination (e.g. THSR Taipei→Zuoying)': '请输入起讫站，例如：高铁 台北→左营',
+        'Enter origin and destination (e.g. TRA Taipei→Hsinchu)': '请输入起讫站，例如：台铁 台北→新竹',
+        'Enter city and route (e.g. Bus Taipei 307)': '请输入县市与路线，例如：公交 台北 307',
+        'Examples: THSR Taipei→Zuoying, TRA Taipei→Hsinchu, Bus Taipei 307': '格式示例：高铁 台北→左营、台铁 台北→新竹、公交 台北 307',
+        '{mode} station not found: {name}': '找不到{mode}车站：{name}',
+        'Origin and destination cannot be the same': '起讫站不能相同',
+        'Unsupported transit mode': '不支持的交通模式',
+        'TDX lookup failed': 'TDX 查询失败'
+    },
+    ja: {
+        'THSR': '台湾高鉄',
+        'TRA': '台鉄',
+        'Bus': 'バス',
+        'Southbound': '南行',
+        'Northbound': '北行',
+        'Outbound': '往路',
+        'Inbound': '復路',
+        'to {dest}': '{dest}行き',
+        'Arriving': 'まもなく到着',
+        '{min} min': '約 {min} 分',
+        'Next {time}': '次便 {time}',
+        'Every {min}–{max} min': '{min}〜{max}分間隔',
+        'Every {min} min': '{min}分間隔',
+        'Origin departure': '始発発車',
+        'No data': '情報なし',
+        'Not departed': '未発車',
+        'Traffic detour': '規制通過',
+        'Last bus passed': '終電終了',
+        'No service today': '本日運休',
+        'Invalid JSON request body': '無効なリクエストです',
+        'Missing TDX Client ID or Client Secret': '設定で TDX Client ID と Client Secret を入力してください',
+        'Missing transit query': '路線を入力してください',
+        'Enter origin and destination (e.g. THSR Taipei→Zuoying)': '出発駅と到着駅を入力してください（例：高鐵 台北→左營）',
+        'Enter origin and destination (e.g. TRA Taipei→Hsinchu)': '出発駅と到着駅を入力してください（例：台鐵 台北→新竹）',
+        'Enter city and route (e.g. Bus Taipei 307)': '都市と路線を入力してください（例：公車 台北 307）',
+        'Examples: THSR Taipei→Zuoying, TRA Taipei→Hsinchu, Bus Taipei 307': '入力例：高鐵 台北→左營、台鐵 台北→新竹、公車 台北 307',
+        '{mode} station not found: {name}': '{mode}の駅が見つかりません：{name}',
+        'Origin and destination cannot be the same': '出発駅と到着駅は異なる駅を指定してください',
+        'Unsupported transit mode': '未対応の交通モードです',
+        'TDX lookup failed': 'TDX の取得に失敗しました'
+    },
+    ko: {
+        'THSR': '대만고속철도',
+        'TRA': '대만철도',
+        'Bus': '버스',
+        'Southbound': '하행',
+        'Northbound': '상행',
+        'Outbound': '가는 편',
+        'Inbound': '오는 편',
+        'to {dest}': '{dest} 방면',
+        'Arriving': '곧 도착',
+        '{min} min': '약 {min}분',
+        'Next {time}': '다음 {time}',
+        'Every {min}–{max} min': '{min}~{max}분 간격',
+        'Every {min} min': '{min}분 간격',
+        'Origin departure': '기점 출발',
+        'No data': '정보 없음',
+        'Not departed': '미출발',
+        'Traffic detour': '통제 무정차',
+        'Last bus passed': '막차 종료',
+        'No service today': '오늘 미운행',
+        'Invalid JSON request body': '잘못된 요청 형식입니다',
+        'Missing TDX Client ID or Client Secret': '설정에서 TDX Client ID와 Client Secret을 입력해 주세요',
+        'Missing transit query': '노선을 입력해 주세요',
+        'Enter origin and destination (e.g. THSR Taipei→Zuoying)': '출발역과 도착역을 입력해 주세요 (예: THSR Taipei→Zuoying)',
+        'Enter origin and destination (e.g. TRA Taipei→Hsinchu)': '출발역과 도착역을 입력해 주세요 (예: TRA Taipei→Hsinchu)',
+        'Enter city and route (e.g. Bus Taipei 307)': '도시와 노선을 입력해 주세요 (예: Bus Taipei 307)',
+        'Examples: THSR Taipei→Zuoying, TRA Taipei→Hsinchu, Bus Taipei 307': '예시: THSR Taipei→Zuoying, TRA Taipei→Hsinchu, Bus Taipei 307',
+        '{mode} station not found: {name}': '{mode} 역을 찾을 수 없습니다: {name}',
+        'Origin and destination cannot be the same': '출발역과 도착역은 같을 수 없습니다',
+        'Unsupported transit mode': '지원하지 않는 교통 수단입니다',
+        'TDX lookup failed': 'TDX 조회에 실패했습니다'
+    }
+}
+
+const STOP_STATUS_KEYS = {
+    1: 'Not departed',
+    2: 'Traffic detour',
+    3: 'Last bus passed',
+    4: 'No service today'
+}
+
+const resolveLangCode = (lang) => {
+    const raw = String(lang || '').trim()
+    if (TDX_I18N[raw]) return raw
+    const lower = raw.toLowerCase()
+    if (lower.startsWith('zh-cn') || lower.startsWith('zh-sg') || lower.startsWith('zh-hans')) return 'zh-CN'
+    if (lower.startsWith('zh')) return 'zh-TW'
+    if (lower.startsWith('ja')) return 'ja'
+    if (lower.startsWith('ko')) return 'ko'
+    return 'en'
+}
+
+const createTdxI18n = (lang) => {
+    const code = resolveLangCode(lang)
+    const dict = TDX_I18N[code] || null
+    const useZh = code === 'zh-TW' || code === 'zh-CN'
+    const t = (key, params = null) => {
+        let str = (dict && dict[key]) || key
+        if (params) {
+            Object.entries(params).forEach(([k, v]) => {
+                str = str.replaceAll(`{${k}}`, String(v ?? ''))
+            })
+        }
+        return str
+    }
+    return { code, useZh, t }
+}
+
+const pickLocalizedName = (nameObj, useZh, fallback = '') => {
+    if (!nameObj || typeof nameObj !== 'object') return fallback
+    const zh = String(nameObj.Zh_tw || '').trim()
+    const en = String(nameObj.En || '').trim()
+    return useZh ? (zh || en || fallback) : (en || zh || fallback)
+}
+
+const THSR_STATIONS = [
+    { id: '0990', zh: '南港', en: 'Nangang' },
+    { id: '1000', zh: '臺北', en: 'Taipei' },
+    { id: '1010', zh: '板橋', en: 'Banqiao' },
+    { id: '1020', zh: '桃園', en: 'Taoyuan' },
+    { id: '1030', zh: '新竹', en: 'Hsinchu' },
+    { id: '1035', zh: '苗栗', en: 'Miaoli' },
+    { id: '1040', zh: '臺中', en: 'Taichung' },
+    { id: '1043', zh: '彰化', en: 'Changhua' },
+    { id: '1047', zh: '雲林', en: 'Yunlin' },
+    { id: '1050', zh: '嘉義', en: 'Chiayi' },
+    { id: '1060', zh: '臺南', en: 'Tainan' },
+    { id: '1070', zh: '左營', en: 'Zuoying' }
+]
+
+const BUS_CITY_ALIASES = [
+    ['Taipei', ['臺北', '臺北市', '台北', '台北市', 'taipei']],
+    ['NewTaipei', ['新北', '新北市', 'newtaipei', 'new taipei']],
+    ['Taoyuan', ['桃園', '桃園市', 'taoyuan']],
+    ['Taichung', ['臺中', '臺中市', '台中', '台中市', 'taichung']],
+    ['Tainan', ['臺南', '臺南市', '台南', '台南市', 'tainan']],
+    ['Kaohsiung', ['高雄', '高雄市', 'kaohsiung']],
+    ['Keelung', ['基隆', '基隆市', 'keelung']],
+    ['Hsinchu', ['新竹', '新竹市', 'hsinchu']],
+    ['HsinchuCounty', ['新竹縣', 'hsinchucounty']],
+    ['MiaoliCounty', ['苗栗', '苗栗縣', 'miaoli', 'miaolicounty']],
+    ['ChanghuaCounty', ['彰化', '彰化縣', 'changhua', 'changhuacounty']],
+    ['NantouCounty', ['南投', '南投縣', 'nantou', 'nantoucounty']],
+    ['YunlinCounty', ['雲林', '雲林縣', 'yunlin', 'yunlincounty']],
+    ['Chiayi', ['嘉義', '嘉義市', 'chiayi']],
+    ['ChiayiCounty', ['嘉義縣', 'chiayicounty']],
+    ['PingtungCounty', ['屏東', '屏東縣', 'pingtung', 'pingtungcounty']],
+    ['YilanCounty', ['宜蘭', '宜蘭縣', 'yilan', 'yilancounty']],
+    ['HualienCounty', ['花蓮', '花蓮縣', 'hualien', 'hualiencounty']],
+    ['TaitungCounty', ['臺東', '臺東縣', '台東', '台東縣', 'taitung', 'taitungcounty']],
+    ['KinmenCounty', ['金門', '金門縣', 'kinmen', 'kinmencounty']],
+    ['PenghuCounty', ['澎湖', '澎湖縣', 'penghu', 'penghucounty']],
+    ['LienchiangCounty', ['連江', '連江縣', '馬祖', 'lienchiang', 'lienchiangcounty']]
+]
+
+const resolveBusCity = (token) => {
+    const raw = String(token || '').trim()
+    if (!raw) return null
+    const lower = raw.toLowerCase()
+    const zh = normalizeZh(raw)
+    for (const [code, aliases] of BUS_CITY_ALIASES) {
+        if (code.toLowerCase() === lower) return code
+        if (aliases.some(a => a === lower || normalizeZh(a) === zh)) return code
+    }
+    return null
+}
+
+const resolveThsrStation = (name) => {
+    const clean = normalizeZh(name).replace(/站$/u, '')
+    const lower = clean.toLowerCase()
+    return THSR_STATIONS.find(s => s.id === clean || s.zh === clean || s.en.toLowerCase() === lower) || null
+}
+
+const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), {
+    status,
+    headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        ...CORS_HEADERS
+    }
+})
+
+const getAccessToken = async (clientId, clientSecret) => {
+    const cacheKey = `${clientId}:${clientSecret.slice(0, 6)}`
+    const cached = tokenCache.get(cacheKey)
+    if (cached && cached.expiresAt > Date.now() + 300000) {
+        return cached.token
+    }
+    const form = new URLSearchParams()
+    form.set('grant_type', 'client_credentials')
+    form.set('client_id', clientId)
+    form.set('client_secret', clientSecret)
+
+    const res = await fetch(TDX_TOKEN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: form.toString()
+    })
+    if (!res.ok) {
+        const text = await res.text().catch(() => '')
+        throw new Error(`TDX auth failed (${res.status}): ${text.slice(0, 120)}`)
+    }
+    const data = await res.json()
+    if (!data?.access_token) throw new Error('TDX auth response missing access_token')
+    const ttlMs = Math.max(60000, (Number(data.expires_in) || 86400) * 1000)
+    tokenCache.set(cacheKey, { token: data.access_token, expiresAt: Date.now() + ttlMs })
+    return data.access_token
+}
+
+const tdxGet = async (path, token) => {
+    const url = `${TDX_API_BASE}${path}`
+    const res = await fetch(url, {
+        headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/json'
+        }
+    })
+    if (!res.ok) {
+        const text = await res.text().catch(() => '')
+        throw new Error(`TDX API error (${res.status}): ${text.slice(0, 160)}`)
+    }
+    return res.json()
+}
+
+const getTraStations = async (token) => {
+    if (traStationsCache.data && traStationsCache.expiresAt > Date.now()) {
+        return traStationsCache.data
+    }
+    const data = await tdxGet('/v3/Rail/TRA/Station?$select=StationID,StationName,StationPosition&$format=JSON', token)
+    const list = Array.isArray(data?.Stations) ? data.Stations : (Array.isArray(data) ? data : [])
+    const stations = list.map(s => ({
+        id: String(s.StationID || ''),
+        zh: String(s.StationName?.Zh_tw || ''),
+        en: String(s.StationName?.En || ''),
+        lat: Number.isFinite(Number(s.StationPosition?.PositionLat)) ? Number(s.StationPosition.PositionLat) : null,
+        lng: Number.isFinite(Number(s.StationPosition?.PositionLon)) ? Number(s.StationPosition.PositionLon) : null
+    })).filter(s => s.id && s.zh)
+    traStationsCache = { data: stations, expiresAt: Date.now() + 12 * 3600 * 1000 }
+    return stations
+}
+
+const resolveTraStation = async (name, token) => {
+    const stations = await getTraStations(token)
+    const clean = normalizeZh(name).replace(/車站$/u, '').replace(/火車站$/u, '').replace(/站$/u, '')
+    const lower = clean.toLowerCase()
+    return (
+        stations.find(s => s.id === clean || normalizeZh(s.zh) === clean || s.en.toLowerCase() === lower) ||
+        stations.find(s => normalizeZh(s.zh).includes(clean) || s.en.toLowerCase().includes(lower)) ||
+        null
+    )
+}
+
+const timeToMinutes = (hhmm) => {
+    const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})/)
+    if (!m) return null
+    return Number(m[1]) * 60 + Number(m[2])
+}
+
+const calcDurationText = (dep, arr) => {
+    const d = timeToMinutes(dep)
+    const a = timeToMinutes(arr)
+    if (d === null || a === null) return ''
+    let diff = a - d
+    if (diff < 0) diff += 1440
+    const h = Math.floor(diff / 60)
+    const m = diff % 60
+    return h > 0 ? `${h}h${String(m).padStart(2, '0')}m` : `${m}m`
+}
+
+const getTaipeiNow = () => {
+    const now = new Date(Date.now() + 8 * 3600 * 1000)
+    const y = now.getUTCFullYear()
+    const mo = String(now.getUTCMonth() + 1).padStart(2, '0')
+    const d = String(now.getUTCDate()).padStart(2, '0')
+    const h = String(now.getUTCHours()).padStart(2, '0')
+    const mi = String(now.getUTCMinutes()).padStart(2, '0')
+    return { date: `${y}-${mo}-${d}`, time: `${h}:${mi}` }
+}
+
+const parseTransitQuery = (rawQuery, t) => {
+    const q = String(rawQuery || '').trim()
+    if (!q) return null
+
+    const thsrMatch = q.match(/^(?:高鐵|高铁|台灣高鐵|臺灣高鐵|台湾高铁|thsr|hsr)\s+(.+)$/i)
+    if (thsrMatch) {
+        const rest = thsrMatch[1].trim()
+        const parts = rest.split(/\s*(?:→|->|到|至|-|—|~|～|\s+)\s*/).filter(Boolean)
+        if (parts.length >= 2) {
+            return { mode: 'thsr', origin: parts[0], destination: parts[1] }
+        }
+        return { mode: 'thsr', error: t('Enter origin and destination (e.g. THSR Taipei→Zuoying)') }
+    }
+
+    const traMatch = q.match(/^(?:台鐵|臺鐵|火車|台铁|火车|tra)\s+(.+)$/i)
+    if (traMatch) {
+        const rest = traMatch[1].trim()
+        const parts = rest.split(/\s*(?:→|->|到|至|-|—|~|～|\s+)\s*/).filter(Boolean)
+        if (parts.length >= 2) {
+            return { mode: 'tra', origin: parts[0], destination: parts[1] }
+        }
+        return { mode: 'tra', error: t('Enter origin and destination (e.g. TRA Taipei→Hsinchu)') }
+    }
+
+    const busExplicit = q.match(/^(?:公車|公车|公交|客運|客运|bus)\s+(.+)$/i)
+    const busBody = busExplicit ? busExplicit[1].trim() : q
+    const busTokens = busBody.split(/\s+/).filter(Boolean)
+    if (busTokens.length >= 2) {
+        const city = resolveBusCity(busTokens[0])
+        if (city) {
+            return {
+                mode: 'bus',
+                city,
+                cityLabel: busTokens[0],
+                route: busTokens[1],
+                stop: busTokens.slice(2).join(' ')
+            }
+        }
+    }
+    if (busExplicit) {
+        return { mode: 'bus', error: t('Enter city and route (e.g. Bus Taipei 307)') }
+    }
+
+    const odParts = q.split(/\s*(?:→|->|到|至|-|—|~|～)\s*/).filter(Boolean)
+    if (odParts.length === 2 && resolveThsrStation(odParts[0]) && resolveThsrStation(odParts[1])) {
+        return { mode: 'thsr', origin: odParts[0], destination: odParts[1] }
+    }
+
+    return { mode: 'unknown', error: t('Examples: THSR Taipei→Zuoying, TRA Taipei→Hsinchu, Bus Taipei 307') }
+}
+
+const sliceUpcoming = (items, baseTime, limit = 12) => {
+    const baseMin = timeToMinutes(baseTime) ?? 0
+    const sorted = [...items].sort((a, b) => (timeToMinutes(a.departure) ?? 9999) - (timeToMinutes(b.departure) ?? 9999))
+    const upcoming = sorted.filter(item => (timeToMinutes(item.departure) ?? -1) >= baseMin)
+    if (upcoming.length > 0) return upcoming.slice(0, limit)
+    return sorted.slice(-Math.min(limit, sorted.length))
+}
+
+const queryThsr = async (parsed, date, time, limit, token, { useZh, t }) => {
+    const orig = resolveThsrStation(parsed.origin)
+    const dest = resolveThsrStation(parsed.destination)
+    if (!orig || !dest) {
+        throw new Error(t('{mode} station not found: {name}', { mode: t('THSR'), name: !orig ? parsed.origin : parsed.destination }))
+    }
+    if (orig.id === dest.id) throw new Error(t('Origin and destination cannot be the same'))
+    const data = await tdxGet(`/v2/Rail/THSR/DailyTimetable/OD/${orig.id}/to/${dest.id}/${date}?$format=JSON`, token)
+    const list = Array.isArray(data) ? data : []
+    const items = list.map(entry => {
+        const dep = entry?.OriginStopTime?.DepartureTime || ''
+        const arr = entry?.DestinationStopTime?.ArrivalTime || ''
+        const trainNo = entry?.DailyTrainInfo?.TrainNo || ''
+        const dir = entry?.DailyTrainInfo?.Direction === 0 ? t('Southbound') : t('Northbound')
+        const endName = pickLocalizedName(entry?.DailyTrainInfo?.EndingStationName, useZh)
+        return {
+            trainNo,
+            type: `${t('THSR')} ${dir}`,
+            departure: dep,
+            arrival: arr,
+            duration: calcDurationText(dep, arr),
+            note: endName ? t('to {dest}', { dest: endName }) : ''
+        }
+    }).filter(x => x.departure)
+    const sliced = sliceUpcoming(items, time, limit)
+    return {
+        mode: 'thsr',
+        title: `${t('THSR')} ${useZh ? orig.zh : orig.en} → ${useZh ? dest.zh : dest.en}`,
+        date,
+        baseTime: time,
+        totalCount: items.length,
+        items: sliced
+    }
+}
+
+const queryTra = async (parsed, date, time, limit, token, { useZh, t }) => {
+    const [orig, dest] = await Promise.all([
+        resolveTraStation(parsed.origin, token),
+        resolveTraStation(parsed.destination, token)
+    ])
+    if (!orig || !dest) {
+        throw new Error(t('{mode} station not found: {name}', { mode: t('TRA'), name: !orig ? parsed.origin : parsed.destination }))
+    }
+    if (orig.id === dest.id) throw new Error(t('Origin and destination cannot be the same'))
+    const isToday = date === getTaipeiNow().date
+    const [timetableRes, liveRes] = await Promise.allSettled([
+        tdxGet(`/v3/Rail/TRA/DailyTrainTimetable/OD/${orig.id}/to/${dest.id}/${date}?$format=JSON`, token),
+        isToday
+            ? tdxGet('/v3/Rail/TRA/TrainLiveBoard?$select=TrainNo,DelayTime&$format=JSON', token)
+            : Promise.resolve(null)
+    ])
+    if (timetableRes.status === 'rejected') throw timetableRes.reason
+    const data = timetableRes.value
+    const delayMap = new Map()
+    if (liveRes.status === 'fulfilled' && liveRes.value) {
+        const liveList = Array.isArray(liveRes.value?.TrainLiveBoards)
+            ? liveRes.value.TrainLiveBoards
+            : (Array.isArray(liveRes.value) ? liveRes.value : [])
+        liveList.forEach(item => {
+            const no = String(item?.TrainNo || '').trim()
+            const delay = Number(item?.DelayTime)
+            if (no && Number.isFinite(delay) && delay >= 0) {
+                delayMap.set(no, delay)
+            }
+        })
+    }
+    const list = Array.isArray(data?.TrainTimetables) ? data.TrainTimetables : (Array.isArray(data) ? data : [])
+    const items = list.map(entry => {
+        const info = entry?.TrainInfo || {}
+        const trainNo = String(info.TrainNo || '').trim()
+        const dep = entry?.OriginStopTime?.DepartureTime || entry?.StopTimes?.[0]?.DepartureTime || ''
+        const arr = entry?.DestinationStopTime?.ArrivalTime || entry?.StopTimes?.[entry?.StopTimes?.length - 1]?.ArrivalTime || ''
+        const rawType = pickLocalizedName(info?.TrainTypeName, useZh, t('TRA')).replace(/\([^)]*\)/g, '').trim()
+        const endName = pickLocalizedName(info?.EndingStationName, useZh)
+        const delayMinutes = delayMap.has(trainNo) ? delayMap.get(trainNo) : null
+        return {
+            trainNo,
+            type: rawType || t('TRA'),
+            departure: dep,
+            arrival: arr,
+            duration: calcDurationText(dep, arr),
+            delayMinutes,
+            note: endName ? t('to {dest}', { dest: endName }) : ''
+        }
+    }).filter(x => x.departure)
+    const sliced = sliceUpcoming(items, time, limit)
+    return {
+        mode: 'tra',
+        title: `${t('TRA')} ${useZh ? orig.zh : (orig.en || orig.zh)} → ${useZh ? dest.zh : (dest.en || dest.zh)}`,
+        date,
+        baseTime: time,
+        totalCount: items.length,
+        items: sliced
+    }
+}
+
+const queryBus = async (parsed, date, time, limit, token, { useZh, t }) => {
+    const encodedRoute = encodeURIComponent(parsed.route)
+    const exactFilter = encodeURIComponent(`RouteName/Zh_tw eq '${parsed.route.replace(/'/g, "''")}'`)
+    const [etaRes, routeRes, scheduleRes] = await Promise.allSettled([
+        tdxGet(`/v2/Bus/EstimatedTimeOfArrival/City/${parsed.city}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token),
+        tdxGet(`/v2/Bus/Route/City/${parsed.city}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token),
+        tdxGet(`/v2/Bus/Schedule/City/${parsed.city}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token)
+    ])
+    if (etaRes.status === 'rejected') throw etaRes.reason
+    const etaList = Array.isArray(etaRes.value) ? etaRes.value : []
+
+    let depStop = ''
+    let destStop = ''
+    if (routeRes.status === 'fulfilled' && Array.isArray(routeRes.value) && routeRes.value.length > 0) {
+        const r = routeRes.value[0]
+        depStop = useZh ? (r.DepartureStopNameZh || r.DepartureStopNameEn || '') : (r.DepartureStopNameEn || r.DepartureStopNameZh || '')
+        destStop = useZh ? (r.DestinationStopNameZh || r.DestinationStopNameEn || '') : (r.DestinationStopNameEn || r.DestinationStopNameZh || '')
+    }
+
+    const outboundLabel = destStop ? `${t('Outbound')} · ${t('to {dest}', { dest: destStop })}` : t('Outbound')
+    const inboundLabel = depStop ? `${t('Inbound')} · ${t('to {dest}', { dest: depStop })}` : t('Inbound')
+
+    const stopKeywordZh = normalizeZh(parsed.stop || '')
+    const stopKeywordEn = String(parsed.stop || '').trim().toLowerCase()
+    const filteredEta = stopKeywordZh
+        ? etaList.filter(e =>
+            normalizeZh(e?.StopName?.Zh_tw || '').includes(stopKeywordZh) ||
+            String(e?.StopName?.En || '').toLowerCase().includes(stopKeywordEn)
+        )
+        : etaList
+
+    // Deduplicate by Direction + StopName (keep earliest ETA)
+    const dedupMap = new Map()
+    for (const e of filteredEta) {
+        const dir = e.Direction === 1 ? 1 : 0
+        const stopName = pickLocalizedName(e?.StopName, useZh)
+        if (!stopName) continue
+        const key = `${dir}|${stopName}`
+        const prev = dedupMap.get(key)
+        const curEta = typeof e.EstimateTime === 'number' ? e.EstimateTime : 999999
+        const prevEta = prev && typeof prev.EstimateTime === 'number' ? prev.EstimateTime : 999999
+        if (!prev || curEta < prevEta) {
+            dedupMap.set(key, e)
+        }
+    }
+    const deduped = Array.from(dedupMap.values())
+
+    // Sort by Direction, then by StopSequence (or ETA when filtering by stop keyword)
+    deduped.sort((a, b) => {
+        const da = a.Direction === 1 ? 1 : 0
+        const db = b.Direction === 1 ? 1 : 0
+        if (da !== db) return da - db
+        if (stopKeywordZh) {
+            const aEta = typeof a.EstimateTime === 'number' ? a.EstimateTime : 999999
+            const bEta = typeof b.EstimateTime === 'number' ? b.EstimateTime : 999999
+            if (aEta !== bEta) return aEta - bEta
+        }
+        return (a.StopSequence || 0) - (b.StopSequence || 0)
+    })
+
+    const mapItem = (e) => {
+        const dir = e.Direction === 1 ? 1 : 0
+        let etaText = STOP_STATUS_KEYS[e.StopStatus] ? t(STOP_STATUS_KEYS[e.StopStatus]) : t('No data')
+        let etaMinutes = null
+        if (e.StopStatus === 0 && typeof e.EstimateTime === 'number') {
+            etaMinutes = Math.max(0, Math.round(e.EstimateTime / 60))
+            etaText = etaMinutes <= 1 ? t('Arriving') : t('{min} min', { min: etaMinutes })
+        }
+        return {
+            direction: dir,
+            directionLabel: dir === 0 ? outboundLabel : inboundLabel,
+            stopSequence: e.StopSequence || null,
+            stopName: pickLocalizedName(e?.StopName, useZh),
+            etaText,
+            etaMinutes,
+            stopStatus: e.StopStatus,
+            trainNo: e.PlateNumb || '',
+            type: dir === 0 ? t('Outbound') : t('Inbound'),
+            departure: etaText,
+            arrival: pickLocalizedName(e?.StopName, useZh),
+            duration: '',
+            note: e.NextBusTime ? t('Next {time}', { time: String(e.NextBusTime).slice(11, 16) }) : ''
+        }
+    }
+
+    // Parse Bus Schedule (Timetables & Frequencys)
+    const scheduleItems = []
+    if (scheduleRes.status === 'fulfilled' && Array.isArray(scheduleRes.value)) {
+        const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+        const dayKey = dayNames[new Date(`${date}T00:00:00Z`).getUTCDay()] || 'Monday'
+        const isServiceDayActive = (sd) => {
+            if (!sd || typeof sd !== 'object') return true
+            if (sd[dayKey] === undefined || sd[dayKey] === null) return true
+            return Number(sd[dayKey]) === 1 || sd[dayKey] === true
+        }
+        const ttByDir = { 0: [], 1: [] }
+        const freqByDir = { 0: [], 1: [] }
+        const seenTt = new Set()
+
+        for (const sched of scheduleRes.value) {
+            const dir = sched.Direction === 1 ? 1 : 0
+            const dirLabel = dir === 0 ? outboundLabel : inboundLabel
+            if (Array.isArray(sched.Timetables)) {
+                for (const tt of sched.Timetables) {
+                    if (!isServiceDayActive(tt.ServiceDay)) continue
+                    const stopTimes = Array.isArray(tt.StopTimes) ? tt.StopTimes : []
+                    let pickedStop = null
+                    if (stopKeywordZh && stopTimes.length) {
+                        pickedStop = stopTimes.find(st =>
+                            normalizeZh(st?.StopName?.Zh_tw || '').includes(stopKeywordZh) ||
+                            String(st?.StopName?.En || '').toLowerCase().includes(stopKeywordEn)
+                        ) || null
+                    }
+                    const targetSt = pickedStop || stopTimes[0]
+                    const dep = String(targetSt?.DepartureTime || targetSt?.ArrivalTime || '').trim().slice(0, 5)
+                    if (!/^\d{1,2}:\d{2}$/.test(dep)) continue
+                    const normalizedDep = dep.length === 4 ? `0${dep}` : dep
+                    const stopLabel = pickedStop
+                        ? pickLocalizedName(pickedStop.StopName, useZh)
+                        : (pickLocalizedName(targetSt?.StopName, useZh) || t('Origin departure'))
+                    const dedupKey = `${dir}|${normalizedDep}|${stopLabel}`
+                    if (seenTt.has(dedupKey)) continue
+                    seenTt.add(dedupKey)
+                    ttByDir[dir].push({
+                        direction: dir,
+                        kind: 'timetable',
+                        type: dir === 0 ? t('Outbound') : t('Inbound'),
+                        departure: normalizedDep,
+                        stopName: stopLabel,
+                        note: dirLabel
+                    })
+                }
+            }
+            if (Array.isArray(sched.Frequencys)) {
+                for (const f of sched.Frequencys) {
+                    if (!isServiceDayActive(f.ServiceDay)) continue
+                    const start = String(f.StartTime || '').slice(0, 5)
+                    const end = String(f.EndTime || '').slice(0, 5)
+                    if (!start || !end) continue
+                    const minH = Number(f.MinHeadwayMins)
+                    const maxH = Number(f.MaxHeadwayMins)
+                    const headwayText = (Number.isFinite(minH) && Number.isFinite(maxH) && minH !== maxH)
+                        ? t('Every {min}–{max} min', { min: minH, max: maxH })
+                        : (Number.isFinite(minH) && minH > 0 ? t('Every {min} min', { min: minH }) : '')
+                    freqByDir[dir].push({
+                        direction: dir,
+                        kind: 'frequency',
+                        type: dir === 0 ? t('Outbound') : t('Inbound'),
+                        departure: `${start} - ${end}`,
+                        stopName: headwayText,
+                        note: dirLabel
+                    })
+                }
+            }
+        }
+        for (const dir of [0, 1]) {
+            if (ttByDir[dir].length) {
+                scheduleItems.push(...sliceUpcoming(ttByDir[dir], time, limit))
+            } else if (freqByDir[dir].length) {
+                scheduleItems.push(...freqByDir[dir])
+            }
+        }
+    }
+
+    const items = deduped.map(mapItem)
+    const cityDisplay = useZh ? parsed.cityLabel : parsed.city
+    return {
+        mode: 'bus',
+        title: `${t('Bus')} ${cityDisplay} ${parsed.route}${parsed.stop ? ` (${parsed.stop})` : ''}`,
+        outboundLabel,
+        inboundLabel,
+        date,
+        baseTime: time,
+        totalCount: items.length,
+        items,
+        scheduleItems
+    }
+}
+
+export async function onRequestOptions() {
+    return new Response(null, { status: 204, headers: CORS_HEADERS })
+}
+
+export async function handleTdxQuery(body) {
+    const langBundle = createTdxI18n(body?.lang)
+    const { t } = langBundle
+    if (!body || typeof body !== 'object') {
+        return { status: 400, data: { error: t('Invalid JSON request body') } }
+    }
+    const clientId = String(body.clientId || '').trim()
+    const clientSecret = String(body.clientSecret || '').trim()
+    if (!clientId || !clientSecret) {
+        return { status: 400, data: { error: t('Missing TDX Client ID or Client Secret') } }
+    }
+    if (body.action === 'tra-stations') {
+        const token = await getAccessToken(clientId, clientSecret)
+        const stations = await getTraStations(token)
+        return { status: 200, data: { stations } }
+    }
+    const query = String(body.query || '').trim()
+    if (!query) {
+        return { status: 400, data: { error: t('Missing transit query') } }
+    }
+
+    const parsed = parseTransitQuery(query, t)
+    if (!parsed || parsed.error) {
+        return { status: 400, data: { error: parsed?.error || t('Examples: THSR Taipei→Zuoying, TRA Taipei→Hsinchu, Bus Taipei 307') } }
+    }
+
+    const nowTw = getTaipeiNow()
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : nowTw.date
+    const time = /^\d{1,2}:\d{2}/.test(String(body.time || '')) ? String(body.time).slice(0, 5) : nowTw.time
+    const limit = Math.min(20, Math.max(1, Number(body.limit) || 12))
+
+    const token = await getAccessToken(clientId, clientSecret)
+    let result
+    if (parsed.mode === 'thsr') {
+        result = await queryThsr(parsed, date, time, limit, token, langBundle)
+    } else if (parsed.mode === 'tra') {
+        result = await queryTra(parsed, date, time, limit, token, langBundle)
+    } else if (parsed.mode === 'bus') {
+        result = await queryBus(parsed, date, time, limit, token, langBundle)
+    } else {
+        return { status: 400, data: { error: t('Unsupported transit mode') } }
+    }
+    return { status: 200, data: result }
+}
+
+export async function onRequestPost(context) {
+    try {
+        const body = await context.request.json().catch(() => null)
+        const { status, data } = await handleTdxQuery(body)
+        return jsonResponse(data, status)
+    } catch (err) {
+        const { t } = createTdxI18n('en')
+        return jsonResponse({ error: err?.message || t('TDX lookup failed') }, 502)
+    }
+}
