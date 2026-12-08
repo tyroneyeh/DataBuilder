@@ -3136,8 +3136,18 @@
             </h3>
             <div class="flex items-center gap-1.5 shrink-0">
                 <button
+                    v-if="tdxCanEditTimetable"
                     type="button"
-                    @click="refreshTdxModal"
+                    @click="tdxEditMode ? cancelTdxEditMode() : startTdxEditMode()"
+                    class="w-7 h-7 rounded-full flex items-center justify-center text-xs transition-colors"
+                    :class="tdxEditMode || tdxModal.isCustom
+                        ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 ring-1 ring-amber-300 dark:ring-amber-700'
+                        : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-900/30 dark:hover:text-amber-400'"
+                    :title="translate('Edit timetable')"
+                >✏️</button>
+                <button
+                    type="button"
+                    @click="refreshTdxModal(true)"
                     :disabled="tdxModal.loading"
                     class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 transition-colors"
                     :title="translate('Refresh')"
@@ -3150,11 +3160,39 @@
                 >TDX ↗</a>
             </div>
         </div>
-        <div v-if="tdxModal.date || tdxModal.baseTime" class="text-xs text-gray-500 dark:text-gray-400 mb-2.5 flex items-center justify-between gap-2">
-            <span>📅 {{ tdxModal.date }} · 🕒 {{ tdxModal.baseTime }}+</span>
+        <div class="text-xs text-gray-500 dark:text-gray-400 mb-2.5 flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5 min-w-0">
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/40">
+                    <span>📅</span>
+                    <input
+                        v-model="tdxModal.date"
+                        type="date"
+                        :min="getDate().todayDate"
+                        @change="onTdxDateTimeChange"
+                        class="bg-transparent text-xs font-mono text-gray-700 dark:text-gray-200 outline-none w-[108px]"
+                    >
+                </label>
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/40">
+                    <span>🕒</span>
+                    <input
+                        v-model="tdxModal.baseTime"
+                        type="time"
+                        @change="onTdxDateTimeChange"
+                        class="bg-transparent text-xs font-mono text-gray-700 dark:text-gray-200 outline-none w-[64px]"
+                    >
+                </label>
+                <button
+                    v-if="tdxActiveSubtableKey && savedKeysList.includes(tdxActiveSubtableKey) && tdxActiveSubtableKey !== currentStorageKey"
+                    type="button"
+                    @click="openTdxSubtableWorkspace"
+                    class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 hover:bg-amber-200 dark:hover:bg-amber-800/50 transition-colors shrink-0 truncate max-w-[110px]"
+                    :title="tdxActiveSubtableKey"
+                >📋 {{ tdxActiveSubtableKey }} ↗</button>
+                <span v-else-if="tdxModal.isCustom" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 shrink-0">{{ translate('Custom') }}</span>
+            </div>
             <span class="font-mono flex items-center gap-1.5 shrink-0">
                 <span v-if="tdxModal.cachedAt" class="text-[11px] text-gray-400 dark:text-gray-500">({{ formatTdxCachedTime(tdxModal.cachedAt) }})</span>
-                <span v-if="tdxModal.items.length">{{ tdxModal.items.length }}</span>
+                <span v-if="tdxVisibleItems.length">{{ tdxVisibleItems.length }}</span>
             </span>
         </div>
         <div class="mb-3 p-2.5 rounded-lg bg-gray-50 dark:bg-gray-700/40 border border-gray-200 dark:border-gray-700 space-y-2">
@@ -3283,7 +3321,58 @@
             </div>
         </div>
         <div class="overflow-y-auto space-y-1.5 flex-1 pr-0.5">
-            <div v-if="tdxModal.loading" class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+            <template v-if="tdxEditMode">
+                <div
+                    v-for="(item, idx) in tdxEditDraft"
+                    :key="'tdx-edit-' + idx"
+                    class="p-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/40 space-y-1.5"
+                >
+                    <div class="flex items-center gap-1.5">
+                        <input
+                            v-model="item.departure"
+                            type="time"
+                            class="w-[82px] shrink-0 text-xs font-mono px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
+                        >
+                        <span class="text-xs text-gray-400">→</span>
+                        <input
+                            v-model="item.arrival"
+                            type="time"
+                            class="w-[82px] shrink-0 text-xs font-mono px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
+                        >
+                        <input
+                            v-model="item.type"
+                            type="text"
+                            :placeholder="translate('Type')"
+                            class="flex-1 min-w-0 text-xs px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
+                        >
+                        <button
+                            type="button"
+                            @click="removeTdxEditRow(idx)"
+                            class="w-6 h-6 shrink-0 rounded text-xs text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/30 flex items-center justify-center transition-colors"
+                        >✖</button>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <input
+                            v-model="item.trainNo"
+                            type="text"
+                            placeholder="#"
+                            class="w-20 shrink-0 text-xs font-mono px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
+                        >
+                        <input
+                            v-model="item.note"
+                            type="text"
+                            :placeholder="translate('Note')"
+                            class="flex-1 min-w-0 text-xs px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
+                        >
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    @click="addTdxEditRow"
+                    class="w-full py-1.5 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 text-xs font-medium text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-900/20 transition-colors"
+                >+ {{ translate('Add') }}</button>
+            </template>
+            <div v-else-if="tdxModal.loading" class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
                 <span class="inline-block animate-spin mr-1.5">⏳</span>{{ translate('Loading...') }}
             </div>
             <div v-else-if="tdxModal.error" class="p-3 rounded-lg bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 break-words">
@@ -3450,12 +3539,33 @@
                 </div>
             </button>
         </div>
-        <div class="flex justify-end mt-4">
+        <div class="flex items-center justify-between gap-2 mt-4">
             <button
+                v-if="tdxEditMode && tdxHasCustomTimetable"
                 type="button"
-                @click="closeTdxModal"
-                class="px-4 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
-            >{{ translate('Close') }}</button>
+                @click="resetTdxCustomTimetable"
+                class="px-3 py-1.5 text-xs font-medium rounded border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors"
+            >↺ {{ translate('Reset') }}</button>
+            <div class="flex items-center gap-2 ml-auto">
+                <template v-if="tdxEditMode">
+                    <button
+                        type="button"
+                        @click="cancelTdxEditMode"
+                        class="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                    >{{ translate('Cancel') }}</button>
+                    <button
+                        type="button"
+                        @click="saveTdxEditMode"
+                        class="px-4 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded transition-colors"
+                    >{{ translate('Save') }}</button>
+                </template>
+                <button
+                    v-else
+                    type="button"
+                    @click="closeTdxModal"
+                    class="px-4 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                >{{ translate('Close') }}</button>
+            </div>
         </div>
     </div>
 </div>
@@ -5093,6 +5203,89 @@ export default {
                 return {}
             }
         }
+        const tdxSubtableCache = ref({})
+        const getTdxSubtableKey = (col) => String(col?.label || col?.name || '').trim() || 'TDX'
+        const buildDefaultTdxSubtableColumns = () => [
+            { id: 'tdx_route', label: translate('Route'), type: 'text' },
+            { id: 'tdx_departure', label: translate('Departure'), type: 'time' },
+            { id: 'tdx_arrival', label: translate('Arrival'), type: 'time' },
+            { id: 'tdx_type', label: translate('Type'), type: 'text' },
+            { id: 'tdx_train_no', label: '#', type: 'text' },
+            { id: 'tdx_note', label: translate('Note'), type: 'text' }
+        ]
+        const resolveTdxSubtableCols = (cols = []) => {
+            const list = Array.isArray(cols) ? cols : []
+            const byId = (id, idx) => (list.find(c => c?.id === id) || list[idx])?.id || id
+            return {
+                routeId: byId('tdx_route', 0),
+                depId: byId('tdx_departure', 1),
+                arrId: byId('tdx_arrival', 2),
+                typeId: byId('tdx_type', 3),
+                trainNoId: byId('tdx_train_no', 4),
+                noteId: byId('tdx_note', 5)
+            }
+        }
+        const calcTdxDuration = (dep, arr) => {
+            const m1 = String(dep || '').match(/^(\d{1,2}):(\d{2})/)
+            const m2 = String(arr || '').match(/^(\d{1,2}):(\d{2})/)
+            if (!m1 || !m2) return ''
+            let diff = (Number(m2[1]) * 60 + Number(m2[2])) - (Number(m1[1]) * 60 + Number(m1[2]))
+            if (diff < 0) diff += 1440
+            if (diff === 0) return ''
+            const h = Math.floor(diff / 60)
+            const m = diff % 60
+            return h > 0 ? `${h}h${m > 0 ? ` ${m}m` : ''}` : `${m}m`
+        }
+        const parseTdxSubtableRows = (wsData) => {
+            const grouped = {}
+            if (!wsData || !Array.isArray(wsData.rows) || !wsData.rows.length) return grouped
+            const { routeId, depId, arrId, typeId, trainNoId, noteId } = resolveTdxSubtableCols(wsData.columns)
+            const updatedAt = wsData.updatedAt || null
+            for (const r of wsData.rows) {
+                const route = String(r?.[routeId] || '').trim()
+                const departure = String(r?.[depId] || '').trim().slice(0, 5)
+                if (!route || !departure) continue
+                const arrival = String(r?.[arrId] || '').trim().slice(0, 5)
+                const note = String(r?.[noteId] || '').trim()
+                const item = {
+                    departure,
+                    arrival,
+                    duration: calcTdxDuration(departure, arrival),
+                    type: String(r?.[typeId] || '').trim() || translate('Custom'),
+                    trainNo: String(r?.[trainNoId] || '').trim(),
+                    note,
+                    kind: 'timetable',
+                    stopName: note
+                }
+                if (!grouped[route]) grouped[route] = { items: [], updatedAt }
+                grouped[route].items.push(item)
+            }
+            for (const route of Object.keys(grouped)) {
+                grouped[route].items.sort((a, b) => a.departure.localeCompare(b.departure))
+            }
+            return grouped
+        }
+        const refreshTdxSubtableCache = async (col) => {
+            const wsKey = getTdxSubtableKey(col)
+            if (!wsKey || wsKey === currentStorageKey.value) return
+            try {
+                const wsData = await db.get(wsKey)
+                const grouped = parseTdxSubtableRows(wsData)
+                tdxSubtableCache.value = { ...tdxSubtableCache.value, [wsKey]: grouped }
+            } catch {}
+        }
+        const hydrateTdxSubtables = async () => {
+            const seen = new Set()
+            for (const col of columns.value) {
+                if (col?.type !== 'tdx') continue
+                const wsKey = getTdxSubtableKey(col)
+                if (!wsKey || seen.has(wsKey) || wsKey === currentStorageKey.value) continue
+                seen.add(wsKey)
+                await refreshTdxSubtableCache(col)
+            }
+        }
+        const tdxEditMode = ref(false)
+        const tdxEditDraft = ref([])
         const tdxResultCache = ref(loadTdxCacheFromStorage())
         const tdxBusDirection = ref(0)
         const tdxBusTab = ref('live')
@@ -5108,10 +5301,25 @@ export default {
             date: '',
             baseTime: '',
             cachedAt: null,
+            isCustom: false,
             items: [],
             scheduleItems: [],
             loading: false,
             error: ''
+        })
+        const tdxActiveSubtableKey = computed(() => {
+            const col = columns.value.find(c => c.id === tdxModal.value.colId)
+            return col ? getTdxSubtableKey(col) : ''
+        })
+        const tdxCanEditTimetable = computed(() =>
+            tdxModal.value.mode !== 'parking' &&
+            tdxModal.value.mode !== 'bike' &&
+            Boolean(tdxModal.value.query)
+        )
+        const tdxHasCustomTimetable = computed(() => {
+            const wsKey = tdxActiveSubtableKey.value
+            const query = String(tdxModal.value.query || '').trim()
+            return Boolean(wsKey && query && tdxSubtableCache.value[wsKey]?.[query]?.items?.length)
         })
         const tdxVisibleItems = computed(() => {
             if (tdxModal.value.mode !== tdxPicker.value.mode) return []
@@ -6115,23 +6323,58 @@ export default {
             return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
         }
 
-        const getTdxRowContext = (row) => {
+        const getTdxRowContext = (row, overrideCtx = null) => {
             const dateCol = columns.value.find(c => c.type === 'date')
             const timeCol = columns.value.find(c => c.type === 'time')
             const { todayDate, currentTime } = getDate()
-            const rawDate = dateCol ? String(row?.[dateCol.id] || '').trim() : ''
+            const overrideDate = /^\d{4}-\d{2}-\d{2}$/.test(String(overrideCtx?.date || '').trim())
+                ? String(overrideCtx.date).trim()
+                : ''
+            const overrideTime = /^\d{1,2}:\d{2}/.test(String(overrideCtx?.time || '').trim())
+                ? String(overrideCtx.time).trim().slice(0, 5)
+                : ''
+            const rawDate = overrideDate || (dateCol ? String(row?.[dateCol.id] || '').trim() : '')
             const hasExplicitDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
             const isPastDate = hasExplicitDate && rawDate < todayDate
-            const hasExplicitTime = !isPastDate && Boolean(timeCol && /^\d{1,2}:\d{2}/.test(String(row?.[timeCol.id] || '').trim()))
+            const hasExplicitTime = Boolean(overrideTime) || (!isPastDate && Boolean(timeCol && /^\d{1,2}:\d{2}/.test(String(row?.[timeCol.id] || '').trim())))
             const date = (hasExplicitDate && !isPastDate) ? rawDate : todayDate
-            const time = hasExplicitTime ? String(row[timeCol.id]).trim().slice(0, 5) : currentTime
+            const time = overrideTime || (hasExplicitTime ? String(row[timeCol.id]).trim().slice(0, 5) : currentTime)
             return { date, time, timeCol, hasExplicitTime }
         }
 
-        const findCachedTdxResult = (row, col, allowRouteFallback = false) => {
+        const inferTdxModeFromQuery = (q) => {
+            const text = String(q || '').trim()
+            if (/^(?:台鐵|臺鐵|火車|台铁|火车|tra)\b/i.test(text)) return 'tra'
+            if (/^(?:公車|公车|公交|客運|客运|bus)\b/i.test(text)) return 'bus'
+            return tdxPicker.value.mode === 'tra' || tdxPicker.value.mode === 'bus' ? tdxPicker.value.mode : 'thsr'
+        }
+
+        const buildCustomTdxResult = (col, query, date, time) => {
+            const wsKey = getTdxSubtableKey(col)
+            const entry = tdxSubtableCache.value[wsKey]?.[query]
+            if (!entry || !Array.isArray(entry.items) || !entry.items.length) return null
+            const mode = inferTdxModeFromQuery(query)
+            const isBus = mode === 'bus'
+            return {
+                mode,
+                title: query,
+                outboundLabel: '',
+                inboundLabel: '',
+                date,
+                baseTime: time,
+                cachedAt: entry.updatedAt || null,
+                isCustom: true,
+                items: isBus ? [] : entry.items,
+                scheduleItems: isBus ? entry.items : []
+            }
+        }
+
+        const findCachedTdxResult = (row, col, allowRouteFallback = false, overrideCtx = null) => {
             const query = String(row?.[col.id] || '').trim()
             if (!query) return null
-            const { date, time, hasExplicitTime } = getTdxRowContext(row)
+            const { date, time, hasExplicitTime } = getTdxRowContext(row, overrideCtx)
+            const customRes = buildCustomTdxResult(col, query, date, time)
+            if (customRes) return customRes
             const lang = currentLanguage.value || 'en'
             const exactKey = `${query}|${date}|${time}|${lang}`
             if (tdxResultCache.value[exactKey]) return tdxResultCache.value[exactKey]
@@ -6178,16 +6421,16 @@ export default {
             return `${icon} ${first.departure}${delaySuffix}`
         }
 
-        const fetchTdxTimetable = async (row, col, force = false) => {
+        const fetchTdxTimetable = async (row, col, force = false, overrideCtx = null) => {
             const query = String(row?.[col.id] || '').trim()
             if (!query) {
                 return { error: translate('Please enter a route first (e.g. THSR Taipei→Zuoying, TRA Taipei→Hsinchu, Bus Taipei 307).') }
             }
-            const { date, time } = getTdxRowContext(row)
+            const { date, time } = getTdxRowContext(row, overrideCtx)
             const lang = currentLanguage.value || 'en'
             const cacheKey = `${query}|${date}|${time}|${lang}`
             if (!force) {
-                const cached = findCachedTdxResult(row, col, false)
+                const cached = findCachedTdxResult(row, col, false, overrideCtx)
                 if (cached) return cached
             }
             const clientId = tdxClientId.value.trim()
@@ -6516,17 +6759,19 @@ export default {
             if (!row || !col) return
             const nextQuery = buildTdxQueryFromPicker()
             if (!nextQuery) return
+            tdxEditMode.value = false
             if (row[col.id] !== nextQuery) {
                 row[col.id] = nextQuery
                 onDataEdited('rows')
             }
-            await openTdxTimetableModal(row, col, true)
+            await openTdxTimetableModal(row, col, true, { date: tdxModal.value.date, time: tdxModal.value.baseTime })
         }
 
-        const openTdxTimetableModal = async (row, col, force = false) => {
+        const openTdxTimetableModal = async (row, col, force = false, overrideCtx = null) => {
             const query = String(row?.[col.id] || '').trim()
+            tdxEditMode.value = false
             syncTdxPickerFromQuery(query, { deferTraStations: Boolean(query) })
-            const { date, time } = getTdxRowContext(row)
+            const { date, time } = getTdxRowContext(row, overrideCtx)
             tdxModal.value = {
                 isOpen: true,
                 rowId: row.id,
@@ -6537,12 +6782,15 @@ export default {
                 date,
                 baseTime: time,
                 cachedAt: null,
+                isCustom: false,
                 items: [],
+                scheduleItems: [],
                 loading: Boolean(query),
                 error: ''
             }
             if (!query) return
-            const result = await fetchTdxTimetable(row, col, force)
+            await refreshTdxSubtableCache(col)
+            const result = await fetchTdxTimetable(row, col, force, overrideCtx)
             if (tdxPicker.value.mode === 'tra') ensureTdxTraStations()
             if (!tdxModal.value.isOpen || tdxModal.value.rowId !== row.id || tdxModal.value.colId !== col.id) return
             if (result?.error) {
@@ -6562,6 +6810,7 @@ export default {
                 date: result.date || date,
                 baseTime: result.baseTime || time,
                 cachedAt: result.cachedAt || null,
+                isCustom: Boolean(result.isCustom),
                 items: Array.isArray(result.items) ? result.items : [],
                 scheduleItems: Array.isArray(result.scheduleItems) ? result.scheduleItems : [],
                 loading: false,
@@ -6578,14 +6827,190 @@ export default {
             }
         }
 
-        const refreshTdxModal = async () => {
+        const refreshTdxModal = async (force = true) => {
             const row = rows.value.find(r => r.id === tdxModal.value.rowId)
             const col = columns.value.find(c => c.id === tdxModal.value.colId)
             if (!row || !col) return
-            await openTdxTimetableModal(row, col, true)
+            await openTdxTimetableModal(row, col, force, { date: tdxModal.value.date, time: tdxModal.value.baseTime })
         }
 
+        const onTdxDateTimeChange = async () => {
+            const { todayDate } = getDate()
+            if (tdxModal.value.date && tdxModal.value.date < todayDate) {
+                tdxModal.value.date = todayDate
+            }
+            if (tdxEditMode.value || !tdxModal.value.query) return
+            await refreshTdxModal(false)
+        }
+
+        const startTdxEditMode = () => {
+            const isBus = tdxModal.value.mode === 'bus'
+            const src = isBus
+                ? (tdxModal.value.scheduleItems || []).filter(i => i.kind === 'timetable' || /^\d{1,2}:\d{2}/.test(i.departure || ''))
+                : (tdxModal.value.items || [])
+            const defaultType = isBus
+                ? translate('Bus')
+                : (tdxModal.value.mode === 'tra' ? translate('TRA') : (tdxModal.value.mode === 'thsr' ? translate('THSR') : translate('Custom')))
+            tdxEditDraft.value = src.length
+                ? src.map(item => ({
+                    departure: String(item.departure || '').slice(0, 5),
+                    arrival: String(item.arrival || '').slice(0, 5),
+                    type: String(item.type || defaultType),
+                    trainNo: String(item.trainNo || ''),
+                    note: String(item.note || item.stopName || ''),
+                    direction: item.direction ?? (isBus ? tdxBusDirection.value : undefined)
+                }))
+                : [{
+                    departure: tdxModal.value.baseTime || getDate().currentTime,
+                    arrival: '',
+                    type: defaultType,
+                    trainNo: '',
+                    note: '',
+                    direction: isBus ? tdxBusDirection.value : undefined
+                }]
+            tdxEditMode.value = true
+        }
+
+        const addTdxEditRow = () => {
+            const isBus = tdxModal.value.mode === 'bus'
+            const last = tdxEditDraft.value[tdxEditDraft.value.length - 1]
+            tdxEditDraft.value.push({
+                departure: last?.departure || tdxModal.value.baseTime || getDate().currentTime,
+                arrival: '',
+                type: last?.type || (isBus ? translate('Bus') : translate('Custom')),
+                trainNo: '',
+                note: '',
+                direction: isBus ? tdxBusDirection.value : undefined
+            })
+        }
+
+        const removeTdxEditRow = (idx) => {
+            tdxEditDraft.value.splice(idx, 1)
+        }
+
+        const cancelTdxEditMode = () => {
+            tdxEditMode.value = false
+        }
+
+        const saveTdxEditMode = async () => {
+            const query = String(tdxModal.value.query || '').trim()
+            const col = columns.value.find(c => c.id === tdxModal.value.colId)
+            const wsKey = getTdxSubtableKey(col)
+            if (!query || !wsKey || wsKey === currentStorageKey.value) {
+                tdxEditMode.value = false
+                return
+            }
+            const isBus = tdxModal.value.mode === 'bus'
+            const cleaned = tdxEditDraft.value
+                .map(item => {
+                    const departure = String(item.departure || '').trim().slice(0, 5)
+                    const arrival = String(item.arrival || '').trim().slice(0, 5)
+                    const note = String(item.note || '').trim()
+                    const entry = {
+                        departure,
+                        arrival,
+                        duration: calcTdxDuration(departure, arrival),
+                        type: String(item.type || '').trim() || translate('Custom'),
+                        trainNo: String(item.trainNo || '').trim(),
+                        note
+                    }
+                    if (isBus) {
+                        entry.kind = 'timetable'
+                        entry.stopName = note
+                        if (item.direction === 0 || item.direction === 1) entry.direction = item.direction
+                    }
+                    return entry
+                })
+                .filter(item => item.departure)
+                .sort((a, b) => a.departure.localeCompare(b.departure))
+
+            const updatedAt = Date.now()
+            const existing = await db.get(wsKey)
+            const wsCols = (existing && Array.isArray(existing.columns) && existing.columns.length >= 2)
+                ? existing.columns
+                : buildDefaultTdxSubtableColumns()
+            const { routeId, depId, arrId, typeId, trainNoId, noteId } = resolveTdxSubtableCols(wsCols)
+            const keptRows = Array.isArray(existing?.rows)
+                ? existing.rows.filter(r => String(r?.[routeId] || '').trim() !== query)
+                : []
+            const newRows = cleaned.map((item, idx) => ({
+                id: `tdx_${updatedAt}_${idx}`,
+                [routeId]: query,
+                [depId]: item.departure,
+                [arrId]: item.arrival,
+                [typeId]: item.type,
+                [trainNoId]: item.trainNo,
+                [noteId]: item.note,
+                updatedAt
+            }))
+            const nextWsData = {
+                title: wsKey,
+                colCount: wsCols.length,
+                columns: wsCols,
+                rows: [...keptRows, ...newRows],
+                note: existing?.note || '',
+                budgets: existing?.budgets || {},
+                isBlank: false,
+                updatedAt
+            }
+            await db.set(wsKey, nextWsData)
+            if (!savedKeysList.value.includes(wsKey)) {
+                savedKeysList.value = [...savedKeysList.value, wsKey]
+                localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
+            }
+            tdxSubtableCache.value = {
+                ...tdxSubtableCache.value,
+                [wsKey]: parseTdxSubtableRows(nextWsData)
+            }
+
+            tdxModal.value = {
+                ...tdxModal.value,
+                isCustom: cleaned.length > 0,
+                cachedAt: updatedAt,
+                error: '',
+                items: isBus ? tdxModal.value.items : cleaned,
+                scheduleItems: isBus ? cleaned : tdxModal.value.scheduleItems
+            }
+            if (isBus) tdxBusTab.value = 'schedule'
+            tdxEditMode.value = false
+        }
+
+        const resetTdxCustomTimetable = async () => {
+            const query = String(tdxModal.value.query || '').trim()
+            const col = columns.value.find(c => c.id === tdxModal.value.colId)
+            const wsKey = getTdxSubtableKey(col)
+            if (query && wsKey && wsKey !== currentStorageKey.value) {
+                const existing = await db.get(wsKey)
+                if (existing && Array.isArray(existing.rows)) {
+                    const { routeId } = resolveTdxSubtableCols(existing.columns)
+                    const nextRows = existing.rows.filter(r => String(r?.[routeId] || '').trim() !== query)
+                    const nextWsData = { ...existing, rows: nextRows, updatedAt: Date.now() }
+                    await db.set(wsKey, nextWsData)
+                    tdxSubtableCache.value = {
+                        ...tdxSubtableCache.value,
+                        [wsKey]: parseTdxSubtableRows(nextWsData)
+                    }
+                }
+            }
+            tdxEditMode.value = false
+            await refreshTdxModal(true)
+        }
+
+        const openTdxSubtableWorkspace = () => {
+            const wsKey = tdxActiveSubtableKey.value
+            if (!wsKey || wsKey === currentStorageKey.value) return
+            closeTdxModal()
+            selectWorkspaceKey(wsKey)
+        }
+
+        watch(
+            () => `${currentStorageKey.value}::${columns.value.filter(c => c?.type === 'tdx').map(c => c.label || c.name || '').join('|')}`,
+            () => { hydrateTdxSubtables() },
+            { immediate: true }
+        )
+
         const closeTdxModal = () => {
+            tdxEditMode.value = false
             tdxModal.value.isOpen = false
         }
 
@@ -21028,6 +21453,12 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             tdxClientSecret,
             tdxLoadingCells,
             tdxModal,
+            getDate,
+            tdxEditMode,
+            tdxEditDraft,
+            tdxActiveSubtableKey,
+            tdxCanEditTimetable,
+            tdxHasCustomTimetable,
             tdxBusDirection,
             tdxBusTab,
             tdxVisibleItems,
@@ -21047,6 +21478,14 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             formatTdxCachedTime,
             openTdxTimetableModal,
             refreshTdxModal,
+            onTdxDateTimeChange,
+            startTdxEditMode,
+            addTdxEditRow,
+            removeTdxEditRow,
+            cancelTdxEditMode,
+            saveTdxEditMode,
+            resetTdxCustomTimetable,
+            openTdxSubtableWorkspace,
             closeTdxModal,
             applyTdxDeparture,
             locatingCells,
