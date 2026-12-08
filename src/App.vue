@@ -2946,7 +2946,15 @@
                 <span class="mr-1.5">📍</span>
                 {{ translate('Select Location') }}
             </h3>
-            <span v-if="locationPickerModal.source" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">{{ locationPickerModal.source }}</span>
+            <a
+                v-if="locationPickerModal.source"
+                :href="locationPickerModal.source === 'Google Places'
+                    ? (locationPickerModal.lat != null && locationPickerModal.lng != null ? `https://www.google.com/maps/search/?api=1&query=${locationPickerModal.lat},${locationPickerModal.lng}` : 'https://maps.google.com/')
+                    : (locationPickerModal.lat != null && locationPickerModal.lng != null ? `https://www.openstreetmap.org/?mlat=${locationPickerModal.lat}&mlon=${locationPickerModal.lng}#map=18/${locationPickerModal.lat}/${locationPickerModal.lng}` : 'https://www.openstreetmap.org/')"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/30 dark:hover:text-blue-400 transition-colors inline-flex items-center gap-0.5"
+            >{{ locationPickerModal.source }} ↗</a>
         </div>
         <label v-if="locationPickerModal.places.length && locationPickerModal.address" class="flex items-center gap-2 mb-2.5 text-xs text-gray-600 dark:text-gray-300 cursor-pointer select-none">
             <input type="checkbox" v-model="locationPickerModal.includeAddress" class="w-3.5 h-3.5 text-rose-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-rose-500 cursor-pointer">
