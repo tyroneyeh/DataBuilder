@@ -465,6 +465,11 @@ export default defineConfig(({ command }) => ({
                             test: /node_modules[\\/](vue|@vue|workbox-window)|@oxc-project[\\/+\-]runtime/,
                             priority: 20,
                         },
+                        {
+                            name: 'markdown',
+                            test: /node_modules[\\/](markdown-it|linkify-it|mdurl|uc\.micro|entities|punycode\.js)/,
+                            priority: 15,
+                        },
                     ],
                 },
             },

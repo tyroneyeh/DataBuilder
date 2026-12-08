@@ -4004,7 +4004,6 @@ import { ref, reactive, shallowRef, triggerRef, computed, watch, nextTick, markR
 import { Workbox } from 'workbox-window'
 import { loadScript, currentLanguage, translate, debounce, SimpleDB, defaultColors } from './utils.js'
 import MarkdownIt from 'markdown-it'
-import JSZip from 'jszip'
 import {
     translateTargetLangOptions,
     EXCHANGE_CACHE_KEY,
@@ -14656,6 +14655,7 @@ export default {
             })
         }
         const createExportZipBlob = async (fileContent) => {
+            const { default: JSZip } = await import('jszip')
             const zip = new JSZip()
             zip.file(exportDataFileName(), fileContent)
             addPhotosToZip(zip)
@@ -15189,6 +15189,7 @@ export default {
                 for (const file of Array.from(files)) {
                     if (/\.zip$/i.test(file.name)) {
                         try {
+                            const { default: JSZip } = await import('jszip')
                             const zip = await JSZip.loadAsync(await file.arrayBuffer())
                             for (const entry of Object.values(zip.files)) {
                                 if (entry.dir || !/\.(jpe?g|png|webp|gif)$/i.test(entry.name)) continue
