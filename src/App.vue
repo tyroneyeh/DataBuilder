@@ -2490,7 +2490,7 @@
                     <div class="flex items-center justify-between gap-2 mb-2">
                         <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300">🚄 {{ translate('TDX API Keys') }} ({{ translate('TDX Transit') }})</h4>
                     </div>
-                    <div class="flex flex-col gap-2">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
                         <div class="relative w-full flex items-center">
                             <input v-model="tdxClientId" type="text" autocomplete="off" placeholder="Client ID" class="w-full border border-gray-300 dark:border-gray-600 pl-3 pr-10 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-400 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-white placeholder-gray-400 shadow-inner">
                             <button
