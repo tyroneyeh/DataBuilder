@@ -12047,6 +12047,13 @@ export default {
             }
 
             onDataEdited()
+
+            const firstNewIdx = filteredRows.value.findIndex(r => r.id === newRowsToInsert[0].id)
+            const lastNewIdx = filteredRows.value.findIndex(r => r.id === lastNewRowId)
+            if (firstNewIdx !== -1 && lastNewIdx !== -1) {
+                selectEntireRows(Math.min(firstNewIdx, lastNewIdx), Math.max(firstNewIdx, lastNewIdx))
+            }
+
             if (lastInsertedBeforeFuture) {
                 await jumpTableToRow(lastNewRowId)
             } else {
