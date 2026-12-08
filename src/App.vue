@@ -3223,7 +3223,10 @@
                     <option v-for="c in TDX_BUS_CITIES" :key="'bus-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
                 </select>
                 <input v-model="tdxPicker.busRoute" type="text" :placeholder="translate('Route')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-20 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                <input v-model="tdxPicker.busStop" type="text" :placeholder="translate('Stop (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="flex-1 min-w-[80px] text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
+                <div class="relative flex-1 min-w-[80px]">
+                    <input v-model="tdxPicker.busStop" type="text" :placeholder="translate('Stop (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
+                    <button v-if="tdxPicker.busStop" type="button" @click="tdxPicker.busStop = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                </div>
                 <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
             </div>
             <div v-else-if="tdxPicker.mode === 'parking'" class="flex items-center gap-1.5">
@@ -3293,7 +3296,9 @@
                 <div
                     v-for="(item, idx) in tdxVisibleItems"
                     :key="'tdx-bike-' + idx"
-                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-start justify-between gap-2"
+                    @click="fillTdxOptionalKeyword('bike', item.name)"
+                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-start justify-between gap-2 transition-colors"
+                    :class="!tdxPicker.bikeKeyword.trim() ? 'cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700' : ''"
                 >
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5 min-w-0">
@@ -3304,6 +3309,7 @@
                                 :href="`https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`"
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                @click.stop
                                 class="text-xs text-sky-600 dark:text-sky-400 hover:underline shrink-0"
                                 title="Google Maps"
                             >🗺️</a>
@@ -3338,7 +3344,9 @@
                 <div
                     v-for="(item, idx) in tdxVisibleItems"
                     :key="'tdx-park-' + idx"
-                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-start justify-between gap-2"
+                    @click="fillTdxOptionalKeyword('parking', item.name)"
+                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-start justify-between gap-2 transition-colors"
+                    :class="!tdxPicker.parkingKeyword.trim() ? 'cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700' : ''"
                 >
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5 min-w-0">
@@ -3348,6 +3356,7 @@
                                 :href="`https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`"
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                @click.stop
                                 class="text-xs text-sky-600 dark:text-sky-400 hover:underline shrink-0"
                                 title="Google Maps"
                             >🗺️</a>
@@ -3387,7 +3396,9 @@
                 <div
                     v-for="(item, idx) in tdxVisibleItems"
                     :key="'tdx-bus-' + idx"
-                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-center justify-between gap-2"
+                    @click="fillTdxOptionalKeyword('bus', item.stopName || item.arrival)"
+                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-center justify-between gap-2 transition-colors"
+                    :class="!tdxPicker.busStop.trim() ? 'cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700' : ''"
                 >
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5 min-w-0">
@@ -6476,6 +6487,18 @@ export default {
             const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : p.busCity
             const stop = String(p.busStop || '').trim()
             return `${zh ? '公車' : 'Bus'} ${cityText} ${route}${stop ? ' ' + stop : ''}`
+        }
+
+        const fillTdxOptionalKeyword = (mode, name) => {
+            const text = String(name || '').trim()
+            if (!text) return
+            if (mode === 'bike' && !tdxPicker.value.bikeKeyword.trim()) {
+                tdxPicker.value.bikeKeyword = text
+            } else if (mode === 'parking' && !tdxPicker.value.parkingKeyword.trim()) {
+                tdxPicker.value.parkingKeyword = text
+            } else if (mode === 'bus' && !tdxPicker.value.busStop.trim()) {
+                tdxPicker.value.busStop = text
+            }
         }
 
         const applyTdxPickerAndSearch = async () => {
@@ -21008,6 +21031,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             locateNearestTdxOrigin,
             swapTdxStations,
             applyTdxPickerAndSearch,
+            fillTdxOptionalKeyword,
             getTdxCellTooltip,
             getTdxCellPreview,
             formatTdxCachedTime,
