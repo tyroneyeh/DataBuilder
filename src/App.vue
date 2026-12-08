@@ -1866,21 +1866,22 @@
     <div class="w-full bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm transition-colors duration-300" v-show="!isPrinting || isBudgetOpen">
         <div
             @click="toggleBudget"
-            class="p-2 text-lg font-bold text-gray-700 dark:text-gray-300 flex justify-between items-center hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer select-none"
+            class="p-2 flex items-center justify-between cursor-pointer group select-none"
         >
-            <span class="flex items-center">💰 {{ translate('Budget') }}</span>
+            <h3 class="font-extrabold text-lg flex items-center gap-2 text-gray-800 dark:text-white transition-colors">💰 {{ translate('Budget') }}</h3>
             <div class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 group-hover:text-indigo-500 group-hover:bg-indigo-50 dark:group-hover:bg-gray-600 transition-all">
                 <span class="transform transition-transform duration-300" :class="isBudgetOpen ? 'rotate-180' : 'rotate-0'">▼</span>
             </div>
         </div>
-        <div v-if="isBudgetOpen" class="bg-gray-50 dark:bg-gray-800/50 border-t border-gray-100 dark:border-gray-700" :class="{'print:hidden': !isBudgetOpen}">
-            <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm">
+        <div class="grid transition-all duration-500 ease-in-out" :class="isBudgetOpen ? 'grid-rows-[1fr] opacity-100 mt-2' : 'grid-rows-[0fr] opacity-0 mt-0 print:hidden'">
+            <div class="overflow-hidden">
+                <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm bg-gray-50 dark:bg-gray-800/50">
                 <table class="w-full border-collapse bg-white dark:bg-gray-800 text-sm">
                     <thead class="bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
                         <tr>
-                            <th class="p-3 text-left font-semibold border-b border-gray-200 dark:border-gray-600">{{ translate('Category') }}</th>
-                            <th class="p-3 text-center font-semibold border-b border-gray-200 dark:border-gray-600 w-16">🎨</th>
-                            <th class="p-3 text-center font-semibold border-b border-gray-200 dark:border-gray-600 w-24">
+                            <th class="px-2 text-left font-semibold border-b border-gray-200 dark:border-gray-600">{{ translate('Category') }}</th>
+                            <th class="p-1 text-center font-semibold border-b border-gray-200 dark:border-gray-600 w-16">🎨</th>
+                            <th class="text-center font-semibold border-b border-gray-200 dark:border-gray-600 w-24">
                                 <select
                                     @change="applyTypeToAll($event.target.value); $event.target.value = ''"
                                     class="text-xs px-2 py-1 rounded border border-gray-300 dark:border-gray-600 outline-none font-bold transition-colors cursor-pointer bg-white dark:bg-gray-600 text-gray-700 dark:text-gray-200 w-full"
@@ -1890,7 +1891,7 @@
                                     <option value="income">{{ translate('Income') }} ({{ translate('All') }})</option>
                                 </select>
                             </th>
-                            <th class="p-3 text-right font-semibold border-b border-gray-200 dark:border-gray-600 w-40">
+                            <th class="p-1 text-right font-semibold border-b border-gray-200 dark:border-gray-600 w-40">
                                 <input
                                     type="text"
                                     :placeholder="translate('Budget amount') + ' ($) ▼'"
@@ -1903,7 +1904,7 @@
                     </thead>
                     <tbody>
                         <tr v-for="stat in budgetStats" :key="stat.name" class="border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-                            <td class="p-3 text-gray-800 dark:text-gray-200 font-bold">
+                            <td class="px-2 text-gray-800 dark:text-gray-200 font-bold">
                                 <label
                                     class="cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 flex items-center select-none"
                                     @click.stop="openGlobalMenu($event, stat.budget, { id: 'amount', type: 'number' })"
@@ -1912,7 +1913,7 @@
                                     <span class="text-xs ml-2 opacity-50">▼</span>
                                 </label>
                             </td>
-                            <td class="p-3 text-center">
+                            <td class="p-1 text-center">
                                 <div class="relative w-7 h-7 mx-auto rounded-md overflow-hidden border border-gray-300 dark:border-gray-600 shadow-sm hover:scale-110 transition-transform cursor-pointer">
                                     <input
                                         type="color"
@@ -1923,7 +1924,7 @@
                                     >
                                 </div>
                             </td>
-                            <td class="p-3 text-center">
+                            <td class="p-1 text-center">
                                 <select
                                     v-model="stat.budget.type"
                                     @change="stat.budget.type = $event.target.value; onDataEdited()"
@@ -1935,7 +1936,7 @@
                                 </select>
                             </td>
 
-                            <td class="group w-100 p-3 text-right relative">
+                            <td class="group w-100 p-1 text-right relative">
                                 <input
                                     :ref="(el) => { if (el) inputRefs[`${stat.budget.id}-amount`] = el; else delete inputRefs[`${stat.budget.id}-amount`] }"
                                     type="text"
@@ -1965,6 +1966,7 @@
                     >
                         ➕ {{ translate('Add') }}
                     </button>
+                </div>
                 </div>
             </div>
         </div>
