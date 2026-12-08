@@ -22,6 +22,7 @@ const TDX_I18N = {
     'zh-TW': {
         'THSR': '高鐵',
         'TRA': '台鐵',
+        'MRT': '捷運',
         'Bus': '公車',
         'Parking': '停車',
         'YouBike': 'YouBike',
@@ -33,6 +34,7 @@ const TDX_I18N = {
         'Available {avail}': '剩 {avail} 位',
         'Full': '已滿',
         'Enter city (e.g. Parking Taipei 101)': '請輸入縣市，例如：停車 臺北市 府前',
+        'Enter metro system (e.g. MRT TRTC)': '請輸入捷運系統，例如：捷運 北捷 台北車站',
         'Southbound': '南下',
         'Northbound': '北上',
         'Outbound': '去程',
@@ -64,6 +66,7 @@ const TDX_I18N = {
     'zh-CN': {
         'THSR': '高铁',
         'TRA': '台铁',
+        'MRT': '地铁',
         'Bus': '公交',
         'Parking': '停车',
         'YouBike': 'YouBike',
@@ -276,6 +279,27 @@ const resolveBusCity = (token) => {
     const lower = raw.toLowerCase()
     const zh = normalizeZh(raw)
     for (const [code, aliases] of BUS_CITY_ALIASES) {
+        if (code.toLowerCase() === lower) return code
+        if (aliases.some(a => a === lower || normalizeZh(a) === zh)) return code
+    }
+    return null
+}
+
+const MRT_SYSTEM_ALIASES = [
+    ['TRTC', ['北捷', '台北捷運', '臺北捷運', '台北', '臺北', 'taipei', 'trtc']],
+    ['NTMC', ['新北捷運', '新北', '淡海輕軌', '安坑輕軌', '環狀線', 'newtaipei', 'ntmc']],
+    ['TYMC', ['桃捷', '機捷', '桃園捷運', '桃園機場捷運', '桃園', 'taoyuan', 'tymc']],
+    ['TMRT', ['中捷', '台中捷運', '臺中捷運', '台中', '臺中', 'taichung', 'tmrt']],
+    ['KRTC', ['高捷', '高雄捷運', '高雄', 'kaohsiung', 'krtc']],
+    ['KLRT', ['高雄輕軌', '輕軌', 'klrt', 'lrt']]
+]
+
+const resolveMrtSystem = (token) => {
+    const raw = String(token || '').trim()
+    if (!raw) return null
+    const lower = raw.toLowerCase()
+    const zh = normalizeZh(raw)
+    for (const [code, aliases] of MRT_SYSTEM_ALIASES) {
         if (code.toLowerCase() === lower) return code
         if (aliases.some(a => a === lower || normalizeZh(a) === zh)) return code
     }
@@ -540,6 +564,23 @@ const parseTransitQuery = (rawQuery, t) => {
             }
         }
         return { mode: 'parking', error: t('Enter city (e.g. Parking Taipei 101)') }
+    }
+
+    const mrtMatch = q.match(/^(?:捷運|捷运|輕軌|轻轨|mrt|metro)\s+(.+)$/i)
+    if (mrtMatch) {
+        const tokens = mrtMatch[1].trim().split(/\s+/).filter(Boolean)
+        if (tokens.length >= 1) {
+            const system = resolveMrtSystem(tokens[0])
+            if (system) {
+                return {
+                    mode: 'mrt',
+                    system,
+                    systemLabel: tokens[0],
+                    station: tokens.slice(1).join(' ')
+                }
+            }
+        }
+        return { mode: 'mrt', error: t('Enter metro system (e.g. MRT TRTC)') }
     }
 
     const busExplicit = q.match(/^(?:公車|公车|公交|客運|客运|bus)\s+(.+)$/i)
@@ -1087,6 +1128,142 @@ const queryBike = async (parsed, date, time, limit, token, { useZh, t }, userCoo
     }
 }
 
+const queryMrt = async (parsed, date, time, limit, token, { useZh, t }, userCoords = null) => {
+    const hasCoords = Boolean(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lng))
+    const sysDisplay = useZh ? parsed.systemLabel : parsed.system
+
+    if (!parsed.station) {
+        const rawStations = await tdxGet(`/v2/Rail/Metro/Station/${parsed.system}?$select=StationID,StationName,StationAddress,StationPosition&$format=JSON`, token, { ttlSec: 43200 })
+        const list = Array.isArray(rawStations) ? rawStations : []
+        const byName = new Map()
+        for (const s of list) {
+            const nameZh = String(s?.StationName?.Zh_tw || '').trim()
+            const nameEn = String(s?.StationName?.En || '').trim()
+            const stationName = useZh ? (nameZh || nameEn) : (nameEn || nameZh)
+            const id = String(s?.StationID || '').trim()
+            if (!stationName) continue
+            const lat = Number.isFinite(Number(s?.StationPosition?.PositionLat)) ? Number(s.StationPosition.PositionLat) : null
+            const lng = Number.isFinite(Number(s?.StationPosition?.PositionLon)) ? Number(s.StationPosition.PositionLon) : null
+            const distance = (hasCoords && lat !== null && lng !== null) ? haversineMeters(userCoords.lat, userCoords.lng, lat, lng) : null
+            const existing = byName.get(stationName)
+            if (existing) {
+                if (id && !existing.ids.includes(id)) existing.ids.push(id)
+                if (existing.distance === null && distance !== null) existing.distance = distance
+            } else {
+                byName.set(stationName, {
+                    kind: 'station',
+                    stationName,
+                    stopName: stationName,
+                    departure: stationName,
+                    ids: id ? [id] : [],
+                    address: String(s?.StationAddress || '').trim(),
+                    lat,
+                    lng,
+                    distance
+                })
+            }
+        }
+        const items = Array.from(byName.values()).map(({ ids, ...rest }) => ({
+            ...rest,
+            note: ids.join(' / ')
+        }))
+        items.sort((a, b) => {
+            if (hasCoords) {
+                const dA = a.distance === null ? Infinity : a.distance
+                const dB = b.distance === null ? Infinity : b.distance
+                if (dA !== dB) return dA - dB
+            }
+            return (a.note || a.stationName).localeCompare(b.note || b.stationName, undefined, { numeric: true })
+        })
+        return {
+            mode: 'mrt',
+            title: `${t('MRT')} ${sysDisplay}`,
+            date,
+            baseTime: time,
+            totalCount: items.length,
+            items,
+            scheduleItems: []
+        }
+    }
+
+    const [liveRes, schedRes] = await Promise.allSettled([
+        tdxGet(`/v2/Rail/Metro/LiveBoard/${parsed.system}?$format=JSON`, token, { ttlSec: 30 }),
+        tdxGet(`/v2/Rail/Metro/StationTimeTable/${parsed.system}?$format=JSON`, token, { ttlSec: 21600 })
+    ])
+    if (liveRes.status === 'rejected' && schedRes.status === 'rejected') throw liveRes.reason
+
+    const kwZh = normalizeZh(parsed.station).replace(/站$/u, '')
+    const kwEn = String(parsed.station).trim().toLowerCase()
+    const matchStation = (sName, sId) => {
+        const zh = normalizeZh(sName?.Zh_tw || '').replace(/站$/u, '')
+        const en = String(sName?.En || '').toLowerCase()
+        const id = String(sId || '').toLowerCase()
+        return (kwZh && (zh === kwZh || zh.includes(kwZh))) || (kwEn && (en.includes(kwEn) || id === kwEn))
+    }
+
+    const liveList = liveRes.status === 'fulfilled' && Array.isArray(liveRes.value) ? liveRes.value : []
+    const items = liveList
+        .filter(e => matchStation(e?.StationName, e?.StationID))
+        .map(e => {
+            const stopName = pickLocalizedName(e?.StationName, useZh, parsed.station)
+            const destName = pickLocalizedName(e?.DestinationStationName, useZh)
+            const lineId = String(e?.LineID || e?.LineNo || '').trim()
+            const rawMin = e?.EstimateTime
+            const etaMinutes = (rawMin !== null && rawMin !== undefined && Number.isFinite(Number(rawMin))) ? Math.max(0, Math.round(Number(rawMin))) : null
+            const etaText = etaMinutes === null
+                ? t('No data')
+                : (etaMinutes <= 0 ? t('Arriving') : t('{min} min', { min: etaMinutes }))
+            return {
+                kind: 'live',
+                lineId,
+                stopName,
+                arrival: destName,
+                etaMinutes,
+                etaText,
+                departure: etaText,
+                note: destName ? t('to {dest}', { dest: destName }) : ''
+            }
+        })
+        .sort((a, b) => (a.etaMinutes ?? 9999) - (b.etaMinutes ?? 9999))
+
+    const schedList = schedRes.status === 'fulfilled' && Array.isArray(schedRes.value) ? schedRes.value : []
+    const weekdayKeys = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    const dayKey = weekdayKeys[new Date(`${date}T12:00:00+08:00`).getUTCDay()] || 'Monday'
+    const matchedScheds = schedList.filter(s => matchStation(s?.StationName, s?.StationID))
+    const dayScheds = matchedScheds.filter(s => !s?.ServiceDay || s.ServiceDay[dayKey] === true)
+    const activeScheds = dayScheds.length ? dayScheds : matchedScheds
+    const allDeps = []
+    for (const s of activeScheds) {
+        const lineId = String(s?.LineID || '').trim()
+        const stopName = pickLocalizedName(s?.StationName, useZh, parsed.station)
+        const destName = pickLocalizedName(s?.DestinationStationName, useZh)
+        const note = destName ? t('to {dest}', { dest: destName }) : ''
+        const tts = Array.isArray(s?.Timetables) ? s.Timetables : []
+        for (const tt of tts) {
+            const dep = String(tt?.DepartureTime || '').trim().slice(0, 5)
+            if (!dep) continue
+            allDeps.push({
+                kind: 'timetable',
+                departure: dep,
+                type: lineId || t('MRT'),
+                stopName,
+                note
+            })
+        }
+    }
+    const scheduleItems = sliceUpcoming(allDeps, time, Math.max(limit, 24))
+
+    return {
+        mode: 'mrt',
+        title: `${t('MRT')} ${sysDisplay} ${parsed.station}`,
+        date,
+        baseTime: time,
+        totalCount: items.length || scheduleItems.length,
+        items,
+        scheduleItems
+    }
+}
+
 export async function onRequestOptions() {
     return new Response(null, { status: 204, headers: CORS_HEADERS })
 }
@@ -1106,6 +1283,33 @@ export async function handleTdxQuery(body) {
         const token = await getAccessToken(clientId, clientSecret)
         const stations = await getTraStations(token)
         return { status: 200, data: { stations } }
+    }
+    if (body.action === 'nearest-bus-stop') {
+        const city = resolveBusCity(body.city) || String(body.city || '').trim()
+        const lat = Number(body.lat)
+        const lng = Number(body.lng)
+        if (!city || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+            return { status: 400, data: { error: t('Invalid JSON request body') } }
+        }
+        const token = await getAccessToken(clientId, clientSecret)
+        const rawStops = await tdxGet(`/v2/Bus/Stop/City/${city}?$select=StopName,StopPosition&$format=JSON`, token, { ttlSec: 43200 })
+        const list = Array.isArray(rawStops) ? rawStops : []
+        let best = null
+        let bestDist = Infinity
+        for (const s of list) {
+            const sLat = Number(s?.StopPosition?.PositionLat)
+            const sLng = Number(s?.StopPosition?.PositionLon)
+            if (!Number.isFinite(sLat) || !Number.isFinite(sLng)) continue
+            const dist = haversineMeters(lat, lng, sLat, sLng)
+            if (dist < bestDist) {
+                const name = pickLocalizedName(s?.StopName, langBundle.useZh)
+                if (name) {
+                    bestDist = dist
+                    best = name
+                }
+            }
+        }
+        return { status: 200, data: { stopName: best || '', distance: Number.isFinite(bestDist) ? bestDist : null } }
     }
     const query = String(body.query || '').trim()
     if (!query) {
@@ -1130,6 +1334,11 @@ export async function handleTdxQuery(body) {
         result = await queryThsr(parsed, date, time, limit, token, langBundle)
     } else if (parsed.mode === 'tra') {
         result = await queryTra(parsed, date, time, limit, token, langBundle)
+    } else if (parsed.mode === 'mrt') {
+        const userCoords = (Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)))
+            ? { lat: Number(body.lat), lng: Number(body.lng) }
+            : null
+        result = await queryMrt(parsed, date, time, limit, token, langBundle, userCoords)
     } else if (parsed.mode === 'bus') {
         result = await queryBus(parsed, date, time, limit, token, langBundle)
     } else if (parsed.mode === 'parking') {

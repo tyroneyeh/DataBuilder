@@ -3131,7 +3131,7 @@
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-5 transform transition-all flex flex-col max-h-[85vh]">
         <div class="flex items-center justify-between gap-2 mb-2">
             <h3 class="text-base font-bold text-gray-900 dark:text-white flex items-center min-w-0 truncate">
-                <span class="mr-1.5">{{ tdxModal.mode === 'bike' ? '🚲' : (tdxModal.mode === 'parking' ? '🅿️' : (tdxModal.mode === 'bus' ? '🚌' : (tdxModal.mode === 'tra' ? '🚆' : '🚅'))) }}</span>
+                <span class="mr-1.5">{{ tdxModal.mode === 'bike' ? '🚲' : (tdxModal.mode === 'parking' ? '🅿️' : (tdxModal.mode === 'bus' ? '🚌' : (tdxModal.mode === 'mrt' ? '🚇' : (tdxModal.mode === 'tra' ? '🚆' : '🚅')))) }}</span>
                 <span class="truncate">{{ tdxModal.title || translate('TDX Transit') }}</span>
             </h3>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -3196,7 +3196,7 @@
             </span>
         </div>
         <div class="mb-3 p-2.5 rounded-lg bg-gray-50 dark:bg-gray-700/40 border border-gray-200 dark:border-gray-700 space-y-2">
-            <div class="grid grid-cols-5 gap-0.5 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-lg">
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-0.5 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-lg">
                 <button
                     type="button"
                     @click="setTdxPickerMode('thsr')"
@@ -3209,6 +3209,12 @@
                     class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
                     :class="tdxPicker.mode === 'tra' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
                 >🚆 {{ translate('TRA') }}</button>
+                <button
+                    type="button"
+                    @click="setTdxPickerMode('mrt')"
+                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
+                    :class="tdxPicker.mode === 'mrt' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
+                >🚇 {{ translate('MRT') }}</button>
                 <button
                     type="button"
                     @click="setTdxPickerMode('bus')"
@@ -3255,6 +3261,17 @@
                     <option v-for="s in tdxTraStations" :key="'tra-st-' + s.id" :value="isTdxZhLocale ? s.zh : (s.en || s.zh)"></option>
                 </datalist>
             </div>
+            <div v-else-if="tdxPicker.mode === 'mrt'" class="flex items-center gap-1.5">
+                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                <select v-model="tdxPicker.mrtSystem" class="w-28 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
+                    <option v-for="m in TDX_MRT_SYSTEMS" :key="'mrt-s-' + m.code" :value="m.code">{{ isTdxZhLocale ? m.zh : m.en }}</option>
+                </select>
+                <div class="relative flex-1 min-w-0">
+                    <input v-model="tdxPicker.mrtStation" type="text" :placeholder="translate('Stop (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
+                    <button v-if="tdxPicker.mrtStation" type="button" @click="tdxPicker.mrtStation = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                </div>
+                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
+            </div>
             <div v-else-if="tdxPicker.mode === 'bus'" class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
                 <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                 <select v-model="tdxPicker.busCity" class="w-24 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
@@ -3291,6 +3308,22 @@
                     <button v-if="tdxPicker.bikeKeyword" type="button" @click="tdxPicker.bikeKeyword = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
                 </div>
                 <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
+            </div>
+        </div>
+        <div v-if="tdxPicker.mode === 'mrt' && tdxModal.mode === 'mrt' && !tdxModal.loading && !tdxModal.error && (tdxModal.items.length || tdxModal.scheduleItems.length) && !tdxModal.items.some(i => i.kind === 'station')" class="mb-2">
+            <div class="grid grid-cols-2 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-lg">
+                <button
+                    type="button"
+                    @click="tdxMrtTab = 'live'"
+                    class="py-1 px-2 text-xs font-bold rounded-md transition-all"
+                    :class="tdxMrtTab === 'live' ? 'bg-white dark:bg-gray-600 text-emerald-600 dark:text-emerald-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
+                >📡 {{ translate('Live') }}</button>
+                <button
+                    type="button"
+                    @click="tdxMrtTab = 'schedule'"
+                    class="py-1 px-2 text-xs font-bold rounded-md transition-all"
+                    :class="tdxMrtTab === 'schedule' ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
+                >🕒 {{ translate('Timetable') }}</button>
             </div>
         </div>
         <div v-if="tdxPicker.mode === 'bus' && tdxModal.mode === 'bus' && !tdxModal.loading && !tdxModal.error && (tdxModal.items.length || tdxModal.scheduleItems.length) && !tdxModal.items.some(i => i.kind === 'route')" class="space-y-1.5 mb-2">
@@ -3389,8 +3422,7 @@
                     v-for="(item, idx) in tdxVisibleItems"
                     :key="'tdx-bike-' + idx"
                     @click="fillTdxOptionalKeyword('bike', item.name)"
-                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-start justify-between gap-2 transition-colors"
-                    :class="!tdxPicker.bikeKeyword.trim() ? 'cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700' : ''"
+                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-start justify-between gap-2 transition-colors cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700"
                 >
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5 min-w-0">
@@ -3437,8 +3469,7 @@
                     v-for="(item, idx) in tdxVisibleItems"
                     :key="'tdx-park-' + idx"
                     @click="fillTdxOptionalKeyword('parking', item.name)"
-                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-start justify-between gap-2 transition-colors"
-                    :class="!tdxPicker.parkingKeyword.trim() ? 'cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700' : ''"
+                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-start justify-between gap-2 transition-colors cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700"
                 >
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5 min-w-0">
@@ -3469,6 +3500,56 @@
                     >{{ item.statusText || item.departure }}</span>
                 </div>
             </template>
+            <template v-else-if="tdxModal.mode === 'mrt' && tdxMrtTab === 'schedule'">
+                <button
+                    v-for="(item, idx) in tdxVisibleItems"
+                    :key="'tdx-mrt-sched-' + idx"
+                    type="button"
+                    @click="applyTdxDeparture(item)"
+                    class="w-full text-left px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                >
+                    <div class="min-w-0 flex-1">
+                        <div class="text-sm font-bold font-mono tabular-nums text-gray-900 dark:text-white">{{ item.departure }}</div>
+                        <div v-if="item.note" class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">{{ item.note }}</div>
+                    </div>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 shrink-0">{{ item.type }}</span>
+                </button>
+            </template>
+            <template v-else-if="tdxModal.mode === 'mrt'">
+                <div
+                    v-for="(item, idx) in tdxVisibleItems"
+                    :key="'tdx-mrt-' + idx"
+                    @click="item.kind === 'station' ? fillTdxOptionalKeyword('mrt-station', item.stationName || item.stopName) : fillTdxOptionalKeyword('mrt-station', item.stopName)"
+                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-center justify-between gap-2 transition-colors cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700"
+                >
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span v-if="item.lineId" class="text-[10px] font-bold font-mono px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 shrink-0">{{ item.lineId }}</span>
+                            <span class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ item.stationName || item.stopName }}</span>
+                            <span v-if="item.distance != null" class="text-[11px] font-mono text-rose-600 dark:text-rose-400 shrink-0">{{ item.distance < 1000 ? `${item.distance}m` : `${(item.distance / 1000).toFixed(1)}km` }}</span>
+                            <a
+                                v-if="item.lat != null && item.lng != null"
+                                :href="`https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                @click.stop
+                                class="text-xs text-sky-600 dark:text-sky-400 hover:underline shrink-0"
+                                title="Google Maps"
+                            >🗺️</a>
+                        </div>
+                        <div v-if="item.note || item.address" class="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400 truncate">{{ item.note || item.address }}</div>
+                    </div>
+                    <span
+                        v-if="item.kind !== 'station'"
+                        class="text-xs font-bold px-2 py-1 rounded-full shrink-0 whitespace-nowrap"
+                        :class="item.etaMinutes !== null && item.etaMinutes !== undefined
+                            ? (item.etaMinutes <= 2
+                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
+                                : 'bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300')
+                            : 'bg-gray-200 text-gray-600 dark:bg-gray-600 dark:text-gray-300'"
+                    >{{ item.etaText || item.departure }}</span>
+                </div>
+            </template>
             <template v-else-if="tdxModal.mode === 'bus' && tdxBusTab === 'schedule'">
                 <button
                     v-for="(item, idx) in tdxVisibleItems"
@@ -3490,8 +3571,7 @@
                     v-for="(item, idx) in tdxVisibleItems"
                     :key="'tdx-bus-' + idx"
                     @click="item.kind === 'route' ? fillTdxOptionalKeyword('bus-route', item.routeName || item.stopName) : fillTdxOptionalKeyword('bus', item.stopName || item.arrival)"
-                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-center justify-between gap-2 transition-colors"
-                    :class="(item.kind === 'route' || !tdxPicker.busStop.trim()) ? 'cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700' : ''"
+                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-center justify-between gap-2 transition-colors cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700"
                 >
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5 min-w-0">
@@ -5138,6 +5218,14 @@ export default {
             { code: 'PenghuCounty', zh: '澎湖縣', en: 'Penghu', lat: 23.5712, lng: 119.5793 },
             { code: 'LienchiangCounty', zh: '連江縣', en: 'Lienchiang', lat: 26.1505, lng: 119.9499 }
         ]
+        const TDX_MRT_SYSTEMS = [
+            { code: 'TRTC', zh: '臺北捷運', en: 'Taipei Metro', lat: 25.0478, lng: 121.5170 },
+            { code: 'NTMC', zh: '新北捷運', en: 'New Taipei Metro', lat: 25.0120, lng: 121.4650 },
+            { code: 'TYMC', zh: '桃園捷運', en: 'Taoyuan Metro', lat: 25.0480, lng: 121.2240 },
+            { code: 'TMRT', zh: '臺中捷運', en: 'Taichung Metro', lat: 24.1620, lng: 120.6470 },
+            { code: 'KRTC', zh: '高雄捷運', en: 'Kaohsiung Metro', lat: 22.6314, lng: 120.3019 },
+            { code: 'KLRT', zh: '高雄輕軌', en: 'Kaohsiung LRT', lat: 22.6200, lng: 120.2870 }
+        ]
         const TDX_DEFAULT_TRA_STATIONS = [
             { id: '0900', zh: '基隆', en: 'Keelung', lat: 25.1341, lng: 121.7399 },
             { id: '0980', zh: '南港', en: 'Nangang', lat: 25.0531, lng: 121.6070 },
@@ -5188,6 +5276,8 @@ export default {
             thsrDestination: '左營',
             traOrigin: '',
             traDestination: '',
+            mrtSystem: 'TRTC',
+            mrtStation: '',
             busCity: 'Taipei',
             busRoute: '',
             busStop: '',
@@ -5293,6 +5383,7 @@ export default {
         const tdxResultCache = ref(loadTdxCacheFromStorage())
         const tdxBusDirection = ref(0)
         const tdxBusTab = ref('live')
+        const tdxMrtTab = ref('live')
         const tdxModal = ref({
             isOpen: false,
             rowId: null,
@@ -5327,6 +5418,11 @@ export default {
         })
         const tdxVisibleItems = computed(() => {
             if (tdxModal.value.mode !== tdxPicker.value.mode) return []
+            if (tdxModal.value.mode === 'mrt') {
+                return tdxMrtTab.value === 'schedule'
+                    ? (tdxModal.value.scheduleItems || [])
+                    : (tdxModal.value.items || [])
+            }
             if (tdxModal.value.mode !== 'bus') return tdxModal.value.items || []
             const list = tdxBusTab.value === 'schedule'
                 ? (tdxModal.value.scheduleItems || [])
@@ -6349,8 +6445,9 @@ export default {
         const inferTdxModeFromQuery = (q) => {
             const text = String(q || '').trim()
             if (/^(?:台鐵|臺鐵|火車|台铁|火车|tra)\b/i.test(text)) return 'tra'
+            if (/^(?:捷運|捷运|輕軌|轻轨|mrt|metro)\b/i.test(text)) return 'mrt'
             if (/^(?:公車|公车|公交|客運|客运|bus)\b/i.test(text)) return 'bus'
-            return tdxPicker.value.mode === 'tra' || tdxPicker.value.mode === 'bus' ? tdxPicker.value.mode : 'thsr'
+            return tdxPicker.value.mode === 'tra' || tdxPicker.value.mode === 'bus' || tdxPicker.value.mode === 'mrt' ? tdxPicker.value.mode : 'thsr'
         }
 
         const buildCustomTdxResult = (col, query, date, time) => {
@@ -6358,7 +6455,7 @@ export default {
             const entry = tdxSubtableCache.value[wsKey]?.[query]
             if (!entry || !Array.isArray(entry.items) || !entry.items.length) return null
             const mode = inferTdxModeFromQuery(query)
-            const isBus = mode === 'bus'
+            const usesSchedule = mode === 'bus' || mode === 'mrt'
             return {
                 mode,
                 title: query,
@@ -6368,8 +6465,8 @@ export default {
                 baseTime: time,
                 cachedAt: entry.updatedAt || null,
                 isCustom: true,
-                items: isBus ? [] : entry.items,
-                scheduleItems: isBus ? entry.items : []
+                items: usesSchedule ? [] : entry.items,
+                scheduleItems: usesSchedule ? entry.items : []
             }
         }
 
@@ -6420,7 +6517,7 @@ export default {
             const cached = findCachedTdxResult(row, col, false)
             if (!cached || !cached.items?.length) return ''
             const first = cached.items[0]
-            const icon = cached.mode === 'bike' ? '🚲' : (cached.mode === 'parking' ? '🅿️' : (cached.mode === 'bus' ? '🚌' : (cached.mode === 'tra' ? '🚆' : '🚅')))
+            const icon = cached.mode === 'bike' ? '🚲' : (cached.mode === 'parking' ? '🅿️' : (cached.mode === 'bus' ? '🚌' : (cached.mode === 'mrt' ? '🚇' : (cached.mode === 'tra' ? '🚆' : '🚅'))))
             const delaySuffix = first.delayMinutes > 0 ? ` +${first.delayMinutes}m` : ''
             return `${icon} ${first.departure}${delaySuffix}`
         }
@@ -6570,10 +6667,69 @@ export default {
                     if (nearest) {
                         tdxPicker.value.traOrigin = zh ? nearest.zh : (nearest.en || nearest.zh)
                     }
+                } else if (tdxPicker.value.mode === 'mrt') {
+                    tdxPicker.value.userLat = lat
+                    tdxPicker.value.userLng = lng
+                    const nearest = findNearestItemByCoords(TDX_MRT_SYSTEMS, lat, lng)
+                    if (nearest) {
+                        tdxPicker.value.mrtSystem = nearest.code
+                    }
+                    const clientId = tdxClientId.value.trim()
+                    const clientSecret = tdxClientSecret.value.trim()
+                    if (clientId && clientSecret) {
+                        const sysObj = TDX_MRT_SYSTEMS.find(m => m.code === tdxPicker.value.mrtSystem)
+                        const sysText = sysObj ? (zh ? sysObj.zh : sysObj.code) : tdxPicker.value.mrtSystem
+                        const apiBase = globalThis.location?.protocol === 'file:'
+                            ? 'https://ty-db.pages.dev/api/tdx'
+                            : './api/tdx'
+                        const res = await fetch(apiBase, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                clientId,
+                                clientSecret,
+                                query: `${zh ? '捷運' : 'MRT'} ${sysText}`,
+                                lat,
+                                lng,
+                                lang: currentLanguage.value || 'en'
+                            })
+                        })
+                        const data = await res.json().catch(() => null)
+                        const nearestSt = res.ok && Array.isArray(data?.items) ? data.items[0] : null
+                        if (nearestSt?.stationName) {
+                            tdxPicker.value.mrtStation = nearestSt.stationName
+                        }
+                    }
                 } else if (tdxPicker.value.mode === 'bus') {
+                    tdxPicker.value.userLat = lat
+                    tdxPicker.value.userLng = lng
                     const nearest = findNearestItemByCoords(TDX_BUS_CITIES, lat, lng)
                     if (nearest) {
                         tdxPicker.value.busCity = nearest.code
+                    }
+                    const clientId = tdxClientId.value.trim()
+                    const clientSecret = tdxClientSecret.value.trim()
+                    if (clientId && clientSecret && tdxPicker.value.busCity) {
+                        const apiBase = globalThis.location?.protocol === 'file:'
+                            ? 'https://ty-db.pages.dev/api/tdx'
+                            : './api/tdx'
+                        const res = await fetch(apiBase, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                clientId,
+                                clientSecret,
+                                action: 'nearest-bus-stop',
+                                city: tdxPicker.value.busCity,
+                                lat,
+                                lng,
+                                lang: currentLanguage.value || 'en'
+                            })
+                        })
+                        const data = await res.json().catch(() => null)
+                        if (res.ok && data?.stopName) {
+                            tdxPicker.value.busStop = data.stopName
+                        }
                     }
                 } else if (tdxPicker.value.mode === 'parking') {
                     tdxPicker.value.userLat = lat
@@ -6582,12 +6738,64 @@ export default {
                     if (nearest) {
                         tdxPicker.value.parkingCity = nearest.code
                     }
+                    const clientId = tdxClientId.value.trim()
+                    const clientSecret = tdxClientSecret.value.trim()
+                    if (clientId && clientSecret) {
+                        const cityObj = TDX_BUS_CITIES.find(c => c.code === tdxPicker.value.parkingCity)
+                        const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : tdxPicker.value.parkingCity
+                        const apiBase = globalThis.location?.protocol === 'file:'
+                            ? 'https://ty-db.pages.dev/api/tdx'
+                            : './api/tdx'
+                        const res = await fetch(apiBase, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                clientId,
+                                clientSecret,
+                                query: `${zh ? '停車' : 'Parking'} ${cityText}`,
+                                lat,
+                                lng,
+                                lang: currentLanguage.value || 'en'
+                            })
+                        })
+                        const data = await res.json().catch(() => null)
+                        const nearestLot = res.ok && Array.isArray(data?.items) ? data.items[0] : null
+                        if (nearestLot?.name) {
+                            tdxPicker.value.parkingKeyword = nearestLot.name
+                        }
+                    }
                 } else if (tdxPicker.value.mode === 'bike') {
                     tdxPicker.value.userLat = lat
                     tdxPicker.value.userLng = lng
                     const nearest = findNearestItemByCoords(TDX_BUS_CITIES, lat, lng)
                     if (nearest) {
                         tdxPicker.value.bikeCity = nearest.code
+                    }
+                    const clientId = tdxClientId.value.trim()
+                    const clientSecret = tdxClientSecret.value.trim()
+                    if (clientId && clientSecret) {
+                        const cityObj = TDX_BUS_CITIES.find(c => c.code === tdxPicker.value.bikeCity)
+                        const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : tdxPicker.value.bikeCity
+                        const apiBase = globalThis.location?.protocol === 'file:'
+                            ? 'https://ty-db.pages.dev/api/tdx'
+                            : './api/tdx'
+                        const res = await fetch(apiBase, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                clientId,
+                                clientSecret,
+                                query: `YouBike ${cityText}`,
+                                lat,
+                                lng,
+                                lang: currentLanguage.value || 'en'
+                            })
+                        })
+                        const data = await res.json().catch(() => null)
+                        const nearestBike = res.ok && Array.isArray(data?.items) ? data.items[0] : null
+                        if (nearestBike?.name) {
+                            tdxPicker.value.bikeKeyword = nearestBike.name
+                        }
                     }
                 }
             } catch (err) {
@@ -6638,6 +6846,8 @@ export default {
                     thsrDestination: zh ? '左營' : 'Zuoying',
                     traOrigin: '',
                     traDestination: '',
+                    mrtSystem: 'TRTC',
+                    mrtStation: '',
                     busCity: 'Taipei',
                     busRoute: '',
                     busStop: '',
@@ -6693,6 +6903,31 @@ export default {
                 if (!deferTraStations) ensureTdxTraStations()
                 return
             }
+            const mrtM = q.match(/^(?:捷運|捷运|輕軌|轻轨|mrt|metro)\s+(.+)$/i)
+            if (mrtM) {
+                const tokens = mrtM[1].trim().split(/\s+/).filter(Boolean)
+                const rawSys = String(tokens[0] || '').trim().replace(/台/g, '臺')
+                const lowerSys = rawSys.toLowerCase()
+                const matchedSys = TDX_MRT_SYSTEMS.find(m =>
+                    m.code.toLowerCase() === lowerSys ||
+                    m.zh === rawSys ||
+                    m.en.toLowerCase() === lowerSys ||
+                    (m.code === 'TRTC' && ['北捷', '臺北'].includes(rawSys)) ||
+                    (m.code === 'NTMC' && ['新北', '淡海輕軌', '安坑輕軌', '環狀線'].includes(rawSys)) ||
+                    (m.code === 'TYMC' && ['桃捷', '機捷', '桃園'].includes(rawSys)) ||
+                    (m.code === 'TMRT' && ['中捷', '臺中'].includes(rawSys)) ||
+                    (m.code === 'KRTC' && ['高捷', '高雄'].includes(rawSys)) ||
+                    (m.code === 'KLRT' && ['高雄輕軌', '輕軌'].includes(rawSys))
+                )
+                tdxPicker.value.mode = 'mrt'
+                if (matchedSys) {
+                    tdxPicker.value.mrtSystem = matchedSys.code
+                    tdxPicker.value.mrtStation = tokens.slice(1).join(' ')
+                } else {
+                    tdxPicker.value.mrtStation = tokens.join(' ')
+                }
+                return
+            }
             const busM = q.match(/^(?:公車|公车|公交|客運|客运|bus)\s+(.+)$/i)
             const busBody = busM ? busM[1].trim() : q
             const busTokens = busBody.split(/\s+/).filter(Boolean)
@@ -6739,6 +6974,12 @@ export default {
                 const kw = String(p.parkingKeyword || '').trim()
                 return `${zh ? '停車' : 'Parking'} ${cityText}${kw ? ' ' + kw : ''}`
             }
+            if (p.mode === 'mrt') {
+                const sysObj = TDX_MRT_SYSTEMS.find(m => m.code === p.mrtSystem)
+                const sysText = sysObj ? (zh ? sysObj.zh : sysObj.code) : p.mrtSystem
+                const st = String(p.mrtStation || '').trim()
+                return `${zh ? '捷運' : 'MRT'} ${sysText}${st ? ' ' + st : ''}`
+            }
             const route = String(p.busRoute || '').trim()
             const cityObj = TDX_BUS_CITIES.find(c => c.code === p.busCity)
             const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : p.busCity
@@ -6749,13 +6990,15 @@ export default {
         const fillTdxOptionalKeyword = (mode, name) => {
             const text = String(name || '').trim()
             if (!text) return
-            if (mode === 'bike' && !tdxPicker.value.bikeKeyword.trim()) {
+            if (mode === 'bike') {
                 tdxPicker.value.bikeKeyword = text
-            } else if (mode === 'parking' && !tdxPicker.value.parkingKeyword.trim()) {
+            } else if (mode === 'parking') {
                 tdxPicker.value.parkingKeyword = text
+            } else if (mode === 'mrt-station') {
+                tdxPicker.value.mrtStation = text
             } else if (mode === 'bus-route') {
                 tdxPicker.value.busRoute = text
-            } else if (mode === 'bus' && !tdxPicker.value.busStop.trim()) {
+            } else if (mode === 'bus') {
                 tdxPicker.value.busStop = text
             }
         }
@@ -6823,7 +7066,11 @@ export default {
                 loading: false,
                 error: ''
             }
-            if (result.mode === 'bus') {
+            if (result.mode === 'mrt') {
+                const items = tdxModal.value.items
+                const sched = tdxModal.value.scheduleItems
+                tdxMrtTab.value = items.length ? 'live' : (sched.length ? 'schedule' : 'live')
+            } else if (result.mode === 'bus') {
                 const items = tdxModal.value.items
                 const sched = tdxModal.value.scheduleItems
                 tdxBusTab.value = items.length ? 'live' : (sched.length ? 'schedule' : 'live')
@@ -6852,12 +7099,13 @@ export default {
 
         const startTdxEditMode = () => {
             const isBus = tdxModal.value.mode === 'bus'
-            const src = isBus
+            const isMrt = tdxModal.value.mode === 'mrt'
+            const src = (isBus || isMrt)
                 ? (tdxModal.value.scheduleItems || []).filter(i => i.kind === 'timetable' || /^\d{1,2}:\d{2}/.test(i.departure || ''))
                 : (tdxModal.value.items || [])
             const defaultType = isBus
                 ? translate('Bus')
-                : (tdxModal.value.mode === 'tra' ? translate('TRA') : (tdxModal.value.mode === 'thsr' ? translate('THSR') : translate('Custom')))
+                : (isMrt ? translate('MRT') : (tdxModal.value.mode === 'tra' ? translate('TRA') : (tdxModal.value.mode === 'thsr' ? translate('THSR') : translate('Custom'))))
             tdxEditDraft.value = src.length
                 ? src.map(item => ({
                     departure: String(item.departure || '').slice(0, 5),
@@ -6908,6 +7156,8 @@ export default {
                 return
             }
             const isBus = tdxModal.value.mode === 'bus'
+            const isMrt = tdxModal.value.mode === 'mrt'
+            const usesSchedule = isBus || isMrt
             const cleaned = tdxEditDraft.value
                 .map(item => {
                     const departure = String(item.departure || '').trim().slice(0, 5)
@@ -6921,10 +7171,10 @@ export default {
                         trainNo: String(item.trainNo || '').trim(),
                         note
                     }
-                    if (isBus) {
+                    if (usesSchedule) {
                         entry.kind = 'timetable'
                         entry.stopName = note
-                        if (item.direction === 0 || item.direction === 1) entry.direction = item.direction
+                        if (isBus && (item.direction === 0 || item.direction === 1)) entry.direction = item.direction
                     }
                     return entry
                 })
@@ -6975,10 +7225,11 @@ export default {
                 isCustom: cleaned.length > 0,
                 cachedAt: updatedAt,
                 error: '',
-                items: isBus ? tdxModal.value.items : cleaned,
-                scheduleItems: isBus ? cleaned : tdxModal.value.scheduleItems
+                items: usesSchedule ? tdxModal.value.items : cleaned,
+                scheduleItems: usesSchedule ? cleaned : tdxModal.value.scheduleItems
             }
             if (isBus) tdxBusTab.value = 'schedule'
+            if (isMrt) tdxMrtTab.value = 'schedule'
             tdxEditMode.value = false
         }
 
@@ -21470,10 +21721,12 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             tdxHasCustomTimetable,
             tdxBusDirection,
             tdxBusTab,
+            tdxMrtTab,
             tdxVisibleItems,
             tdxPicker,
             TDX_THSR_STATIONS,
             TDX_BUS_CITIES,
+            TDX_MRT_SYSTEMS,
             tdxTraStations,
             tdxLocating,
             isTdxZhLocale,
