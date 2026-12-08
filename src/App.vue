@@ -6119,9 +6119,11 @@ export default {
             const dateCol = columns.value.find(c => c.type === 'date')
             const timeCol = columns.value.find(c => c.type === 'time')
             const { todayDate, currentTime } = getDate()
-            const hasExplicitDate = Boolean(dateCol && /^\d{4}-\d{2}-\d{2}$/.test(String(row?.[dateCol.id] || '').trim()))
-            const hasExplicitTime = Boolean(timeCol && /^\d{1,2}:\d{2}/.test(String(row?.[timeCol.id] || '').trim()))
-            const date = hasExplicitDate ? String(row[dateCol.id]).trim() : todayDate
+            const rawDate = dateCol ? String(row?.[dateCol.id] || '').trim() : ''
+            const hasExplicitDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+            const isPastDate = hasExplicitDate && rawDate < todayDate
+            const hasExplicitTime = !isPastDate && Boolean(timeCol && /^\d{1,2}:\d{2}/.test(String(row?.[timeCol.id] || '').trim()))
+            const date = (hasExplicitDate && !isPastDate) ? rawDate : todayDate
             const time = hasExplicitTime ? String(row[timeCol.id]).trim().slice(0, 5) : currentTime
             return { date, time, timeCol, hasExplicitTime }
         }
@@ -6227,27 +6229,34 @@ export default {
             }
         }
 
+        let tdxTraStationsPromise = null
         const ensureTdxTraStations = async () => {
             if (tdxTraStationsLoaded) return
+            if (tdxTraStationsPromise) return tdxTraStationsPromise
             const clientId = tdxClientId.value.trim()
             const clientSecret = tdxClientSecret.value.trim()
             if (!clientId || !clientSecret) return
-            try {
-                const apiBase = globalThis.location?.protocol === 'file:'
-                    ? 'https://ty-db.pages.dev/api/tdx'
-                    : './api/tdx'
-                const res = await fetch(apiBase, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ clientId, clientSecret, action: 'tra-stations', lang: currentLanguage.value || 'en' })
-                })
-                const data = await res.json().catch(() => null)
-                if (res.ok && Array.isArray(data?.stations) && data.stations.length > 20) {
-                    tdxTraStations.value = data.stations
-                    tdxTraStationsLoaded = true
-                    try { localStorage.setItem('ty_tdx_tra_stations', JSON.stringify(data.stations)) } catch {}
-                }
-            } catch {}
+            tdxTraStationsPromise = (async () => {
+                try {
+                    const apiBase = globalThis.location?.protocol === 'file:'
+                        ? 'https://ty-db.pages.dev/api/tdx'
+                        : './api/tdx'
+                    const res = await fetch(apiBase, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ clientId, clientSecret, action: 'tra-stations', lang: currentLanguage.value || 'en' })
+                    })
+                    const data = await res.json().catch(() => null)
+                    if (res.ok && Array.isArray(data?.stations) && data.stations.length > 20) {
+                        tdxTraStations.value = data.stations
+                        tdxTraStationsLoaded = true
+                        try { localStorage.setItem('ty_tdx_tra_stations', JSON.stringify(data.stations)) } catch {}
+                    }
+                } catch {}
+            })().finally(() => {
+                tdxTraStationsPromise = null
+            })
+            return tdxTraStationsPromise
         }
 
         const setTdxPickerMode = (mode) => {
@@ -6351,7 +6360,7 @@ export default {
             }
         }
 
-        const syncTdxPickerFromQuery = (rawQuery) => {
+        const syncTdxPickerFromQuery = (rawQuery, { deferTraStations = false } = {}) => {
             const q = String(rawQuery || '').trim()
             const zh = isTdxZhLocale.value
             const matchThsr = (name) => {
@@ -6432,7 +6441,7 @@ export default {
                 tdxPicker.value.mode = 'tra'
                 tdxPicker.value.traOrigin = parts[0] || ''
                 tdxPicker.value.traDestination = parts[1] || ''
-                ensureTdxTraStations()
+                if (!deferTraStations) ensureTdxTraStations()
                 return
             }
             const busM = q.match(/^(?:公車|公车|公交|客運|客运|bus)\s+(.+)$/i)
@@ -6516,7 +6525,7 @@ export default {
 
         const openTdxTimetableModal = async (row, col, force = false) => {
             const query = String(row?.[col.id] || '').trim()
-            syncTdxPickerFromQuery(query)
+            syncTdxPickerFromQuery(query, { deferTraStations: Boolean(query) })
             const { date, time } = getTdxRowContext(row)
             tdxModal.value = {
                 isOpen: true,
@@ -6534,6 +6543,7 @@ export default {
             }
             if (!query) return
             const result = await fetchTdxTimetable(row, col, force)
+            if (tdxPicker.value.mode === 'tra') ensureTdxTraStations()
             if (!tdxModal.value.isOpen || tdxModal.value.rowId !== row.id || tdxModal.value.colId !== col.id) return
             if (result?.error) {
                 tdxModal.value = {

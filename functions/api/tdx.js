@@ -8,6 +8,12 @@ const CORS_HEADERS = {
 }
 
 const tokenCache = new Map()
+const tokenInFlight = new Map()
+const tdxMemCache = new Map()
+const tdxInFlight = new Map()
+const tokenPacer = new Map()
+const TDX_MIN_INTERVAL_MS = 350
+const TDX_MEM_CACHE_MAX = 120
 let traStationsCache = { data: null, expiresAt: 0 }
 
 const normalizeZh = (s) => String(s || '').trim().replace(/台/g, '臺')
@@ -297,47 +303,137 @@ const getAccessToken = async (clientId, clientSecret) => {
     if (cached && cached.expiresAt > Date.now() + 300000) {
         return cached.token
     }
-    const form = new URLSearchParams()
-    form.set('grant_type', 'client_credentials')
-    form.set('client_id', clientId)
-    form.set('client_secret', clientSecret)
-
-    const res = await fetch(TDX_TOKEN_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: form.toString()
-    })
-    if (!res.ok) {
-        const text = await res.text().catch(() => '')
-        throw new Error(`TDX auth failed (${res.status}): ${text.slice(0, 120)}`)
+    if (tokenInFlight.has(cacheKey)) {
+        return tokenInFlight.get(cacheKey)
     }
-    const data = await res.json()
-    if (!data?.access_token) throw new Error('TDX auth response missing access_token')
-    const ttlMs = Math.max(60000, (Number(data.expires_in) || 86400) * 1000)
-    tokenCache.set(cacheKey, { token: data.access_token, expiresAt: Date.now() + ttlMs })
-    return data.access_token
+    const task = (async () => {
+        const form = new URLSearchParams()
+        form.set('grant_type', 'client_credentials')
+        form.set('client_id', clientId)
+        form.set('client_secret', clientSecret)
+
+        const res = await fetch(TDX_TOKEN_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: form.toString()
+        })
+        if (!res.ok) {
+            const text = await res.text().catch(() => '')
+            throw new Error(`TDX auth failed (${res.status}): ${text.slice(0, 120)}`)
+        }
+        const data = await res.json()
+        if (!data?.access_token) throw new Error('TDX auth response missing access_token')
+        const ttlMs = Math.max(60000, (Number(data.expires_in) || 86400) * 1000)
+        tokenCache.set(cacheKey, { token: data.access_token, expiresAt: Date.now() + ttlMs })
+        return data.access_token
+    })().finally(() => {
+        tokenInFlight.delete(cacheKey)
+    })
+    tokenInFlight.set(cacheKey, task)
+    return task
 }
 
-const tdxGet = async (path, token) => {
-    const url = `${TDX_API_BASE}${path}`
-    const res = await fetch(url, {
-        headers: {
-            'Authorization': `Bearer ${token}`,
-            'Accept': 'application/json'
-        }
+const sleepMs = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+
+const paceTdxRequest = (token) => {
+    const key = String(token || '').slice(-16) || 'default'
+    const prev = tokenPacer.get(key) || Promise.resolve()
+    const next = prev.catch(() => {}).then(async () => {
+        const now = Date.now()
+        const lastAt = tokenPacer.get(`${key}:at`) || 0
+        const wait = lastAt + TDX_MIN_INTERVAL_MS - now
+        if (wait > 0) await sleepMs(wait)
+        tokenPacer.set(`${key}:at`, Date.now())
     })
-    if (!res.ok) {
-        const text = await res.text().catch(() => '')
-        throw new Error(`TDX API error (${res.status}): ${text.slice(0, 160)}`)
+    tokenPacer.set(key, next)
+    return next
+}
+
+const getEdgeCache = () => (typeof caches !== 'undefined' && caches?.default ? caches.default : null)
+
+const setMemCache = (path, data, ttlSec) => {
+    if (ttlSec <= 0) return
+    if (tdxMemCache.size >= TDX_MEM_CACHE_MAX) {
+        const oldestKey = tdxMemCache.keys().next().value
+        if (oldestKey !== undefined) tdxMemCache.delete(oldestKey)
     }
-    return res.json()
+    tdxMemCache.set(path, { data, expiresAt: Date.now() + ttlSec * 1000 })
+}
+
+const tdxGet = async (path, token, { ttlSec = 0 } = {}) => {
+    if (ttlSec > 0) {
+        const mem = tdxMemCache.get(path)
+        if (mem && mem.expiresAt > Date.now()) return mem.data
+    }
+    if (tdxInFlight.has(path)) {
+        return tdxInFlight.get(path)
+    }
+    const task = (async () => {
+        const edgeCache = ttlSec > 0 ? getEdgeCache() : null
+        const edgeReq = edgeCache ? new Request(`https://ty-db.pages.dev/__tdx_cache${path}`, { method: 'GET' }) : null
+        if (edgeCache && edgeReq) {
+            try {
+                const hit = await edgeCache.match(edgeReq)
+                if (hit) {
+                    const cachedData = await hit.json()
+                    setMemCache(path, cachedData, ttlSec)
+                    return cachedData
+                }
+            } catch {}
+        }
+
+        const url = `${TDX_API_BASE}${path}`
+        let lastErr = null
+        for (let attempt = 0; attempt < 3; attempt++) {
+            await paceTdxRequest(token)
+            const res = await fetch(url, {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json'
+                }
+            })
+            if (res.ok) {
+                const data = await res.json()
+                if (ttlSec > 0) {
+                    setMemCache(path, data, ttlSec)
+                    if (edgeCache && edgeReq) {
+                        try {
+                            await edgeCache.put(edgeReq, new Response(JSON.stringify(data), {
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Cache-Control': `public, max-age=${ttlSec}`
+                                }
+                            }))
+                        } catch {}
+                    }
+                }
+                return data
+            }
+            const text = await res.text().catch(() => '')
+            lastErr = new Error(`TDX API error (${res.status}): ${text.slice(0, 160)}`)
+            if ((res.status === 429 || res.status === 503) && attempt < 2) {
+                const retryAfter = Number(res.headers.get('Retry-After'))
+                const backoffMs = Number.isFinite(retryAfter) && retryAfter > 0
+                    ? Math.min(3000, retryAfter * 1000)
+                    : Math.min(3000, 900 * (attempt + 1))
+                await sleepMs(backoffMs)
+                continue
+            }
+            throw lastErr
+        }
+        throw lastErr
+    })().finally(() => {
+        tdxInFlight.delete(path)
+    })
+    tdxInFlight.set(path, task)
+    return task
 }
 
 const getTraStations = async (token) => {
     if (traStationsCache.data && traStationsCache.expiresAt > Date.now()) {
         return traStationsCache.data
     }
-    const data = await tdxGet('/v3/Rail/TRA/Station?$select=StationID,StationName,StationPosition&$format=JSON', token)
+    const data = await tdxGet('/v3/Rail/TRA/Station?$select=StationID,StationName,StationPosition&$format=JSON', token, { ttlSec: 43200 })
     const list = Array.isArray(data?.Stations) ? data.Stations : (Array.isArray(data) ? data : [])
     const stations = list.map(s => ({
         id: String(s.StationID || ''),
@@ -488,7 +584,7 @@ const queryThsr = async (parsed, date, time, limit, token, { useZh, t }) => {
         throw new Error(t('{mode} station not found: {name}', { mode: t('THSR'), name: !orig ? parsed.origin : parsed.destination }))
     }
     if (orig.id === dest.id) throw new Error(t('Origin and destination cannot be the same'))
-    const data = await tdxGet(`/v2/Rail/THSR/DailyTimetable/OD/${orig.id}/to/${dest.id}/${date}?$format=JSON`, token)
+    const data = await tdxGet(`/v2/Rail/THSR/DailyTimetable/OD/${orig.id}/to/${dest.id}/${date}?$format=JSON`, token, { ttlSec: 3600 })
     const list = Array.isArray(data) ? data : []
     const items = list.map(entry => {
         const dep = entry?.OriginStopTime?.DepartureTime || ''
@@ -527,9 +623,9 @@ const queryTra = async (parsed, date, time, limit, token, { useZh, t }) => {
     if (orig.id === dest.id) throw new Error(t('Origin and destination cannot be the same'))
     const isToday = date === getTaipeiNow().date
     const [timetableRes, liveRes] = await Promise.allSettled([
-        tdxGet(`/v3/Rail/TRA/DailyTrainTimetable/OD/${orig.id}/to/${dest.id}/${date}?$format=JSON`, token),
+        tdxGet(`/v3/Rail/TRA/DailyTrainTimetable/OD/${orig.id}/to/${dest.id}/${date}?$format=JSON`, token, { ttlSec: 3600 }),
         isToday
-            ? tdxGet('/v3/Rail/TRA/TrainLiveBoard?$select=TrainNo,DelayTime&$format=JSON', token)
+            ? tdxGet('/v3/Rail/TRA/TrainLiveBoard?$select=TrainNo,DelayTime&$format=JSON', token, { ttlSec: 30 })
             : Promise.resolve(null)
     ])
     if (timetableRes.status === 'rejected') throw timetableRes.reason
@@ -581,9 +677,9 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }) => {
     const encodedRoute = encodeURIComponent(parsed.route)
     const exactFilter = encodeURIComponent(`RouteName/Zh_tw eq '${parsed.route.replace(/'/g, "''")}'`)
     const [etaRes, routeRes, scheduleRes] = await Promise.allSettled([
-        tdxGet(`/v2/Bus/EstimatedTimeOfArrival/City/${parsed.city}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token),
-        tdxGet(`/v2/Bus/Route/City/${parsed.city}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token),
-        tdxGet(`/v2/Bus/Schedule/City/${parsed.city}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token)
+        tdxGet(`/v2/Bus/EstimatedTimeOfArrival/City/${parsed.city}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token, { ttlSec: 30 }),
+        tdxGet(`/v2/Bus/Route/City/${parsed.city}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token, { ttlSec: 43200 }),
+        tdxGet(`/v2/Bus/Schedule/City/${parsed.city}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token, { ttlSec: 21600 })
     ])
     if (etaRes.status === 'rejected') throw etaRes.reason
     const etaList = Array.isArray(etaRes.value) ? etaRes.value : []
@@ -758,8 +854,8 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }) => {
 
 const queryParking = async (parsed, date, time, limit, token, { useZh, t }) => {
     const [availRes, infoRes] = await Promise.allSettled([
-        tdxGet(`/v1/Parking/OffStreet/ParkingAvailability/City/${parsed.city}?$format=JSON`, token),
-        tdxGet(`/v1/Parking/OffStreet/CarPark/City/${parsed.city}?$select=CarParkID,Address,FareDescription,CarParkPosition&$format=JSON`, token)
+        tdxGet(`/v1/Parking/OffStreet/ParkingAvailability/City/${parsed.city}?$format=JSON`, token, { ttlSec: 30 }),
+        tdxGet(`/v1/Parking/OffStreet/CarPark/City/${parsed.city}?$select=CarParkID,Address,FareDescription,CarParkPosition&$format=JSON`, token, { ttlSec: 43200 })
     ])
     if (availRes.status === 'rejected') throw availRes.reason
     const rawAvail = Array.isArray(availRes.value?.ParkingAvailabilities)
@@ -864,8 +960,8 @@ const haversineMeters = (lat1, lng1, lat2, lng2) => {
 
 const queryBike = async (parsed, date, time, limit, token, { useZh, t }, userCoords = null) => {
     const [availRes, stationRes] = await Promise.allSettled([
-        tdxGet(`/v2/Bike/Availability/City/${parsed.city}?$format=JSON`, token),
-        tdxGet(`/v2/Bike/Station/City/${parsed.city}?$select=StationUID,StationName,StationAddress,StationPosition&$format=JSON`, token)
+        tdxGet(`/v2/Bike/Availability/City/${parsed.city}?$format=JSON`, token, { ttlSec: 30 }),
+        tdxGet(`/v2/Bike/Station/City/${parsed.city}?$select=StationUID,StationName,StationAddress,StationPosition&$format=JSON`, token, { ttlSec: 43200 })
     ])
     if (availRes.status === 'rejected') throw availRes.reason
     const rawAvail = Array.isArray(availRes.value) ? availRes.value : []
@@ -982,8 +1078,10 @@ export async function handleTdxQuery(body) {
     }
 
     const nowTw = getTaipeiNow()
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : nowTw.date
-    const time = /^\d{1,2}:\d{2}/.test(String(body.time || '')) ? String(body.time).slice(0, 5) : nowTw.time
+    const rawDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : ''
+    const isPastDate = Boolean(rawDate && rawDate < nowTw.date)
+    const date = (rawDate && !isPastDate) ? rawDate : nowTw.date
+    const time = (!isPastDate && /^\d{1,2}:\d{2}/.test(String(body.time || ''))) ? String(body.time).slice(0, 5) : nowTw.time
     const limit = Math.min(20, Math.max(1, Number(body.limit) || 12))
 
     const token = await getAccessToken(clientId, clientSecret)
