@@ -24,6 +24,9 @@ const TDX_I18N = {
         'TRA': '台鐵',
         'MRT': '捷運',
         'Bus': '公車',
+        'Flight': '航空',
+        'Ferry': '渡輪',
+        'On-street': '路邊',
         'Parking': '停車',
         'YouBike': 'YouBike',
         'Rent {n}': '可借 {n}',
@@ -69,6 +72,9 @@ const TDX_I18N = {
         'TRA': '台铁',
         'MRT': '地铁',
         'Bus': '公交',
+        'Flight': '航空',
+        'Ferry': '渡轮',
+        'On-street': '路边',
         'Parking': '停车',
         'YouBike': 'YouBike',
         'Rent {n}': '可借 {n}',
@@ -272,8 +278,36 @@ const BUS_CITY_ALIASES = [
     ['TaitungCounty', ['臺東', '臺東縣', '台東', '台東縣', 'taitung', 'taitungcounty']],
     ['KinmenCounty', ['金門', '金門縣', 'kinmen', 'kinmencounty']],
     ['PenghuCounty', ['澎湖', '澎湖縣', 'penghu', 'penghucounty']],
-    ['LienchiangCounty', ['連江', '連江縣', '馬祖', 'lienchiang', 'lienchiangcounty']]
+    ['LienchiangCounty', ['連江', '連江縣', '馬祖', 'lienchiang', 'lienchiangcounty']],
+    ['InterCity', ['公路客運', '國道客運', '客運', '公路', '國道', 'intercity']]
 ]
+
+const AIRPORT_ALIASES = [
+    ['TPE', ['桃園', '桃園機場', '中正', 'taoyuan', 'tpe']],
+    ['TSA', ['松山', '松山機場', '台北松山', '臺北松山', 'songshan', 'tsa']],
+    ['RMQ', ['臺中', '台中', '清泉崗', '臺中機場', '台中機場', 'taichung', 'rmq']],
+    ['TNN', ['臺南', '台南', '臺南機場', '台南機場', 'tainan', 'tnn']],
+    ['KHH', ['高雄', '小港', '高雄機場', '小港機場', 'kaohsiung', 'khh']],
+    ['MZG', ['澎湖', '馬公', '澎湖機場', 'penghu', 'magong', 'mzg']],
+    ['KNH', ['金門', '尚義', '金門機場', 'kinmen', 'knh']],
+    ['LZN', ['南竿', '馬祖南竿', '馬祖', 'nangan', 'matsu', 'lzn']],
+    ['MFK', ['北竿', '馬祖北竿', 'beigan', 'mfk']],
+    ['HUN', ['花蓮', '花蓮機場', 'hualien', 'hun']],
+    ['TTT', ['臺東', '台東', '豐年', '臺東機場', '台東機場', 'taitung', 'ttt']]
+]
+
+const resolveAirport = (token) => {
+    const raw = String(token || '').trim()
+    if (!raw) return null
+    const lower = raw.toLowerCase()
+    const zh = normalizeZh(raw)
+    for (const [code, aliases] of AIRPORT_ALIASES) {
+        if (code.toLowerCase() === lower) return code
+        if (aliases.some(a => a === lower || normalizeZh(a) === zh)) return code
+    }
+    if (/^[a-z]{3}$/i.test(raw)) return raw.toUpperCase()
+    return null
+}
 
 const resolveBusCity = (token) => {
     const raw = String(token || '').trim()
@@ -551,14 +585,16 @@ const parseTransitQuery = (rawQuery, t) => {
         return { mode: 'bike', error: t('Enter city (e.g. YouBike Taipei Station)') }
     }
 
-    const parkingMatch = q.match(/^(?:停車|停车场|停車場|停车|車位|车位|parking)\s+(.+)$/i)
+    const parkingMatch = q.match(/^(?:路邊停車|路边停车|onstreet|on-street|停車|停车场|停車場|停车|車位|车位|parking)\s+(.+)$/i)
     if (parkingMatch) {
+        const isOnStreet = /^(?:路邊|路边|onstreet|on-street)/i.test(q)
         const tokens = parkingMatch[1].trim().split(/\s+/).filter(Boolean)
         if (tokens.length >= 1) {
             const city = resolveBusCity(tokens[0])
-            if (city) {
+            if (city && city !== 'InterCity') {
                 return {
                     mode: 'parking',
+                    parkingScope: isOnStreet ? 'onstreet' : 'offstreet',
                     city,
                     cityLabel: tokens[0],
                     keyword: tokens.slice(1).join(' ')
@@ -566,6 +602,31 @@ const parseTransitQuery = (rawQuery, t) => {
             }
         }
         return { mode: 'parking', error: t('Enter city (e.g. Parking Taipei 101)') }
+    }
+
+    const airMatch = q.match(/^(?:航空|飛機|飞机|航班|機場|机场|air|flight)\s+(.+)$/i)
+    if (airMatch) {
+        const tokens = airMatch[1].trim().split(/\s+/).filter(Boolean)
+        if (tokens.length >= 1) {
+            const airport = resolveAirport(tokens[0])
+            if (airport) {
+                return {
+                    mode: 'air',
+                    airport,
+                    airportLabel: tokens[0],
+                    keyword: tokens.slice(1).join(' ')
+                }
+            }
+        }
+        return { mode: 'air', error: t('Enter airport (e.g. Flight TPE)') }
+    }
+
+    const shipMatch = q.match(/^(?:渡輪|渡轮|船班|航運|航运|ferry|ship)(?:\s+(.*))?$/i)
+    if (shipMatch) {
+        return {
+            mode: 'ship',
+            keyword: String(shipMatch[1] || '').trim()
+        }
     }
 
     const mrtMatch = q.match(/^(?:捷運|捷运|輕軌|轻轨|mrt|metro)\s+(.+)$/i)
@@ -734,6 +795,7 @@ const queryTra = async (parsed, date, time, limit, token, { useZh, t }) => {
 }
 
 const queryBus = async (parsed, date, time, limit, token, { useZh, t }) => {
+    const busScope = parsed.city === 'InterCity' ? 'InterCity' : `City/${parsed.city}`
     if (!parsed.route && parsed.originStop) {
         const originRaw = String(parsed.originStop || '').trim()
         const destRaw = String(parsed.destStop || '').trim()
@@ -745,7 +807,7 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }) => {
             conds.push(`contains(s/StopName/En,'${originRaw.replace(/'/g, "''")}')`)
         }
         const filter = encodeURIComponent(`Stops/any(s:${conds.join(' or ')})`)
-        const rawRoutes = await tdxGet(`/v2/Bus/StopOfRoute/City/${parsed.city}?$select=RouteName,Direction,Stops&$filter=${filter}&$format=JSON`, token, { ttlSec: 21600 })
+        const rawRoutes = await tdxGet(`/v2/Bus/StopOfRoute/${busScope}?$select=RouteName,Direction,Stops&$filter=${filter}&$format=JSON`, token, { ttlSec: 21600 })
         const list = Array.isArray(rawRoutes) ? rawRoutes : []
 
         const oZh = normalizeZh(originRaw)
@@ -838,7 +900,7 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }) => {
         }
     }
     if (!parsed.route) {
-        const routeList = await tdxGet(`/v2/Bus/Route/City/${parsed.city}?$select=RouteName,DepartureStopNameZh,DepartureStopNameEn,DestinationStopNameZh,DestinationStopNameEn&$format=JSON`, token, { ttlSec: 43200 })
+        const routeList = await tdxGet(`/v2/Bus/Route/${busScope}?$select=RouteName,DepartureStopNameZh,DepartureStopNameEn,DestinationStopNameZh,DestinationStopNameEn&$format=JSON`, token, { ttlSec: 43200 })
         const rawList = Array.isArray(routeList) ? routeList : []
         const seen = new Set()
         const items = []
@@ -873,9 +935,9 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }) => {
     const encodedRoute = encodeURIComponent(parsed.route)
     const exactFilter = encodeURIComponent(`RouteName/Zh_tw eq '${parsed.route.replace(/'/g, "''")}'`)
     const [etaRes, routeRes, scheduleRes] = await Promise.allSettled([
-        tdxGet(`/v2/Bus/EstimatedTimeOfArrival/City/${parsed.city}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token, { ttlSec: 30 }),
-        tdxGet(`/v2/Bus/Route/City/${parsed.city}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token, { ttlSec: 43200 }),
-        tdxGet(`/v2/Bus/Schedule/City/${parsed.city}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token, { ttlSec: 21600 })
+        tdxGet(`/v2/Bus/EstimatedTimeOfArrival/${busScope}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token, { ttlSec: 30 }),
+        tdxGet(`/v2/Bus/Route/${busScope}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token, { ttlSec: 43200 }),
+        tdxGet(`/v2/Bus/Schedule/${busScope}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token, { ttlSec: 21600 })
     ])
     if (etaRes.status === 'rejected') throw etaRes.reason
     const etaList = Array.isArray(etaRes.value) ? etaRes.value : []
@@ -1049,22 +1111,43 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }) => {
 }
 
 const queryParking = async (parsed, date, time, limit, token, { useZh, t }, userCoords = null) => {
-    const [availRes, infoRes] = await Promise.allSettled([
-        tdxGet(`/v1/Parking/OffStreet/ParkingAvailability/City/${parsed.city}?$format=JSON`, token, { ttlSec: 30 }),
-        tdxGet(`/v1/Parking/OffStreet/CarPark/City/${parsed.city}?$select=CarParkID,Address,FareDescription,CarParkPosition&$format=JSON`, token, { ttlSec: 43200 })
-    ])
+    const isOnStreet = parsed.parkingScope === 'onstreet'
+    const [availRes, infoRes] = await Promise.allSettled(
+        isOnStreet
+            ? [
+                tdxGet(`/v1/Parking/OnStreet/ParkingSegmentAvailability/City/${parsed.city}?$format=JSON`, token, { ttlSec: 30 }),
+                tdxGet(`/v1/Parking/OnStreet/ParkingSegment/City/${parsed.city}?$format=JSON`, token, { ttlSec: 43200 })
+            ]
+            : [
+                tdxGet(`/v1/Parking/OffStreet/ParkingAvailability/City/${parsed.city}?$format=JSON`, token, { ttlSec: 30 }),
+                tdxGet(`/v1/Parking/OffStreet/CarPark/City/${parsed.city}?$select=CarParkID,Address,FareDescription,CarParkPosition&$format=JSON`, token, { ttlSec: 43200 })
+            ]
+    )
     if (availRes.status === 'rejected') throw availRes.reason
-    const rawAvail = Array.isArray(availRes.value?.ParkingAvailabilities)
-        ? availRes.value.ParkingAvailabilities
-        : (Array.isArray(availRes.value) ? availRes.value : [])
+    const rawAvail = isOnStreet
+        ? (Array.isArray(availRes.value?.ParkingSegmentAvailabilities)
+            ? availRes.value.ParkingSegmentAvailabilities
+            : (Array.isArray(availRes.value?.CurbParkingSegmentAvailabilities)
+                ? availRes.value.CurbParkingSegmentAvailabilities
+                : (Array.isArray(availRes.value) ? availRes.value : [])))
+        : (Array.isArray(availRes.value?.ParkingAvailabilities)
+            ? availRes.value.ParkingAvailabilities
+            : (Array.isArray(availRes.value) ? availRes.value : []))
 
     const infoMap = new Map()
     if (infoRes.status === 'fulfilled' && infoRes.value) {
-        const infoList = Array.isArray(infoRes.value?.CarParks)
-            ? infoRes.value.CarParks
-            : (Array.isArray(infoRes.value) ? infoRes.value : [])
+        const infoList = isOnStreet
+            ? (Array.isArray(infoRes.value?.ParkingSegments)
+                ? infoRes.value.ParkingSegments
+                : (Array.isArray(infoRes.value?.CurbParkingSegments)
+                    ? infoRes.value.CurbParkingSegments
+                    : (Array.isArray(infoRes.value) ? infoRes.value : [])))
+            : (Array.isArray(infoRes.value?.CarParks)
+                ? infoRes.value.CarParks
+                : (Array.isArray(infoRes.value) ? infoRes.value : []))
         for (const cp of infoList) {
-            if (cp?.CarParkID) infoMap.set(String(cp.CarParkID), cp)
+            const keyId = cp?.CarParkID || cp?.ParkingSegmentID || cp?.RoadID
+            if (keyId) infoMap.set(String(keyId), cp)
         }
     }
 
@@ -1073,15 +1156,17 @@ const queryParking = async (parsed, date, time, limit, token, { useZh, t }, user
     const hasCoords = Boolean(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lng))
 
     const mapped = rawAvail.map(item => {
-        const id = String(item?.CarParkID || '')
+        const id = String(item?.CarParkID || item?.ParkingSegmentID || item?.RoadID || '')
         const meta = infoMap.get(id)
-        const nameZh = String(item?.CarParkName?.Zh_tw || '').trim()
-        const nameEn = String(item?.CarParkName?.En || '').trim()
+        const nameObj = item?.CarParkName || item?.ParkingSegmentName || meta?.ParkingSegmentName || item?.RoadName || meta?.RoadName
+        const nameZh = typeof nameObj === 'string' ? nameObj.trim() : String(nameObj?.Zh_tw || '').trim()
+        const nameEn = typeof nameObj === 'string' ? '' : String(nameObj?.En || '').trim()
         const name = useZh ? (nameZh || nameEn) : (nameEn || nameZh)
-        const address = String(meta?.Address || '').trim()
+        const address = String(meta?.Address || meta?.Description || item?.Description || '').trim()
         const fare = String(meta?.FareDescription || '').trim()
-        const lat = Number.isFinite(Number(meta?.CarParkPosition?.PositionLat)) ? Number(meta.CarParkPosition.PositionLat) : null
-        const lng = Number.isFinite(Number(meta?.CarParkPosition?.PositionLon)) ? Number(meta.CarParkPosition.PositionLon) : null
+        const pos = meta?.CarParkPosition || meta?.ParkingSegmentPosition || item?.Position || null
+        const lat = Number.isFinite(Number(pos?.PositionLat)) ? Number(pos.PositionLat) : null
+        const lng = Number.isFinite(Number(pos?.PositionLon)) ? Number(pos.PositionLon) : null
         const distance = (hasCoords && lat !== null && lng !== null) ? haversineMeters(userCoords.lat, userCoords.lng, lat, lng) : null
 
         const rawTotal = Number(item?.TotalSpaces)
@@ -1144,7 +1229,7 @@ const queryParking = async (parsed, date, time, limit, token, { useZh, t }, user
     const cityDisplay = useZh ? parsed.cityLabel : parsed.city
     return {
         mode: 'parking',
-        title: `${t('Parking')} ${cityDisplay}${parsed.keyword ? ` (${parsed.keyword})` : ''}`,
+        title: `${isOnStreet ? `${t('On-street')} ` : ''}${t('Parking')} ${cityDisplay}${parsed.keyword ? ` (${parsed.keyword})` : ''}`,
         date,
         baseTime: time,
         totalCount: filtered.length,
@@ -1386,6 +1471,136 @@ const queryMrt = async (parsed, date, time, limit, token, { useZh, t }, userCoor
     }
 }
 
+const queryAir = async (parsed, date, time, limit, token, { useZh, t }) => {
+    const airport = parsed.airport
+    const filter = encodeURIComponent(`DepartureAirportID eq '${airport}' or ArrivalAirportID eq '${airport}'`)
+    const raw = await tdxGet(`/v2/Air/FIDS/Flight?$filter=${filter}&$format=JSON`, token, { ttlSec: 60 })
+    const list = Array.isArray(raw) ? raw : []
+    const kw = String(parsed.keyword || '').trim().toUpperCase()
+    const hhmm = (iso) => {
+        const m = String(iso || '').match(/(\d{2}:\d{2})/)
+        return m ? m[1] : ''
+    }
+
+    const mapped = []
+    for (const f of list) {
+        const depCode = String(f?.DepartureAirportID || '').trim().toUpperCase()
+        const arrCode = String(f?.ArrivalAirportID || '').trim().toUpperCase()
+        const isDep = depCode === airport
+        const flightNo = `${String(f?.AirlineID || '').trim()}${String(f?.FlightNumber || '').trim()}`.trim()
+        if (kw) {
+            const hay = `${flightNo} ${depCode} ${arrCode} ${f?.Terminal || ''} ${f?.Gate || ''}`.toUpperCase()
+            if (!hay.includes(kw)) continue
+        }
+        const schedTime = isDep ? hhmm(f?.ScheduleDepartureTime) : hhmm(f?.ScheduleArrivalTime)
+        const estTime = isDep ? hhmm(f?.EstimatedDepartureTime || f?.ActualDepartureTime) : hhmm(f?.EstimatedArrivalTime || f?.ActualArrivalTime)
+        if (!schedTime) continue
+        const remark = String(isDep ? (f?.DepartureRemark || '') : (f?.ArrivalRemark || '')).trim()
+        const gateParts = [
+            f?.Terminal ? `T${String(f.Terminal).replace(/^T/i, '')}` : '',
+            f?.Gate ? `Gate ${f.Gate}` : ''
+        ].filter(Boolean).join(' · ')
+        const note = [`${depCode}→${arrCode}`, gateParts, remark].filter(Boolean).join(' · ')
+        mapped.push({
+            direction: isDep ? 0 : 1,
+            trainNo: flightNo,
+            type: isDep ? 'DEP' : 'ARR',
+            departure: schedTime,
+            arrival: estTime && estTime !== schedTime ? estTime : '',
+            note,
+            statusText: remark
+        })
+    }
+
+    const depList = sliceUpcoming(mapped.filter(i => i.direction === 0), time, Math.max(limit, 20))
+    const arrList = sliceUpcoming(mapped.filter(i => i.direction === 1), time, Math.max(limit, 20))
+    const items = [...depList, ...arrList]
+    return {
+        mode: 'air',
+        title: `${t('Flight')} ${parsed.airportLabel || airport}${parsed.keyword ? ` (${parsed.keyword})` : ''}`,
+        date,
+        baseTime: time,
+        totalCount: items.length,
+        items,
+        scheduleItems: []
+    }
+}
+
+const queryShip = async (parsed, date, time, limit, token, { useZh, t }) => {
+    const kwRaw = String(parsed.keyword || '').trim()
+    const kwZh = normalizeZh(kwRaw)
+    const kwEn = kwRaw.toLowerCase()
+
+    if (!kwRaw) {
+        const rawRoutes = await tdxGet('/v3/Ship/Route?$format=JSON', token, { ttlSec: 43200 })
+        const list = Array.isArray(rawRoutes?.Routes) ? rawRoutes.Routes : (Array.isArray(rawRoutes) ? rawRoutes : [])
+        const seen = new Set()
+        const items = []
+        for (const r of list) {
+            const nameZh = String(r?.RouteName?.Zh_tw || r?.RouteName || '').trim()
+            const nameEn = String(r?.RouteName?.En || '').trim()
+            const routeName = useZh ? (nameZh || nameEn) : (nameEn || nameZh)
+            if (!routeName || seen.has(routeName)) continue
+            seen.add(routeName)
+            const startPort = pickLocalizedName(r?.StartPortName, useZh)
+            const endPort = pickLocalizedName(r?.EndPortName, useZh)
+            const note = startPort && endPort ? `${startPort} ↔ ${endPort}` : (startPort || endPort)
+            items.push({
+                kind: 'route',
+                routeName,
+                stopName: routeName,
+                departure: routeName,
+                note
+            })
+        }
+        items.sort((a, b) => a.routeName.localeCompare(b.routeName, undefined, { numeric: true }))
+        return {
+            mode: 'ship',
+            title: t('Ferry'),
+            date,
+            baseTime: time,
+            totalCount: items.length,
+            items,
+            scheduleItems: []
+        }
+    }
+
+    const rawSched = await tdxGet('/v3/Ship/GeneralSchedule?$format=JSON', token, { ttlSec: 21600 })
+    const list = Array.isArray(rawSched?.GeneralSchedules) ? rawSched.GeneralSchedules : (Array.isArray(rawSched) ? rawSched : [])
+    const matched = []
+    for (const s of list) {
+        const rName = pickLocalizedName(s?.RouteName, useZh)
+        const depPort = pickLocalizedName(s?.DeparturePortName || s?.StartPortName, useZh)
+        const arrPort = pickLocalizedName(s?.ArrivalPortName || s?.EndPortName, useZh)
+        const hayZh = normalizeZh(`${rName} ${depPort} ${arrPort}`)
+        const hayEn = `${s?.RouteName?.En || ''} ${s?.DeparturePortName?.En || ''} ${s?.ArrivalPortName?.En || ''}`.toLowerCase()
+        if (!(kwZh && hayZh.includes(kwZh)) && !(kwEn && hayEn.includes(kwEn))) continue
+
+        const dep = String(s?.DepartureTime || s?.ScheduleDepartureTime || '').trim().slice(0, 5)
+        const arr = String(s?.ArrivalTime || s?.ScheduleArrivalTime || '').trim().slice(0, 5)
+        if (!/^\d{1,2}:\d{2}$/.test(dep)) continue
+        const vessel = pickLocalizedName(s?.VesselName, useZh) || pickLocalizedName(s?.OperatorName, useZh)
+        matched.push({
+            trainNo: String(s?.VoyageNo || s?.ShipNo || '').trim(),
+            type: rName || t('Ferry'),
+            departure: dep,
+            arrival: /^\d{1,2}:\d{2}$/.test(arr) ? arr : '',
+            duration: calcDurationText(dep, arr),
+            note: [depPort && arrPort ? `${depPort}→${arrPort}` : (depPort || arrPort), vessel].filter(Boolean).join(' · ')
+        })
+    }
+    const items = sliceUpcoming(matched, time, Math.max(limit, 20))
+    return {
+        mode: 'ship',
+        title: `${t('Ferry')} · ${kwRaw}`,
+        date,
+        baseTime: time,
+        totalCount: items.length,
+        items,
+        scheduleItems: []
+    }
+}
+
 export async function onRequestOptions() {
     return new Response(null, { status: 204, headers: CORS_HEADERS })
 }
@@ -1463,6 +1678,10 @@ export async function handleTdxQuery(body) {
         result = await queryMrt(parsed, date, time, limit, token, langBundle, userCoords)
     } else if (parsed.mode === 'bus') {
         result = await queryBus(parsed, date, time, limit, token, langBundle)
+    } else if (parsed.mode === 'air') {
+        result = await queryAir(parsed, date, time, limit, token, langBundle)
+    } else if (parsed.mode === 'ship') {
+        result = await queryShip(parsed, date, time, limit, token, langBundle)
     } else if (parsed.mode === 'parking') {
         const userCoords = (Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)))
             ? { lat: Number(body.lat), lng: Number(body.lng) }
