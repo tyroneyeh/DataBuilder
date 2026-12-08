@@ -1170,7 +1170,7 @@
                             <div
                                 v-if="row.note && String(row.note).trim() && editingNoteId !== row.id"
                                 class="w-full rounded p-2 text-base cursor-text text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors break-words"
-                                @click="startNoteEdit(row)"
+                                @click="startNoteEdit(row, $event)"
                                 v-html="renderNoteMarkdown(row.note)"
                             ></div>
                             <div
@@ -1209,7 +1209,8 @@
                                 </div>
                                 <div
                                     :id="'note-editor-' + row.id"
-                                    class="w-full h-40 rounded border border-gray-300 dark:border-gray-600 overflow-hidden"
+                                    :style="{ height: noteEditorHeight + 'px' }"
+                                    class="w-full rounded border border-gray-300 dark:border-gray-600 overflow-hidden"
                                 ></div>
                             </div>
                             <textarea
@@ -1800,7 +1801,7 @@
         <div
             v-if="!globalNotesFocused"
             class="w-full rounded p-2 text-base cursor-text text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors break-words"
-            @click="startGlobalNoteEdit"
+            @click="startGlobalNoteEdit($event)"
         >
             <div v-if="String(globalNotes).trim()" v-html="renderNoteMarkdown(globalNotes)"></div>
             <span v-else class="text-gray-400 dark:text-gray-500">{{ translate('Enter details here...') }}</span>
@@ -1836,7 +1837,7 @@
                     @click="switchGlobalNoteToTextarea"
                 >⇄</button>
             </div>
-            <div id="global-note-editor" class="w-full h-48 rounded border border-gray-300 dark:border-gray-600 overflow-hidden"></div>
+            <div id="global-note-editor" :style="{ height: globalNoteEditorHeight + 'px' }" class="w-full rounded border border-gray-300 dark:border-gray-600 overflow-hidden"></div>
         </div>
         <textarea
             v-else
@@ -4449,9 +4450,22 @@ export default {
         const isSettingsOpen = ref(false)
         const timeUnit = ref('month')
         const selectedChartDate = ref(null)
+        const NOTE_EDITOR_MIN_HEIGHT = 42
+        const NOTE_EDITOR_MAX_HEIGHT = 480
+        const clampNoteEditorHeight = (h) => Math.min(NOTE_EDITOR_MAX_HEIGHT, Math.max(NOTE_EDITOR_MIN_HEIGHT, Math.ceil(Number(h) || NOTE_EDITOR_MIN_HEIGHT)))
+        const estimateNoteHeight = (text) => {
+            const lines = Math.max(1, String(text ?? '').split('\n').length)
+            return clampNoteEditorHeight(lines * 24 + 18)
+        }
+        const noteEditorHeight = ref(NOTE_EDITOR_MIN_HEIGHT)
+        const globalNoteEditorHeight = ref(NOTE_EDITOR_MIN_HEIGHT)
         const globalNotes = ref('')
         const globalNotesFocused = ref(false)
-        const startGlobalNoteEdit = async () => {
+        const startGlobalNoteEdit = async (event) => {
+            const displayHeight = event?.currentTarget?.offsetHeight
+            globalNoteEditorHeight.value = displayHeight
+                ? clampNoteEditorHeight(displayHeight + 2)
+                : estimateNoteHeight(globalNotes.value)
             globalNotesFocused.value = true
             if (monacoLoaded.value) {
                 globalNotesUseMonaco.value = true
@@ -7786,13 +7800,28 @@ export default {
                 folding: false,
                 wordWrap: 'on',
                 fontSize: 14,
+                lineHeight: 24,
                 scrollBeyondLastLine: false,
-                padding: { top: 6, bottom: 6 },
+                padding: { top: 8, bottom: 8 },
+                scrollbar: { vertical: 'auto', horizontal: 'hidden', alwaysConsumeMouseWheel: false },
                 overviewRulerLanes: 0,
                 renderLineHighlight: 'none',
                 occurrencesHighlight: 'off',
                 selectionHighlight: false,
                 editContext: false
+            })
+            const syncNoteHeight = (contentHeight, allowShrink = true) => {
+                const targetH = clampNoteEditorHeight(contentHeight + 2)
+                const nextH = allowShrink ? targetH : Math.max(noteEditorHeight.value, targetH)
+                if (nextH !== noteEditorHeight.value) {
+                    noteEditorHeight.value = nextH
+                    el.style.height = `${nextH}px`
+                    noteEditor?.layout()
+                }
+            }
+            syncNoteHeight(noteEditor.getContentHeight(), false)
+            noteEditor.onDidContentSizeChange(({ contentHeight }) => {
+                syncNoteHeight(contentHeight, true)
             })
             noteEditor.addCommand(window.monaco.KeyCode.Escape, () => {
                 document.activeElement?.blur?.()
@@ -7860,8 +7889,12 @@ export default {
                 }
             }
         }
-        const startNoteEdit = async (row) => {
+        const startNoteEdit = async (row, event) => {
             disposeNoteEditor()
+            const displayHeight = event?.currentTarget?.offsetHeight
+            noteEditorHeight.value = displayHeight
+                ? clampNoteEditorHeight(displayHeight + 2)
+                : estimateNoteHeight(row.note)
             editingNoteId.value = row.id
             if (monacoLoaded.value) {
                 noteUseMonaco.value = true
@@ -7907,12 +7940,27 @@ export default {
                 folding: false,
                 wordWrap: 'on',
                 fontSize: 14,
+                lineHeight: 24,
                 scrollBeyondLastLine: false,
-                padding: { top: 6, bottom: 6 },
+                padding: { top: 8, bottom: 8 },
+                scrollbar: { vertical: 'auto', horizontal: 'hidden', alwaysConsumeMouseWheel: false },
                 overviewRulerLanes: 0,
                 renderLineHighlight: 'none',
                 occurrencesHighlight: 'off',
                 selectionHighlight: false
+            })
+            const syncGlobalNoteHeight = (contentHeight, allowShrink = true) => {
+                const targetH = clampNoteEditorHeight(contentHeight + 2)
+                const nextH = allowShrink ? targetH : Math.max(globalNoteEditorHeight.value, targetH)
+                if (nextH !== globalNoteEditorHeight.value) {
+                    globalNoteEditorHeight.value = nextH
+                    el.style.height = `${nextH}px`
+                    globalNoteEditor?.layout()
+                }
+            }
+            syncGlobalNoteHeight(globalNoteEditor.getContentHeight(), false)
+            globalNoteEditor.onDidContentSizeChange(({ contentHeight }) => {
+                syncGlobalNoteHeight(contentHeight, true)
             })
             globalNoteEditor.addCommand(window.monaco.KeyCode.Escape, () => {
                 document.activeElement?.blur?.()
@@ -8136,6 +8184,7 @@ export default {
             row.isExpanded = !row.isExpanded
             onDataEdited()
             if (row.isExpanded) {
+                noteEditorHeight.value = estimateNoteHeight(row.note)
                 editingNoteId.value = row.id
                 noteUseMonaco.value = monacoLoaded.value
                 ensureMonaco().then((ok) => {
@@ -19208,6 +19257,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             copiedTotpKey,
             editingNoteId,
             noteUseMonaco,
+            noteEditorHeight,
+            globalNoteEditorHeight,
             onNoteBlur,
             globalNotesFocused,
             globalNotesUseMonaco,
