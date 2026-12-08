@@ -7241,6 +7241,44 @@ export default {
             document.title = workspaceTitle.value
         }
 
+        let dynamicManifestBlobUrl = null
+        const updateDynamicManifest = (customStartUrl = null) => {
+            try {
+                const manifestLink = document.querySelector('link[rel="manifest"]')
+                if (!manifestLink) return
+                const origin = window.location.origin
+                const startUrl = customStartUrl || window.location.href
+                const manifest = {
+                    name: 'TY-DB',
+                    short_name: 'TY-DB',
+                    start_url: startUrl,
+                    scope: `${origin}/`,
+                    icons: [
+                        {
+                            src: `${origin}/web-app-manifest-192x192.png`,
+                            sizes: '192x192',
+                            type: 'image/png',
+                            purpose: 'maskable'
+                        },
+                        {
+                            src: `${origin}/web-app-manifest-512x512.png`,
+                            sizes: '512x512',
+                            type: 'image/png',
+                            purpose: 'maskable'
+                        }
+                    ],
+                    theme_color: isDark.value ? '#111827' : '#ffffff',
+                    background_color: isDark.value ? '#111827' : '#ffffff',
+                    display: 'standalone'
+                }
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' })
+                const nextUrl = URL.createObjectURL(blob)
+                manifestLink.setAttribute('href', nextUrl)
+                if (dynamicManifestBlobUrl) URL.revokeObjectURL(dynamicManifestBlobUrl)
+                dynamicManifestBlobUrl = nextUrl
+            } catch {}
+        }
+
         const initStorageKeys = () => {
             try {
                 const listStr = localStorage.getItem('TY_TABLE_MASTER_KEY_LIST')
@@ -7283,6 +7321,7 @@ export default {
             currentStorageKey.value = savedKeysList.value[0]
             lastSyncDate.value = parseInt(localStorage.getItem(`${currentStorageKey.value}_last_sync_time`), 10) || 0
             loadChartCols()
+            updateDynamicManifest()
         }
 
         initStorageKeys()
@@ -7338,6 +7377,7 @@ export default {
                 localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
 
                 window.history.replaceState(null, null, '#ws:' + encodeURIComponent(newKey))
+                updateDynamicManifest()
 
                 lastSyncDate.value = parseInt(localStorage.getItem(`${newKey}_last_sync_time`), 10) || 0
                 loadChartCols()
@@ -19211,8 +19251,10 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             const searchParams = new URLSearchParams(window.location.search)
             const hasSearchAdd = searchParams.has('json') || searchParams.has('text')
             if (initialQuickAdd.isQuickAdd || hasSearchAdd) {
+                const originalHref = window.location.href
                 const queryStr = initialQuickAdd.isQuickAdd ? initialQuickAdd.queryStr : window.location.search.slice(1)
                 window.history.replaceState(null, null, `${window.location.pathname}#ws:${encodeURIComponent(currentStorageKey.value)}`)
+                updateDynamicManifest(initialQuickAdd.isQuickAdd && !queryStr ? originalHref : window.location.href)
                 setTimeout(() => {
                     executeQuickAddFromQuery(queryStr)
                 }, 400)
@@ -19240,6 +19282,10 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             window.removeEventListener('beforeprint', handleBeforePrint)
             window.removeEventListener('afterprint', handleAfterPrint)
             window.removeEventListener('hashchange', handleHashChange)
+            if (dynamicManifestBlobUrl) {
+                URL.revokeObjectURL(dynamicManifestBlobUrl)
+                dynamicManifestBlobUrl = null
+            }
             window.removeEventListener('resize', handleHeatmapResize)
             window.removeEventListener('keydown', handleKeydown)
             window.removeEventListener('mouseup', handleMouseUp)
