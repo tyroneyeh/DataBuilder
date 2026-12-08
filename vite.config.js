@@ -392,8 +392,8 @@ function getAppVersion(isBuild = false) {
         const major = match ? match[1] : '1'
         const nextCount = getNextCommitCount()
         if (Number.isFinite(nextCount) && nextCount > 0) {
-            const minor = Math.floor(nextCount / 1000)
-            const patch = nextCount % 1000
+            const minor = Math.floor(nextCount / 100)
+            const patch = nextCount % 100
             return `${major}.${minor}.${patch}`
         }
     }
