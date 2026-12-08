@@ -1,6 +1,6 @@
-const VERSION_CHECK_TIMEOUT_MS = 3000
+const VERSION_CHECK_TIMEOUT_MS = 2500
 const CACHE_PREFIX = 'ty-data-builder-'
-const CACHE_NAME = `${CACHE_PREFIX}v2`
+const CACHE_NAME = `${CACHE_PREFIX}v3`
 const APP_SHELL_URL = new URL('./', self.location.href).href
 const APP_SHELL_PATH = new URL('./', self.location.href).pathname
 
@@ -23,8 +23,32 @@ async function fetchWithTimeout(url, timeoutMs) {
     }
 }
 
+function isScriptPath(requestOrUrl) {
+    try {
+        const raw = typeof requestOrUrl === 'string' ? requestOrUrl : requestOrUrl?.url
+        const pathname = new URL(raw, self.location.href).pathname
+        return pathname.endsWith('.js') || pathname.endsWith('.mjs')
+    } catch {
+        return false
+    }
+}
+
+function isInvalidAssetResponse(requestOrUrl, response) {
+    if (!response) return true
+    if (isScriptPath(requestOrUrl)) {
+        const ct = (response.headers.get('content-type') || '').toLowerCase()
+        if (!ct.includes('javascript') && !ct.includes('ecmascript')) {
+            return true
+        }
+    }
+    return false
+}
+
 async function putInCache(key, response) {
     if (!response || !response.ok || (response.type !== 'basic' && response.type !== 'cors')) {
+        return
+    }
+    if (isInvalidAssetResponse(key, response)) {
         return
     }
     const cache = await caches.open(CACHE_NAME)
@@ -64,10 +88,19 @@ function isImmutableAsset(url) {
 async function cacheFirstAsset(request) {
     const cache = await caches.open(CACHE_NAME)
     const cached = await cache.match(request)
-    if (cached) return cached
+    if (cached) {
+        if (!isInvalidAssetResponse(request, cached)) {
+            return cached
+        }
+        await cache.delete(request)
+    }
 
     try {
         const response = await fetch(request)
+        if (isInvalidAssetResponse(request, response)) {
+            notifyClientsNewVersion()
+            return new Response('', { status: 404, statusText: 'Not Found' })
+        }
         await putInCache(request, response.clone())
         return response
     } catch {
@@ -94,17 +127,13 @@ async function staleWhileRevalidateAsset(event) {
     return (await networkPromise) || Response.error()
 }
 
-async function staleWhileRevalidateNavigation(event) {
+async function networkFirstNavigation() {
     const cache = await caches.open(CACHE_NAME)
     const cachedResponse = await cache.match(APP_SHELL_URL)
-    const cachedForCheck = cachedResponse ? cachedResponse.clone() : null
 
-    const backgroundCheck = (async () => {
-        try {
-            const response = await fetchWithTimeout(APP_SHELL_URL, VERSION_CHECK_TIMEOUT_MS)
-            if (!response || !response.ok || response.type !== 'basic') {
-                return response
-            }
+    try {
+        const response = await fetchWithTimeout(APP_SHELL_URL, VERSION_CHECK_TIMEOUT_MS)
+        if (response && response.ok && response.type === 'basic') {
             const responseToCache = response.redirected
                 ? new Response(await response.clone().arrayBuffer(), {
                     status: response.status,
@@ -112,24 +141,12 @@ async function staleWhileRevalidateNavigation(event) {
                     headers: response.headers
                 })
                 : response.clone()
-
-            await putInCache(APP_SHELL_URL, responseToCache)
-
-            if (cachedForCheck && await navigationChanged(cachedForCheck, response)) {
-                await notifyClientsNewVersion()
-            }
+            await putInCache(APP_SHELL_URL, responseToCache.clone())
             return responseToCache
-        } catch {
-            return null
         }
-    })()
+    } catch {}
 
-    if (cachedResponse) {
-        event.waitUntil(backgroundCheck)
-        return cachedResponse
-    }
-
-    return (await backgroundCheck) || Response.error()
+    return cachedResponse || Response.error()
 }
 
 self.addEventListener('install', (event) => {
@@ -176,7 +193,7 @@ self.addEventListener('fetch', (event) => {
             url.pathname === APP_SHELL_PATH ||
             url.pathname === `${APP_SHELL_PATH}index.html`
         if (!isAppShellPath) return
-        event.respondWith(staleWhileRevalidateNavigation(event))
+        event.respondWith(networkFirstNavigation())
         return
     }
     if (
