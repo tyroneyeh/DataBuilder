@@ -59,6 +59,13 @@
                 :data-tooltip="translate('Redo') + ' (Ctrl+Shift+Z)'"
             >↪</button>
             <button
+                v-if="columns.length > 0"
+                type="button"
+                @click="pasteRowFromClipboard"
+                class="text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 active:bg-indigo-100 dark:active:bg-gray-700 px-2.5 sm:py-2 rounded transition-colors leading-none outline-none shrink-0"
+                :data-tooltip="translate('Paste to add a row')"
+            >📋</button>
+            <button
                 type="button"
                 @click.stop="isWorkspaceMenuOpen = !isWorkspaceMenuOpen"
                 class="text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 active:bg-indigo-100 dark:active:bg-gray-700 px-3 sm:py-2 rounded transition-colors font-bold leading-none rotate-90 outline-none relative"
@@ -1266,9 +1273,12 @@
                     </button>
                 </td>
                 <td :colspan="columns.length + 1" class="border-l sm:border-l-0 border-gray-200 sm:border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-0 flex-grow flex items-center sm:table-cell">
-                    <button @click="addRow()" class="w-full h-full min-h-[50px] sm:min-h-[40px] text-left pl-4 focus:outline-none outline-none">
-                        <span class="text-base sm:text-sm text-gray-500 dark:text-gray-400 font-medium hover:text-gray-700 dark:hover:text-gray-200 transition-colors">← {{ translate('Click to add a row') }}</span>
-                    </button>
+                    <div class="flex items-center w-full h-full">
+                        <button @click="addRow()" class="flex-1 h-full min-h-[50px] sm:min-h-[40px] text-left pl-4 focus:outline-none outline-none">
+                            <span class="text-base sm:text-sm text-gray-500 dark:text-gray-400 font-medium hover:text-gray-700 dark:hover:text-gray-200 transition-colors">← {{ translate('Click to add a row') }}</span>
+                        </button>
+                        <button type="button" @click.stop="pasteRowFromClipboard" class="px-3 h-full min-h-[50px] sm:min-h-[40px] text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-colors shrink-0 flex items-center justify-center focus:outline-none outline-none" :data-tooltip="translate('Paste to add a row')">📋</button>
+                    </div>
                 </td>
             </tr>
         </tbody>
@@ -7247,9 +7257,11 @@ export default {
                 savedKeysList.value = ['ty-db']
             }
             const hashStr = window.location.hash.slice(1)
+            const isQuickAddHashStr = /^add(?:\?|$)/.test(hashStr) || /^ws:.+\/add(?:\?|$)/.test(hashStr)
             if (hashStr && hashStr.startsWith('ws:')) {
                 let wsRaw = hashStr.slice(3)
-                if (wsRaw.endsWith('/add')) wsRaw = wsRaw.slice(0, -4)
+                const addIdx = wsRaw.search(/\/add(?:\?|$)/)
+                if (addIdx !== -1) wsRaw = wsRaw.slice(0, addIdx)
                 let wsName = ''
                 try {
                     wsName = decodeURIComponent(wsRaw)
@@ -7265,7 +7277,7 @@ export default {
             } else {
                 currentStorageKey.value = savedKeysList.value[0]
             }
-            if (!hashStr.startsWith('data:') && !hashStr.startsWith('gist:') && !window.location.hash.endsWith('/add')) {
+            if (!hashStr.startsWith('data:') && !hashStr.startsWith('gist:') && !isQuickAddHashStr) {
                 window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
             }
             currentStorageKey.value = savedKeysList.value[0]
@@ -11786,6 +11798,241 @@ export default {
                     }, 50)
                 }
             }
+        }
+
+        const addRowsFromText = async (rawText, directPayloads = null) => {
+            if (!columns.value.length) return
+            const trimmed = String(rawText || '').trim()
+            if (!trimmed && (!directPayloads || !directPayloads.length)) return
+
+            const stripCodeFence = (str) => {
+                let s = str.trim()
+                const fenceMatch = s.match(/```(?:json)?\s*([\s\S]*?)```/i)
+                if (fenceMatch) s = fenceMatch[1].trim()
+                return s
+            }
+
+            const tryParseJson = (str) => {
+                const s = stripCodeFence(str)
+                const tryOne = (candidate) => {
+                    try {
+                        const parsed = JSON.parse(candidate)
+                        if (Array.isArray(parsed)) {
+                            const objs = parsed.filter(item => item && typeof item === 'object' && !Array.isArray(item))
+                            return objs.length ? objs : null
+                        }
+                        if (parsed && typeof parsed === 'object') return [parsed]
+                    } catch {}
+                    return null
+                }
+                const direct = tryOne(s)
+                if (direct) return direct
+                const objStart = s.indexOf('{')
+                const objEnd = s.lastIndexOf('}')
+                if (objStart !== -1 && objEnd > objStart) {
+                    const extracted = tryOne(s.slice(objStart, objEnd + 1))
+                    if (extracted) return extracted
+                }
+                const arrStart = s.indexOf('[')
+                const arrEnd = s.lastIndexOf(']')
+                if (arrStart !== -1 && arrEnd > arrStart) {
+                    const extracted = tryOne(s.slice(arrStart, arrEnd + 1))
+                    if (extracted) return extracted
+                }
+                return null
+            }
+
+            const normKey = (k) => String(k ?? '').trim().toLowerCase()
+            const noteKeySet = new Set(['note', 'notes', 'memo', '備註', '备注', 'メモ', '메모', normKey(translate('Note'))])
+
+            const resolveColForKey = (key) => {
+                const nk = normKey(key)
+                if (!nk) return null
+                let found = columns.value.find(c => !isCalcType(c.type) && (normKey(c.id) === nk || normKey(c.label) === nk))
+                if (found) return found
+                found = columns.value.find(c => !isCalcType(c.type) && normKey(c.label) && (normKey(c.label).includes(nk) || nk.includes(normKey(c.label))))
+                return found || null
+            }
+
+            const coerceValue = (col, rawVal) => {
+                if (rawVal === null || rawVal === undefined) return undefined
+                if (col.type === 'number') {
+                    if (typeof rawVal === 'number') return Number.isFinite(rawVal) ? rawVal : null
+                    const cleaned = String(rawVal).replace(/[^\d.+\-*/()]/g, '').trim()
+                    if (!cleaned) return null
+                    const num = Number(cleaned)
+                    if (Number.isFinite(num)) return num
+                    const calc = calcValue(cleaned)
+                    return Number.isFinite(calc) ? calc : null
+                }
+                if (col.type === 'date') {
+                    const s = String(rawVal).trim().replace(/\//g, '-')
+                    const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)
+                    if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
+                    return s || undefined
+                }
+                if (col.type === 'time') {
+                    const s = String(rawVal).trim()
+                    const m = s.match(/^(\d{1,2}):(\d{2})/)
+                    if (m) return `${m[1].padStart(2, '0')}:${m[2]}`
+                    return s || undefined
+                }
+                if (col.type === 'checkbox') {
+                    if (typeof rawVal === 'boolean') return rawVal
+                    const s = normKey(rawVal)
+                    return ['true', '1', 'yes', 'y', 'on', '✓', '✔', '是', '對'].includes(s)
+                }
+                if (col.type === 'tags') {
+                    if (Array.isArray(rawVal)) return rawVal.map(v => String(v).trim()).filter(Boolean)
+                    return String(rawVal).split(/[,，、]/).map(v => v.trim()).filter(Boolean)
+                }
+                if (col.type === 'rating' || col.type === 'progress') {
+                    const n = Number(String(rawVal).replace(/[^\d.-]/g, ''))
+                    return Number.isFinite(n) ? n : 0
+                }
+                return String(rawVal).trim()
+            }
+
+            let payloads = directPayloads && directPayloads.length ? directPayloads : tryParseJson(trimmed)
+
+            if (payloads && payloads.length === 1) {
+                const wsTarget = String(payloads[0].workspace ?? payloads[0].ws ?? '').trim()
+                if (wsTarget && wsTarget !== currentStorageKey.value && savedKeysList.value.includes(wsTarget)) {
+                    currentStorageKey.value = wsTarget
+                    await changeStorageKey()
+                }
+            }
+
+            if (!payloads) {
+                const lines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+                const kvObj = {}
+                let kvMatched = 0
+                for (const line of lines) {
+                    const m = line.match(/^([^:：\t]+?)\s*[:：]\s*(.+)$/)
+                    if (m) {
+                        const k = m[1].trim()
+                        const v = m[2].trim()
+                        if (noteKeySet.has(normKey(k)) || resolveColForKey(k)) {
+                            kvObj[k] = v
+                            kvMatched++
+                        }
+                    }
+                }
+                if (kvMatched > 0) {
+                    payloads = [kvObj]
+                } else if (trimmed.includes('\t')) {
+                    const editableCols = columns.value.filter(c => !isCalcType(c.type) && !['updatedAt', 'photo', 'attachment'].includes(c.type))
+                    payloads = lines.map(line => {
+                        const cells = line.split('\t')
+                        const obj = {}
+                        cells.forEach((val, idx) => {
+                            if (editableCols[idx] && val.trim() !== '') obj[editableCols[idx].id] = val.trim()
+                        })
+                        return obj
+                    }).filter(o => Object.keys(o).length > 0)
+                } else {
+                    const obj = {}
+                    const numCol = columns.value.find(c => c.type === 'number')
+                    const textCol = columns.value.find(c => c.type === 'category' || c.type === 'text')
+                    let remaining = trimmed
+                    if (numCol) {
+                        const numMatch = remaining.match(/[+\-]?\d[\d,]*(?:\.\d+)?/)
+                        if (numMatch) {
+                            obj[numCol.id] = numMatch[0]
+                            remaining = (remaining.slice(0, numMatch.index) + remaining.slice(numMatch.index + numMatch[0].length)).replace(/[元塊$NT¥￥]+/gi, '').trim()
+                        }
+                    }
+                    if (remaining) {
+                        if (textCol) obj[textCol.id] = remaining
+                        else obj.note = remaining
+                    }
+                    payloads = [obj]
+                }
+            }
+
+            const { todayDate, currentTime } = getDate()
+            const nowDateTime = getDateTimeNow()
+            let lastNewRowId = null
+            let lastInsertedBeforeFuture = false
+            const newRowsToInsert = []
+
+            for (const payload of payloads) {
+                const newRowId = generateId()
+                const newRow = { id: newRowId, note: '', isExpanded: areAllExpanded.value }
+                columns.value.forEach(col => {
+                    if (col.type === 'date') newRow[col.id] = todayDate
+                    else if (col.type === 'time') newRow[col.id] = currentTime
+                    else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
+                    else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
+                    else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
+                    else if (col.type === 'color') newRow[col.id] = '#3b82f6'
+                    else if (col.type === 'checkbox') newRow[col.id] = false
+                    else if (!isCalcType(col.type)) newRow[col.id] = col.type === 'number' ? null : ''
+                })
+
+                Object.entries(payload).forEach(([k, v]) => {
+                    const nk = normKey(k)
+                    if (nk === 'workspace' || nk === 'ws') return
+                    const col = resolveColForKey(k)
+                    if (col) {
+                        const coerced = coerceValue(col, v)
+                        if (coerced !== undefined) newRow[col.id] = coerced
+                    } else if (noteKeySet.has(nk) && v !== null && v !== undefined) {
+                        newRow.note = String(v).trim()
+                    }
+                })
+
+                lastNewRowId = newRowId
+                newRowsToInsert.push(newRow)
+            }
+
+            if (!newRowsToInsert.length) return
+
+            const firstDateCol = columns.value.find(c => c.type === 'date')
+            const firstTimeCol = columns.value.find(c => c.type === 'time')
+            const refRow = newRowsToInsert[0]
+            const insertIdx = findInsertBeforeFutureIndex(
+                (firstDateCol && refRow[firstDateCol.id]) || todayDate,
+                (firstTimeCol && refRow[firstTimeCol.id]) || currentTime
+            )
+            if (insertIdx < rows.value.length) {
+                lastInsertedBeforeFuture = true
+                rows.value = [
+                    ...rows.value.slice(0, insertIdx),
+                    ...newRowsToInsert,
+                    ...rows.value.slice(insertIdx)
+                ]
+            } else {
+                rows.value = [...rows.value, ...newRowsToInsert]
+            }
+
+            onDataEdited()
+            if (lastInsertedBeforeFuture) {
+                await jumpTableToRow(lastNewRowId)
+            } else {
+                await jumpTableToBottom()
+                await nextTick()
+                const rowEl = tableContainer.value?.querySelector(`tr[data-id="${lastNewRowId}"]`)
+                if (rowEl) rowEl.scrollIntoView({ block: 'end', behavior: 'auto' })
+            }
+        }
+
+        const pasteRowFromClipboard = async () => {
+            if (!columns.value.length) return
+            let rawText = ''
+            try {
+                if (!navigator.clipboard?.readText) throw new Error('Clipboard API unavailable')
+                rawText = await navigator.clipboard.readText()
+            } catch {
+                showConfirm(translate('Failed to read clipboard'), 1)
+                return
+            }
+            const trimmed = String(rawText || '').trim()
+            if (!trimmed) {
+                showConfirm(translate('Clipboard is empty'), 1)
+                return
+            }
+            await addRowsFromText(trimmed)
         }
 
         const formatNumberInput = (row, col) => {
@@ -18742,15 +18989,62 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             })
         }
 
+        const parseQuickAddHash = (hashStr) => {
+            if (!hashStr) return { isQuickAdd: false, wsName: '', queryStr: '' }
+            if (/^add(?:\?|$)/.test(hashStr)) {
+                const qIdx = hashStr.indexOf('?')
+                return { isQuickAdd: true, wsName: '', queryStr: qIdx !== -1 ? hashStr.slice(qIdx + 1) : '' }
+            }
+            if (hashStr.startsWith('ws:')) {
+                const rest = hashStr.slice(3)
+                const m = rest.match(/^(.*?)\/add(?:\?(.*))?$/)
+                if (m) {
+                    let wsName = ''
+                    try { wsName = decodeURIComponent(m[1]) } catch { wsName = '' }
+                    return { isQuickAdd: true, wsName, queryStr: m[2] || '' }
+                }
+            }
+            return { isQuickAdd: false, wsName: '', queryStr: '' }
+        }
+
+        const executeQuickAddFromQuery = async (queryStr) => {
+            const q = String(queryStr || '').trim()
+            if (!q) {
+                await addRow()
+                return
+            }
+            const params = new URLSearchParams(q)
+            const rawTextParam = params.get('json') ?? params.get('text')
+            if (rawTextParam && rawTextParam.trim()) {
+                await addRowsFromText(rawTextParam)
+                return
+            }
+            const payload = {}
+            for (const [k, v] of params.entries()) {
+                if (v !== '') payload[k] = v
+            }
+            if (Object.keys(payload).length > 0) {
+                await addRowsFromText('', [payload])
+            } else {
+                await addRow()
+            }
+        }
+
         const handleHashChange = async () => {
             const hashStr = window.location.hash.slice(1)
-            if (hashStr.startsWith('ws:')) {
-                let wsRaw = hashStr.slice(3)
-                const shouldQuickAdd = wsRaw.endsWith('/add')
-                if (shouldQuickAdd) wsRaw = wsRaw.slice(0, -4)
+            const quickAdd = parseQuickAddHash(hashStr)
+            if (quickAdd.isQuickAdd) {
+                if (quickAdd.wsName && quickAdd.wsName !== currentStorageKey.value) {
+                    flushScrollPosition(currentStorageKey.value)
+                    currentStorageKey.value = quickAdd.wsName
+                    await changeStorageKey()
+                }
+                window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
+                setTimeout(() => { executeQuickAddFromQuery(quickAdd.queryStr) }, 400)
+            } else if (hashStr.startsWith('ws:')) {
                 let wsName = ''
                 try {
-                    wsName = decodeURIComponent(wsRaw)
+                    wsName = decodeURIComponent(hashStr.slice(3))
                 } catch {
                     wsName = ''
                 }
@@ -18758,10 +19052,6 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     flushScrollPosition(currentStorageKey.value)
                     currentStorageKey.value = wsName
                     await changeStorageKey()
-                }
-                if (shouldQuickAdd) {
-                    window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
-                    setTimeout(() => { addRow() }, 400)
                 }
             } else if (hashStr.startsWith('data:') || hashStr.startsWith('gist:')) {
                 await loadData()
@@ -18917,10 +19207,14 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 syncAllTranslateColumns()
             }, 800)
 
-            if (window.location.hash.endsWith('/add')) {
-                window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
+            const initialQuickAdd = parseQuickAddHash(window.location.hash.slice(1))
+            const searchParams = new URLSearchParams(window.location.search)
+            const hasSearchAdd = searchParams.has('json') || searchParams.has('text')
+            if (initialQuickAdd.isQuickAdd || hasSearchAdd) {
+                const queryStr = initialQuickAdd.isQuickAdd ? initialQuickAdd.queryStr : window.location.search.slice(1)
+                window.history.replaceState(null, null, `${window.location.pathname}#ws:${encodeURIComponent(currentStorageKey.value)}`)
                 setTimeout(() => {
-                    addRow()
+                    executeQuickAddFromQuery(queryStr)
                 }, 400)
             } else if (
                 shouldShowOnboardingAfterSample
@@ -19174,6 +19468,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             startDragging,
             addColumn,
             addRow,
+            pasteRowFromClipboard,
             removeColumn,
             copyRow,
             removeRow,
