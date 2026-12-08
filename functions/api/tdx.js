@@ -18,6 +18,11 @@ const TDX_I18N = {
         'TRA': '台鐵',
         'Bus': '公車',
         'Parking': '停車',
+        'YouBike': 'YouBike',
+        'Rent {n}': '可借 {n}',
+        'Return {n}': '可還 {n}',
+        'Paused': '暫停營運',
+        'Enter city (e.g. YouBike Taipei Station)': '請輸入縣市，例如：YouBike 臺北市 台北車站',
         'Available {avail} / {total}': '剩 {avail} / {total}',
         'Available {avail}': '剩 {avail} 位',
         'Full': '已滿',
@@ -55,6 +60,11 @@ const TDX_I18N = {
         'TRA': '台铁',
         'Bus': '公交',
         'Parking': '停车',
+        'YouBike': 'YouBike',
+        'Rent {n}': '可借 {n}',
+        'Return {n}': '可还 {n}',
+        'Paused': '暂停营运',
+        'Enter city (e.g. YouBike Taipei Station)': '请输入县市，例如：YouBike 台北市 台北车站',
         'Available {avail} / {total}': '余 {avail} / {total}',
         'Available {avail}': '余 {avail} 位',
         'Full': '已满',
@@ -92,6 +102,11 @@ const TDX_I18N = {
         'TRA': '台鉄',
         'Bus': 'バス',
         'Parking': '駐車場',
+        'YouBike': 'YouBike',
+        'Rent {n}': '貸出 {n}',
+        'Return {n}': '返却 {n}',
+        'Paused': '休止中',
+        'Enter city (e.g. YouBike Taipei Station)': '都市を入力してください（例：YouBike Taipei）',
         'Available {avail} / {total}': '空 {avail} / {total}',
         'Available {avail}': '空 {avail} 台',
         'Full': '満車',
@@ -129,6 +144,11 @@ const TDX_I18N = {
         'TRA': '대만철도',
         'Bus': '버스',
         'Parking': '주차',
+        'YouBike': 'YouBike',
+        'Rent {n}': '대여 {n}',
+        'Return {n}': '반납 {n}',
+        'Paused': '운영 중단',
+        'Enter city (e.g. YouBike Taipei Station)': '도시를 입력해 주세요 (예: YouBike Taipei)',
         'Available {avail} / {total}': '여유 {avail} / {total}',
         'Available {avail}': '여유 {avail}대',
         'Full': '만차',
@@ -390,6 +410,23 @@ const parseTransitQuery = (rawQuery, t) => {
             return { mode: 'tra', origin: parts[0], destination: parts[1] }
         }
         return { mode: 'tra', error: t('Enter origin and destination (e.g. TRA Taipei→Hsinchu)') }
+    }
+
+    const bikeMatch = q.match(/^(?:youbike|ubike|bike|單車|单车|腳踏車|脚踏车|自行車|自行车)\s+(.+)$/i)
+    if (bikeMatch) {
+        const tokens = bikeMatch[1].trim().split(/\s+/).filter(Boolean)
+        if (tokens.length >= 1) {
+            const city = resolveBusCity(tokens[0])
+            if (city) {
+                return {
+                    mode: 'bike',
+                    city,
+                    cityLabel: tokens[0],
+                    keyword: tokens.slice(1).join(' ')
+                }
+            }
+        }
+        return { mode: 'bike', error: t('Enter city (e.g. YouBike Taipei Station)') }
     }
 
     const parkingMatch = q.match(/^(?:停車|停车场|停車場|停车|車位|车位|parking)\s+(.+)$/i)
@@ -816,6 +853,104 @@ const queryParking = async (parsed, date, time, limit, token, { useZh, t }) => {
     }
 }
 
+const haversineMeters = (lat1, lng1, lat2, lng2) => {
+    const toRad = (d) => (d * Math.PI) / 180
+    const R = 6371000
+    const dLat = toRad(lat2 - lat1)
+    const dLng = toRad(lng2 - lng1)
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
+    return Math.round(2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)))
+}
+
+const queryBike = async (parsed, date, time, limit, token, { useZh, t }, userCoords = null) => {
+    const [availRes, stationRes] = await Promise.allSettled([
+        tdxGet(`/v2/Bike/Availability/City/${parsed.city}?$format=JSON`, token),
+        tdxGet(`/v2/Bike/Station/City/${parsed.city}?$select=StationUID,StationName,StationAddress,StationPosition&$format=JSON`, token)
+    ])
+    if (availRes.status === 'rejected') throw availRes.reason
+    const rawAvail = Array.isArray(availRes.value) ? availRes.value : []
+    const stationMap = new Map()
+    if (stationRes.status === 'fulfilled' && Array.isArray(stationRes.value)) {
+        for (const st of stationRes.value) {
+            if (st?.StationUID) stationMap.set(String(st.StationUID), st)
+        }
+    }
+
+    const kwZh = normalizeZh(parsed.keyword || '')
+    const kwEn = String(parsed.keyword || '').trim().toLowerCase()
+    const hasCoords = Boolean(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lng))
+
+    const mapped = rawAvail.map(item => {
+        const uid = String(item?.StationUID || '')
+        const st = stationMap.get(uid)
+        const rawZh = String(st?.StationName?.Zh_tw || '').trim()
+        const rawEn = String(st?.StationName?.En || '').trim()
+        const cleanName = (s) => s.replace(/^YouBike\s*2\.0[_:\s-]*/i, '').trim()
+        const name = cleanName(useZh ? (rawZh || rawEn) : (rawEn || rawZh))
+        const address = pickLocalizedName(st?.StationAddress, useZh)
+        const lat = Number.isFinite(Number(st?.StationPosition?.PositionLat)) ? Number(st.StationPosition.PositionLat) : null
+        const lng = Number.isFinite(Number(st?.StationPosition?.PositionLon)) ? Number(st.StationPosition.PositionLon) : null
+        const distance = (hasCoords && lat !== null && lng !== null) ? haversineMeters(userCoords.lat, userCoords.lng, lat, lng) : null
+
+        const rent = Number.isFinite(Number(item?.AvailableRentBikes)) ? Math.max(0, Math.round(Number(item.AvailableRentBikes))) : 0
+        const ret = Number.isFinite(Number(item?.AvailableReturnBikes)) ? Math.max(0, Math.round(Number(item.AvailableReturnBikes))) : 0
+        const electricBikes = Number.isFinite(Number(item?.AvailableRentBikesDetail?.ElectricBikes))
+            ? Math.max(0, Math.round(Number(item.AvailableRentBikesDetail.ElectricBikes)))
+            : 0
+        const paused = item?.ServiceStatus !== 1
+
+        return {
+            id: uid,
+            name,
+            rawZh,
+            rawEn,
+            address,
+            lat,
+            lng,
+            distance,
+            rent,
+            returnCount: ret,
+            electricBikes,
+            paused,
+            rentText: paused ? t('Paused') : t('Rent {n}', { n: rent }),
+            returnText: t('Return {n}', { n: ret }),
+            departure: paused ? t('Paused') : `${rent}/${ret}`,
+            arrival: name,
+            type: t('YouBike'),
+            note: address
+        }
+    }).filter(x => x.name)
+
+    const filtered = kwZh
+        ? mapped.filter(x =>
+            normalizeZh(x.rawZh).includes(kwZh) ||
+            x.rawEn.toLowerCase().includes(kwEn) ||
+            normalizeZh(x.address).includes(kwZh)
+        )
+        : mapped
+
+    filtered.sort((a, b) => {
+        if (hasCoords && !kwZh) {
+            const da = a.distance === null ? 99999999 : a.distance
+            const db = b.distance === null ? 99999999 : b.distance
+            if (da !== db) return da - db
+        }
+        return b.rent - a.rent
+    })
+
+    const maxItems = Math.min(25, Math.max(limit, 15))
+    const items = filtered.slice(0, maxItems).map(({ rawZh, rawEn, ...rest }) => rest)
+    const cityDisplay = useZh ? parsed.cityLabel : parsed.city
+    return {
+        mode: 'bike',
+        title: `${t('YouBike')} ${cityDisplay}${parsed.keyword ? ` (${parsed.keyword})` : ''}`,
+        date,
+        baseTime: time,
+        totalCount: filtered.length,
+        items
+    }
+}
+
 export async function onRequestOptions() {
     return new Response(null, { status: 204, headers: CORS_HEADERS })
 }
@@ -861,6 +996,11 @@ export async function handleTdxQuery(body) {
         result = await queryBus(parsed, date, time, limit, token, langBundle)
     } else if (parsed.mode === 'parking') {
         result = await queryParking(parsed, date, time, limit, token, langBundle)
+    } else if (parsed.mode === 'bike') {
+        const userCoords = (Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)))
+            ? { lat: Number(body.lat), lng: Number(body.lng) }
+            : null
+        result = await queryBike(parsed, date, time, limit, token, langBundle, userCoords)
     } else {
         return { status: 400, data: { error: t('Unsupported transit mode') } }
     }
