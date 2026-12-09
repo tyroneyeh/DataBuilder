@@ -24,6 +24,28 @@ export async function handleCfAiRequest(body) {
     if (!VALID_ACCOUNT_RE.test(accountId)) {
         return { status: 400, data: { error: 'Invalid Cloudflare Account ID format' } }
     }
+    if (body.action === 'list-models') {
+        const listUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/models/search?task=Text%20Generation&per_page=100`
+        const res = await fetch(listUrl, {
+            headers: { 'Authorization': `Bearer ${apiToken}` }
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok || data?.success === false) {
+            const cfErr = data?.errors?.[0]?.message || data?.error || `HTTP ${res.status}`
+            return { status: res.status >= 400 ? res.status : 502, data: { error: `Cloudflare AI error: ${cfErr}` } }
+        }
+        const rawList = Array.isArray(data?.result) ? data.result : []
+        const seen = new Set()
+        const models = []
+        for (const m of rawList) {
+            const id = String(m?.name || '').trim()
+            if (!id || !VALID_MODEL_RE.test(id) || seen.has(id)) continue
+            seen.add(id)
+            models.push({ id, label: id.replace(/^@(?:cf|hf)\//i, '') })
+        }
+        models.sort((a, b) => a.id.localeCompare(b.id))
+        return { status: 200, data: { models } }
+    }
     if (!VALID_MODEL_RE.test(model)) {
         return { status: 400, data: { error: 'Invalid Cloudflare Workers AI model ID' } }
     }

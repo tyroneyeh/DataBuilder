@@ -2544,10 +2544,34 @@
                             >✖</button>
                         </div>
                     </div>
-                    <div class="mt-2">
-                        <select v-model="cfAiModel" class="w-full border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-white shadow-inner">
-                            <option v-for="m in CF_AI_MODELS" :key="m.id" :value="m.id">{{ m.label }}</option>
-                        </select>
+                    <div class="mt-2 flex items-center gap-1.5">
+                        <div class="relative flex-1 min-w-0 flex items-center">
+                            <input
+                                v-model="cfAiModel"
+                                list="cf-ai-model-list"
+                                type="text"
+                                autocomplete="off"
+                                placeholder="@cf/meta/llama-3.1-8b-instruct"
+                                class="w-full border border-gray-300 dark:border-gray-600 pl-3 pr-8 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-white placeholder-gray-400 shadow-inner font-mono"
+                            >
+                            <button
+                                v-if="cfAiModel"
+                                type="button"
+                                @click="cfAiModel = ''"
+                                class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center"
+                                :title="translate('Clear')"
+                            >✖</button>
+                        </div>
+                        <button
+                            type="button"
+                            @click="fetchCfAiModels"
+                            :disabled="cfAiModelsLoading || !cfAccountId.trim() || !cfApiToken.trim()"
+                            class="px-2.5 py-2 shrink-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-900/30 dark:hover:text-orange-400 disabled:opacity-40 text-sm transition-colors"
+                            :title="translate('Refresh')"
+                        ><span :class="cfAiModelsLoading ? 'animate-spin inline-block' : ''">🔄</span></button>
+                        <datalist id="cf-ai-model-list">
+                            <option v-for="m in cfAiModelOptions" :key="m.id" :value="m.id">{{ m.label }}</option>
+                        </datalist>
                     </div>
                     <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
                         {{ translate('Optional: Use your own Cloudflare Workers AI credentials (10,000 free Neurons/day).') }}
@@ -5477,14 +5501,59 @@ export default {
         const geminiApiKey = ref(localStorage.getItem('ty_gemini_api_key') || '')
         const CF_AI_MODELS = [
             { id: '@cf/meta/llama-3.1-8b-instruct', label: 'Llama 3.1 8B Instruct (Fast)' },
+            { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', label: 'Llama 3.3 70B Instruct (FP8 Fast)' },
+            { id: '@cf/meta/llama-4-scout-17b-16e-instruct', label: 'Llama 4 Scout 17B Instruct' },
             { id: '@cf/google/gemma-3-12b-it', label: 'Gemma 3 12B IT (Multilingual)' },
             { id: '@cf/qwen/qwen2.5-7b-instruct', label: 'Qwen 2.5 7B Instruct (Chinese)' },
-            { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', label: 'Llama 3.3 70B Instruct (FP8 Fast)' },
-            { id: '@cf/mistralai/mistral-small-3.1-24b-instruct', label: 'Mistral Small 3.1 24B' }
+            { id: '@cf/qwen/qwen3-30b-a3b-fp8', label: 'Qwen 3 30B A3B (FP8)' },
+            { id: '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b', label: 'DeepSeek R1 Distill Qwen 32B' },
+            { id: '@cf/mistralai/mistral-small-3.1-24b-instruct', label: 'Mistral Small 3.1 24B' },
+            { id: '@cf/openai/gpt-oss-120b', label: 'OpenAI GPT-OSS 120B' }
         ]
         const cfAccountId = ref(localStorage.getItem('ty_cf_account_id') || '')
         const cfApiToken = ref(localStorage.getItem('ty_cf_api_token') || '')
         const cfAiModel = ref(localStorage.getItem('ty_cf_ai_model') || CF_AI_MODELS[0].id)
+        const cfAiDynamicModels = ref((() => {
+            try {
+                const raw = localStorage.getItem('ty_cf_ai_models')
+                const parsed = raw ? JSON.parse(raw) : []
+                return Array.isArray(parsed) ? parsed : []
+            } catch { return [] }
+        })())
+        const cfAiModelsLoading = ref(false)
+        const cfAiModelOptions = computed(() => {
+            const seen = new Set()
+            const list = []
+            for (const m of [...CF_AI_MODELS, ...cfAiDynamicModels.value]) {
+                if (!m?.id || seen.has(m.id)) continue
+                seen.add(m.id)
+                list.push(m)
+            }
+            return list
+        })
+        const fetchCfAiModels = async () => {
+            const accountId = cfAccountId.value.trim()
+            const apiToken = cfApiToken.value.trim()
+            if (!accountId || !apiToken || cfAiModelsLoading.value) return
+            cfAiModelsLoading.value = true
+            try {
+                const apiBase = globalThis.location?.protocol === 'file:'
+                    ? 'https://ty-db.pages.dev/api/cf-ai'
+                    : './api/cf-ai'
+                const res = await fetch(apiBase, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'list-models', accountId, apiToken })
+                })
+                const data = await res.json().catch(() => ({}))
+                if (res.ok && Array.isArray(data?.models) && data.models.length) {
+                    cfAiDynamicModels.value = data.models
+                    try { localStorage.setItem('ty_cf_ai_models', JSON.stringify(data.models)) } catch {}
+                }
+            } catch {} finally {
+                cfAiModelsLoading.value = false
+            }
+        }
         const googleMapsKey = ref(localStorage.getItem('ty_google_maps_key') || '')
         const tdxClientId = ref(localStorage.getItem('ty_tdx_client_id') || '')
         const tdxClientSecret = ref(localStorage.getItem('ty_tdx_client_secret') || '')
@@ -22705,6 +22774,9 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             cfAccountId,
             cfApiToken,
             cfAiModel,
+            cfAiModelOptions,
+            cfAiModelsLoading,
+            fetchCfAiModels,
             googleMapsKey,
             tdxClientId,
             tdxClientSecret,
