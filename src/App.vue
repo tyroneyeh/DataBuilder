@@ -7022,11 +7022,15 @@ export default {
             }
             const clientId = tdxClientId.value.trim()
             const clientSecret = tdxClientSecret.value.trim()
-            if (!clientId || !clientSecret) {
-                const fallback = findCachedTdxResult(row, col, true)
-                if (fallback) return fallback
-                return { error: translate('Please set TDX Client ID & Client Secret in Settings first.') }
-            }
+            const fareCacheKey = `${query}|${lang}`
+            let cachedFareEntry = null
+            try {
+                const rawFareMap = JSON.parse(localStorage.getItem('ty_tdx_fare_cache') || '{}')
+                const entry = rawFareMap?.[fareCacheKey]
+                if (entry && Array.isArray(entry.fares) && entry.fares.length && entry.cachedAt && (Date.now() - entry.cachedAt) < 90 * 86400 * 1000) {
+                    cachedFareEntry = entry
+                }
+            } catch {}
             const cellKey = `${row.id}-${col.id}`
             tdxLoadingCells.value = { ...tdxLoadingCells.value, [cellKey]: true }
             try {
@@ -7034,6 +7038,7 @@ export default {
                     ? 'https://ty-db.pages.dev/api/tdx'
                     : './api/tdx'
                 const reqBody = { clientId, clientSecret, query, date, time, limit: 12, lang }
+                if (cachedFareEntry) reqBody.skipFare = true
                 if (tdxPicker.value.userLat != null && tdxPicker.value.userLng != null) {
                     reqBody.lat = tdxPicker.value.userLat
                     reqBody.lng = tdxPicker.value.userLng
@@ -7046,6 +7051,28 @@ export default {
                 const data = await res.json().catch(() => ({}))
                 if (!res.ok || data?.error) {
                     return { error: data?.error || `HTTP ${res.status}`, date, baseTime: time }
+                }
+                if (Array.isArray(data.fares) && data.fares.length) {
+                    try {
+                        const map = JSON.parse(localStorage.getItem('ty_tdx_fare_cache') || '{}')
+                        map[fareCacheKey] = {
+                            fares: data.fares,
+                            travelMinutes: data.travelMinutes ?? null,
+                            cachedAt: Date.now()
+                        }
+                        const keys = Object.keys(map)
+                        if (keys.length > 200) {
+                            keys.sort((a, b) => (map[a]?.cachedAt || 0) - (map[b]?.cachedAt || 0))
+                                .slice(0, keys.length - 200)
+                                .forEach(k => delete map[k])
+                        }
+                        localStorage.setItem('ty_tdx_fare_cache', JSON.stringify(map))
+                    } catch {}
+                } else if (cachedFareEntry) {
+                    data.fares = cachedFareEntry.fares
+                    if (data.travelMinutes == null && cachedFareEntry.travelMinutes != null) {
+                        data.travelMinutes = cachedFareEntry.travelMinutes
+                    }
                 }
                 return saveTdxCache(cacheKey, data)
             } catch (err) {
@@ -7173,13 +7200,6 @@ export default {
             return tdxShipPortsPromise
         }
 
-        watch(() => tdxPicker.value.mrtSystem, (sys) => {
-            if (tdxModal.value.isOpen && tdxPicker.value.mode === 'mrt') ensureTdxMrtStations(sys)
-        })
-        watch(() => tdxPicker.value.busCity, (city) => {
-            if (tdxModal.value.isOpen && tdxPicker.value.mode === 'bus') ensureTdxBusStops(city)
-        })
-
         const setTdxPickerMode = (mode) => {
             tdxPicker.value.mode = mode
             if (mode === 'thsr') {
@@ -7187,14 +7207,6 @@ export default {
                 const validNames = new Set(TDX_THSR_STATIONS.map(s => zh ? s.zh : s.en))
                 if (!validNames.has(tdxPicker.value.thsrOrigin)) tdxPicker.value.thsrOrigin = zh ? '臺北' : 'Taipei'
                 if (!validNames.has(tdxPicker.value.thsrDestination)) tdxPicker.value.thsrDestination = zh ? '左營' : 'Zuoying'
-            } else if (mode === 'tra') {
-                ensureTdxTraStations()
-            } else if (mode === 'mrt') {
-                ensureTdxMrtStations(tdxPicker.value.mrtSystem)
-            } else if (mode === 'bus') {
-                ensureTdxBusStops(tdxPicker.value.busCity)
-            } else if (mode === 'ship') {
-                ensureTdxShipPorts()
             }
         }
 
@@ -7222,9 +7234,6 @@ export default {
             }
             tdxLocating.value = true
             try {
-                if (tdxPicker.value.mode === 'tra') {
-                    await ensureTdxTraStations()
-                }
                 const pos = await new Promise((resolve, reject) => {
                     navigator.geolocation.getCurrentPosition(resolve, reject, {
                         enableHighAccuracy: true,
@@ -7259,7 +7268,7 @@ export default {
                     }
                     const clientId = tdxClientId.value.trim()
                     const clientSecret = tdxClientSecret.value.trim()
-                    if (clientId && clientSecret) {
+                    {
                         const sysObj = TDX_MRT_SYSTEMS.find(m => m.code === tdxPicker.value.mrtSystem)
                         const sysText = sysObj ? (zh ? sysObj.zh : sysObj.code) : tdxPicker.value.mrtSystem
                         const apiBase = globalThis.location?.protocol === 'file:'
@@ -7296,7 +7305,7 @@ export default {
                     }
                     const clientId = tdxClientId.value.trim()
                     const clientSecret = tdxClientSecret.value.trim()
-                    if (clientId && clientSecret && tdxPicker.value.busCity) {
+                    if (tdxPicker.value.busCity) {
                         const apiBase = globalThis.location?.protocol === 'file:'
                             ? 'https://ty-db.pages.dev/api/tdx'
                             : './api/tdx'
@@ -7332,7 +7341,7 @@ export default {
                     }
                     const clientId = tdxClientId.value.trim()
                     const clientSecret = tdxClientSecret.value.trim()
-                    if (clientId && clientSecret) {
+                    {
                         const cityObj = TDX_BUS_CITIES.find(c => c.code === tdxPicker.value.parkingCity)
                         const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : tdxPicker.value.parkingCity
                         const prefix = tdxPicker.value.parkingScope === 'onstreet'
@@ -7368,7 +7377,7 @@ export default {
                     }
                     const clientId = tdxClientId.value.trim()
                     const clientSecret = tdxClientSecret.value.trim()
-                    if (clientId && clientSecret) {
+                    {
                         const cityObj = TDX_BUS_CITIES.find(c => c.code === tdxPicker.value.bikeCity)
                         const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : tdxPicker.value.bikeCity
                         const apiBase = globalThis.location?.protocol === 'file:'
@@ -7556,7 +7565,6 @@ export default {
                 tdxPicker.value.mode = 'tra'
                 tdxPicker.value.traOrigin = parts[0] || ''
                 tdxPicker.value.traDestination = parts[1] || ''
-                if (!deferTraStations) ensureTdxTraStations()
                 return
             }
             const mrtM = q.match(/^(?:捷運|捷运|輕軌|轻轨|mrt|metro)\s+(.+)$/i)
@@ -7729,7 +7737,12 @@ export default {
                 row[col.id] = nextQuery
                 onDataEdited('rows')
             }
-            await openTdxTimetableModal(row, col, true, { date: tdxModal.value.date, time: tdxModal.value.baseTime })
+            const overrideCtx = { date: tdxModal.value.date, time: tdxModal.value.baseTime }
+            const cached = findCachedTdxResult(row, col, false, overrideCtx)
+            const isStaticMode = ['thsr', 'tra', 'ship'].includes(tdxPicker.value.mode)
+            const maxAgeMs = isStaticMode ? 6 * 3600 * 1000 : 60 * 1000
+            const isFresh = Boolean(cached && (cached.isCustom || (cached.cachedAt && (Date.now() - cached.cachedAt) < maxAgeMs)))
+            await openTdxTimetableModal(row, col, !isFresh, overrideCtx)
         }
 
         const openTdxTimetableModal = async (row, col, force = false, overrideCtx = null) => {
@@ -7758,10 +7771,6 @@ export default {
             if (!query) return
             await refreshTdxSubtableCache(col)
             const result = await fetchTdxTimetable(row, col, force, overrideCtx)
-            if (tdxPicker.value.mode === 'tra') ensureTdxTraStations()
-            else if (tdxPicker.value.mode === 'mrt') ensureTdxMrtStations(tdxPicker.value.mrtSystem)
-            else if (tdxPicker.value.mode === 'bus') ensureTdxBusStops(tdxPicker.value.busCity)
-            else if (tdxPicker.value.mode === 'ship') ensureTdxShipPorts()
             if (!tdxModal.value.isOpen || tdxModal.value.rowId !== row.id || tdxModal.value.colId !== col.id) return
             if (result?.error) {
                 tdxModal.value = {
@@ -8032,10 +8041,6 @@ export default {
             if (!tdxMapOpen.value || !query) return
             const clientId = tdxClientId.value.trim()
             const clientSecret = tdxClientSecret.value.trim()
-            if (!clientId || !clientSecret) {
-                tdxMapError.value = translate('Please set TDX Client ID & Client Secret in Settings first.')
-                return
-            }
             tdxMapLoading.value = true
             tdxMapError.value = ''
             try {
