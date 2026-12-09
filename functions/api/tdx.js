@@ -65,7 +65,17 @@ const TDX_I18N = {
         '{mode} station not found: {name}': '找不到{mode}車站：{name}',
         'Origin and destination cannot be the same': '起訖站不能相同',
         'Unsupported transit mode': '不支援的交通模式',
-        'TDX lookup failed': 'TDX 查詢失敗'
+        'TDX lookup failed': 'TDX 查詢失敗',
+        'Standard': '標準',
+        'Non-reserved': '自由座',
+        'Business': '商務',
+        'Tze-Chiang': '自強',
+        'Chu-Kuang': '莒光',
+        'Fu-Hsing': '復興',
+        'Local': '區間',
+        'Adult': '全票',
+        'IC Card': '電子票證',
+        'Concession': '優待票'
     },
     'zh-CN': {
         'THSR': '高铁',
@@ -112,7 +122,17 @@ const TDX_I18N = {
         '{mode} station not found: {name}': '找不到{mode}车站：{name}',
         'Origin and destination cannot be the same': '起讫站不能相同',
         'Unsupported transit mode': '不支持的交通模式',
-        'TDX lookup failed': 'TDX 查询失败'
+        'TDX lookup failed': 'TDX 查询失败',
+        'Standard': '标准',
+        'Non-reserved': '自由座',
+        'Business': '商务',
+        'Tze-Chiang': '自强',
+        'Chu-Kuang': '莒光',
+        'Fu-Hsing': '复兴',
+        'Local': '区间',
+        'Adult': '全票',
+        'IC Card': '电子票证',
+        'Concession': '优待票'
     },
     ja: {
         'THSR': '台湾高鉄',
@@ -606,13 +626,50 @@ const parseTransitQuery = (rawQuery, t) => {
 
     const airMatch = q.match(/^(?:航空|飛機|飞机|航班|機場|机场|air|flight)\s+(.+)$/i)
     if (airMatch) {
-        const tokens = airMatch[1].trim().split(/\s+/).filter(Boolean)
+        const airBody = airMatch[1].trim()
+        if (/(?:→|->)/.test(airBody)) {
+            const od = airBody.split(/\s*(?:→|->)\s*/)
+            const rawOrig = String(od[0] || '').trim()
+            const rawDest = String(od[1] || '').trim()
+            const origAirport = resolveAirport(rawOrig)
+            const destAirport = resolveAirport(rawDest)
+            if (origAirport && destAirport) {
+                return {
+                    mode: 'air',
+                    airport: origAirport,
+                    destAirport,
+                    airportLabel: rawOrig,
+                    destAirportLabel: rawDest,
+                    keyword: ''
+                }
+            }
+            if (origAirport) {
+                return {
+                    mode: 'air',
+                    airport: origAirport,
+                    destAirport: '',
+                    airportLabel: rawOrig,
+                    keyword: rawDest
+                }
+            }
+            if (destAirport) {
+                return {
+                    mode: 'air',
+                    airport: destAirport,
+                    destAirport: '',
+                    airportLabel: rawDest,
+                    keyword: rawOrig
+                }
+            }
+        }
+        const tokens = airBody.split(/\s+/).filter(Boolean)
         if (tokens.length >= 1) {
             const airport = resolveAirport(tokens[0])
             if (airport) {
                 return {
                     mode: 'air',
                     airport,
+                    destAirport: '',
                     airportLabel: tokens[0],
                     keyword: tokens.slice(1).join(' ')
                 }
@@ -623,23 +680,45 @@ const parseTransitQuery = (rawQuery, t) => {
 
     const shipMatch = q.match(/^(?:渡輪|渡轮|船班|航運|航运|ferry|ship)(?:\s+(.*))?$/i)
     if (shipMatch) {
+        const shipBody = String(shipMatch[1] || '').trim()
+        if (/(?:→|->)/.test(shipBody)) {
+            const od = shipBody.split(/\s*(?:→|->)\s*/)
+            return {
+                mode: 'ship',
+                keyword: '',
+                origin: String(od[0] || '').trim(),
+                destination: String(od[1] || '').trim()
+            }
+        }
         return {
             mode: 'ship',
-            keyword: String(shipMatch[1] || '').trim()
+            keyword: shipBody,
+            origin: '',
+            destination: ''
         }
     }
 
     const mrtMatch = q.match(/^(?:捷運|捷运|輕軌|轻轨|mrt|metro)\s+(.+)$/i)
     if (mrtMatch) {
-        const tokens = mrtMatch[1].trim().split(/\s+/).filter(Boolean)
+        const mrtBody = mrtMatch[1].trim()
+        const tokens = mrtBody.split(/\s+/).filter(Boolean)
         if (tokens.length >= 1) {
             const system = resolveMrtSystem(tokens[0])
             if (system) {
+                const rest = mrtBody.slice(tokens[0].length).trim()
+                let station = rest
+                let destStation = ''
+                if (/(?:→|->)/.test(rest)) {
+                    const od = rest.split(/\s*(?:→|->)\s*/)
+                    station = String(od[0] || '').trim()
+                    destStation = String(od[1] || '').trim()
+                }
                 return {
                     mode: 'mrt',
                     system,
                     systemLabel: tokens[0],
-                    station: tokens.slice(1).join(' ')
+                    station,
+                    destStation
                 }
             }
         }
@@ -698,6 +777,72 @@ const sliceUpcoming = (items, baseTime, limit = 12) => {
     return sorted.slice(-Math.min(limit, sorted.length))
 }
 
+const parseThsrFares = (fareData, t) => {
+    const entries = Array.isArray(fareData) ? fareData : []
+    const allFares = entries.flatMap(e => (Array.isArray(e?.Fares) ? e.Fares : []))
+    if (!allFares.length) return []
+    const pickPrice = (cabinClass) => {
+        const candidates = allFares.filter(f => Number(f?.CabinClass) === cabinClass && Number(f?.Price) > 0)
+        if (!candidates.length) return null
+        const exact = candidates.find(f => Number(f?.TicketType) === 1 && Number(f?.FareClass) === 1)
+            || candidates.find(f => Number(f?.FareClass) === 1)
+            || candidates[0]
+        return Number(exact.Price)
+    }
+    const result = []
+    const std = pickPrice(1)
+    const nonRes = pickPrice(3)
+    const biz = pickPrice(2)
+    if (std) result.push({ label: t('Standard'), price: std })
+    if (nonRes) result.push({ label: t('Non-reserved'), price: nonRes })
+    if (biz) result.push({ label: t('Business'), price: biz })
+    return result
+}
+
+const parseTraFares = (fareData, t) => {
+    const list = Array.isArray(fareData?.ODFares)
+        ? fareData.ODFares
+        : (Array.isArray(fareData) ? fareData : [])
+    const fareByType = new Map()
+    for (const entry of list) {
+        const trainType = Number(entry?.TrainType)
+        const fares = Array.isArray(entry?.Fares) ? entry.Fares : []
+        if (!Number.isFinite(trainType) || !fares.length) continue
+        const picked = fares.find(f => Number(f?.TicketType) === 1 && Number(f?.FareClass) === 1 && (f?.CabinClass == null || Number(f?.CabinClass) === 1) && Number(f?.Price) > 0)
+            || fares.find(f => Number(f?.TicketType) === 1 && Number(f?.FareClass) === 1 && Number(f?.Price) > 0)
+            || fares.find(f => Number(f?.FareClass) === 1 && Number(f?.Price) > 0)
+            || fares.find(f => Number(f?.Price) > 0)
+        if (picked && !fareByType.has(trainType)) {
+            fareByType.set(trainType, Number(picked.Price))
+        }
+    }
+    const summary = []
+    const tc = fareByType.get(3) ?? fareByType.get(1) ?? fareByType.get(2)
+    const ck = fareByType.get(4)
+    const fh = fareByType.get(5)
+    const loc = fareByType.get(6) ?? fareByType.get(10) ?? fh
+    if (tc) summary.push({ label: t('Tze-Chiang'), price: tc })
+    if (ck) summary.push({ label: t('Chu-Kuang'), price: ck })
+    if (fh && fh !== loc) summary.push({ label: t('Fu-Hsing'), price: fh })
+    if (loc) summary.push({ label: t('Local'), price: loc })
+    return { fareByType, summary }
+}
+
+const resolveTraItemFare = (trainTypeCode, trainTypeName, fareByType) => {
+    if (!fareByType || !fareByType.size) return null
+    const code = Number(trainTypeCode)
+    if (Number.isFinite(code) && fareByType.has(code)) return fareByType.get(code)
+    const name = String(trainTypeName || '')
+    if (code === 1 || code === 2 || code === 3 || code === 11 || /自強|自强|太魯閣|太鲁阁|普悠瑪|普悠玛|tze-chiang|taroko|puyuma/i.test(name)) {
+        return fareByType.get(3) ?? fareByType.get(1) ?? fareByType.get(2) ?? null
+    }
+    if (code === 4 || /莒光|chu-kuang/i.test(name)) return fareByType.get(4) ?? null
+    if (code === 5 || /復興|复兴|fu-hsing/i.test(name)) return fareByType.get(5) ?? fareByType.get(6) ?? fareByType.get(10) ?? null
+    if (code === 6 || code === 10 || /區間|区间|local/i.test(name)) return fareByType.get(6) ?? fareByType.get(10) ?? fareByType.get(5) ?? null
+    if (code === 7 || /普快|ordinary/i.test(name)) return fareByType.get(7) ?? fareByType.get(6) ?? fareByType.get(5) ?? null
+    return null
+}
+
 const queryThsr = async (parsed, date, time, limit, token, { useZh, t }) => {
     const orig = resolveThsrStation(parsed.origin)
     const dest = resolveThsrStation(parsed.destination)
@@ -705,7 +850,13 @@ const queryThsr = async (parsed, date, time, limit, token, { useZh, t }) => {
         throw new Error(t('{mode} station not found: {name}', { mode: t('THSR'), name: !orig ? parsed.origin : parsed.destination }))
     }
     if (orig.id === dest.id) throw new Error(t('Origin and destination cannot be the same'))
-    const data = await tdxGet(`/v2/Rail/THSR/DailyTimetable/OD/${orig.id}/to/${dest.id}/${date}?$format=JSON`, token, { ttlSec: 3600 })
+    const [timetableRes, fareRes] = await Promise.allSettled([
+        tdxGet(`/v2/Rail/THSR/DailyTimetable/OD/${orig.id}/to/${dest.id}/${date}?$format=JSON`, token, { ttlSec: 3600 }),
+        tdxGet(`/v2/Rail/THSR/ODFare/${orig.id}/to/${dest.id}?$format=JSON`, token, { ttlSec: 43200 })
+    ])
+    if (timetableRes.status === 'rejected') throw timetableRes.reason
+    const data = timetableRes.value
+    const fares = fareRes.status === 'fulfilled' ? parseThsrFares(fareRes.value, t) : []
     const list = Array.isArray(data) ? data : []
     const items = list.map(entry => {
         const dep = entry?.OriginStopTime?.DepartureTime || ''
@@ -729,6 +880,7 @@ const queryThsr = async (parsed, date, time, limit, token, { useZh, t }) => {
         date,
         baseTime: time,
         totalCount: items.length,
+        fares,
         items: sliced
     }
 }
@@ -743,14 +895,18 @@ const queryTra = async (parsed, date, time, limit, token, { useZh, t }) => {
     }
     if (orig.id === dest.id) throw new Error(t('Origin and destination cannot be the same'))
     const isToday = date === getTaipeiNow().date
-    const [timetableRes, liveRes] = await Promise.allSettled([
+    const [timetableRes, liveRes, fareRes] = await Promise.allSettled([
         tdxGet(`/v3/Rail/TRA/DailyTrainTimetable/OD/${orig.id}/to/${dest.id}/${date}?$format=JSON`, token, { ttlSec: 3600 }),
         isToday
             ? tdxGet('/v3/Rail/TRA/TrainLiveBoard?$select=TrainNo,DelayTime&$format=JSON', token, { ttlSec: 30 })
-            : Promise.resolve(null)
+            : Promise.resolve(null),
+        tdxGet(`/v3/Rail/TRA/ODFare/${orig.id}/to/${dest.id}?$format=JSON`, token, { ttlSec: 43200 })
     ])
     if (timetableRes.status === 'rejected') throw timetableRes.reason
     const data = timetableRes.value
+    const { fareByType, summary: fares } = fareRes.status === 'fulfilled'
+        ? parseTraFares(fareRes.value, t)
+        : { fareByType: new Map(), summary: [] }
     const delayMap = new Map()
     if (liveRes.status === 'fulfilled' && liveRes.value) {
         const liveList = Array.isArray(liveRes.value?.TrainLiveBoards)
@@ -773,6 +929,7 @@ const queryTra = async (parsed, date, time, limit, token, { useZh, t }) => {
         const rawType = pickLocalizedName(info?.TrainTypeName, useZh, t('TRA')).replace(/\([^)]*\)/g, '').trim()
         const endName = pickLocalizedName(info?.EndingStationName, useZh)
         const delayMinutes = delayMap.has(trainNo) ? delayMap.get(trainNo) : null
+        const fare = resolveTraItemFare(info?.TrainTypeCode, rawType, fareByType)
         return {
             trainNo,
             type: rawType || t('TRA'),
@@ -780,6 +937,7 @@ const queryTra = async (parsed, date, time, limit, token, { useZh, t }) => {
             arrival: arr,
             duration: calcDurationText(dep, arr),
             delayMinutes,
+            fare,
             note: endName ? t('to {dest}', { dest: endName }) : ''
         }
     }).filter(x => x.departure)
@@ -790,6 +948,7 @@ const queryTra = async (parsed, date, time, limit, token, { useZh, t }) => {
         date,
         baseTime: time,
         totalCount: items.length,
+        fares,
         items: sliced
     }
 }
@@ -1393,11 +1552,73 @@ const queryMrt = async (parsed, date, time, limit, token, { useZh, t }, userCoor
         }
     }
 
-    const [liveRes, schedRes] = await Promise.allSettled([
+    const destStation = String(parsed.destStation || '').trim()
+    const fetchMetroOdFare = async () => {
+        if (!destStation) return null
+        const rawStations = await tdxGet(`/v2/Rail/Metro/Station/${parsed.system}?$select=StationID,StationName&$format=JSON`, token, { ttlSec: 43200 })
+        const stList = Array.isArray(rawStations) ? rawStations : []
+        const findStationIds = (rawName) => {
+            const clean = String(rawName || '').trim()
+            if (!clean) return []
+            const kwZh = normalizeZh(clean).replace(/站$/u, '')
+            const kwEn = clean.toLowerCase()
+            const exact = []
+            const partial = []
+            for (const s of stList) {
+                const id = String(s?.StationID || '').trim()
+                if (!id) continue
+                const zh = normalizeZh(s?.StationName?.Zh_tw || '').replace(/站$/u, '')
+                const en = String(s?.StationName?.En || '').toLowerCase()
+                if ((kwZh && zh === kwZh) || (kwEn && (en === kwEn || id.toLowerCase() === kwEn))) {
+                    if (!exact.includes(id)) exact.push(id)
+                } else if ((kwZh && zh.includes(kwZh)) || (kwEn && en.includes(kwEn))) {
+                    if (!partial.includes(id)) partial.push(id)
+                }
+            }
+            const picked = exact.length ? exact : partial.slice(0, 6)
+            if (!picked.length && /^[a-z0-9-]+$/i.test(clean)) return [clean.toUpperCase()]
+            return picked
+        }
+        const origIds = findStationIds(parsed.station)
+        const destIds = findStationIds(destStation)
+        if (!origIds.length || !destIds.length) return null
+        const origCond = origIds.map(id => `OriginStationID eq '${id.replace(/'/g, "''")}'`).join(' or ')
+        const destCond = destIds.map(id => `DestinationStationID eq '${id.replace(/'/g, "''")}'`).join(' or ')
+        const fareFilter = encodeURIComponent(`(${origCond}) and (${destCond})`)
+        return tdxGet(`/v2/Rail/Metro/ODFare/${parsed.system}?$filter=${fareFilter}&$top=20&$format=JSON`, token, { ttlSec: 43200 })
+    }
+
+    const [liveRes, schedRes, fareRes] = await Promise.allSettled([
         tdxGet(`/v2/Rail/Metro/LiveBoard/${parsed.system}?$format=JSON`, token, { ttlSec: 30 }),
-        tdxGet(`/v2/Rail/Metro/StationTimeTable/${parsed.system}?$format=JSON`, token, { ttlSec: 21600 })
+        tdxGet(`/v2/Rail/Metro/StationTimeTable/${parsed.system}?$format=JSON`, token, { ttlSec: 21600 }),
+        destStation ? fetchMetroOdFare() : Promise.resolve(null)
     ])
     if (liveRes.status === 'rejected' && schedRes.status === 'rejected') throw liveRes.reason
+
+    const fares = []
+    let travelMinutes = null
+    const fareList = fareRes.status === 'fulfilled'
+        ? (Array.isArray(fareRes.value?.ODFares) ? fareRes.value.ODFares : (Array.isArray(fareRes.value) ? fareRes.value : []))
+        : []
+    if (destStation && fareList.length) {
+        const best = fareList.find(e => Array.isArray(e?.Fares) && e.Fares.length) || fareList[0]
+        const rawFares = Array.isArray(best?.Fares) ? best.Fares : []
+        const adult = rawFares.find(f => Number(f?.TicketType) === 1 && Number(f?.FareClass) === 1 && Number(f?.Price) > 0)
+            || rawFares.find(f => Number(f?.FareClass) === 1 && Number(f?.Price) > 0)
+            || rawFares.find(f => Number(f?.Price) > 0)
+        const ic = rawFares.find(f => Number(f?.TicketType) === 3 && Number(f?.FareClass) === 1 && Number(f?.Price) > 0)
+        const conc = rawFares.find(f => [3, 4, 5].includes(Number(f?.FareClass)) && Number(f?.TicketType) === 1 && Number(f?.Price) > 0)
+            || rawFares.find(f => [3, 4, 5].includes(Number(f?.FareClass)) && Number(f?.Price) > 0)
+        if (adult) fares.push({ label: t('Adult'), price: Number(adult.Price) })
+        if (ic && (!adult || Number(ic.Price) !== Number(adult.Price))) {
+            fares.push({ label: t('IC Card'), price: Number(ic.Price) })
+        }
+        if (conc && (!adult || Number(conc.Price) !== Number(adult.Price))) {
+            fares.push({ label: t('Concession'), price: Number(conc.Price) })
+        }
+        const ttMin = Number(best?.TravelTime)
+        if (Number.isFinite(ttMin) && ttMin > 0) travelMinutes = Math.round(ttMin)
+    }
 
     const kwZh = normalizeZh(parsed.station).replace(/站$/u, '')
     const kwEn = String(parsed.station).trim().toLowerCase()
@@ -1462,10 +1683,12 @@ const queryMrt = async (parsed, date, time, limit, token, { useZh, t }, userCoor
 
     return {
         mode: 'mrt',
-        title: `${t('MRT')} ${sysDisplay} ${parsed.station}`,
+        title: `${t('MRT')} ${sysDisplay} ${parsed.station}${destStation ? ` → ${destStation}` : ''}`,
         date,
         baseTime: time,
         totalCount: items.length || scheduleItems.length,
+        fares,
+        travelMinutes,
         items,
         scheduleItems
     }
@@ -1473,7 +1696,11 @@ const queryMrt = async (parsed, date, time, limit, token, { useZh, t }, userCoor
 
 const queryAir = async (parsed, date, time, limit, token, { useZh, t }) => {
     const airport = parsed.airport
-    const filter = encodeURIComponent(`DepartureAirportID eq '${airport}' or ArrivalAirportID eq '${airport}'`)
+    const destAirport = String(parsed.destAirport || '').trim().toUpperCase()
+    const isOd = Boolean(destAirport)
+    const filter = isOd
+        ? encodeURIComponent(`DepartureAirportID eq '${airport}' and ArrivalAirportID eq '${destAirport}'`)
+        : encodeURIComponent(`DepartureAirportID eq '${airport}' or ArrivalAirportID eq '${airport}'`)
     const raw = await tdxGet(`/v2/Air/FIDS/Flight?$filter=${filter}&$format=JSON`, token, { ttlSec: 60 })
     const list = Array.isArray(raw) ? raw : []
     const kw = String(parsed.keyword || '').trim().toUpperCase()
@@ -1486,13 +1713,15 @@ const queryAir = async (parsed, date, time, limit, token, { useZh, t }) => {
     for (const f of list) {
         const depCode = String(f?.DepartureAirportID || '').trim().toUpperCase()
         const arrCode = String(f?.ArrivalAirportID || '').trim().toUpperCase()
-        const isDep = depCode === airport
+        const isDep = isOd ? true : depCode === airport
         const flightNo = `${String(f?.AirlineID || '').trim()}${String(f?.FlightNumber || '').trim()}`.trim()
         if (kw) {
             const hay = `${flightNo} ${depCode} ${arrCode} ${f?.Terminal || ''} ${f?.Gate || ''}`.toUpperCase()
             if (!hay.includes(kw)) continue
         }
-        const schedTime = isDep ? hhmm(f?.ScheduleDepartureTime) : hhmm(f?.ScheduleArrivalTime)
+        const schedDep = hhmm(f?.ScheduleDepartureTime)
+        const schedArr = hhmm(f?.ScheduleArrivalTime)
+        const schedTime = isDep ? schedDep : schedArr
         const estTime = isDep ? hhmm(f?.EstimatedDepartureTime || f?.ActualDepartureTime) : hhmm(f?.EstimatedArrivalTime || f?.ActualArrivalTime)
         if (!schedTime) continue
         const remark = String(isDep ? (f?.DepartureRemark || '') : (f?.ArrivalRemark || '')).trim()
@@ -1506,18 +1735,21 @@ const queryAir = async (parsed, date, time, limit, token, { useZh, t }) => {
             trainNo: flightNo,
             type: isDep ? 'DEP' : 'ARR',
             departure: schedTime,
-            arrival: estTime && estTime !== schedTime ? estTime : '',
+            arrival: isOd ? (schedArr || (estTime && estTime !== schedTime ? estTime : '')) : (estTime && estTime !== schedTime ? estTime : ''),
+            duration: isOd && schedDep && schedArr ? calcDurationText(schedDep, schedArr) : '',
             note,
             statusText: remark
         })
     }
 
     const depList = sliceUpcoming(mapped.filter(i => i.direction === 0), time, Math.max(limit, 20))
-    const arrList = sliceUpcoming(mapped.filter(i => i.direction === 1), time, Math.max(limit, 20))
+    const arrList = isOd ? [] : sliceUpcoming(mapped.filter(i => i.direction === 1), time, Math.max(limit, 20))
     const items = [...depList, ...arrList]
     return {
         mode: 'air',
-        title: `${t('Flight')} ${parsed.airportLabel || airport}${parsed.keyword ? ` (${parsed.keyword})` : ''}`,
+        title: isOd
+            ? `${t('Flight')} ${airport} → ${destAirport}`
+            : `${t('Flight')} ${parsed.airportLabel || airport}${parsed.keyword ? ` (${parsed.keyword})` : ''}`,
         date,
         baseTime: time,
         totalCount: items.length,
@@ -1528,10 +1760,16 @@ const queryAir = async (parsed, date, time, limit, token, { useZh, t }) => {
 
 const queryShip = async (parsed, date, time, limit, token, { useZh, t }) => {
     const kwRaw = String(parsed.keyword || '').trim()
+    const origRaw = String(parsed.origin || '').trim()
+    const destRaw = String(parsed.destination || '').trim()
     const kwZh = normalizeZh(kwRaw)
     const kwEn = kwRaw.toLowerCase()
+    const origZh = normalizeZh(origRaw)
+    const origEn = origRaw.toLowerCase()
+    const destZh = normalizeZh(destRaw)
+    const destEn = destRaw.toLowerCase()
 
-    if (!kwRaw) {
+    if (!kwRaw && !origRaw && !destRaw) {
         const rawRoutes = await tdxGet('/v3/Ship/Route?$format=JSON', token, { ttlSec: 43200 })
         const list = Array.isArray(rawRoutes?.Routes) ? rawRoutes.Routes : (Array.isArray(rawRoutes) ? rawRoutes : [])
         const seen = new Set()
@@ -1548,6 +1786,8 @@ const queryShip = async (parsed, date, time, limit, token, { useZh, t }) => {
             items.push({
                 kind: 'route',
                 routeName,
+                startPort,
+                endPort,
                 stopName: routeName,
                 departure: routeName,
                 note
@@ -1572,9 +1812,19 @@ const queryShip = async (parsed, date, time, limit, token, { useZh, t }) => {
         const rName = pickLocalizedName(s?.RouteName, useZh)
         const depPort = pickLocalizedName(s?.DeparturePortName || s?.StartPortName, useZh)
         const arrPort = pickLocalizedName(s?.ArrivalPortName || s?.EndPortName, useZh)
-        const hayZh = normalizeZh(`${rName} ${depPort} ${arrPort}`)
-        const hayEn = `${s?.RouteName?.En || ''} ${s?.DeparturePortName?.En || ''} ${s?.ArrivalPortName?.En || ''}`.toLowerCase()
-        if (!(kwZh && hayZh.includes(kwZh)) && !(kwEn && hayEn.includes(kwEn))) continue
+        const depZh = normalizeZh(depPort)
+        const depEn = String(s?.DeparturePortName?.En || s?.StartPortName?.En || '').toLowerCase()
+        const arrZh = normalizeZh(arrPort)
+        const arrEn = String(s?.ArrivalPortName?.En || s?.EndPortName?.En || '').toLowerCase()
+        if (origRaw || destRaw) {
+            const origOk = !origRaw || (origZh && depZh.includes(origZh)) || (origEn && depEn.includes(origEn))
+            const destOk = !destRaw || (destZh && arrZh.includes(destZh)) || (destEn && arrEn.includes(destEn))
+            if (!origOk || !destOk) continue
+        } else {
+            const hayZh = normalizeZh(`${rName} ${depPort} ${arrPort}`)
+            const hayEn = `${s?.RouteName?.En || ''} ${depEn} ${arrEn}`.toLowerCase()
+            if (!(kwZh && hayZh.includes(kwZh)) && !(kwEn && hayEn.includes(kwEn))) continue
+        }
 
         const dep = String(s?.DepartureTime || s?.ScheduleDepartureTime || '').trim().slice(0, 5)
         const arr = String(s?.ArrivalTime || s?.ScheduleArrivalTime || '').trim().slice(0, 5)
@@ -1590,9 +1840,12 @@ const queryShip = async (parsed, date, time, limit, token, { useZh, t }) => {
         })
     }
     const items = sliceUpcoming(matched, time, Math.max(limit, 20))
+    const titleSuffix = (origRaw || destRaw)
+        ? `${origRaw}${destRaw ? ` → ${destRaw}` : ''}`
+        : kwRaw
     return {
         mode: 'ship',
-        title: `${t('Ferry')} · ${kwRaw}`,
+        title: `${t('Ferry')} · ${titleSuffix}`,
         date,
         baseTime: time,
         totalCount: items.length,
@@ -1620,6 +1873,70 @@ export async function handleTdxQuery(body) {
         const token = await getAccessToken(clientId, clientSecret)
         const stations = await getTraStations(token)
         return { status: 200, data: { stations } }
+    }
+    if (body.action === 'mrt-stations') {
+        const system = resolveMrtSystem(body.system) || String(body.system || '').trim().toUpperCase()
+        if (!system) return { status: 400, data: { error: t('Invalid JSON request body') } }
+        const token = await getAccessToken(clientId, clientSecret)
+        const raw = await tdxGet(`/v2/Rail/Metro/Station/${system}?$select=StationID,StationName&$format=JSON`, token, { ttlSec: 43200 })
+        const list = Array.isArray(raw) ? raw : []
+        const byName = new Map()
+        for (const s of list) {
+            const zh = String(s?.StationName?.Zh_tw || '').trim()
+            const en = String(s?.StationName?.En || '').trim()
+            const id = String(s?.StationID || '').trim()
+            const key = normalizeZh(zh || en)
+            if (!key) continue
+            if (byName.has(key)) {
+                const ex = byName.get(key)
+                if (id && !ex.ids.includes(id)) ex.ids.push(id)
+            } else {
+                byName.set(key, { zh: zh || en, en: en || zh, ids: id ? [id] : [] })
+            }
+        }
+        const stations = Array.from(byName.values())
+            .map(({ zh, en, ids }) => ({ zh, en, code: ids.join('/') }))
+            .sort((a, b) => (a.code || a.zh).localeCompare(b.code || b.zh, undefined, { numeric: true }))
+        return { status: 200, data: { stations } }
+    }
+    if (body.action === 'bus-stops') {
+        const city = resolveBusCity(body.city) || String(body.city || '').trim()
+        if (!city) return { status: 400, data: { error: t('Invalid JSON request body') } }
+        const token = await getAccessToken(clientId, clientSecret)
+        const scope = city === 'InterCity' ? 'InterCity' : `City/${city}`
+        const raw = await tdxGet(`/v2/Bus/Stop/${scope}?$select=StopName&$format=JSON`, token, { ttlSec: 43200 })
+        const list = Array.isArray(raw) ? raw : []
+        const byName = new Map()
+        for (const s of list) {
+            const zh = String(s?.StopName?.Zh_tw || '').trim()
+            const en = String(s?.StopName?.En || '').trim()
+            const key = normalizeZh(zh || en)
+            if (!key || byName.has(key)) continue
+            byName.set(key, { zh: zh || en, en: en || zh })
+        }
+        const stops = Array.from(byName.values())
+            .sort((a, b) => a.zh.localeCompare(b.zh, 'zh-Hant'))
+        return { status: 200, data: { stops } }
+    }
+    if (body.action === 'ship-ports') {
+        const token = await getAccessToken(clientId, clientSecret)
+        const raw = await tdxGet('/v3/Ship/Route?$format=JSON', token, { ttlSec: 43200 })
+        const list = Array.isArray(raw?.Routes) ? raw.Routes : (Array.isArray(raw) ? raw : [])
+        const byName = new Map()
+        const addPort = (p) => {
+            const zh = String(p?.Zh_tw || (typeof p === 'string' ? p : '')).trim()
+            const en = String(p?.En || '').trim()
+            const key = normalizeZh(zh || en)
+            if (!key || byName.has(key)) return
+            byName.set(key, { zh: zh || en, en: en || zh })
+        }
+        for (const r of list) {
+            addPort(r?.StartPortName)
+            addPort(r?.EndPortName)
+        }
+        const ports = Array.from(byName.values())
+            .sort((a, b) => a.zh.localeCompare(b.zh, 'zh-Hant'))
+        return { status: 200, data: { ports } }
     }
     if (body.action === 'nearest-bus-stop') {
         const city = resolveBusCity(body.city) || String(body.city || '').trim()
