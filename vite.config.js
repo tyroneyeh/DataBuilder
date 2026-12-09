@@ -527,6 +527,41 @@ export default defineConfig(({ command }) => ({
                             test: /node_modules[\\/](markdown-it|linkify-it|mdurl|uc\.micro|entities|punycode\.js)/,
                             priority: 15,
                         },
+                        {
+                            name: 'monaco-base-browser',
+                            test: /node_modules[\\/]monaco-editor[\\/]esm[\\/]vs[\\/]base[\\/]browser[\\/]/,
+                            priority: 16,
+                        },
+                        {
+                            name: 'monaco-base',
+                            test: /node_modules[\\/]monaco-editor[\\/]esm[\\/]vs[\\/]base[\\/]/,
+                            priority: 15,
+                        },
+                        {
+                            name: 'monaco-platform',
+                            test: /node_modules[\\/]monaco-editor[\\/]esm[\\/]vs[\\/]platform[\\/]/,
+                            priority: 15,
+                        },
+                        {
+                            name: 'monaco-contrib',
+                            test: /node_modules[\\/]monaco-editor[\\/]esm[\\/]vs[\\/]editor[\\/]contrib[\\/]/,
+                            priority: 15,
+                        },
+                        {
+                            name: 'monaco-model',
+                            test: /node_modules[\\/]monaco-editor[\\/]esm[\\/]vs[\\/]editor[\\/]common[\\/](model|viewModel|languages)[\\/]/,
+                            priority: 16,
+                        },
+                        {
+                            name: 'monaco-common',
+                            test: /node_modules[\\/]monaco-editor[\\/]esm[\\/]vs[\\/]editor[\\/]common[\\/]/,
+                            priority: 15,
+                        },
+                        {
+                            name: 'monaco-browser',
+                            test: /node_modules[\\/]monaco-editor[\\/]esm[\\/]vs[\\/]editor[\\/]browser[\\/]/,
+                            priority: 15,
+                        },
                     ],
                 },
             },

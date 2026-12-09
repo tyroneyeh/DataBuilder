@@ -825,7 +825,7 @@ const parseTraFares = (fareData, t) => {
     const list = Array.isArray(fareData?.ODFares)
         ? fareData.ODFares
         : (Array.isArray(fareData) ? fareData : [])
-    const fareByType = new Map()
+    const bestByType = new Map()
     for (const entry of list) {
         const trainType = Number(entry?.TrainType)
         const fares = Array.isArray(entry?.Fares) ? entry.Fares : []
@@ -834,9 +834,17 @@ const parseTraFares = (fareData, t) => {
             || fares.find(f => Number(f?.TicketType) === 1 && Number(f?.FareClass) === 1 && Number(f?.Price) > 0)
             || fares.find(f => Number(f?.FareClass) === 1 && Number(f?.Price) > 0)
             || fares.find(f => Number(f?.Price) > 0)
-        if (picked && !fareByType.has(trainType)) {
-            fareByType.set(trainType, Number(picked.Price))
+        if (!picked) continue
+        const price = Number(picked.Price)
+        const dist = Number(entry?.TravelDistance) > 0 ? Number(entry.TravelDistance) : Infinity
+        const prev = bestByType.get(trainType)
+        if (!prev || dist < prev.dist || (dist === prev.dist && price < prev.price)) {
+            bestByType.set(trainType, { price, dist })
         }
+    }
+    const fareByType = new Map()
+    for (const [type, info] of bestByType.entries()) {
+        fareByType.set(type, info.price)
     }
     const summary = []
     const tc = fareByType.get(3) ?? fareByType.get(1) ?? fareByType.get(2)

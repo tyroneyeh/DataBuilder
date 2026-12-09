@@ -7110,7 +7110,7 @@ export default {
             const fareCacheKey = `${query}|${lang}`
             let cachedFareEntry = null
             try {
-                const rawFareMap = JSON.parse(localStorage.getItem('ty_tdx_fare_cache') || '{}')
+                const rawFareMap = JSON.parse(localStorage.getItem('ty_tdx_fare_cache_v2') || '{}')
                 const entry = rawFareMap?.[fareCacheKey]
                 if (entry && Array.isArray(entry.fares) && entry.fares.length && entry.cachedAt && (Date.now() - entry.cachedAt) < 90 * 86400 * 1000) {
                     cachedFareEntry = entry
@@ -7139,7 +7139,7 @@ export default {
                 }
                 if (Array.isArray(data.fares) && data.fares.length) {
                     try {
-                        const map = JSON.parse(localStorage.getItem('ty_tdx_fare_cache') || '{}')
+                        const map = JSON.parse(localStorage.getItem('ty_tdx_fare_cache_v2') || '{}')
                         map[fareCacheKey] = {
                             fares: data.fares,
                             travelMinutes: data.travelMinutes ?? null,
@@ -7151,7 +7151,7 @@ export default {
                                 .slice(0, keys.length - 200)
                                 .forEach(k => delete map[k])
                         }
-                        localStorage.setItem('ty_tdx_fare_cache', JSON.stringify(map))
+                        localStorage.setItem('ty_tdx_fare_cache_v2', JSON.stringify(map))
                     } catch {}
                 } else if (cachedFareEntry) {
                     data.fares = cachedFareEntry.fares
