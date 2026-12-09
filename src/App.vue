@@ -3136,6 +3136,13 @@
             </h3>
             <div class="flex items-center gap-1.5 shrink-0">
                 <button
+                    v-if="['thsr', 'tra', 'air'].includes(tdxPicker.mode)"
+                    type="button"
+                    @click="openTdxBooking()"
+                    class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-900/30 dark:hover:text-amber-400 transition-colors"
+                    :title="translate('Book')"
+                >🎫</button>
+                <button
                     v-if="['thsr', 'tra', 'mrt', 'bus', 'air', 'ship'].includes(tdxModal.mode) && tdxModal.query"
                     type="button"
                     @click="toggleTdxRouteMap"
@@ -3799,6 +3806,14 @@
                                 ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'
                                 : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'"
                         >{{ item.delayMinutes > 0 ? `+${item.delayMinutes}m` : translate('On time') }}</span>
+                        <span
+                            v-if="['thsr', 'tra', 'air'].includes(tdxModal.mode)"
+                            role="button"
+                            tabindex="-1"
+                            @click.stop="openTdxBooking(item)"
+                            class="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100/90 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:hover:bg-amber-800/70 dark:text-amber-200 transition-colors cursor-pointer shrink-0"
+                            :title="translate('Book')"
+                        >🎫</span>
                     </div>
                 </div>
             </button>
@@ -7987,6 +8002,36 @@ export default {
             a.click()
             a.remove()
             setTimeout(() => URL.revokeObjectURL(url), 1000)
+        }
+
+        const openTdxBooking = (item = null) => {
+            const mode = item ? tdxModal.value.mode : (tdxPicker.value.mode || tdxModal.value.mode)
+            const date = String(tdxModal.value.date || getDate().todayDate || '').trim()
+            const trainNo = String(item?.trainNo || '').trim()
+            let url = ''
+            if (mode === 'thsr') {
+                if (trainNo) {
+                    try { navigator.clipboard?.writeText?.(trainNo).catch(() => {}) } catch {}
+                }
+                url = 'https://irs.thsrc.com.tw/IMINT/'
+            } else if (mode === 'tra') {
+                if (trainNo) {
+                    try { navigator.clipboard?.writeText?.(trainNo).catch(() => {}) } catch {}
+                    url = 'https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip123/query'
+                } else {
+                    url = 'https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip121/query'
+                }
+            } else if (mode === 'air') {
+                const odM = String(item?.note || '').match(/\b([A-Z]{3})→([A-Z]{3})\b/)
+                const orig = (odM?.[1] || String(tdxPicker.value.airAirport || '').trim()).toUpperCase()
+                const dest = (odM?.[2] || (/^[a-z]{3}$/i.test(String(tdxPicker.value.airDest || '').trim()) ? String(tdxPicker.value.airDest).trim() : '')).toUpperCase()
+                const qParts = ['Flights']
+                if (orig) qParts.push(`from ${orig}`)
+                if (dest) qParts.push(`to ${dest}`)
+                if (date) qParts.push(`on ${date}`)
+                url = `https://www.google.com/travel/flights?q=${encodeURIComponent(qParts.join(' '))}`
+            }
+            if (url) window.open(url, '_blank', 'noopener,noreferrer')
         }
 
         const closeTdxModal = () => {
@@ -22480,6 +22525,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             toggleTdxRouteMap,
             toggleTdxMapFullscreen,
             exportTdxRouteKml,
+            openTdxBooking,
             getDate,
             tdxEditMode,
             tdxEditDraft,
