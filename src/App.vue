@@ -3443,8 +3443,14 @@
                 >{{ tdxModal.inboundLabel || translate('Inbound') }}</button>
             </div>
         </div>
-        <div v-if="tdxMapOpen" class="mb-2 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden bg-gray-100 dark:bg-gray-900 shrink-0">
-            <div class="flex items-center justify-between gap-2 px-2.5 py-1 bg-gray-50 dark:bg-gray-800/90 border-b border-gray-200 dark:border-gray-700 text-[11px]">
+        <Teleport to="body" :disabled="!tdxMapFullscreen">
+        <div
+            v-if="tdxMapOpen"
+            :class="tdxMapFullscreen
+                ? 'fixed inset-0 z-[100] flex flex-col bg-white dark:bg-gray-900'
+                : 'mb-2 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden bg-gray-100 dark:bg-gray-900 shrink-0'"
+        >
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-gray-50 dark:bg-gray-800/90 border-b border-gray-200 dark:border-gray-700 text-[11px] shrink-0">
                 <span class="font-semibold text-gray-700 dark:text-gray-200 truncate">
                     🗺️ {{ tdxMapData?.title || tdxModal.title }}
                 </span>
@@ -3463,9 +3469,15 @@
                         class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-800/60 font-medium transition-colors"
                         title="Google My Maps KML"
                     >KML ⬇</button>
+                    <button
+                        type="button"
+                        @click="toggleTdxMapFullscreen"
+                        class="px-1.5 py-0.5 rounded bg-gray-200/80 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600 font-bold transition-colors"
+                        :title="tdxMapFullscreen ? translate('Exit Fullscreen') : translate('Fullscreen')"
+                    >{{ tdxMapFullscreen ? '✕' : '⛶' }}</button>
                 </div>
             </div>
-            <div class="relative h-[210px] w-full">
+            <div class="relative w-full" :class="tdxMapFullscreen ? 'flex-1 min-h-0' : 'h-[210px]'">
                 <div ref="tdxMapContainer" class="h-full w-full z-0"></div>
                 <div v-if="tdxMapLoading" class="absolute inset-0 z-10 flex items-center justify-center bg-white/75 dark:bg-gray-900/75 text-xs text-gray-600 dark:text-gray-300 gap-1.5">
                     <span class="animate-spin">⏳</span>
@@ -3476,6 +3488,7 @@
                 </div>
             </div>
         </div>
+        </Teleport>
         <div v-if="(tdxModal.fares?.length || tdxModal.travelMinutes > 0) && !tdxModal.loading && !tdxModal.error && !tdxEditMode" class="mb-2 flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50/80 dark:bg-amber-900/20 border border-amber-200/80 dark:border-amber-800/60 text-xs">
             <span class="shrink-0">🎫</span>
             <span
@@ -5593,6 +5606,7 @@ export default {
         const tdxMrtTab = ref('live')
         const tdxAirDirection = ref(0)
         const tdxMapOpen = ref(false)
+        const tdxMapFullscreen = ref(false)
         const tdxMapLoading = ref(false)
         const tdxMapError = ref('')
         const tdxMapData = ref(null)
@@ -7923,11 +7937,30 @@ export default {
 
         const toggleTdxRouteMap = () => {
             if (tdxMapOpen.value) {
+                tdxMapFullscreen.value = false
                 tdxMapOpen.value = false
                 destroyTdxMap()
             } else {
                 tdxMapOpen.value = true
                 renderTdxRouteMap()
+            }
+        }
+
+        const toggleTdxMapFullscreen = async () => {
+            tdxMapFullscreen.value = !tdxMapFullscreen.value
+            await nextTick()
+            if (tdxLeafletMap) {
+                tdxLeafletMap.invalidateSize()
+                const pts = []
+                for (const pl of (tdxMapData.value?.polylines || [])) {
+                    if (Array.isArray(pl.coords)) pl.coords.forEach(pt => pts.push(pt))
+                }
+                for (const mk of (tdxMapData.value?.markers || [])) {
+                    if (Number.isFinite(mk.lat) && Number.isFinite(mk.lng)) pts.push([mk.lat, mk.lng])
+                }
+                if (pts.length >= 2) {
+                    tdxLeafletMap.fitBounds(pts, { padding: [36, 36], maxZoom: 15 })
+                }
             }
         }
 
@@ -7962,6 +7995,7 @@ export default {
 
         const closeTdxModal = () => {
             tdxEditMode.value = false
+            tdxMapFullscreen.value = false
             tdxMapOpen.value = false
             tdxMapData.value = null
             tdxMapError.value = ''
@@ -22441,12 +22475,14 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             tdxLoadingCells,
             tdxModal,
             tdxMapOpen,
+            tdxMapFullscreen,
             tdxMapLoading,
             tdxMapError,
             tdxMapData,
             tdxMapContainer,
             tdxGoogleMapsUrl,
             toggleTdxRouteMap,
+            toggleTdxMapFullscreen,
             exportTdxRouteKml,
             getDate,
             tdxEditMode,
