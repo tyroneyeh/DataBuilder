@@ -10769,11 +10769,21 @@ export default {
             if (!monacoLoadPromise) {
                 monacoLoadPromise = (async () => {
                     try {
-                        await loadScript('https://cdn.jsdelivr.net/npm/monaco-editor@0.58.0/min/vs/loader.js')
-                        await new Promise((resolve, reject) => {
-                            window.require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.58.0/min/vs' } })
-                            window.require(['vs/editor/editor.main'], resolve, reject)
-                        })
+                        if (!self.MonacoEnvironment) {
+                            self.MonacoEnvironment = {
+                                getWorker() {
+                                    const blob = new Blob(['self.onmessage = () => {}'], { type: 'text/javascript' })
+                                    return new Worker(URL.createObjectURL(blob))
+                                }
+                            }
+                        }
+                        const [mod] = await Promise.all([
+                            import('monaco-editor/editor/editor.api'),
+                            import('monaco-editor/languages/definitions/markdown/register')
+                        ])
+                        const monacoObj = mod?.editor ? mod : (mod?.default?.editor ? mod.default : null)
+                        if (!monacoObj?.editor) throw new Error('Monaco ESM failed to initialize')
+                        window.monaco = monacoObj
                         monacoLoaded.value = true
                         return true
                     } catch (err) {
