@@ -1,3 +1,5 @@
+import { TRA_STATIONS } from '../../src/tra-stations.js'
+
 const TDX_TOKEN_URL = 'https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token'
 const TDX_API_BASE = 'https://tdx.transportdata.tw/api/basic'
 
@@ -544,22 +546,7 @@ const tdxGet = async (path, token, { ttlSec = 0 } = {}) => {
     return task
 }
 
-const getTraStations = async (token) => {
-    if (traStationsCache.data && traStationsCache.expiresAt > Date.now()) {
-        return traStationsCache.data
-    }
-    const data = await tdxGet('/v3/Rail/TRA/Station?$select=StationID,StationName,StationPosition&$format=JSON', token, { ttlSec: 86400 })
-    const list = Array.isArray(data?.Stations) ? data.Stations : (Array.isArray(data) ? data : [])
-    const stations = list.map(s => ({
-        id: String(s.StationID || ''),
-        zh: String(s.StationName?.Zh_tw || ''),
-        en: String(s.StationName?.En || ''),
-        lat: Number.isFinite(Number(s.StationPosition?.PositionLat)) ? Number(s.StationPosition.PositionLat) : null,
-        lng: Number.isFinite(Number(s.StationPosition?.PositionLon)) ? Number(s.StationPosition.PositionLon) : null
-    })).filter(s => s.id && s.zh)
-    traStationsCache = { data: stations, expiresAt: Date.now() + 12 * 3600 * 1000 }
-    return stations
-}
+const getTraStations = async () => TRA_STATIONS
 
 const resolveTraStation = async (name, token) => {
     const stations = await getTraStations(token)

@@ -3382,25 +3382,86 @@
                 </select>
                 <button type="button" @click="swapTdxStations" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors active:scale-95" :title="translate('Swap')">⇄</button>
                 <select v-model="tdxPicker.thsrDestination" class="flex-1 min-w-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <option v-for="s in TDX_THSR_STATIONS" :key="'thsr-d-' + s.id" :value="isTdxZhLocale ? s.zh : s.en">{{ isTdxZhLocale ? s.zh : s.en }}</option>
+                    <option v-for="s in TDX_THSR_STATIONS" :key="'thsr-d-' + s.id" :value="isTdxZhLocale ? s.zh : s.en" :disabled="(isTdxZhLocale ? s.zh : s.en) === tdxPicker.thsrOrigin">{{ isTdxZhLocale ? s.zh : s.en }}</option>
                 </select>
                 <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
             </div>
             <div v-else-if="tdxPicker.mode === 'tra'" class="flex items-center gap-1.5">
                 <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                 <div class="relative flex-1 min-w-0">
-                    <input v-model="tdxPicker.traOrigin" list="tdx-tra-station-list" type="text" :placeholder="translate('From')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <button v-if="tdxPicker.traOrigin" type="button" @click="tdxPicker.traOrigin = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                    <input
+                        v-model="tdxPicker.traOrigin"
+                        type="text"
+                        autocomplete="off"
+                        :placeholder="translate('From')"
+                        @focus="openTdxTraDropdown('origin')"
+                        @input="openTdxTraDropdown('origin')"
+                        @blur="closeTdxTraDropdown"
+                        @keydown.esc.stop="closeTdxTraDropdown"
+                        @keydown.enter.prevent="closeTdxTraDropdown(); applyTdxPickerAndSearch()"
+                        class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
+                    >
+                    <button v-if="tdxPicker.traOrigin" type="button" @mousedown.prevent @click="tdxPicker.traOrigin = ''; openTdxTraDropdown('origin')" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                    <div
+                        v-if="tdxTraDropdownField === 'origin'"
+                        ref="tdxTraDropdownEl"
+                        class="absolute left-0 right-0 top-full mt-1 z-30 max-h-52 overflow-y-auto rounded-md border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-lg py-0.5"
+                    >
+                        <button
+                            v-for="s in filteredTdxTraOriginStations"
+                            :key="'tra-o-' + s.id"
+                            type="button"
+                            :data-tra-id="s.id"
+                            :disabled="isSameTraStation(s, tdxPicker.traDestination)"
+                            @mousedown.prevent="selectTdxTraStation('origin', s)"
+                            class="w-full text-left px-2.5 py-1.5 text-xs flex items-center justify-between gap-1.5 transition-colors"
+                            :class="isSameTraStation(s, tdxPicker.traDestination)
+                                ? 'text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-700/40 cursor-not-allowed'
+                                : 'text-gray-800 dark:text-gray-100 hover:bg-sky-50 dark:hover:bg-sky-900/40 cursor-pointer'"
+                        >
+                            <span class="truncate">{{ isTdxZhLocale ? s.zh : (s.en || s.zh) }}</span>
+                            <span v-if="isSameTraStation(s, tdxPicker.traDestination)" class="text-[10px] text-amber-600 dark:text-amber-400 shrink-0">{{ translate('To') }}</span>
+                        </button>
+                    </div>
                 </div>
                 <button type="button" @click="swapTdxStations" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors active:scale-95" :title="translate('Swap')">⇄</button>
                 <div class="relative flex-1 min-w-0">
-                    <input v-model="tdxPicker.traDestination" list="tdx-tra-station-list" type="text" :placeholder="translate('To')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <button v-if="tdxPicker.traDestination" type="button" @click="tdxPicker.traDestination = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                    <input
+                        v-model="tdxPicker.traDestination"
+                        type="text"
+                        autocomplete="off"
+                        :placeholder="translate('To')"
+                        @focus="openTdxTraDropdown('destination')"
+                        @input="openTdxTraDropdown('destination')"
+                        @blur="closeTdxTraDropdown"
+                        @keydown.esc.stop="closeTdxTraDropdown"
+                        @keydown.enter.prevent="closeTdxTraDropdown(); applyTdxPickerAndSearch()"
+                        class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
+                    >
+                    <button v-if="tdxPicker.traDestination" type="button" @mousedown.prevent @click="tdxPicker.traDestination = ''; openTdxTraDropdown('destination')" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                    <div
+                        v-if="tdxTraDropdownField === 'destination'"
+                        ref="tdxTraDropdownEl"
+                        class="absolute left-0 right-0 top-full mt-1 z-30 max-h-52 overflow-y-auto rounded-md border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-lg py-0.5"
+                    >
+                        <button
+                            v-for="s in filteredTdxTraDestStations"
+                            :key="'tra-d-' + s.id"
+                            type="button"
+                            :data-tra-id="s.id"
+                            :disabled="isSameTraStation(s, tdxPicker.traOrigin)"
+                            @mousedown.prevent="selectTdxTraStation('destination', s)"
+                            class="w-full text-left px-2.5 py-1.5 text-xs flex items-center justify-between gap-1.5 transition-colors"
+                            :class="isSameTraStation(s, tdxPicker.traOrigin)
+                                ? 'text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-700/40 cursor-not-allowed'
+                                : 'text-gray-800 dark:text-gray-100 hover:bg-sky-50 dark:hover:bg-sky-900/40 cursor-pointer'"
+                        >
+                            <span class="truncate">{{ isTdxZhLocale ? s.zh : (s.en || s.zh) }}</span>
+                            <span v-if="isSameTraStation(s, tdxPicker.traOrigin)" class="text-[10px] text-sky-600 dark:text-sky-400 shrink-0">📍 {{ translate('From') }}</span>
+                        </button>
+                    </div>
                 </div>
                 <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
-                <datalist id="tdx-tra-station-list">
-                    <option v-for="s in tdxTraStations" :key="'tra-st-' + s.id" :value="isTdxZhLocale ? s.zh : (s.en || s.zh)"></option>
-                </datalist>
             </div>
             <div v-else-if="tdxPicker.mode === 'mrt'" class="space-y-1.5">
                 <div class="flex items-center gap-1.5">
@@ -4409,6 +4470,7 @@ import { ref, reactive, shallowRef, triggerRef, computed, watch, nextTick, markR
 const WhiteboardModal = defineAsyncComponent(() => import('./components/WhiteboardModal.vue'))
 import { Workbox } from 'workbox-window'
 import { loadScript, currentLanguage, translate, debounce, SimpleDB, defaultColors } from './utils.js'
+import { TRA_STATIONS } from './tra-stations.js'
 import MarkdownIt from 'markdown-it'
 import {
     translateTargetLangOptions,
@@ -5618,48 +5680,7 @@ export default {
             { code: 'KRTC', zh: '高雄捷運', en: 'Kaohsiung Metro', lat: 22.6314, lng: 120.3019 },
             { code: 'KLRT', zh: '高雄輕軌', en: 'Kaohsiung LRT', lat: 22.6200, lng: 120.2870 }
         ]
-        const TDX_DEFAULT_TRA_STATIONS = [
-            { id: '0900', zh: '基隆', en: 'Keelung', lat: 25.1341, lng: 121.7399 },
-            { id: '0980', zh: '南港', en: 'Nangang', lat: 25.0531, lng: 121.6070 },
-            { id: '0990', zh: '松山', en: 'Songshan', lat: 25.0497, lng: 121.5782 },
-            { id: '1000', zh: '臺北', en: 'Taipei', lat: 25.0478, lng: 121.5170 },
-            { id: '1020', zh: '板橋', en: 'Banqiao', lat: 25.0143, lng: 121.4637 },
-            { id: '1040', zh: '樹林', en: 'Shulin', lat: 24.9912, lng: 121.4246 },
-            { id: '1080', zh: '桃園', en: 'Taoyuan', lat: 24.9892, lng: 121.3135 },
-            { id: '1100', zh: '中壢', en: 'Zhongli', lat: 24.9537, lng: 121.2256 },
-            { id: '1210', zh: '新竹', en: 'Hsinchu', lat: 24.8016, lng: 120.9716 },
-            { id: '1250', zh: '竹南', en: 'Zhunan', lat: 24.6864, lng: 120.8808 },
-            { id: '3160', zh: '苗栗', en: 'Miaoli', lat: 24.5700, lng: 120.8223 },
-            { id: '3230', zh: '豐原', en: 'Fengyuan', lat: 24.2541, lng: 120.7229 },
-            { id: '3300', zh: '臺中', en: 'Taichung', lat: 24.1368, lng: 120.6850 },
-            { id: '3340', zh: '新烏日', en: 'Xinwuri', lat: 24.1092, lng: 120.6143 },
-            { id: '3360', zh: '彰化', en: 'Changhua', lat: 24.0816, lng: 120.5385 },
-            { id: '3390', zh: '員林', en: 'Yuanlin', lat: 23.9593, lng: 120.5699 },
-            { id: '3470', zh: '斗六', en: 'Douliu', lat: 23.7118, lng: 120.5411 },
-            { id: '4080', zh: '嘉義', en: 'Chiayi', lat: 23.4791, lng: 120.4411 },
-            { id: '4120', zh: '新營', en: 'Xinying', lat: 23.3067, lng: 120.3230 },
-            { id: '4220', zh: '臺南', en: 'Tainan', lat: 22.9971, lng: 120.2129 },
-            { id: '4340', zh: '新左營', en: 'Xinzuoying', lat: 22.6873, lng: 120.3075 },
-            { id: '4400', zh: '高雄', en: 'Kaohsiung', lat: 22.6396, lng: 120.3021 },
-            { id: '5000', zh: '屏東', en: 'Pingtung', lat: 22.6693, lng: 120.4862 },
-            { id: '6000', zh: '臺東', en: 'Taitung', lat: 22.7937, lng: 121.1232 },
-            { id: '7000', zh: '花蓮', en: 'Hualien', lat: 23.9929, lng: 121.6012 },
-            { id: '7130', zh: '蘇澳新', en: 'Suaoxin', lat: 24.6090, lng: 121.8270 },
-            { id: '7160', zh: '羅東', en: 'Luodong', lat: 24.6778, lng: 121.7747 },
-            { id: '7190', zh: '宜蘭', en: 'Yilan', lat: 24.7545, lng: 121.7582 },
-            { id: '7210', zh: '礁溪', en: 'Jiaoxi', lat: 24.8269, lng: 121.7753 },
-            { id: '7360', zh: '瑞芳', en: 'Ruifang', lat: 25.1089, lng: 121.8062 }
-        ]
-        const loadTdxTraStationsFromStorage = () => {
-            try {
-                const raw = localStorage.getItem('ty_tdx_tra_stations')
-                const parsed = raw ? JSON.parse(raw) : null
-                if (Array.isArray(parsed) && parsed.length > 20 && parsed.some(s => Number.isFinite(s?.lat))) return parsed
-            } catch {}
-            return TDX_DEFAULT_TRA_STATIONS
-        }
-        const tdxTraStations = ref(loadTdxTraStationsFromStorage())
-        let tdxTraStationsLoaded = tdxTraStations.value.length > TDX_DEFAULT_TRA_STATIONS.length
+        const tdxTraStations = ref(TRA_STATIONS)
         const loadTdxJsonFromStorage = (key, fallback) => {
             try {
                 const raw = localStorage.getItem(key)
@@ -5698,6 +5719,70 @@ export default {
             bikeKeyword: '',
             userLat: null,
             userLng: null
+        })
+        const tdxTraDropdownField = ref('')
+        const tdxTraDropdownEl = ref(null)
+        const normalizeTraStationName = (val) => String(val || '').trim().replace(/台/g, '臺').replace(/車站$|火車站$|站$/u, '').toLowerCase()
+        const isSameTraStation = (station, inputVal) => {
+            const norm = normalizeTraStationName(inputVal)
+            if (!norm || !station) return false
+            return norm === String(station.id || '').toLowerCase()
+                || norm === normalizeTraStationName(station.zh)
+                || (station.en && norm === String(station.en).trim().toLowerCase())
+        }
+        const findTraStationByInput = (inputVal) => {
+            const norm = normalizeTraStationName(inputVal)
+            if (!norm) return null
+            return tdxTraStations.value.find(s => isSameTraStation(s, norm)) || null
+        }
+        const filterTraStations = (queryText) => {
+            const norm = normalizeTraStationName(queryText)
+            if (!norm) return tdxTraStations.value
+            return tdxTraStations.value.filter(s =>
+                String(s.id || '').toLowerCase().includes(norm)
+                || normalizeTraStationName(s.zh).includes(norm)
+                || String(s.en || '').toLowerCase().includes(norm)
+            )
+        }
+        const filteredTdxTraOriginStations = computed(() => filterTraStations(tdxPicker.value.traOrigin))
+        const filteredTdxTraDestStations = computed(() => filterTraStations(tdxPicker.value.traDestination))
+        const openTdxTraDropdown = (field) => {
+            tdxTraDropdownField.value = field
+            const currentInput = field === 'origin' ? tdxPicker.value.traOrigin : tdxPicker.value.traDestination
+            if (String(currentInput || '').trim()) return
+            const counterpartVal = field === 'origin' ? tdxPicker.value.traDestination : tdxPicker.value.traOrigin
+            const anchor = findTraStationByInput(counterpartVal)
+            if (!anchor) return
+            nextTick(() => {
+                const container = tdxTraDropdownEl.value
+                if (!container) return
+                const target = container.querySelector(`[data-tra-id="${anchor.id}"]`)
+                if (target) {
+                    container.scrollTop = Math.max(0, target.offsetTop - (container.clientHeight - target.offsetHeight) / 2)
+                }
+            })
+        }
+        const closeTdxTraDropdown = () => {
+            tdxTraDropdownField.value = ''
+        }
+        const selectTdxTraStation = (field, station) => {
+            if (!station) return
+            const counterpartVal = field === 'origin' ? tdxPicker.value.traDestination : tdxPicker.value.traOrigin
+            if (isSameTraStation(station, counterpartVal)) return
+            const label = isTdxZhLocale.value ? station.zh : (station.en || station.zh)
+            if (field === 'origin') {
+                tdxPicker.value.traOrigin = label
+            } else {
+                tdxPicker.value.traDestination = label
+            }
+            tdxTraDropdownField.value = ''
+        }
+        watch(() => tdxPicker.value.thsrOrigin, (nextOrigin) => {
+            if (!nextOrigin || nextOrigin !== tdxPicker.value.thsrDestination) return
+            const getLabel = (s) => (isTdxZhLocale.value ? s.zh : s.en)
+            const idx = TDX_THSR_STATIONS.findIndex(s => getLabel(s) === nextOrigin)
+            const fallback = TDX_THSR_STATIONS[idx + 1] || TDX_THSR_STATIONS[idx - 1]
+            if (fallback) tdxPicker.value.thsrDestination = getLabel(fallback)
         })
         const loadTdxCacheFromStorage = () => {
             try {
@@ -7086,35 +7171,7 @@ export default {
             }
         }
 
-        let tdxTraStationsPromise = null
-        const ensureTdxTraStations = async () => {
-            if (tdxTraStationsLoaded) return
-            if (tdxTraStationsPromise) return tdxTraStationsPromise
-            const clientId = tdxClientId.value.trim()
-            const clientSecret = tdxClientSecret.value.trim()
-            if (!clientId || !clientSecret) return
-            tdxTraStationsPromise = (async () => {
-                try {
-                    const apiBase = globalThis.location?.protocol === 'file:'
-                        ? 'https://ty-db.pages.dev/api/tdx'
-                        : './api/tdx'
-                    const res = await fetch(apiBase, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ clientId, clientSecret, action: 'tra-stations', lang: currentLanguage.value || 'en' })
-                    })
-                    const data = await res.json().catch(() => null)
-                    if (res.ok && Array.isArray(data?.stations) && data.stations.length > 20) {
-                        tdxTraStations.value = data.stations
-                        tdxTraStationsLoaded = true
-                        try { localStorage.setItem('ty_tdx_tra_stations', JSON.stringify(data.stations)) } catch {}
-                    }
-                } catch {}
-            })().finally(() => {
-                tdxTraStationsPromise = null
-            })
-            return tdxTraStationsPromise
-        }
+        const ensureTdxTraStations = async () => {}
 
         const tdxMrtStationsPending = new Map()
         const ensureTdxMrtStations = async (sys = tdxPicker.value.mrtSystem) => {
@@ -8250,6 +8307,7 @@ export default {
         }
 
         const closeTdxModal = () => {
+            tdxTraDropdownField.value = ''
             tdxEditMode.value = false
             tdxMapFullscreen.value = false
             tdxMapOpen.value = false
@@ -22830,6 +22888,14 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             TDX_MRT_SYSTEMS,
             TDX_AIRPORTS,
             tdxTraStations,
+            tdxTraDropdownField,
+            tdxTraDropdownEl,
+            filteredTdxTraOriginStations,
+            filteredTdxTraDestStations,
+            openTdxTraDropdown,
+            closeTdxTraDropdown,
+            selectTdxTraStation,
+            isSameTraStation,
             tdxCurrentMrtStations,
             tdxCurrentBusStops,
             tdxShipPorts,
