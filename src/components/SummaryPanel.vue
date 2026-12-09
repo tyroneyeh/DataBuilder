@@ -1,0 +1,437 @@
+<template>
+<div v-if="isInitialDataLoaded" data-tour="summary" class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-8 print:border-none print:shadow-none">
+    <div v-if="!isPrinting"
+        @click="toggleChart"
+        class="px-2 text-lg font-bold text-gray-700 dark:text-gray-300 flex justify-between items-center transition-colors select-none"
+        :class="canOpenSummary ? 'hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer' : 'opacity-50 cursor-not-allowed'"
+    >
+        <span class="flex items-center">📊 {{ translate('Summary') }}</span>
+        <div class="flex items-center gap-1">
+            <button v-if="!isPrinting && hasDateColumn && hasFutureDatedRows"
+                type="button"
+                @click.stop="isCollapseFutureEnabled = !isCollapseFutureEnabled"
+                class="w-8 h-8 flex items-center justify-center rounded-full transition-all text-base"
+                :class="isCollapseFutureEnabled ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600'"
+                :data-tooltip="isCollapseFutureEnabled ? translate('Show future dates') : translate('Hide future dates')"
+            >{{ isCollapseFutureEnabled ? '📵' : '📅' }}</button>
+            <button v-if="!isPrinting"
+                type="button"
+                @click.stop="toggleChartPrivacy"
+                class="w-8 h-8 flex items-center justify-center rounded-full transition-all text-base"
+                :class="isChartPrivacyMode ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600'"
+                :data-tooltip="isChartPrivacyMode ? translate('Show chart amounts') : translate('Hide chart amounts')"
+            >{{ isChartPrivacyMode ? '🙈' : '👁️' }}</button>
+            <div class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 group-hover:text-indigo-500 group-hover:bg-indigo-50 dark:group-hover:bg-gray-600 transition-all">
+                <span class="transform transition-transform duration-300" :class="canOpenSummary && isChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+            </div>
+        </div>
+    </div>
+    <div ref="chartContainer" v-show="canOpenSummary && isChartOpen" class="w-full mt-2 mb-2"
+        :style="!isPrinting && lockedChartMinHeight ? { minHeight: lockedChartMinHeight + 'px' } : undefined">
+        <div v-if="!isPrinting" class="w-full flex flex-col mx-auto bg-gray-50 dark:bg-gray-700/30 p-2 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5">
+            <div v-if="!isPrinting"
+                @click="toggleChartSection('filter')"
+                class="flex items-center justify-end cursor-pointer select-none"
+            >
+                <div v-if="hasDateColumn && yearFilters.length > 1" class="flex flex-wrap gap-1.5 items-center justify-center sm:border-r border-gray-200 dark:border-gray-600 pr-2">
+                    <span class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium flex items-center mr-1">📅 {{ translate('Year') }}:</span>
+                    <button
+                        v-for="y in yearFilters" :key="y.year"
+                        @click.stop="toggleFilter('year', y.year)"
+                        :title="y.isSum ? `${y.year}: ${formatNumber(y.value)}` : `${y.year}: ${translate('{count} items').replace('{count}', formatNumber(y.value))}`"
+                        class="px-2 py-1 text-xs font-bold rounded-full transition-all duration-200 border select-none active:scale-95"
+                        :class="y.active ? yearHeatClasses[y.heat] + ' shadow-sm' : 'bg-white text-gray-400 border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 opacity-50 grayscale'"
+                    >
+                        {{ y.year }}
+                    </button>
+                </div>
+                <div v-if="hasDateColumn" class="flex flex-wrap gap-1.5 items-center justify-center pr-2">
+                    <span class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium flex items-center mr-1">📅 {{ translate('Month') }}:</span>
+                    <button
+                        v-for="m in monthFilters" :key="m.month"
+                        @click.stop="toggleFilter('month', m.month)"
+                        :title="m.isSum ? `${m.month.toString().padStart(2, '0')}: ${formatNumber(m.value)}` : `${m.month.toString().padStart(2, '0')}: ${translate('{count} items').replace('{count}', formatNumber(m.value))}`"
+                        class="px-2 py-1 text-xs font-bold rounded-full transition-all duration-200 border select-none active:scale-95"
+                        :class="m.active ? monthHeatClasses[m.heat] + ' shadow-sm' : 'bg-white text-gray-400 border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 opacity-50 grayscale'"
+                    >
+                        {{ m.month.toString().padStart(2, '0') }}
+                    </button>
+                </div>
+                <span class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
+                    <span class="transform transition-transform duration-300" :class="isFilterOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+                </span>
+            </div>
+            <div v-show="summarySettings.showFilters && isFilterOpen" class="w-full flex flex-wrap gap-2 items-center justify-center border-gray-200/80 dark:border-gray-600/60">
+                <div v-if="!isSummaryCountMode" class="flex items-center justify-between w-full sm:w-auto sm:border-r border-gray-200 dark:border-gray-600 sm:pr-4">
+                    <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">🏷️ {{ translate('Label') }}:</span>
+                    <select v-model="selectedChartCatColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
+                        <option v-for="col in columns.filter(c => ['text', 'category'].includes(c.type))" :key="col.id" :value="col.id">
+                            {{ col.label }}
+                        </option>
+                    </select>
+                </div>
+                <div class="flex items-center justify-between w-full sm:w-auto">
+                    <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">📈 {{ translate('Timeline') }}:</span>
+                    <select v-model="selectedChartDateColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
+                        <option value="">{{ translate('None') }}</option>
+                        <option v-for="col in columns.filter(c => c.type === 'date')" :key="col.id" :value="col.id">
+                            {{ col.label }}
+                        </option>
+                    </select>
+                </div>
+                <div v-if="!isSummaryCountMode" class="flex items-center justify-between w-full sm:w-auto">
+                    <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">💰 {{ translate('Value') }}:</span>
+                    <select v-model="selectedChartNumColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
+                        <option v-for="col in columns.filter(c => isNumericType(c.type))" :key="col.id" :value="col.id">
+                            {{ col.label }}
+                        </option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div v-show="summarySettings.showPieChart && !isSummaryCountMode" class="w-full bg-white dark:bg-gray-800 print:bg-transparent rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm p-2 mt-2 print:p-0 print:shadow-none print:border-none print:break-inside-avoid">
+            <div v-if="!isPrinting"
+                @click="toggleChartSection('pie')"
+                class="flex items-center justify-between cursor-pointer select-none"
+            >
+                <span class="flex items-center gap-2 min-w-0">
+                    <span class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1.5 shrink-0">🥧 {{ translate('Pie Chart') }}</span>
+                    <span v-if="chartBalance" @click.stop
+                        class="text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap"
+                        :class="chartBalance.net > 0
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                            : (chartBalance.net < 0
+                                ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300'
+                                : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300')"
+                        :title="isChartPrivacyMode ? '***' : `${translate('Income')} +${formatNumber(chartBalance.income)} / ${translate('Expense')} -${formatNumber(chartBalance.expense)}`"
+                    >
+                        {{ translate('Balance') }} {{ isChartPrivacyMode ? '***' : `${chartBalance.net > 0 ? '+' : ''}${formatNumber(chartBalance.net) || '0'}` }}
+                    </span>
+                </span>
+                <span class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
+                    <span class="transform transition-transform duration-300" :class="isPieChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+                </span>
+            </div>
+            <div v-show="isPieChartOpen" class="flex w-full my-2 mx-auto" :class="isPrinting ? 'flex-col max-w-full gap-4' : 'flex-col md:flex-row max-w-full'">
+            <div v-if="chartViewModes.length > 1" class="flex bg-gray-200 dark:bg-gray-800 p-1 rounded-lg relative h-10 cursor-pointer select-none mx-auto shadow-inner mb-4 print:hidden"
+                :class="chartViewModes.length === 3 ? 'w-60' : 'w-40'">
+                <div class="absolute top-1 bottom-1 left-1 bg-white dark:bg-gray-600 rounded-md shadow transition-transform duration-300 ease-out"
+                    :class="[
+                        chartViewModes.length === 3 ? 'w-[calc(33.333%-2.67px)]' : 'w-[calc(50%-4px)]',
+                        activeChartViewIndex === 0 ? 'translate-x-0' : (activeChartViewIndex === 1 ? 'translate-x-full' : 'translate-x-[200%]')
+                    ]"></div>
+                <div v-if="hasBudgetCategories" @click="debouncedUpdateChart(null, 'budget')"
+                    :class="chartViewMode === 'budget' ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'"
+                    class="flex-1 flex justify-center items-center z-10 text-xs font-bold transition-colors duration-300 text-nowrap">
+                    {{ translate('Budget') }}
+                </div>
+                <div @click="debouncedUpdateChart(null, 'expense')" class="flex-1 flex justify-center items-center z-10 text-xs font-bold transition-colors duration-300 text-nowrap"
+                    :class="chartViewMode === 'expense' ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'">
+                    ➖ {{ translate('Expense') }}
+                </div>
+                <div v-if="hasIncomeCategories" @click="debouncedUpdateChart(null, 'income')" class="flex-1 flex justify-center items-center z-10 text-xs font-bold transition-colors duration-300 text-nowrap"
+                    :class="chartViewMode === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400'">
+                    ➕ {{ translate('Income') }}
+                </div>
+            </div>
+            <div class="relative w-full mx-auto pb-2" :class="isPrinting ? 'h-[250px] max-w-[460px]' : 'h-[240px] sm:h-[300px] md:h-[400px]'">
+                <canvas id="expenseChart" class="z-10"></canvas>
+            </div>
+            <div class="w-full flex flex-col" :class="isPrinting ? 'overflow-visible h-auto max-h-none' : 'overflow-y-auto ' + (customLegendItems.length > 9 ? 'h-100' : '')">
+
+                <div
+                    v-for="(item, rank) in customLegendItems"
+                    :key="item.index"
+                    @click="toggleLegend(item.index)"
+                    class="flex items-center justify-between rounded-lg cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200"
+                    :class="{'opacity-40 grayscale': item.hidden}"
+                >
+                    <div class="flex items-center space-x-3 overflow-hidden w-full">
+                        <span v-if="customLegendItems.some(i => i.budget > 0)" class="w-8 h-8 rounded-full flex-shrink-0 relative flex items-center justify-center"
+                            :data-tooltip="item.budget > 0 ? translate('Budget') + ': ' + (isChartPrivacyMode ? '***' : formatNumber(item.budget)) + ' (' + (isChartPrivacyMode ? '***' : legendBudgetPct(item)) + ')' : ''"
+                        >
+                            <template v-if="item.budget > 0">
+                                <svg viewBox="0 0 36 36" class="w-8 h-8 -rotate-90">
+                                    <circle cx="18" cy="18" r="15.5" fill="none" stroke-width="5" class="stroke-gray-200 dark:stroke-gray-600" />
+                                    <circle cx="18" cy="18" r="15.5" fill="none" stroke-width="5" stroke-linecap="round" pathLength="100"
+                                        :stroke="Math.abs(item.value) > item.budget ? '#ef4444' : '#10b981'"
+                                        stroke-dasharray="100"
+                                        :stroke-dashoffset="100 - Math.min(Math.abs(item.value) / item.budget * 100, 100)" />
+                                </svg>
+                                <span class="absolute inset-0 flex items-center justify-center text-[8px] font-bold leading-none"
+                                    :class="Math.abs(item.value) > item.budget ? 'text-red-500 dark:text-red-400' : 'text-gray-600 dark:text-gray-300'"
+                                >{{ isChartPrivacyMode ? '***' : legendBudgetPct(item) }}</span>
+                            </template>
+                        </span>
+
+                        <span
+                            class="flex items-center gap-2 w-full truncate"
+                            :class="{ 'line-through opacity-50': item.hidden }"
+                            :data-tooltip="item.text"
+                        >
+                            <span class="w-5 h-5 rounded-full border border-transparent flex items-center justify-center text-[10px] font-bold font-mono flex-shrink-0 leading-none"
+                                :style="{ backgroundColor: item.color, color: legendRankTextColor(item.color) }"
+                            >{{ rank + 1 }}</span>
+                            <span class="text-gray-700 dark:text-gray-200 font-medium truncate">{{ item.text }}</span>
+
+                            <span class="text-xs bg-gray-100 dark:bg-gray-600 text-gray-500 dark:text-gray-300 px-1.5 py-0.5 rounded-md font-normal flex-shrink-0 shadow-sm">
+                                {{ item.count }} {{ translate('Items') }}
+                            </span>
+
+                            <div class="text-xs text-gray-400 dark:text-gray-500 font-medium">
+                                {{ item.percentage }}%
+                            </div>
+                        </span>
+                    </div>
+                    <div class="text-right pl-4 flex flex-col items-end">
+                        <div class="text-gray-900 dark:text-white font-bold tracking-tight text-nowrap" :data-tooltip="isChartPrivacyMode ? '***' : item.value.toLocaleString()">
+                            {{ isChartPrivacyMode ? '***' : formatNumber(item.value) }}
+                        </div>
+                        <div v-if="item.budget" class="text-xs text-gray-400 dark:text-gray-500 font-normal text-nowrap"
+                            :data-tooltip="item.budget > 0 ? translate('Budget') + ': ' + (isChartPrivacyMode ? '***' : formatNumber(item.budget)) + ' (' + (isChartPrivacyMode ? '***' : legendBudgetPct(item)) + ')' : ''">
+                            {{ translate('Budget') }} {{ isChartPrivacyMode ? '***' : formatNumber(item.budget) }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        </div>
+        
+        <div v-show="summarySettings.showTrendChart && !isSummaryCountMode && hasDateColumn && (!isPrinting || (selectedChartDateColId && hasTrendData))" class="w-full bg-white dark:bg-gray-800 p-2 print:shadow-none print:border-none rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm mt-2 print:break-inside-avoid">
+            <div @click="toggleChartSection('trend')"
+                class="flex items-center justify-between cursor-pointer select-none"
+                :class="isTrendChartOpen ? 'mb-3 print:mb-2' : ''">
+                <h4 class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center">📈 {{ translate('Trend') }}</h4>
+                <span v-if="!isPrinting" class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
+                    <span class="transform transition-transform duration-300" :class="isTrendChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+                </span>
+            </div>
+            <div v-show="isTrendChartOpen">
+                <div v-if="!isPrinting" class="w-full flex flex-col sm:flex-row sm:flex-wrap justify-end items-center bg-gray-50 dark:bg-gray-700/30 p-2.5 sm:py-2 sm:px-3 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5"
+                    :class="selectedChartDateColId && hasTrendData ? 'mb-4' : ''">
+
+                    <div v-if="selectedChartDateColId && hasTrendData" class="flex flex-col sm:flex-row items-center gap-2.5 w-full sm:w-auto">
+                        <div class="flex bg-gray-200 dark:bg-gray-800 p-1 rounded-lg relative w-48 cursor-pointer select-none mx-auto sm:mx-0 shadow-inner">
+                            <div class="absolute top-1 bottom-1 left-1 w-[calc(33.333%-2.67px)] bg-white dark:bg-gray-600 rounded-md shadow transition-transform duration-300 ease-out"
+                                :class="trendChartType === 'bar' ? 'translate-x-0' : (trendChartType === 'line' ? 'translate-x-full' : 'translate-x-[200%]')"></div>
+
+                            <div @click="toggleTrendChartType('bar')" class="flex-1 flex justify-center items-center z-10 text-xs font-bold transition-colors duration-300 text-nowrap"
+                                :class="trendChartType === 'bar' ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'">📊 {{ translate('Bar') }}</div>
+                            <div @click="toggleTrendChartType('line')" class="flex-1 flex justify-center items-center z-10 text-xs font-bold transition-colors duration-300 text-nowrap"
+                                :class="trendChartType === 'line' ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'">📈 {{ translate('Line') }}</div>
+                            <div @click="toggleTrendChartType('total')" class="flex-1 flex justify-center items-center z-10 text-xs font-bold transition-colors duration-300 text-nowrap"
+                                :class="trendChartType === 'total' ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'">∑ {{ translate('Total') }}</div>
+                        </div>
+                        <div class="flex flex-wrap justify-center sm:justify-end gap-1 text-nowrap">
+                            <button @click="debouncedUpdateChart('day')"
+                                    :class="timeUnit === 'day' ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                    class="px-3 py-1 text-xs rounded-md transition-colors">
+                                {{ translate('Daily') }}
+                            </button>
+                            <button @click="debouncedUpdateChart('week')"
+                                    :class="timeUnit === 'week' ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                    class="px-3 py-1 text-xs rounded-md transition-colors">
+                                {{ translate('Weekly') }}
+                            </button>
+                            <button v-if="monthFilters.length > 1" @click="debouncedUpdateChart('month')"
+                                    :class="timeUnit === 'month' ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                    class="px-3 py-1 text-xs rounded-md transition-colors">
+                                {{ translate('Monthly') }}
+                            </button>
+                            <button v-if="monthFilters.length > 3" @click="debouncedUpdateChart('quarter')"
+                                    :class="timeUnit === 'quarter' ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                    class="px-3 py-1 text-xs rounded-md transition-colors">
+                                {{ translate('Quarterly') }}
+                            </button>
+                            <button v-if="monthFilters.length > 5" @click="debouncedUpdateChart('halfyear')"
+                                    :class="timeUnit === 'halfyear' ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                    class="px-3 py-1 text-xs rounded-md transition-colors">
+                                {{ translate('Half-Yearly') }}
+                            </button>
+                            <button v-if="yearFilters.length > 1" @click="debouncedUpdateChart('year')"
+                                    :class="timeUnit === 'year' ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
+                                    class="px-3 py-1 text-xs rounded-md transition-colors">
+                                {{ translate('Yearly') }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div v-show="selectedChartDateColId && hasTrendData" class="relative w-full h-64 print:h-[180px] print:w-[100%] print:mx-auto">
+                    <canvas id="trendChart" class="print:!max-h-[180px] print:!max-w-full print:!w-full"></canvas>
+                </div>
+            </div>
+        </div>
+        <div v-show="summarySettings.showHeatmapChart && selectedChartDateColId && hasHeatmapData" class="bg-white dark:bg-gray-800 print:bg-transparent mx-0 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
+            <div @click="toggleChartSection('heatmap')"
+                class="relative flex flex-wrap items-center justify-between gap-2 pr-10 cursor-pointer select-none"
+                :class="isHeatmapChartOpen ? 'mb-2' : ''">
+                <div v-if="heatmapViewMode === 'heatmap'" class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1.5">
+                    <span>🔥 {{ translate('Heatmap') }}</span>
+                    <span
+                        v-if="heatmapRecordedDays > 0"
+                        class="text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums"
+                        :class="chartViewMode === 'income'
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                            : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'"
+                    >
+                        {{ translate('Recorded {count} days').replace('{count}', heatmapRecordedDays) }}
+                    </span>
+                </div>
+                <div v-else class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <button
+                        type="button"
+                        @click.stop="stepCalendarMonth(-1)"
+                        class="print:hidden w-7 h-7 flex items-center justify-center rounded-md bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-200 text-xs font-bold transition-colors active:scale-95"
+                        aria-label="Previous month"
+                    >◀</button>
+                    <span class="text-sm font-bold text-gray-700 dark:text-gray-200 tabular-nums min-w-[72px] text-center">
+                        {{ calendarMonthData.monthLabel }}
+                    </span>
+                    <button
+                        type="button"
+                        @click.stop="stepCalendarMonth(1)"
+                        class="print:hidden w-7 h-7 flex items-center justify-center rounded-md bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-200 text-xs font-bold transition-colors active:scale-95"
+                        aria-label="Next month"
+                    >▶</button>
+                    <template v-if="calendarMonthData.isDualMode">
+                        <span
+                            v-if="calendarMonthData.monthIncome > 0"
+                            class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+                            :title="`${translate('Income')}: ${isChartPrivacyMode ? '***' : calendarMonthData.monthIncome.toLocaleString()}`"
+                        >
+                            +{{ isChartPrivacyMode ? '***' : formatNumber(calendarMonthData.monthIncome) }}
+                        </span>
+                        <span
+                            v-if="calendarMonthData.monthExpense > 0"
+                            class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-rose-50 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300"
+                            :title="`${translate('Expense')}: ${isChartPrivacyMode ? '***' : calendarMonthData.monthExpense.toLocaleString()}`"
+                        >
+                            -{{ isChartPrivacyMode ? '***' : formatNumber(calendarMonthData.monthExpense) }}
+                        </span>
+                        <span
+                            v-if="calendarMonthData.monthIncome > 0 && calendarMonthData.monthExpense > 0"
+                            class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums"
+                            :class="calendarMonthData.monthNet > 0
+                                ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
+                                : (calendarMonthData.monthNet < 0
+                                    ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                                    : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300')"
+                            :title="isChartPrivacyMode ? '***' : `= ${calendarMonthData.monthNet > 0 ? '+' : ''}${calendarMonthData.monthNet.toLocaleString()}`"
+                        >
+                            = {{ isChartPrivacyMode ? '***' : `${calendarMonthData.monthNet > 0 ? '+' : ''}${formatNumber(calendarMonthData.monthNet) || '0'}` }}
+                        </span>
+                    </template>
+                    <span
+                        v-else-if="calendarMonthData.monthTotal !== 0"
+                        class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
+                        :title="isChartPrivacyMode ? '***' : calendarMonthData.monthTotal.toLocaleString()"
+                    >
+                        {{ isChartPrivacyMode ? '***' : formatNumber(calendarMonthData.monthTotal) }}
+                    </span>
+                    <span
+                        v-if="calendarMonthData.recordedDays > 0"
+                        class="text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300"
+                    >
+                        {{ translate('{count} days').replace('{count}', calendarMonthData.recordedDays) }}
+                    </span>
+                </div>
+                <div v-show="isHeatmapChartOpen" class="print:hidden inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none ml-auto shrink-0">
+                        <button
+                            type="button"
+                            @click.stop="setHeatmapViewMode('heatmap')"
+                            class="px-2.5 py-1 text-xs font-bold rounded-md transition-all whitespace-nowrap flex items-center gap-1"
+                            :class="heatmapViewMode === 'heatmap'
+                                ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
+                        >🔥 {{ translate('Heatmap') }}</button>
+                        <button
+                            type="button"
+                            @click.stop="setHeatmapViewMode('calendar')"
+                            class="px-2.5 py-1 text-xs font-bold rounded-md transition-all whitespace-nowrap flex items-center gap-1"
+                            :class="heatmapViewMode === 'calendar'
+                                ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
+                        >📅 {{ translate('Calendar') }}</button>
+                </div>
+                <span class="print:hidden absolute top-0 right-0 z-10 w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
+                    <span class="transform transition-transform duration-300" :class="isHeatmapChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+                </span>
+            </div>
+
+            <div v-show="isHeatmapChartOpen && heatmapViewMode === 'heatmap'" class="overflow-x-auto print:overflow-visible" ref="heatmapScrollContainer">
+                <div ref="heatmapCanvasWrapper" class="relative mx-auto print:!max-w-full print:mx-0" :style="heatmapWrapperStyle">
+                    <canvas ref="heatmapCanvas"></canvas>
+                </div>
+            </div>
+
+            <div v-show="isHeatmapChartOpen && heatmapViewMode === 'calendar'" class="w-full">
+                <div class="grid grid-cols-7 mb-1">
+                    <div
+                        v-for="(wd, idx) in calendarWeekdayHeaders"
+                        :key="idx"
+                        class="text-center text-[11px] sm:text-xs font-semibold py-1"
+                        :class="idx === 0 ? 'text-rose-500/80 dark:text-rose-400/80' : (idx === 6 ? 'text-blue-500/80 dark:text-blue-400/80' : 'text-gray-400 dark:text-gray-500')"
+                    >{{ wd }}</div>
+                </div>
+                <div class="grid grid-cols-7">
+                    <button
+                        v-for="cell in calendarMonthData.cells"
+                        :key="cell.dateStr"
+                        type="button"
+                        @click="toggleCalendarDate(cell)"
+                        :disabled="!cell.inMonth"
+                        :style="getCalendarCellStyle(cell)"
+                        :title="getCalendarCellTooltip(cell)"
+                        class="p-1 sm:p-1.5 rounded-md border flex flex-col justify-between text-left transition-all relative overflow-hidden"
+                        :class="[
+                            calendarMonthData.isDualMode && calendarMonthData.monthIncome > 0 ? 'min-h-[52px] sm:min-h-[64px]' : 'min-h-[42px] sm:min-h-[50px]',
+                            !cell.inMonth
+                                ? 'opacity-25 border-transparent bg-gray-50 dark:bg-gray-900/40 cursor-default'
+                                : (cell.isSelected
+                                    ? 'ring-2 ring-indigo-500 border-indigo-500 dark:border-indigo-400 cursor-pointer'
+                                    : 'border-gray-100 dark:border-gray-700/80 hover:border-indigo-300 dark:hover:border-indigo-500/70 cursor-pointer active:scale-[0.98]'),
+                            cell.inMonth && !cell.hasValue ? 'bg-gray-50/70 dark:bg-gray-900/40 print:bg-gray-50' : ''
+                        ]"
+                    >
+                        <span
+                            class="mx-auto text-[11px] sm:text-xs leading-none font-medium inline-flex items-center justify-center"
+                            :class="cell.isToday
+                                ? 'bg-indigo-600 text-white rounded-full w-4 h-4 sm:w-5 sm:h-5 text-[10px] sm:text-[11px] font-bold'
+                                : (cell.inMonth ? 'text-gray-600 dark:text-gray-300 print:text-gray-700' : 'text-gray-400 dark:text-gray-600')"
+                        >{{ cell.day }}</span>
+                        <div v-if="cell.inMonth && calendarMonthData.isDualMode && (cell.income > 0 || cell.expense > 0)" class="w-full flex flex-col items-end gap-0.5 mt-0.5 leading-none">
+                            <span
+                                v-if="cell.income > 0"
+                                class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-emerald-600 dark:text-emerald-400 print:text-emerald-700"
+                            >+{{ isChartPrivacyMode ? '***' : formatNumber(cell.income) }}</span>
+                            <span
+                                v-if="cell.expense > 0"
+                                class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-rose-600 dark:text-rose-400 print:text-rose-700"
+                            >-{{ isChartPrivacyMode ? '***' : formatNumber(cell.expense) }}</span>
+                        </div>
+                        <span
+                            v-else-if="cell.inMonth && !calendarMonthData.isDualMode && cell.amount !== 0"
+                            class="w-full text-right text-[10px] sm:text-xs font-bold tabular-nums leading-tight truncate tracking-tight text-indigo-700 dark:text-indigo-300 print:text-indigo-800"
+                        >{{ isChartPrivacyMode ? '***' : formatNumber(cell.amount) }}</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</template>
+
+<script>
+import { translate } from '../utils.js'
+
+export default {
+    name: 'SummaryPanel',
+    props: {
+        ctx: { type: Object, required: true }
+    },
+    setup(props) {
+        return { ...props.ctx, translate }
+    }
+}
+</script>
