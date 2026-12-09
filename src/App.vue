@@ -1605,9 +1605,7 @@
 <div v-if="isInitialDataLoaded && !isPrinting" class="flex flex-col p-2 gap-2 mt-4 print:hidden">
 <BudgetPanel :ctx="budgetCtx" />
 <FeaturesPanel :ctx="featuresCtx" />
-    <div data-tour="settings" class="w-full bg-white dark:bg-gray-800 p-2 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm transition-colors duration-300">
 <SettingsPanel :ctx="settingsCtx" />
-</div>
 </div>
 <OnboardingTour :tour="onboardingTour" :steps="onboardingTourSteps" :is-printing="isPrinting" @close="closeOnboardingTour" @prev="prevOnboardingStep" @next="nextOnboardingStep" />
 <ConfirmModal ref="confirmModalRef" :modal="confirmModal" @ok="onConfirmOk" @cancel="onConfirmCancel" />
