@@ -2,13 +2,12 @@ import { execSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import { fetchTwStockQuotes } from './functions/api/tw-stock.js'
-import { handleTdxQuery } from './functions/api/tdx.js'
 import { chromeAiCommitPlugin } from './scripts/dev-commit-helper.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -58,6 +57,19 @@ async function twStockDevMiddleware(req, res, next) {
     }
 }
 
+let cachedTdxMtime = 0
+let cachedTdxHandler = null
+async function loadLatestTdxHandler() {
+    const tdxPath = path.resolve(__dirname, 'functions', 'api', 'tdx.js')
+    const stat = fs.statSync(tdxPath)
+    if (!cachedTdxHandler || stat.mtimeMs !== cachedTdxMtime) {
+        const mod = await import(`${pathToFileURL(tdxPath).href}?t=${stat.mtimeMs}`)
+        cachedTdxHandler = mod.handleTdxQuery
+        cachedTdxMtime = stat.mtimeMs
+    }
+    return cachedTdxHandler
+}
+
 async function tdxDevMiddleware(req, res, next) {
     const reqUrl = new URL(req.url || '/', 'http://localhost')
     if (reqUrl.pathname !== '/api/tdx') return next()
@@ -71,6 +83,7 @@ async function tdxDevMiddleware(req, res, next) {
         for await (const chunk of req) chunks.push(chunk)
         const raw = Buffer.concat(chunks).toString('utf8')
         const body = raw ? JSON.parse(raw) : null
+        const handleTdxQuery = await loadLatestTdxHandler()
         const { status, data } = await handleTdxQuery(body)
         res.statusCode = status
         res.setHeader('Content-Type', 'application/json; charset=utf-8')

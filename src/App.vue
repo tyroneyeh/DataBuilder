@@ -3136,6 +3136,16 @@
             </h3>
             <div class="flex items-center gap-1.5 shrink-0">
                 <button
+                    v-if="['thsr', 'tra', 'mrt', 'bus', 'air', 'ship'].includes(tdxModal.mode) && tdxModal.query"
+                    type="button"
+                    @click="toggleTdxRouteMap"
+                    class="w-7 h-7 rounded-full flex items-center justify-center text-xs transition-colors"
+                    :class="tdxMapOpen
+                        ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-300 dark:ring-emerald-700'
+                        : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-900/30 dark:hover:text-emerald-400'"
+                    :title="translate('Map')"
+                >🗺️</button>
+                <button
                     v-if="tdxCanEditTimetable"
                     type="button"
                     @click="tdxEditMode ? cancelTdxEditMode() : startTdxEditMode()"
@@ -3152,12 +3162,6 @@
                     class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 transition-colors"
                     :title="translate('Refresh')"
                 ><span :class="tdxModal.loading ? 'animate-spin' : ''">🔄</span></button>
-                <a
-                    href="https://tdx.transportdata.tw/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 transition-colors"
-                >TDX ↗</a>
             </div>
         </div>
         <div class="text-xs text-gray-500 dark:text-gray-400 mb-2.5 flex items-center justify-between gap-2 flex-wrap">
@@ -3437,6 +3441,39 @@
                     class="py-1 px-2 text-xs font-bold rounded-md transition-all truncate"
                     :class="tdxBusDirection === 1 ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
                 >{{ tdxModal.inboundLabel || translate('Inbound') }}</button>
+            </div>
+        </div>
+        <div v-if="tdxMapOpen" class="mb-2 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden bg-gray-100 dark:bg-gray-900 shrink-0">
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1 bg-gray-50 dark:bg-gray-800/90 border-b border-gray-200 dark:border-gray-700 text-[11px]">
+                <span class="font-semibold text-gray-700 dark:text-gray-200 truncate">
+                    🗺️ {{ tdxMapData?.title || tdxModal.title }}
+                </span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <a
+                        v-if="tdxGoogleMapsUrl"
+                        :href="tdxGoogleMapsUrl"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-800/60 font-medium transition-colors"
+                    >Google Maps ↗</a>
+                    <button
+                        v-if="tdxMapData && (tdxMapData.polylines?.length || tdxMapData.markers?.length)"
+                        type="button"
+                        @click="exportTdxRouteKml"
+                        class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-800/60 font-medium transition-colors"
+                        title="Google My Maps KML"
+                    >KML ⬇</button>
+                </div>
+            </div>
+            <div class="relative h-[210px] w-full">
+                <div ref="tdxMapContainer" class="h-full w-full z-0"></div>
+                <div v-if="tdxMapLoading" class="absolute inset-0 z-10 flex items-center justify-center bg-white/75 dark:bg-gray-900/75 text-xs text-gray-600 dark:text-gray-300 gap-1.5">
+                    <span class="animate-spin">⏳</span>
+                    <span>{{ translate('Loading...') }}</span>
+                </div>
+                <div v-else-if="tdxMapError" class="absolute inset-0 z-10 flex items-center justify-center bg-white/85 dark:bg-gray-900/85 text-xs text-rose-600 dark:text-rose-400 px-4 text-center">
+                    {{ tdxMapError }}
+                </div>
             </div>
         </div>
         <div v-if="(tdxModal.fares?.length || tdxModal.travelMinutes > 0) && !tdxModal.loading && !tdxModal.error && !tdxEditMode" class="mb-2 flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50/80 dark:bg-amber-900/20 border border-amber-200/80 dark:border-amber-800/60 text-xs">
@@ -3754,12 +3791,20 @@
             </button>
         </div>
         <div class="flex items-center justify-between gap-2 mt-4">
-            <button
-                v-if="tdxEditMode && tdxHasCustomTimetable"
-                type="button"
-                @click="resetTdxCustomTimetable"
-                class="px-3 py-1.5 text-xs font-medium rounded border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors"
-            >↺ {{ translate('Reset') }}</button>
+            <div class="flex items-center gap-2">
+                <a
+                    href="https://tdx.transportdata.tw/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 transition-colors"
+                >TDX ↗</a>
+                <button
+                    v-if="tdxEditMode && tdxHasCustomTimetable"
+                    type="button"
+                    @click="resetTdxCustomTimetable"
+                    class="px-3 py-1.5 text-xs font-medium rounded border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors"
+                >↺ {{ translate('Reset') }}</button>
+            </div>
             <div class="flex items-center gap-2 ml-auto">
                 <template v-if="tdxEditMode">
                     <button
@@ -5547,6 +5592,27 @@ export default {
         const tdxBusTab = ref('live')
         const tdxMrtTab = ref('live')
         const tdxAirDirection = ref(0)
+        const tdxMapOpen = ref(false)
+        const tdxMapLoading = ref(false)
+        const tdxMapError = ref('')
+        const tdxMapData = ref(null)
+        const tdxMapContainer = ref(null)
+        let tdxLeafletMap = null
+        let leafletLoadPromise = null
+        const tdxShapeCache = new Map()
+        const tdxGoogleMapsUrl = computed(() => {
+            const markers = tdxMapData.value?.markers || []
+            const orig = markers.find(m => m.kind === 'origin') || markers[0]
+            const dest = markers.find(m => m.kind === 'destination') || (markers.length > 1 ? markers[1] : null)
+            if (orig && dest) {
+                const mode = tdxMapData.value?.mode === 'air' ? 'driving' : 'transit'
+                return `https://www.google.com/maps/dir/?api=1&origin=${orig.lat},${orig.lng}&destination=${dest.lat},${dest.lng}&travelmode=${mode}`
+            }
+            if (orig) {
+                return `https://www.google.com/maps/search/?api=1&query=${orig.lat},${orig.lng}`
+            }
+            return ''
+        })
         const tdxModal = ref({
             isOpen: false,
             rowId: null,
@@ -7538,6 +7604,14 @@ export default {
                 const hasIn = src.some(i => i.direction === 1)
                 tdxBusDirection.value = hasOut ? 0 : (hasIn ? 1 : 0)
             }
+            if (tdxMapOpen.value) {
+                if (['thsr', 'tra', 'mrt', 'bus', 'air', 'ship'].includes(result.mode)) {
+                    renderTdxRouteMap()
+                } else {
+                    tdxMapOpen.value = false
+                    destroyTdxMap()
+                }
+            }
         }
 
         const refreshTdxModal = async (force = true) => {
@@ -7726,8 +7800,172 @@ export default {
             { immediate: true }
         )
 
+        const destroyTdxMap = () => {
+            if (tdxLeafletMap) {
+                try { tdxLeafletMap.remove() } catch {}
+                tdxLeafletMap = null
+            }
+        }
+
+        const ensureLeafletLoaded = () => {
+            if (window.L) return Promise.resolve(window.L)
+            if (leafletLoadPromise) return leafletLoadPromise
+            leafletLoadPromise = new Promise((resolve, reject) => {
+                if (!document.querySelector('link[data-leaflet-css]')) {
+                    const link = document.createElement('link')
+                    link.rel = 'stylesheet'
+                    link.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'
+                    link.setAttribute('data-leaflet-css', '1')
+                    document.head.appendChild(link)
+                }
+                const script = document.createElement('script')
+                script.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'
+                script.async = true
+                script.onload = () => (window.L ? resolve(window.L) : reject(new Error('Leaflet failed to load')))
+                script.onerror = () => reject(new Error('Leaflet failed to load'))
+                document.head.appendChild(script)
+            }).catch((err) => {
+                leafletLoadPromise = null
+                throw err
+            })
+            return leafletLoadPromise
+        }
+
+        const renderTdxRouteMap = async () => {
+            const query = String(tdxModal.value.query || '').trim()
+            if (!tdxMapOpen.value || !query) return
+            const clientId = tdxClientId.value.trim()
+            const clientSecret = tdxClientSecret.value.trim()
+            if (!clientId || !clientSecret) {
+                tdxMapError.value = translate('Please set TDX Client ID & Client Secret in Settings first.')
+                return
+            }
+            tdxMapLoading.value = true
+            tdxMapError.value = ''
+            try {
+                const lang = currentLanguage.value || 'en'
+                const cacheKey = `${query}|${lang}`
+                let shapeData = tdxShapeCache.get(cacheKey)
+                const apiBase = globalThis.location?.protocol === 'file:'
+                    ? 'https://ty-db.pages.dev/api/tdx'
+                    : './api/tdx'
+                const [L, fetched] = await Promise.all([
+                    ensureLeafletLoaded(),
+                    shapeData
+                        ? Promise.resolve(shapeData)
+                        : fetch(apiBase, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ clientId, clientSecret, action: 'route-shape', query, lang })
+                        }).then(async (r) => {
+                            const j = await r.json().catch(() => ({}))
+                            if (!r.ok || j?.error) throw new Error(j?.error || `HTTP ${r.status}`)
+                            return j
+                        })
+                ])
+                if (!tdxMapOpen.value || tdxModal.value.query !== query) return
+                shapeData = fetched
+                tdxShapeCache.set(cacheKey, shapeData)
+                tdxMapData.value = shapeData
+                const hasGeo = (shapeData.polylines?.length || 0) > 0 || (shapeData.markers?.length || 0) > 0
+                if (!hasGeo) {
+                    destroyTdxMap()
+                    tdxMapError.value = translate('No data')
+                    return
+                }
+                await nextTick()
+                const el = tdxMapContainer.value
+                if (!el) return
+                destroyTdxMap()
+                const map = L.map(el, { zoomControl: true, attributionControl: false })
+                tdxLeafletMap = map
+                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 18
+                }).addTo(map)
+                const bounds = []
+                for (const pl of (shapeData.polylines || [])) {
+                    if (!Array.isArray(pl.coords) || pl.coords.length < 2) continue
+                    const line = L.polyline(pl.coords, {
+                        color: pl.color || '#0284c7',
+                        weight: 4,
+                        opacity: 0.9,
+                        dashArray: pl.dashed ? '6 6' : null
+                    }).addTo(map)
+                    if (pl.label) line.bindTooltip(pl.label, { sticky: true })
+                    pl.coords.forEach(pt => bounds.push(pt))
+                }
+                for (const mk of (shapeData.markers || [])) {
+                    if (!Number.isFinite(mk.lat) || !Number.isFinite(mk.lng)) continue
+                    const fill = mk.kind === 'destination' ? '#e11d48' : '#10b981'
+                    const marker = L.circleMarker([mk.lat, mk.lng], {
+                        radius: 7,
+                        color: '#ffffff',
+                        weight: 2,
+                        fillColor: fill,
+                        fillOpacity: 1
+                    }).addTo(map)
+                    if (mk.label) {
+                        marker.bindTooltip(mk.label, { permanent: true, direction: 'top', offset: [0, -6] })
+                    }
+                    bounds.push([mk.lat, mk.lng])
+                }
+                if (bounds.length >= 2) {
+                    map.fitBounds(bounds, { padding: [26, 26], maxZoom: 15 })
+                } else if (bounds.length === 1) {
+                    map.setView(bounds[0], 14)
+                }
+            } catch (err) {
+                tdxMapError.value = err?.message || 'Map failed to load'
+            } finally {
+                tdxMapLoading.value = false
+            }
+        }
+
+        const toggleTdxRouteMap = () => {
+            if (tdxMapOpen.value) {
+                tdxMapOpen.value = false
+                destroyTdxMap()
+            } else {
+                tdxMapOpen.value = true
+                renderTdxRouteMap()
+            }
+        }
+
+        const exportTdxRouteKml = () => {
+            const data = tdxMapData.value
+            if (!data) return
+            const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            const placemarks = []
+            for (const mk of (data.markers || [])) {
+                placemarks.push(
+                    `<Placemark><name>${esc(mk.label || mk.kind)}</name><Point><coordinates>${mk.lng},${mk.lat},0</coordinates></Point></Placemark>`
+                )
+            }
+            for (const pl of (data.polylines || [])) {
+                if (!Array.isArray(pl.coords) || pl.coords.length < 2) continue
+                const coordsStr = pl.coords.map(([la, lo]) => `${lo},${la},0`).join(' ')
+                placemarks.push(
+                    `<Placemark><name>${esc(pl.label || data.title)}</name><LineString><tessellate>1</tessellate><coordinates>${coordsStr}</coordinates></LineString></Placemark>`
+                )
+            }
+            const kml = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n<name>${esc(data.title || 'TDX Route')}</name>\n${placemarks.join('\n')}\n</Document>\n</kml>`
+            const blob = new Blob([kml], { type: 'application/vnd.google-earth.kml+xml;charset=utf-8' })
+            const url = URL.createObjectURL(blob)
+            const a = document.createElement('a')
+            a.href = url
+            a.download = `${String(data.title || 'tdx-route').replace(/[^\w\u4e00-\u9fff-]+/g, '_')}.kml`
+            document.body.appendChild(a)
+            a.click()
+            a.remove()
+            setTimeout(() => URL.revokeObjectURL(url), 1000)
+        }
+
         const closeTdxModal = () => {
             tdxEditMode.value = false
+            tdxMapOpen.value = false
+            tdxMapData.value = null
+            tdxMapError.value = ''
+            destroyTdxMap()
             tdxModal.value.isOpen = false
         }
 
@@ -22202,6 +22440,14 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             tdxClientSecret,
             tdxLoadingCells,
             tdxModal,
+            tdxMapOpen,
+            tdxMapLoading,
+            tdxMapError,
+            tdxMapData,
+            tdxMapContainer,
+            tdxGoogleMapsUrl,
+            toggleTdxRouteMap,
+            exportTdxRouteKml,
             getDate,
             tdxEditMode,
             tdxEditDraft,

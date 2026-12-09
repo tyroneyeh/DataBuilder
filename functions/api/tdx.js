@@ -262,19 +262,45 @@ const pickLocalizedName = (nameObj, useZh, fallback = '') => {
 }
 
 const THSR_STATIONS = [
-    { id: '0990', zh: '南港', en: 'Nangang' },
-    { id: '1000', zh: '臺北', en: 'Taipei' },
-    { id: '1010', zh: '板橋', en: 'Banqiao' },
-    { id: '1020', zh: '桃園', en: 'Taoyuan' },
-    { id: '1030', zh: '新竹', en: 'Hsinchu' },
-    { id: '1035', zh: '苗栗', en: 'Miaoli' },
-    { id: '1040', zh: '臺中', en: 'Taichung' },
-    { id: '1043', zh: '彰化', en: 'Changhua' },
-    { id: '1047', zh: '雲林', en: 'Yunlin' },
-    { id: '1050', zh: '嘉義', en: 'Chiayi' },
-    { id: '1060', zh: '臺南', en: 'Tainan' },
-    { id: '1070', zh: '左營', en: 'Zuoying' }
+    { id: '0990', zh: '南港', en: 'Nangang', lat: 25.0532, lng: 121.6071 },
+    { id: '1000', zh: '臺北', en: 'Taipei', lat: 25.0478, lng: 121.5170 },
+    { id: '1010', zh: '板橋', en: 'Banqiao', lat: 25.0143, lng: 121.4637 },
+    { id: '1020', zh: '桃園', en: 'Taoyuan', lat: 25.0129, lng: 121.2147 },
+    { id: '1030', zh: '新竹', en: 'Hsinchu', lat: 24.8084, lng: 121.0403 },
+    { id: '1035', zh: '苗栗', en: 'Miaoli', lat: 24.6054, lng: 120.8253 },
+    { id: '1040', zh: '臺中', en: 'Taichung', lat: 24.1120, lng: 120.6157 },
+    { id: '1043', zh: '彰化', en: 'Changhua', lat: 23.8743, lng: 120.5746 },
+    { id: '1047', zh: '雲林', en: 'Yunlin', lat: 23.7362, lng: 120.4165 },
+    { id: '1050', zh: '嘉義', en: 'Chiayi', lat: 23.4595, lng: 120.3232 },
+    { id: '1060', zh: '臺南', en: 'Tainan', lat: 22.9249, lng: 120.2857 },
+    { id: '1070', zh: '左營', en: 'Zuoying', lat: 22.6874, lng: 120.3075 }
 ]
+
+const AIRPORT_COORDS = {
+    TPE: [25.0777, 121.2328], TSA: [25.0694, 121.5525], RMQ: [24.2647, 120.6206],
+    TNN: [22.9504, 120.2058], KHH: [22.5771, 120.3500], MZG: [23.5687, 119.6283],
+    KNH: [24.4279, 118.3592], LZN: [26.1598, 119.9583], MFK: [26.2242, 120.0028],
+    HUN: [24.0231, 121.6178], TTT: [22.7550, 121.1017], CYI: [23.4618, 120.3928],
+    GNI: [22.6739, 121.4667], KYD: [22.0270, 121.5272], CMJ: [23.2131, 119.4183],
+    WOT: [23.3675, 119.5014],
+    NRT: [35.7647, 140.3864], HND: [35.5494, 139.7798], KIX: [34.4347, 135.2441],
+    NGO: [34.8584, 136.8054], FUK: [33.5859, 130.4510], OKA: [26.1958, 127.6459],
+    CTS: [42.7752, 141.6923], SDJ: [38.1397, 140.9169], KMJ: [32.8373, 130.8551],
+    ICN: [37.4602, 126.4407], GMP: [37.5583, 126.7906], PUS: [35.1796, 128.9382],
+    CJU: [33.5113, 126.4930], HKG: [22.3080, 113.9185], MFM: [22.1496, 113.5915],
+    PVG: [31.1443, 121.8083], SHA: [31.1979, 121.3363], PEK: [40.0799, 116.6031],
+    CAN: [23.3924, 113.2988], SZX: [22.6393, 113.8107], XMN: [24.5440, 118.1277],
+    SIN: [1.3644, 103.9915], BKK: [13.6900, 100.7501], DMK: [13.9126, 100.6067],
+    CNX: [18.7668, 98.9626], KUL: [2.7456, 101.7072], MNL: [14.5086, 121.0194],
+    SGN: [10.8188, 106.6519], HAN: [21.2212, 105.8072], DAD: [16.0439, 108.1994],
+    CGK: [-6.1256, 106.6559], DPS: [-8.7482, 115.1672],
+    SFO: [37.6213, -122.3790], LAX: [33.9416, -118.4085], SEA: [47.4502, -122.3088],
+    JFK: [40.6413, -73.7781], YVR: [49.1967, -123.1815], YYZ: [43.6777, -79.6248],
+    LHR: [51.4700, -0.4543], CDG: [49.0097, 2.5479], AMS: [52.3105, 4.7683],
+    FRA: [50.0379, 8.5622], VIE: [48.1103, 16.5697], MXP: [45.6306, 8.7281],
+    SYD: [-33.9399, 151.1753], MEL: [-37.6690, 144.8410], BNE: [-27.3842, 153.1175],
+    AKL: [-37.0082, 174.7850], DXB: [25.2532, 55.3657], IST: [41.2753, 28.7519]
+}
 
 const BUS_CITY_ALIASES = [
     ['Taipei', ['臺北', '臺北市', '台北', '台北市', 'taipei']],
@@ -1854,6 +1880,374 @@ const queryShip = async (parsed, date, time, limit, token, { useZh, t }) => {
     }
 }
 
+const parseWktGeometry = (wkt) => {
+    const text = String(wkt || '').trim()
+    if (!text) return []
+    const parseRing = (str) => {
+        const pts = []
+        for (const pair of str.split(',')) {
+            const parts = pair.trim().split(/\s+/)
+            const lng = Number(parts[0])
+            const lat = Number(parts[1])
+            if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+                pts.push([Number(lat.toFixed(5)), Number(lng.toFixed(5))])
+            }
+        }
+        return pts
+    }
+    const multiM = text.match(/^MULTILINESTRING\s*(?:Z|M|ZM)?\s*\(([\s\S]+)\)$/i)
+    if (multiM) {
+        const lines = []
+        const re = /\(([^()]+)\)/g
+        let m
+        while ((m = re.exec(multiM[1])) !== null) {
+            const pts = parseRing(m[1])
+            if (pts.length >= 2) lines.push(pts)
+        }
+        return lines
+    }
+    const singleM = text.match(/^LINESTRING\s*(?:Z|M|ZM)?\s*\(([^()]+)\)$/i)
+    if (singleM) {
+        const pts = parseRing(singleM[1])
+        return pts.length >= 2 ? [pts] : []
+    }
+    return []
+}
+
+const simplifyPolyline = (pts, maxPts = 220) => {
+    if (!Array.isArray(pts) || pts.length <= maxPts) return pts || []
+    const step = (pts.length - 1) / (maxPts - 1)
+    const out = []
+    for (let i = 0; i < maxPts - 1; i++) {
+        out.push(pts[Math.round(i * step)])
+    }
+    out.push(pts[pts.length - 1])
+    return out
+}
+
+const clipPolylineToEndpoints = (pts, orig, dest) => {
+    if (!Array.isArray(pts) || pts.length < 2 || !orig || !dest) return pts
+    const nearestIdx = (target) => {
+        let bestI = 0
+        let bestD = Infinity
+        for (let i = 0; i < pts.length; i++) {
+            const d = (pts[i][0] - target.lat) ** 2 + (pts[i][1] - target.lng) ** 2
+            if (d < bestD) { bestD = d; bestI = i }
+        }
+        return bestI
+    }
+    const i1 = nearestIdx(orig)
+    const i2 = nearestIdx(dest)
+    const slice = i1 <= i2 ? pts.slice(i1, i2 + 1) : pts.slice(i2, i1 + 1).reverse()
+    return slice.length >= 2 ? slice : pts
+}
+
+const buildArcPoints = (lat1, lng1, lat2, lng2, steps = 32, curveFactor = 0.14) => {
+    const dLat = lat2 - lat1
+    const dLng = lng2 - lng1
+    const dist = Math.hypot(dLat, dLng)
+    if (!Number.isFinite(dist) || dist < 1e-6) return [[lat1, lng1], [lat2, lng2]]
+    const midLat = (lat1 + lat2) / 2
+    const midLng = (lng1 + lng2) / 2
+    const ctrlLat = midLat + (-dLng) * curveFactor
+    const ctrlLng = midLng + (dLat) * curveFactor
+    const pts = []
+    for (let i = 0; i <= steps; i++) {
+        const t = i / steps
+        const u = 1 - t
+        const lat = u * u * lat1 + 2 * u * t * ctrlLat + t * t * lat2
+        const lng = u * u * lng1 + 2 * u * t * ctrlLng + t * t * lng2
+        pts.push([Number(lat.toFixed(5)), Number(lng.toFixed(5))])
+    }
+    return pts
+}
+
+const queryRouteShape = async (parsed, token, { useZh, t }) => {
+    const polylines = []
+    const markers = []
+    let title = ''
+
+    if (parsed.mode === 'thsr') {
+        const orig = resolveThsrStation(parsed.origin)
+        const dest = resolveThsrStation(parsed.destination)
+        if (!orig || !dest) throw new Error(t('{mode} station not found: {name}', { mode: t('THSR'), name: !orig ? parsed.origin : parsed.destination }))
+        title = `${t('THSR')} ${useZh ? orig.zh : orig.en} → ${useZh ? dest.zh : dest.en}`
+        markers.push({ lat: orig.lat, lng: orig.lng, label: useZh ? orig.zh : orig.en, kind: 'origin' })
+        markers.push({ lat: dest.lat, lng: dest.lng, label: useZh ? dest.zh : dest.en, kind: 'destination' })
+        try {
+            const raw = await tdxGet('/v2/Rail/THSR/Shape?$format=JSON', token, { ttlSec: 43200 })
+            const list = Array.isArray(raw) ? raw : []
+            const allPts = list.flatMap(item => parseWktGeometry(item?.Geometry))
+            if (allPts.length) {
+                const longest = allPts.sort((a, b) => b.length - a.length)[0]
+                const clipped = clipPolylineToEndpoints(longest, orig, dest)
+                polylines.push({ coords: simplifyPolyline(clipped, 260), color: '#ea580c', label: title })
+            }
+        } catch {}
+        if (!polylines.length) {
+            polylines.push({ coords: buildArcPoints(orig.lat, orig.lng, dest.lat, dest.lng, 24, 0.05), color: '#ea580c', dashed: true, label: title })
+        }
+        return { mode: 'thsr', title, polylines, markers }
+    }
+
+    if (parsed.mode === 'tra') {
+        const [orig, dest] = await Promise.all([
+            resolveTraStation(parsed.origin, token),
+            resolveTraStation(parsed.destination, token)
+        ])
+        if (!orig || !dest) throw new Error(t('{mode} station not found: {name}', { mode: t('TRA'), name: !orig ? parsed.origin : parsed.destination }))
+        const origLabel = useZh ? orig.zh : (orig.en || orig.zh)
+        const destLabel = useZh ? dest.zh : (dest.en || dest.zh)
+        title = `${t('TRA')} ${origLabel} → ${destLabel}`
+        if (Number.isFinite(orig.lat) && Number.isFinite(orig.lng)) markers.push({ lat: orig.lat, lng: orig.lng, label: origLabel, kind: 'origin' })
+        if (Number.isFinite(dest.lat) && Number.isFinite(dest.lng)) markers.push({ lat: dest.lat, lng: dest.lng, label: destLabel, kind: 'destination' })
+        try {
+            const raw = await tdxGet('/v3/Rail/TRA/Shape?$format=JSON', token, { ttlSec: 43200 })
+            const list = Array.isArray(raw?.Shapes) ? raw.Shapes : (Array.isArray(raw) ? raw : [])
+            const minLat = Math.min(orig.lat, dest.lat) - 0.15
+            const maxLat = Math.max(orig.lat, dest.lat) + 0.15
+            const minLng = Math.min(orig.lng, dest.lng) - 0.15
+            const maxLng = Math.max(orig.lng, dest.lng) + 0.15
+            for (const item of list) {
+                const segs = parseWktGeometry(item?.Geometry)
+                const lineLabel = pickLocalizedName(item?.LineName, useZh, String(item?.LineID || ''))
+                for (const seg of segs) {
+                    const inBox = seg.filter(([la, lo]) => la >= minLat && la <= maxLat && lo >= minLng && lo <= maxLng)
+                    if (inBox.length >= 2) {
+                        polylines.push({ coords: simplifyPolyline(inBox, 140), color: '#2563eb', label: lineLabel })
+                    }
+                }
+            }
+        } catch {}
+        if (!polylines.length && markers.length === 2) {
+            polylines.push({ coords: buildArcPoints(orig.lat, orig.lng, dest.lat, dest.lng, 24, 0.06), color: '#2563eb', dashed: true, label: title })
+        }
+        return { mode: 'tra', title, polylines, markers }
+    }
+
+    if (parsed.mode === 'mrt') {
+        const sysDisplay = parsed.systemLabel || parsed.system
+        const destStation = String(parsed.destStation || '').trim()
+        title = `${t('MRT')} ${sysDisplay}${parsed.station ? ` ${parsed.station}` : ''}${destStation ? ` → ${destStation}` : ''}`
+        const [shapeRes, stationRes] = await Promise.allSettled([
+            tdxGet(`/v2/Rail/Metro/Shape/${parsed.system}?$format=JSON`, token, { ttlSec: 43200 }),
+            tdxGet(`/v2/Rail/Metro/Station/${parsed.system}?$select=StationID,StationName,StationPosition&$format=JSON`, token, { ttlSec: 43200 })
+        ])
+        const lineColors = {
+            BR: '#c48c31', R: '#e3002c', G: '#008659', O: '#f8b61c', BL: '#0070bd',
+            Y: '#ffdb00', V: '#d9483b', K: '#b3956a', A: '#8246af', C: '#7cbd52'
+        }
+        if (shapeRes.status === 'fulfilled' && Array.isArray(shapeRes.value)) {
+            for (const item of shapeRes.value) {
+                const lid = String(item?.LineID || item?.LineNo || '').trim().toUpperCase()
+                const colorKey = Object.keys(lineColors).find(k => lid.startsWith(k))
+                const color = colorKey ? lineColors[colorKey] : '#0284c7'
+                const label = pickLocalizedName(item?.LineName, useZh, lid)
+                for (const seg of parseWktGeometry(item?.Geometry)) {
+                    polylines.push({ coords: simplifyPolyline(seg, 160), color, label })
+                }
+            }
+        }
+        if (stationRes.status === 'fulfilled' && Array.isArray(stationRes.value)) {
+            const findStationPos = (rawName) => {
+                const clean = String(rawName || '').trim()
+                if (!clean) return null
+                const kwZh = normalizeZh(clean).replace(/站$/u, '')
+                const kwEn = clean.toLowerCase()
+                let fallback = null
+                for (const s of stationRes.value) {
+                    const lat = Number(s?.StationPosition?.PositionLat)
+                    const lng = Number(s?.StationPosition?.PositionLon)
+                    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue
+                    const zh = normalizeZh(s?.StationName?.Zh_tw || '').replace(/站$/u, '')
+                    const en = String(s?.StationName?.En || '').toLowerCase()
+                    const id = String(s?.StationID || '').toLowerCase()
+                    const label = pickLocalizedName(s?.StationName, useZh, clean)
+                    if ((kwZh && zh === kwZh) || (kwEn && (en === kwEn || id === kwEn))) {
+                        return { lat, lng, label }
+                    }
+                    if (!fallback && ((kwZh && zh.includes(kwZh)) || (kwEn && en.includes(kwEn)))) {
+                        fallback = { lat, lng, label }
+                    }
+                }
+                return fallback
+            }
+            const oPos = findStationPos(parsed.station)
+            const dPos = findStationPos(destStation)
+            if (oPos) markers.push({ ...oPos, kind: 'origin' })
+            if (dPos) markers.push({ ...dPos, kind: 'destination' })
+        }
+        return { mode: 'mrt', title, polylines, markers }
+    }
+
+    if (parsed.mode === 'bus') {
+        const busScope = parsed.city === 'InterCity' ? 'InterCity' : `City/${parsed.city}`
+        if (parsed.route) {
+            title = `${t('Bus')} ${parsed.cityLabel || parsed.city} ${parsed.route}`
+            const [shapeRes, stopsRes] = await Promise.allSettled([
+                tdxGet(`/v2/Bus/Shape/${busScope}/${encodeURIComponent(parsed.route)}?$format=JSON`, token, { ttlSec: 21600 }),
+                parsed.stop
+                    ? tdxGet(`/v2/Bus/StopOfRoute/${busScope}/${encodeURIComponent(parsed.route)}?$select=RouteName,Direction,Stops&$format=JSON`, token, { ttlSec: 21600 })
+                    : Promise.resolve(null)
+            ])
+            const exactRoute = (nameObj) => {
+                const rZh = normalizeZh(nameObj?.Zh_tw || '')
+                const rEn = String(nameObj?.En || '').toLowerCase()
+                return rZh === normalizeZh(parsed.route) || rEn === parsed.route.toLowerCase()
+            }
+            if (shapeRes.status === 'fulfilled' && Array.isArray(shapeRes.value)) {
+                const filtered = shapeRes.value.filter(s => exactRoute(s?.RouteName))
+                const src = filtered.length ? filtered : shapeRes.value.slice(0, 2)
+                src.forEach((s, idx) => {
+                    const color = s?.Direction === 1 || idx === 1 ? '#10b981' : '#0284c7'
+                    const dirLabel = s?.Direction === 1 ? t('Inbound') : t('Outbound')
+                    for (const seg of parseWktGeometry(s?.Geometry)) {
+                        polylines.push({ coords: simplifyPolyline(seg, 220), color, label: `${parsed.route} (${dirLabel})` })
+                    }
+                })
+            }
+            if (parsed.stop && stopsRes.status === 'fulfilled' && Array.isArray(stopsRes.value)) {
+                const kwZh = normalizeZh(parsed.stop)
+                const kwEn = parsed.stop.toLowerCase()
+                const filtered = stopsRes.value.filter(r => exactRoute(r?.RouteName))
+                for (const r of (filtered.length ? filtered : stopsRes.value)) {
+                    const st = (r?.Stops || []).find(s => {
+                        const zh = normalizeZh(s?.StopName?.Zh_tw || '')
+                        const en = String(s?.StopName?.En || '').toLowerCase()
+                        return (kwZh && zh.includes(kwZh)) || (kwEn && en.includes(kwEn))
+                    })
+                    if (st && Number.isFinite(Number(st?.StopPosition?.PositionLat))) {
+                        markers.push({
+                            lat: Number(st.StopPosition.PositionLat),
+                            lng: Number(st.StopPosition.PositionLon),
+                            label: pickLocalizedName(st.StopName, useZh, parsed.stop),
+                            kind: 'origin'
+                        })
+                        break
+                    }
+                }
+            }
+            return { mode: 'bus', title, polylines, markers }
+        }
+        // Bus OD stops without route
+        const origStop = String(parsed.originStop || '').trim()
+        const destStop = String(parsed.destStop || '').trim()
+        title = `${t('Bus')} ${parsed.cityLabel || parsed.city} ${origStop}${destStop ? ` → ${destStop}` : ''}`
+        const rawStops = await tdxGet(`/v2/Bus/Stop/${busScope}?$select=StopName,StopPosition&$format=JSON`, token, { ttlSec: 43200 })
+        const list = Array.isArray(rawStops) ? rawStops : []
+        const findStop = (kw) => {
+            if (!kw) return null
+            const kz = normalizeZh(kw)
+            const ke = kw.toLowerCase()
+            let fb = null
+            for (const s of list) {
+                const lat = Number(s?.StopPosition?.PositionLat)
+                const lng = Number(s?.StopPosition?.PositionLon)
+                if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue
+                const zh = normalizeZh(s?.StopName?.Zh_tw || '')
+                const en = String(s?.StopName?.En || '').toLowerCase()
+                const label = pickLocalizedName(s?.StopName, useZh, kw)
+                if (zh === kz || en === ke) return { lat, lng, label }
+                if (!fb && (zh.includes(kz) || en.includes(ke))) fb = { lat, lng, label }
+            }
+            return fb
+        }
+        const oPos = findStop(origStop)
+        const dPos = findStop(destStop)
+        if (oPos) markers.push({ ...oPos, kind: 'origin' })
+        if (dPos) markers.push({ ...dPos, kind: 'destination' })
+        if (oPos && dPos) {
+            polylines.push({ coords: buildArcPoints(oPos.lat, oPos.lng, dPos.lat, dPos.lng, 24, 0.08), color: '#0284c7', dashed: true, label: title })
+        }
+        return { mode: 'bus', title, polylines, markers }
+    }
+
+    if (parsed.mode === 'air') {
+        const origCode = String(parsed.airport || '').trim().toUpperCase()
+        const destCode = String(parsed.destAirport || '').trim().toUpperCase()
+        title = destCode ? `${t('Flight')} ${origCode} → ${destCode}` : `${t('Flight')} ${origCode}`
+        const lookupAirport = async (code) => {
+            if (!code) return null
+            if (AIRPORT_COORDS[code]) return { lat: AIRPORT_COORDS[code][0], lng: AIRPORT_COORDS[code][1], label: code }
+            try {
+                const raw = await tdxGet(`/v2/Air/Airport?$filter=${encodeURIComponent(`AirportID eq '${code}'`)}&$format=JSON`, token, { ttlSec: 43200 })
+                const a = Array.isArray(raw) ? raw[0] : null
+                const lat = Number(a?.AirportPosition?.PositionLat)
+                const lng = Number(a?.AirportPosition?.PositionLon)
+                if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                    return { lat, lng, label: `${code} ${pickLocalizedName(a?.AirportName, useZh)}`.trim() }
+                }
+            } catch {}
+            return null
+        }
+        const [oPos, dPos] = await Promise.all([lookupAirport(origCode), lookupAirport(destCode)])
+        if (oPos) markers.push({ ...oPos, kind: 'origin' })
+        if (dPos) markers.push({ ...dPos, kind: 'destination' })
+        if (oPos && dPos) {
+            polylines.push({ coords: buildArcPoints(oPos.lat, oPos.lng, dPos.lat, dPos.lng, 40, 0.16), color: '#6366f1', dashed: true, label: title })
+        }
+        return { mode: 'air', title, polylines, markers }
+    }
+
+    if (parsed.mode === 'ship') {
+        let origName = String(parsed.origin || '').trim()
+        let destName = String(parsed.destination || '').trim()
+        const kwRaw = String(parsed.keyword || '').trim()
+        const [portsRes, routesRes] = await Promise.allSettled([
+            tdxGet('/v3/Ship/Port?$format=JSON', token, { ttlSec: 43200 }),
+            (!origName && !destName && kwRaw) ? tdxGet('/v3/Ship/Route?$format=JSON', token, { ttlSec: 43200 }) : Promise.resolve(null)
+        ])
+        if (!origName && !destName && kwRaw && routesRes.status === 'fulfilled') {
+            const rList = Array.isArray(routesRes.value?.Routes) ? routesRes.value.Routes : (Array.isArray(routesRes.value) ? routesRes.value : [])
+            const kz = normalizeZh(kwRaw)
+            const ke = kwRaw.toLowerCase()
+            const matchedR = rList.find(r => {
+                const rn = normalizeZh(r?.RouteName?.Zh_tw || r?.RouteName || '')
+                const re = String(r?.RouteName?.En || '').toLowerCase()
+                return (kz && rn.includes(kz)) || (ke && re.includes(ke))
+            })
+            if (matchedR) {
+                origName = pickLocalizedName(matchedR?.StartPortName, useZh)
+                destName = pickLocalizedName(matchedR?.EndPortName, useZh)
+            } else {
+                origName = kwRaw
+            }
+        }
+        title = `${t('Ferry')} ${origName}${destName ? ` → ${destName}` : ''}`.trim()
+        const pList = portsRes.status === 'fulfilled'
+            ? (Array.isArray(portsRes.value?.Ports) ? portsRes.value.Ports : (Array.isArray(portsRes.value) ? portsRes.value : []))
+            : []
+        const findPort = (kw) => {
+            if (!kw) return null
+            const kz = normalizeZh(kw).replace(/(?:漁港|商港|碼頭|港)$/u, '')
+            const ke = kw.toLowerCase()
+            let fb = null
+            for (const p of pList) {
+                const lat = Number(p?.PortPosition?.PositionLat)
+                const lng = Number(p?.PortPosition?.PositionLon)
+                if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue
+                const zhRaw = normalizeZh(p?.PortName?.Zh_tw || '')
+                const zh = zhRaw.replace(/(?:漁港|商港|碼頭|港)$/u, '')
+                const en = String(p?.PortName?.En || '').toLowerCase()
+                const label = pickLocalizedName(p?.PortName, useZh, kw)
+                if (zh === kz || zhRaw === normalizeZh(kw) || en === ke) return { lat, lng, label }
+                if (!fb && ((kz && zhRaw.includes(kz)) || (ke && en.includes(ke)))) fb = { lat, lng, label }
+            }
+            return fb
+        }
+        const oPos = findPort(origName)
+        const dPos = findPort(destName)
+        if (oPos) markers.push({ ...oPos, kind: 'origin' })
+        if (dPos) markers.push({ ...dPos, kind: 'destination' })
+        if (oPos && dPos) {
+            polylines.push({ coords: buildArcPoints(oPos.lat, oPos.lng, dPos.lat, dPos.lng, 32, 0.12), color: '#0d9488', dashed: true, label: title })
+        }
+        return { mode: 'ship', title, polylines, markers }
+    }
+
+    return { mode: parsed.mode, title: '', polylines: [], markers: [] }
+}
+
 export async function onRequestOptions() {
     return new Response(null, { status: 204, headers: CORS_HEADERS })
 }
@@ -1937,6 +2331,15 @@ export async function handleTdxQuery(body) {
         const ports = Array.from(byName.values())
             .sort((a, b) => a.zh.localeCompare(b.zh, 'zh-Hant'))
         return { status: 200, data: { ports } }
+    }
+    if (body.action === 'route-shape') {
+        const query = String(body.query || '').trim()
+        if (!query) return { status: 400, data: { error: t('Missing transit query') } }
+        const parsed = parseTransitQuery(query, t)
+        if (parsed.error) return { status: 400, data: { error: parsed.error } }
+        const token = await getAccessToken(clientId, clientSecret)
+        const data = await queryRouteShape(parsed, token, langBundle)
+        return { status: 200, data }
     }
     if (body.action === 'nearest-bus-stop') {
         const city = resolveBusCity(body.city) || String(body.city || '').trim()
