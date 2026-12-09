@@ -7822,22 +7822,18 @@ export default {
         }
 
         const ensureLeafletLoaded = () => {
-            if (window.L) return Promise.resolve(window.L)
             if (leafletLoadPromise) return leafletLoadPromise
-            leafletLoadPromise = new Promise((resolve, reject) => {
-                if (!document.querySelector('link[data-leaflet-css]')) {
-                    const link = document.createElement('link')
-                    link.rel = 'stylesheet'
-                    link.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'
-                    link.setAttribute('data-leaflet-css', '1')
-                    document.head.appendChild(link)
+            leafletLoadPromise = Promise.all([
+                import('leaflet'),
+                import('leaflet/dist/leaflet.css?inline')
+            ]).then(([mod, cssMod]) => {
+                if (!document.querySelector('style[data-leaflet-css]') && cssMod?.default) {
+                    const style = document.createElement('style')
+                    style.setAttribute('data-leaflet-css', '1')
+                    style.textContent = cssMod.default
+                    document.head.appendChild(style)
                 }
-                const script = document.createElement('script')
-                script.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'
-                script.async = true
-                script.onload = () => (window.L ? resolve(window.L) : reject(new Error('Leaflet failed to load')))
-                script.onerror = () => reject(new Error('Leaflet failed to load'))
-                document.head.appendChild(script)
+                return mod?.default || mod
             }).catch((err) => {
                 leafletLoadPromise = null
                 throw err
