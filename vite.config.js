@@ -475,7 +475,7 @@ export default defineConfig(({ command }) => ({
                     groups: [
                         {
                             name: 'vendor',
-                            test: /node_modules[\\/](vue|@vue|workbox-window)|@oxc-project[\\/+\-]runtime/,
+                            test: /node_modules[\\/](vue[\\/]|@vue[\\/]|workbox-window)|@oxc-project[\\/+\-]runtime/,
                             priority: 20,
                         },
                         {

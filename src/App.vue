@@ -1056,6 +1056,39 @@
                         </template>
                     </div>
 
+                    <div v-else-if="col.type === 'whiteboard'" class="flex items-center justify-end sm:justify-center print:justify-start flex-1 min-w-0 sm:w-full gap-1.5 px-1.5 py-1">
+                        <template v-if="isPrinting">
+                            <img
+                                v-if="getWhiteboardPreview(row[col.id])"
+                                :src="getWhiteboardPreview(row[col.id])"
+                                alt="Whiteboard"
+                                class="max-h-16 max-w-[120px] rounded border border-gray-200 object-contain"
+                            >
+                        </template>
+                        <button
+                            v-else
+                            type="button"
+                            tabindex="-1"
+                            @click.stop="openWhiteboardModal(row, col)"
+                            class="group inline-flex items-center gap-1.5 rounded-md transition-all active:scale-95"
+                            :class="getWhiteboardPreview(row[col.id])
+                                ? 'p-0.5 hover:ring-2 hover:ring-sky-400'
+                                : 'px-2 py-1 text-xs font-medium border bg-gray-50 hover:bg-sky-50 text-gray-600 hover:text-sky-600 border-gray-200 dark:bg-gray-700 dark:hover:bg-sky-900/30 dark:text-gray-300 dark:border-gray-600'"
+                            :data-tooltip="translate('Whiteboard')"
+                        >
+                            <img
+                                v-if="getWhiteboardPreview(row[col.id])"
+                                :src="getWhiteboardPreview(row[col.id])"
+                                alt="Whiteboard"
+                                class="h-10 w-16 rounded border border-gray-200 dark:border-gray-600 object-contain bg-white shadow-xs"
+                            >
+                            <template v-else>
+                                <span>🎨</span>
+                                <span class="hidden sm:inline">{{ translate('Whiteboard') }}</span>
+                            </template>
+                        </button>
+                    </div>
+
                     <div v-else-if="col.type === 'timer'" class="flex items-center justify-end sm:justify-start print:justify-center flex-1 min-w-0 sm:w-full gap-1.5 px-1.5 py-1">
                         <span v-if="isPrinting" class="text-sm font-mono tabular-nums text-gray-800">{{ formatTimerMs(getTimerElapsedMs(row[col.id])) }}</span>
                         <template v-else>
@@ -3125,6 +3158,15 @@
     </div>
 </div>
 
+<WhiteboardModal
+    v-if="whiteboardModal.isOpen"
+    :model-value="whiteboardModal.value"
+    :title="whiteboardModal.title"
+    :translate="translate"
+    @save="saveWhiteboardModal"
+    @close="closeWhiteboardModal"
+/>
+
 <div v-if="tdxModal.isOpen"
     class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
     @click.self="closeTdxModal">
@@ -4287,7 +4329,8 @@
 </template>
 
 <script>
-import { ref, reactive, shallowRef, triggerRef, computed, watch, nextTick, markRaw, toRaw, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, shallowRef, triggerRef, computed, watch, nextTick, markRaw, toRaw, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
+const WhiteboardModal = defineAsyncComponent(() => import('./components/WhiteboardModal.vue'))
 import { Workbox } from 'workbox-window'
 import { loadScript, currentLanguage, translate, debounce, SimpleDB, defaultColors } from './utils.js'
 import MarkdownIt from 'markdown-it'
@@ -4439,6 +4482,7 @@ const barcodeDirective = {
 }
 
 export default {
+    components: { WhiteboardModal },
     directives: { barcode: barcodeDirective },
     setup() {
         const window = globalThis
@@ -5283,13 +5327,14 @@ export default {
                 {value: 'updatedAt', label: translate('Updated At')},
                 {value: 'checkbox', label: translate('Checkbox')},
                 {value: 'photo', label: translate('Photo')},
-                {value: 'attachment', label: translate('Attachment')}
+                {value: 'attachment', label: translate('Attachment')},
+                {value: 'whiteboard', label: translate('Whiteboard')}
             ]
             if (columns.value.some(col => ['text', 'category'].includes(col.type))) {
                 opts.push({value: 'translate', label: translate('Translate')})
                 opts.push({value: 'stock', label: translate('TW Stock')})
             }
-            if (columns.value.some(col => !['photo', 'ai', 'attachment'].includes(col.type))) {
+            if (columns.value.some(col => !['photo', 'ai', 'attachment', 'whiteboard'].includes(col.type))) {
                 opts.push({value: 'ai', label: translate('AI')})
             }
             if (columns.value.some(col => isNumericType(col.type) && col.type !== 'exchange')) {
@@ -8034,6 +8079,45 @@ export default {
             if (url) window.open(url, '_blank', 'noopener,noreferrer')
         }
 
+        const whiteboardModal = ref({
+            isOpen: false,
+            rowId: null,
+            colId: '',
+            title: '',
+            value: ''
+        })
+        const getWhiteboardPreview = (val) => {
+            if (!val || typeof val !== 'string') return ''
+            try {
+                const parsed = JSON.parse(val)
+                if (typeof parsed?.preview === 'string' && parsed.preview.startsWith('data:image/')) {
+                    return parsed.preview
+                }
+            } catch {}
+            return ''
+        }
+        const openWhiteboardModal = (row, col) => {
+            whiteboardModal.value = {
+                isOpen: true,
+                rowId: row.id,
+                colId: col.id,
+                title: col.label || translate('Whiteboard'),
+                value: typeof row[col.id] === 'string' ? row[col.id] : ''
+            }
+        }
+        const closeWhiteboardModal = () => {
+            whiteboardModal.value.isOpen = false
+        }
+        const saveWhiteboardModal = (serialized) => {
+            const row = rows.value.find(r => r.id === whiteboardModal.value.rowId)
+            const colId = whiteboardModal.value.colId
+            if (row && colId) {
+                row[colId] = serialized || ''
+                onDataEdited('rows')
+            }
+            whiteboardModal.value.isOpen = false
+        }
+
         const closeTdxModal = () => {
             tdxEditMode.value = false
             tdxMapFullscreen.value = false
@@ -8673,7 +8757,7 @@ export default {
 
         const numberColumns = computed(() => columns.value.filter(col => isNumericType(col.type)))
         const translatableColumns = computed(() => columns.value.filter(col => ['text', 'category'].includes(col.type)))
-        const aiSourceColumns = computed(() => columns.value.filter(col => !['photo', 'ai', 'attachment'].includes(col.type)))
+        const aiSourceColumns = computed(() => columns.value.filter(col => !['photo', 'ai', 'attachment', 'whiteboard'].includes(col.type)))
         const weatherSourceColumns = computed(() => columns.value.filter(col => ['location', 'text', 'category'].includes(col.type)))
         const exchangeSourceColumns = computed(() => columns.value.filter(col => isNumericType(col.type) && col.type !== 'exchange'))
 
@@ -22526,6 +22610,11 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             toggleTdxMapFullscreen,
             exportTdxRouteKml,
             openTdxBooking,
+            whiteboardModal,
+            getWhiteboardPreview,
+            openWhiteboardModal,
+            closeWhiteboardModal,
+            saveWhiteboardModal,
             getDate,
             tdxEditMode,
             tdxEditDraft,
