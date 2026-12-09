@@ -12611,9 +12611,10 @@ export default {
                             } finally {
                                 isInitializing = false
                             }
+                            const syncTs = Math.max(Date.now(), cloudUpdatedAt)
                             updatedAt.value = cloudUpdatedAt
-                            lastSyncDate.value = cloudUpdatedAt
-                            localStorage.setItem(`${originKey}_last_sync_time`, cloudUpdatedAt.toString())
+                            lastSyncDate.value = syncTs
+                            localStorage.setItem(`${originKey}_last_sync_time`, syncTs.toString())
                             if (Array.isArray(cloudData.rawValues)) {
                                 await saveSheetSyncSnapshot(sheetMeta.spreadsheetId, originKey, {
                                     syncTs: cloudUpdatedAt,
@@ -12667,8 +12668,9 @@ export default {
                     }
 
                     if (sheetMeta.exists && cloudUpdatedAt > 0 && cloudUpdatedAt === localUpdatedAt) {
-                        lastSyncDate.value = cloudUpdatedAt
-                        localStorage.setItem(`${originKey}_last_sync_time`, cloudUpdatedAt.toString())
+                        const syncTs = Math.max(Date.now(), cloudUpdatedAt)
+                        lastSyncDate.value = syncTs
+                        localStorage.setItem(`${originKey}_last_sync_time`, syncTs.toString())
                         if (notify) {
                             showConfirm('✅ ' + translate('Already up to date!'), 1)
                         }
@@ -12743,10 +12745,11 @@ export default {
             if (sheetMeta.exists && cloudUpdatedAt > localUpdatedAt) {
                 const cloudData = await fetchGoogleSheetsData(sheetImportUrl.value, workspaceKey, columnsData)
                 if (cloudData?.rows) {
+                    const syncTs = Math.max(Date.now(), cloudUpdatedAt)
                     data.rows = cloudData.rows
                     data.updatedAt = cloudUpdatedAt
                     await db.set(workspaceKey, data)
-                    localStorage.setItem(`${workspaceKey}_last_sync_time`, cloudUpdatedAt.toString())
+                    localStorage.setItem(`${workspaceKey}_last_sync_time`, syncTs.toString())
                     if (Array.isArray(cloudData.rawValues)) {
                         await saveSheetSyncSnapshot(sheetMeta.spreadsheetId, workspaceKey, {
                             syncTs: cloudUpdatedAt,
@@ -12771,7 +12774,8 @@ export default {
             }
 
             if (sheetMeta.exists && cloudUpdatedAt > 0 && cloudUpdatedAt === localUpdatedAt) {
-                localStorage.setItem(`${workspaceKey}_last_sync_time`, cloudUpdatedAt.toString())
+                const syncTs = Math.max(Date.now(), cloudUpdatedAt)
+                localStorage.setItem(`${workspaceKey}_last_sync_time`, syncTs.toString())
                 return true
             }
 
@@ -12813,10 +12817,6 @@ export default {
                 }
             }
             if (!dueKeys.length) return false
-
-            if (enabledKeys.includes(currentStorageKey.value) && !dueKeys.includes(currentStorageKey.value)) {
-                dueKeys.unshift(currentStorageKey.value)
-            }
 
             if (!(await ensureGoogleSyncAuth(force))) return false
 
