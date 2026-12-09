@@ -18,6 +18,13 @@
                     <button
                         v-if="selectedId"
                         type="button"
+                        @click="duplicateSelected"
+                        class="px-2 py-1 text-xs font-medium rounded border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 transition-colors"
+                        :title="translate('Duplicate')"
+                    >📋</button>
+                    <button
+                        v-if="selectedId"
+                        type="button"
                         @click="deleteSelected"
                         class="px-2 py-1 text-xs font-medium rounded border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition-colors"
                         :title="translate('Delete')"
@@ -568,6 +575,47 @@ const deleteSelected = () => {
     pushHistory()
 }
 
+let copiedItem = null
+let pasteCount = 0
+
+const cloneItemWithOffset = (src, offset = 24) => {
+    const cloned = JSON.parse(JSON.stringify(src))
+    cloned.id = `wb-${Date.now()}-${idCounter++}`
+    cloned.x = Math.round(((cloned.x ?? 0) + offset) * 10) / 10
+    cloned.y = Math.round(((cloned.y ?? 0) + offset) * 10) / 10
+    if (cloned.x1 != null) cloned.x1 += offset
+    if (cloned.x2 != null) cloned.x2 += offset
+    if (cloned.y1 != null) cloned.y1 += offset
+    if (cloned.y2 != null) cloned.y2 += offset
+    return cloned
+}
+
+const copySelected = () => {
+    if (!selectedId.value) return false
+    const target = items.value.find(it => it.id === selectedId.value)
+    if (!target) return false
+    copiedItem = JSON.parse(JSON.stringify(target))
+    pasteCount = 0
+    return true
+}
+
+const pasteCopiedItem = () => {
+    if (!copiedItem) return false
+    pasteCount += 1
+    const nextItem = cloneItemWithOffset(copiedItem, 24 * pasteCount)
+    if (nextItem.kind === 'image' && nextItem.src) ensureImageLoaded(nextItem.src)
+    items.value = [...items.value, nextItem]
+    activeTool.value = 'select'
+    selectedId.value = nextItem.id
+    pushHistory()
+    return true
+}
+
+const duplicateSelected = () => {
+    if (!copySelected()) return
+    pasteCopiedItem()
+}
+
 const scale = computed(() => {
     const sx = stageSize.value.width / Math.max(1, logicalSize.value.w)
     const sy = stageSize.value.height / Math.max(1, logicalSize.value.h)
@@ -978,16 +1026,21 @@ const onImageFileSelected = (e) => {
 const onPaste = (e) => {
     if (pendingText.value) return
     const list = e?.clipboardData?.items
-    if (!list) return
-    for (const item of list) {
-        if (item.type?.startsWith('image/')) {
-            const file = item.getAsFile()
-            if (file) {
-                e.preventDefault()
-                insertImageFile(file)
-                break
+    if (list) {
+        for (const item of list) {
+            if (item.type?.startsWith('image/')) {
+                const file = item.getAsFile()
+                if (file) {
+                    e.preventDefault()
+                    insertImageFile(file)
+                    return
+                }
             }
         }
+    }
+    if (copiedItem) {
+        e.preventDefault()
+        pasteCopiedItem()
     }
 }
 
@@ -1089,6 +1142,12 @@ const onKeyDown = (e) => {
     } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         redo()
+    } else if (mod && e.key.toLowerCase() === 'c' && selectedId.value) {
+        e.preventDefault()
+        copySelected()
+    } else if (mod && e.key.toLowerCase() === 'd' && selectedId.value) {
+        e.preventDefault()
+        duplicateSelected()
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId.value) {
         e.preventDefault()
         deleteSelected()
