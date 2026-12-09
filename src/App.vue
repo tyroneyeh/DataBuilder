@@ -2845,395 +2845,13 @@
 
     </div>
 </div>
-<div v-if="onboardingTour.isOpen && !isPrinting" class="fixed inset-0 z-[119]" @click="closeOnboardingTour">
-    <div v-if="onboardingTour.rect"
-        class="fixed z-[120] pointer-events-none rounded-xl border-2 border-indigo-400 transition-all duration-300 ease-out"
-        :style="{
-            top: onboardingTour.rect.top + 'px',
-            left: onboardingTour.rect.left + 'px',
-            width: onboardingTour.rect.width + 'px',
-            height: onboardingTour.rect.height + 'px',
-            boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.58)'
-        }"></div>
-    <div v-else class="fixed inset-0 bg-black/55 z-[119]"></div>
-    <div @click.stop
-        class="fixed z-[121] w-[calc(100vw-24px)] max-w-sm bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 p-4 transition-all duration-300"
-        :style="onboardingTour.cardStyle">
-        <div class="flex items-start justify-between gap-2 mb-2">
-            <div class="flex items-center gap-2 min-w-0">
-                <span class="text-xl shrink-0">{{ onboardingTourSteps[onboardingTour.step]?.icon }}</span>
-                <h3 class="text-base font-bold text-gray-900 dark:text-white truncate">{{ onboardingTourSteps[onboardingTour.step]?.title }}</h3>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300">{{ onboardingTour.step + 1 }} / {{ onboardingTourSteps.length }}</span>
-                <button type="button" @click="closeOnboardingTour" class="w-6 h-6 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">✖</button>
-            </div>
-        </div>
-        <p class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed mb-4">{{ onboardingTourSteps[onboardingTour.step]?.desc }}</p>
-        <div class="flex items-center justify-between gap-2">
-            <button type="button" @click="closeOnboardingTour" class="text-xs font-medium text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 px-2 py-1.5 rounded transition-colors">
-                {{ translate('Skip') }}
-            </button>
-            <div class="flex items-center gap-2">
-                <button v-if="onboardingTour.step > 0" type="button" @click="prevOnboardingStep" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                    {{ translate('Previous') }}
-                </button>
-                <button type="button" @click="nextOnboardingStep" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors">
-                    {{ onboardingTour.step < onboardingTourSteps.length - 1 ? translate('Next') : translate('Done') }}
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-<div v-if="confirmModal.isOpen"
-    class="fixed inset-0 bg-black/50 z-[110] flex items-center justify-center p-4"
-    @click.self="onConfirmCancel">
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full p-6 transform transition-all flex flex-col max-h-[95dvh]">
-        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2 flex items-center flex-shrink-0">
-            <span class="mr-2 text-indigo-500">💡</span> {{ translate('Tips') }}
-        </h3>
-        <p class="text-sm text-gray-500 dark:text-gray-300 mb-6 whitespace-pre-line overflow-y-auto flex-1 min-h-0">
-            {{ confirmModal.message }}
-        </p>
-        <div class="flex justify-end space-x-3 flex-shrink-0">
-            <button v-if="!confirmModal.onlyOK"
-                ref="confirmCancelBtnRef"
-                @click="onConfirmCancel"
-                :title="'Alt+C / Esc'"
-                class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-gray-800 focus:bg-gray-200 dark:focus:bg-gray-600 transition-colors"
-            >{{ translate('Cancel') }}</button>
-            <button
-                ref="confirmOkBtnRef"
-                @click="onConfirmOk"
-                :title="'Alt+O'"
-                class="px-4 py-2 bg-indigo-600 text-white font-medium rounded hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-gray-800 transition-colors"
-            >{{ translate('OK') }}</button>
-        </div>
-    </div>
-</div>
-<div v-if="workspaceModal.isOpen"
-    class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
-    @click.self="closeWorkspaceModal">
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-sm w-full p-6 transform transition-all flex flex-col">
-        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center">
-            <span class="mr-2">{{ workspaceModal.mode === 'add' ? (workspaceModal.isBlank ? '📄' : '➕') : '✏️' }}</span>
-            {{ workspaceModal.mode === 'add' ? (workspaceModal.isBlank ? translate('Add Blank Workspace') : translate('Add Workspace')) : translate('Rename Workspace') }}
-        </h3>
-        <input
-            ref="workspaceInputRef"
-            v-model="workspaceModal.inputValue"
-            type="text"
-            :placeholder="translate('Workspace Name')"
-            @input="workspaceModal.error = ''"
-            @keyup.enter="submitWorkspaceModal"
-            @keyup.escape="closeWorkspaceModal"
-            class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
-        >
-        <label v-if="workspaceModal.mode === 'add'" class="flex items-center gap-2 mt-3 text-sm text-gray-600 dark:text-gray-300 cursor-pointer select-none">
-            <input
-                type="checkbox"
-                v-model="workspaceModal.isBlank"
-                class="w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer"
-            >
-            <span>{{ translate('Start with blank workspace (no columns)') }}</span>
-        </label>
-        <p v-if="workspaceModal.error" class="text-xs text-red-500 dark:text-red-400 mt-2">
-            {{ workspaceModal.error }}
-        </p>
-        <div class="flex justify-end space-x-3 mt-6">
-            <button
-                type="button"
-                @click="closeWorkspaceModal"
-                class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
-            >{{ translate('Cancel') }}</button>
-            <button
-                type="button"
-                @click="submitWorkspaceModal"
-                class="px-4 py-2 bg-indigo-600 text-white font-medium rounded hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
-            >{{ translate('OK') }}</button>
-        </div>
-    </div>
-</div>
-<div v-if="recurringModal.isOpen"
-    class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
-    @click.self="closeRecurringModal">
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-sm w-full p-6 transform transition-all flex flex-col">
-        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center">
-            <span class="mr-2">🔁</span>
-            {{ translate('Recurring') }}
-        </h3>
-        <div class="grid grid-cols-2 gap-2">
-            <button
-                v-for="opt in recurringOptions"
-                :key="opt.value || 'none'"
-                type="button"
-                @click="recurringModal.frequency = opt.value"
-                :class="[
-                    opt.value === '' ? 'col-span-2' : '',
-                    recurringModal.frequency === opt.value
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                        : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'
-                ]"
-                class="px-3 py-2 text-sm font-medium rounded-md border transition-colors"
-            >{{ opt.label }}</button>
-        </div>
-        <div v-if="recurringModal.frequency" class="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700 space-y-2.5">
-            <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none">
-                <input type="checkbox" v-model="recurringModal.skipWeekends" class="w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer">
-                <span>{{ translate('Skip weekends (Sat/Sun)') }}</span>
-            </label>
-            <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none">
-                <input type="checkbox" v-model="recurringModal.useEndDate" class="w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer">
-                <span>{{ translate('Generate up to date') }}</span>
-            </label>
-            <div v-if="recurringModal.useEndDate" class="pl-6 space-y-1.5">
-                <input
-                    type="date"
-                    v-model="recurringModal.endDate"
-                    class="w-full border border-gray-300 dark:border-gray-600 px-2.5 py-1.5 rounded-md text-sm bg-white dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                >
-                <div class="flex items-center gap-2">
-                    <button
-                        type="button"
-                        @click="setRecurringEndDatePreset('month')"
-                        class="px-2 py-0.5 text-xs rounded border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
-                    >{{ translate('End of month') }}</button>
-                    <button
-                        type="button"
-                        @click="setRecurringEndDatePreset('year')"
-                        class="px-2 py-0.5 text-xs rounded border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
-                    >{{ translate('End of year') }}</button>
-                </div>
-            </div>
-        </div>
-        <p v-if="recurringModalNextDate" class="text-xs text-gray-500 dark:text-gray-400 mt-4">
-            📅 {{ translate('Next auto-add') }}: <span class="font-semibold text-indigo-600 dark:text-indigo-400">{{ recurringModalNextDate }}</span>
-        </p>
-        <div class="flex justify-end space-x-3 mt-6">
-            <button
-                type="button"
-                @click="closeRecurringModal"
-                class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
-            >{{ translate('Cancel') }}</button>
-            <button
-                type="button"
-                @click="saveRecurringSetting"
-                class="px-4 py-2 bg-indigo-600 text-white font-medium rounded hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
-            >{{ translate('OK') }}</button>
-        </div>
-    </div>
-</div>
-<div v-if="aiPromptModal.isOpen"
-    class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
-    @click.self="closeAiPromptModal">
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-6 transform transition-all flex flex-col">
-        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center">
-            <span class="mr-2">✨</span>
-            {{ translate('Edit AI prompt') }} — {{ aiPromptModal.colLabel }}
-        </h3>
-        <label class="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1">{{ translate('Source Column') }}</label>
-        <select
-            v-model="aiPromptModal.sourceCol"
-            class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 w-full text-sm bg-white dark:bg-gray-700 dark:text-white mb-3"
-        >
-            <option v-for="c in aiSourceColumns.filter(col => col.id !== aiPromptModal.colId)" :key="'edit-ai-' + c.id" :value="c.id">{{ c.label }}</option>
-        </select>
-        <label class="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1">{{ translate('AI Prompt') }}</label>
-        <textarea
-            ref="aiPromptInputRef"
-            v-model="aiPromptModal.prompt"
-            rows="3"
-            :placeholder="translate('e.g., Summarize in 10 words')"
-            @input="aiPromptModal.error = ''"
-            @keydown.ctrl.enter.prevent="saveAiPromptModal"
-            @keydown.meta.enter.prevent="saveAiPromptModal"
-            @keydown.escape="closeAiPromptModal"
-            class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 w-full text-sm bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 resize-y"
-        ></textarea>
-        <label v-if="canAutoBatchRunAi" class="flex items-center gap-2 mt-3 text-xs text-gray-600 dark:text-gray-300 cursor-pointer select-none">
-            <input type="checkbox" v-model="aiPromptModal.rerun" class="w-4 h-4 text-purple-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-purple-500 cursor-pointer">
-            <span>🔄 {{ translate('Re-run AI after saving') }}</span>
-        </label>
-        <p v-if="aiPromptModal.error" class="text-xs text-red-500 dark:text-red-400 mt-2">
-            {{ aiPromptModal.error }}
-        </p>
-        <div class="flex justify-end space-x-3 mt-6">
-            <button
-                type="button"
-                @click="closeAiPromptModal"
-                class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-colors"
-            >{{ translate('Cancel') }}</button>
-            <button
-                type="button"
-                @click="saveAiPromptModal"
-                class="px-4 py-2 bg-purple-600 text-white font-medium rounded hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-colors"
-            >{{ translate('OK') }}</button>
-        </div>
-    </div>
-</div>
-<div v-if="cellTextModal.isOpen"
-    class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
-    @click.self="closeCellTextModal">
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-5 transform transition-all flex flex-col max-h-[85vh]">
-        <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 mb-3">
-            <h3 class="text-base font-bold text-gray-900 dark:text-white flex items-center min-w-0">
-                <span v-if="cellTextModalRowIndex !== null" class="shrink-0 mr-1.5 text-xs font-semibold text-gray-400 dark:text-gray-500">#{{ cellTextModalRowIndex }}</span>
-                <span class="truncate">{{ cellTextModal.colLabel }}</span>
-                <span v-if="cellTextModal.colTypeLabel" class="ml-1.5 text-xs font-normal text-gray-400 dark:text-gray-500 shrink-0">({{ cellTextModal.colTypeLabel }})</span>
-            </h3>
-            <div class="flex items-center gap-1">
-                <button
-                    type="button"
-                    @click="navigateCellTextModal(-1)"
-                    :disabled="!canNavigateCellTextModal(-1)"
-                    :title="translate('Previous record')"
-                    class="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                >▲</button>
-                <button
-                    type="button"
-                    @click="navigateCellTextModal(1)"
-                    :disabled="!canNavigateCellTextModal(1)"
-                    :title="translate('Next record')"
-                    class="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                >▼</button>
-            </div>
-            <div v-if="cellTextModal.value" class="flex items-center justify-end gap-1.5">
-                <button
-                    type="button"
-                    @click="speakCellTextModal"
-                    class="px-2 py-1 text-xs rounded-md transition-colors"
-                    :class="isCellTextSpeaking ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/60' : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50'"
-                >{{ isCellTextSpeaking ? '⏹️ ' + translate('Stop') : '🔊 ' + translate('Speak') }}</button>
-                <button
-                    type="button"
-                    @click="copyCellTextModal"
-                    class="px-2 py-1 text-xs rounded-md bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
-                >📋 {{ translate('Copy') }}</button>
-            </div>
-        </div>
-        <div v-if="cellTextModal.colType === 'barcode'" class="mb-3 flex flex-col items-center gap-1.5">
-            <div v-barcode="{ text: cellTextModal.value, format: cellTextModal.barcodeFormat, large: true }"
-                class="barcode-view inline-flex items-center justify-center bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3"></div>
-            <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ translate(barcodeFormatHints[cellTextModal.barcodeFormat] || '') }}</span>
-        </div>
-        <input
-            v-if="cellTextModal.colType === 'password'"
-            ref="cellTextInputRef"
-            v-model="cellTextModal.value"
-            :type="cellTextModal.revealPassword ? 'text' : 'password'"
-            autocomplete="new-password"
-            spellcheck="false"
-            @keydown.ctrl.enter.prevent="saveCellTextModal"
-            @keydown.meta.enter.prevent="saveCellTextModal"
-            @keydown.escape="closeCellTextModal"
-            @focus="unlockModalPassword"
-            @blur="cellTextModal.revealPassword = false"
-            class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 flex-1"
-        >
-        <textarea
-            v-else
-            ref="cellTextInputRef"
-            v-model="cellTextModal.value"
-            rows="1"
-            @input="autoResizeCellTextInput"
-            @keydown.ctrl.enter.prevent="saveCellTextModal"
-            @keydown.meta.enter.prevent="saveCellTextModal"
-            @keydown.escape="closeCellTextModal"
-            class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 resize-y min-h-[1rem] max-h-[80vh] overflow-y-auto"
-        ></textarea>
-        <div v-if="cellTextModalPhotos.length" class="mt-3 flex flex-wrap justify-center gap-2 overflow-y-auto max-h-48">
-            <img
-                v-for="(src, idx) in cellTextModalPhotos"
-                :key="idx"
-                :src="src"
-                @click="viewPhoto(cellTextModalPhotos, idx)"
-                class="object-cover rounded border border-gray-200 dark:border-gray-600 cursor-pointer shadow-sm"
-                alt=""
-            >
-        </div>
-        <div class="flex items-center justify-between mt-4">
-            <span class="text-xs text-gray-400 dark:text-gray-500 font-mono">{{ cellTextModal.value.length }}</span>
-            <div class="flex space-x-3">
-                <button
-                    type="button"
-                    @click="closeCellTextModal"
-                    class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
-                >{{ translate('Cancel') }}</button>
-                <button
-                    type="button"
-                    @click="saveCellTextModal"
-                    class="px-4 py-2 bg-indigo-600 text-white font-medium rounded hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
-                >{{ translate('OK') }}</button>
-            </div>
-        </div>
-    </div>
-</div>
-<div v-if="locationPickerModal.isOpen"
-    class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
-    @click.self="closeLocationPickerModal">
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-5 transform transition-all flex flex-col max-h-[85vh]">
-        <div class="flex items-center justify-between gap-2 mb-3">
-            <h3 class="text-base font-bold text-gray-900 dark:text-white flex items-center">
-                <span class="mr-1.5">📍</span>
-                {{ translate('Select Location') }}
-            </h3>
-            <a
-                v-if="locationPickerModal.source"
-                :href="locationPickerModal.source === 'Google Places'
-                    ? (locationPickerModal.lat != null && locationPickerModal.lng != null ? `https://www.google.com/maps/search/?api=1&query=${locationPickerModal.lat},${locationPickerModal.lng}` : 'https://maps.google.com/')
-                    : (locationPickerModal.lat != null && locationPickerModal.lng != null ? `https://www.openstreetmap.org/?mlat=${locationPickerModal.lat}&mlon=${locationPickerModal.lng}#map=18/${locationPickerModal.lat}/${locationPickerModal.lng}` : 'https://www.openstreetmap.org/')"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/30 dark:hover:text-blue-400 transition-colors inline-flex items-center gap-0.5"
-            >{{ locationPickerModal.source }} ↗</a>
-        </div>
-        <label v-if="locationPickerModal.places.length && locationPickerModal.address" class="flex items-center gap-2 mb-2.5 text-xs text-gray-600 dark:text-gray-300 cursor-pointer select-none">
-            <input type="checkbox" v-model="locationPickerModal.includeAddress" class="w-3.5 h-3.5 text-rose-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-rose-500 cursor-pointer">
-            <span>{{ translate('Include address') }}</span>
-        </label>
-        <div class="overflow-y-auto space-y-1.5 flex-1 pr-0.5">
-            <button
-                v-for="(place, idx) in locationPickerModal.places"
-                :key="'loc-poi-' + idx"
-                type="button"
-                @click="applyPickedLocation(place)"
-                class="w-full text-left px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 hover:bg-rose-50 dark:hover:bg-rose-900/30 hover:border-rose-300 dark:hover:border-rose-700 transition-colors"
-            >
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-sm font-semibold text-gray-900 dark:text-white truncate">🏪 {{ place.name }}</span>
-                    <span v-if="place.distance != null" class="text-[11px] font-mono text-rose-600 dark:text-rose-400 shrink-0">{{ place.distance }}m</span>
-                </div>
-                <p v-if="place.subtext" class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">{{ place.subtext }}</p>
-            </button>
-            <button
-                v-if="locationPickerModal.address"
-                type="button"
-                @click="applyPickedLocation({ value: locationPickerModal.address, isAddress: true })"
-                class="w-full text-left px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
-            >
-                <div class="text-xs font-bold text-indigo-600 dark:text-indigo-400 mb-0.5">🏠 {{ translate('Address') }}</div>
-                <div class="text-sm text-gray-800 dark:text-gray-200 break-words">{{ locationPickerModal.address }}</div>
-            </button>
-            <button
-                v-if="locationPickerModal.coordsText"
-                type="button"
-                @click="applyPickedLocation({ value: locationPickerModal.coordsText, isCoords: true })"
-                class="w-full text-left px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-            >
-                <div class="text-xs font-bold text-gray-500 dark:text-gray-400 mb-0.5">🌐 GPS</div>
-                <div class="text-xs font-mono text-gray-700 dark:text-gray-300">{{ locationPickerModal.coordsText }}</div>
-            </button>
-        </div>
-        <div class="flex justify-end mt-4">
-            <button
-                type="button"
-                @click="closeLocationPickerModal"
-                class="px-4 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
-            >{{ translate('Cancel') }}</button>
-        </div>
-    </div>
-</div>
-
+<OnboardingTour :tour="onboardingTour" :steps="onboardingTourSteps" :is-printing="isPrinting" @close="closeOnboardingTour" @prev="prevOnboardingStep" @next="nextOnboardingStep" />
+<ConfirmModal ref="confirmModalRef" :modal="confirmModal" @ok="onConfirmOk" @cancel="onConfirmCancel" />
+<WorkspaceModal ref="workspaceModalRef" :modal="workspaceModal" @submit="submitWorkspaceModal" @close="closeWorkspaceModal" />
+<RecurringModal :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
+<AiPromptModal ref="aiPromptModalRef" :modal="aiPromptModal" :source-columns="aiSourceColumns" :can-rerun="canAutoBatchRunAi" @save="saveAiPromptModal" @close="closeAiPromptModal" />
+<CellTextModal ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" />
+<LocationPickerModal :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" />
 <WhiteboardModal
     v-if="whiteboardModal.isOpen"
     :model-value="whiteboardModal.value"
@@ -3243,1016 +2861,11 @@
     @close="closeWhiteboardModal"
 />
 
-<div v-if="tdxModal.isOpen"
-    class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
-    @click.self="closeTdxModal">
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-5 transform transition-all flex flex-col max-h-[85vh]">
-        <div class="flex items-center justify-between gap-2 mb-2">
-            <h3 class="text-base font-bold text-gray-900 dark:text-white flex items-center min-w-0 truncate">
-                <span class="mr-1.5">{{ tdxModal.mode === 'bike' ? '🚲' : (tdxModal.mode === 'parking' ? '🅿️' : (tdxModal.mode === 'bus' ? '🚌' : (tdxModal.mode === 'mrt' ? '🚇' : (tdxModal.mode === 'air' ? '✈️' : (tdxModal.mode === 'ship' ? '⛴️' : (tdxModal.mode === 'tra' ? '🚆' : '🚅')))))) }}</span>
-                <span class="truncate">{{ tdxModal.title || translate('TDX Transit') }}</span>
-            </h3>
-            <div class="flex items-center gap-1.5 shrink-0">
-                <button
-                    v-if="['thsr', 'tra', 'air'].includes(tdxPicker.mode)"
-                    type="button"
-                    @click="openTdxBooking()"
-                    class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-900/30 dark:hover:text-amber-400 transition-colors"
-                    :title="translate('Book')"
-                >🎫</button>
-                <button
-                    v-if="['thsr', 'tra', 'mrt', 'bus', 'air', 'ship'].includes(tdxModal.mode) && tdxModal.query"
-                    type="button"
-                    @click="toggleTdxRouteMap"
-                    class="w-7 h-7 rounded-full flex items-center justify-center text-xs transition-colors"
-                    :class="tdxMapOpen
-                        ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-300 dark:ring-emerald-700'
-                        : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-900/30 dark:hover:text-emerald-400'"
-                    :title="translate('Map')"
-                >🗺️</button>
-                <button
-                    v-if="tdxCanEditTimetable"
-                    type="button"
-                    @click="tdxEditMode ? cancelTdxEditMode() : startTdxEditMode()"
-                    class="w-7 h-7 rounded-full flex items-center justify-center text-xs transition-colors"
-                    :class="tdxEditMode || tdxModal.isCustom
-                        ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 ring-1 ring-amber-300 dark:ring-amber-700'
-                        : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-900/30 dark:hover:text-amber-400'"
-                    :title="translate('Edit timetable')"
-                >✏️</button>
-                <button
-                    type="button"
-                    @click="refreshTdxModal(true)"
-                    :disabled="tdxModal.loading"
-                    class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 transition-colors"
-                    :title="translate('Refresh')"
-                ><span :class="tdxModal.loading ? 'animate-spin' : ''">🔄</span></button>
-            </div>
-        </div>
-        <div class="text-xs text-gray-500 dark:text-gray-400 mb-2.5 flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-1.5 min-w-0">
-                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/40">
-                    <span>📅</span>
-                    <input
-                        v-model="tdxModal.date"
-                        type="date"
-                        :min="getDate().todayDate"
-                        @change="onTdxDateTimeChange"
-                        class="bg-transparent text-xs font-mono text-gray-700 dark:text-gray-200 outline-none w-[108px]"
-                    >
-                </label>
-                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/40">
-                    <span>🕒</span>
-                    <input
-                        v-model="tdxModal.baseTime"
-                        type="time"
-                        @change="onTdxDateTimeChange"
-                        class="bg-transparent text-xs font-mono text-gray-700 dark:text-gray-200 outline-none w-[64px]"
-                    >
-                </label>
-                <button
-                    v-if="tdxActiveSubtableKey && savedKeysList.includes(tdxActiveSubtableKey) && tdxActiveSubtableKey !== currentStorageKey"
-                    type="button"
-                    @click="openTdxSubtableWorkspace"
-                    class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 hover:bg-amber-200 dark:hover:bg-amber-800/50 transition-colors shrink-0 truncate max-w-[110px]"
-                    :title="tdxActiveSubtableKey"
-                >📋 {{ tdxActiveSubtableKey }} ↗</button>
-                <span v-else-if="tdxModal.isCustom" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 shrink-0">{{ translate('Custom') }}</span>
-            </div>
-            <span class="font-mono flex items-center gap-1.5 shrink-0">
-                <span v-if="tdxModal.cachedAt" class="text-[11px] text-gray-400 dark:text-gray-500">({{ formatTdxCachedTime(tdxModal.cachedAt) }})</span>
-                <span v-if="tdxVisibleItems.length">{{ tdxVisibleItems.length }}</span>
-            </span>
-        </div>
-        <div class="mb-3 p-2.5 rounded-lg bg-gray-50 dark:bg-gray-700/40 border border-gray-200 dark:border-gray-700 space-y-2">
-            <div class="grid grid-cols-4 gap-0.5 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-lg">
-                <button
-                    type="button"
-                    @click="setTdxPickerMode('thsr')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
-                    :class="tdxPicker.mode === 'thsr' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
-                >🚅 {{ translate('THSR') }}</button>
-                <button
-                    type="button"
-                    @click="setTdxPickerMode('tra')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
-                    :class="tdxPicker.mode === 'tra' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
-                >🚆 {{ translate('TRA') }}</button>
-                <button
-                    type="button"
-                    @click="setTdxPickerMode('mrt')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
-                    :class="tdxPicker.mode === 'mrt' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
-                >🚇 {{ translate('MRT') }}</button>
-                <button
-                    type="button"
-                    @click="setTdxPickerMode('bus')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
-                    :class="tdxPicker.mode === 'bus' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
-                >🚌 {{ translate('Bus') }}</button>
-                <button
-                    type="button"
-                    @click="setTdxPickerMode('air')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
-                    :class="tdxPicker.mode === 'air' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
-                >✈️ {{ translate('Flight') }}</button>
-                <button
-                    type="button"
-                    @click="setTdxPickerMode('ship')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
-                    :class="tdxPicker.mode === 'ship' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
-                >⛴️ {{ translate('Ferry') }}</button>
-                <button
-                    type="button"
-                    @click="setTdxPickerMode('bike')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
-                    :class="tdxPicker.mode === 'bike' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
-                >🚲 {{ translate('YouBike') }}</button>
-                <button
-                    type="button"
-                    @click="setTdxPickerMode('parking')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
-                    :class="tdxPicker.mode === 'parking' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
-                >🅿️ {{ translate('Parking') }}</button>
-            </div>
-            <div v-if="tdxPicker.mode === 'thsr'" class="flex items-center gap-1.5">
-                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
-                <select v-model="tdxPicker.thsrOrigin" class="flex-1 min-w-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <option v-for="s in TDX_THSR_STATIONS" :key="'thsr-o-' + s.id" :value="isTdxZhLocale ? s.zh : s.en">{{ isTdxZhLocale ? s.zh : s.en }}</option>
-                </select>
-                <button type="button" @click="swapTdxStations" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors active:scale-95" :title="translate('Swap')">⇄</button>
-                <select v-model="tdxPicker.thsrDestination" class="flex-1 min-w-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <option v-for="s in TDX_THSR_STATIONS" :key="'thsr-d-' + s.id" :value="isTdxZhLocale ? s.zh : s.en" :disabled="(isTdxZhLocale ? s.zh : s.en) === tdxPicker.thsrOrigin">{{ isTdxZhLocale ? s.zh : s.en }}</option>
-                </select>
-                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
-            </div>
-            <div v-else-if="tdxPicker.mode === 'tra'" class="flex items-center gap-1.5">
-                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
-                <div class="relative flex-1 min-w-0">
-                    <input
-                        v-model="tdxPicker.traOrigin"
-                        type="text"
-                        autocomplete="off"
-                        :placeholder="translate('From')"
-                        @focus="openTdxTraDropdown('origin')"
-                        @input="openTdxTraDropdown('origin')"
-                        @blur="closeTdxTraDropdown"
-                        @keydown.esc.stop="closeTdxTraDropdown"
-                        @keydown.enter.prevent="closeTdxTraDropdown(); applyTdxPickerAndSearch()"
-                        class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
-                    >
-                    <button v-if="tdxPicker.traOrigin" type="button" @mousedown.prevent @click="tdxPicker.traOrigin = ''; openTdxTraDropdown('origin')" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
-                    <div
-                        v-if="tdxTraDropdownField === 'origin'"
-                        ref="tdxTraDropdownEl"
-                        class="absolute left-0 right-0 top-full mt-1 z-30 max-h-52 overflow-y-auto rounded-md border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-lg py-0.5"
-                    >
-                        <button
-                            v-for="s in filteredTdxTraOriginStations"
-                            :key="'tra-o-' + s.id"
-                            type="button"
-                            :data-tra-id="s.id"
-                            :disabled="isSameTraStation(s, tdxPicker.traDestination)"
-                            @mousedown.prevent="selectTdxTraStation('origin', s)"
-                            class="w-full text-left px-2.5 py-1.5 text-xs flex items-center justify-between gap-1.5 transition-colors"
-                            :class="isSameTraStation(s, tdxPicker.traDestination)
-                                ? 'text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-700/40 cursor-not-allowed'
-                                : 'text-gray-800 dark:text-gray-100 hover:bg-sky-50 dark:hover:bg-sky-900/40 cursor-pointer'"
-                        >
-                            <span class="truncate">{{ isTdxZhLocale ? s.zh : (s.en || s.zh) }}</span>
-                            <span v-if="isSameTraStation(s, tdxPicker.traDestination)" class="text-[10px] text-amber-600 dark:text-amber-400 shrink-0">{{ translate('To') }}</span>
-                        </button>
-                    </div>
-                </div>
-                <button type="button" @click="swapTdxStations" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors active:scale-95" :title="translate('Swap')">⇄</button>
-                <div class="relative flex-1 min-w-0">
-                    <input
-                        v-model="tdxPicker.traDestination"
-                        type="text"
-                        autocomplete="off"
-                        :placeholder="translate('To')"
-                        @focus="openTdxTraDropdown('destination')"
-                        @input="openTdxTraDropdown('destination')"
-                        @blur="closeTdxTraDropdown"
-                        @keydown.esc.stop="closeTdxTraDropdown"
-                        @keydown.enter.prevent="closeTdxTraDropdown(); applyTdxPickerAndSearch()"
-                        class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
-                    >
-                    <button v-if="tdxPicker.traDestination" type="button" @mousedown.prevent @click="tdxPicker.traDestination = ''; openTdxTraDropdown('destination')" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
-                    <div
-                        v-if="tdxTraDropdownField === 'destination'"
-                        ref="tdxTraDropdownEl"
-                        class="absolute left-0 right-0 top-full mt-1 z-30 max-h-52 overflow-y-auto rounded-md border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-lg py-0.5"
-                    >
-                        <button
-                            v-for="s in filteredTdxTraDestStations"
-                            :key="'tra-d-' + s.id"
-                            type="button"
-                            :data-tra-id="s.id"
-                            :disabled="isSameTraStation(s, tdxPicker.traOrigin)"
-                            @mousedown.prevent="selectTdxTraStation('destination', s)"
-                            class="w-full text-left px-2.5 py-1.5 text-xs flex items-center justify-between gap-1.5 transition-colors"
-                            :class="isSameTraStation(s, tdxPicker.traOrigin)
-                                ? 'text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-700/40 cursor-not-allowed'
-                                : 'text-gray-800 dark:text-gray-100 hover:bg-sky-50 dark:hover:bg-sky-900/40 cursor-pointer'"
-                        >
-                            <span class="truncate">{{ isTdxZhLocale ? s.zh : (s.en || s.zh) }}</span>
-                            <span v-if="isSameTraStation(s, tdxPicker.traOrigin)" class="text-[10px] text-sky-600 dark:text-sky-400 shrink-0">📍 {{ translate('From') }}</span>
-                        </button>
-                    </div>
-                </div>
-                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
-            </div>
-            <div v-else-if="tdxPicker.mode === 'mrt'" class="space-y-1.5">
-                <div class="flex items-center gap-1.5">
-                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
-                    <select v-model="tdxPicker.mrtSystem" class="flex-1 min-w-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <option v-for="m in TDX_MRT_SYSTEMS" :key="'mrt-s-' + m.code" :value="m.code">{{ isTdxZhLocale ? m.zh : m.en }}</option>
-                    </select>
-                    <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
-                </div>
-                <div class="flex items-center gap-1.5">
-                    <div class="relative flex-1 min-w-0">
-                        <input v-model="tdxPicker.mrtStation" list="tdx-mrt-station-list" type="text" :placeholder="translate('From')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <button v-if="tdxPicker.mrtStation" type="button" @click="tdxPicker.mrtStation = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
-                    </div>
-                    <button type="button" @click="swapTdxStations" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors active:scale-95" :title="translate('Swap')">⇄</button>
-                    <div class="relative flex-1 min-w-0">
-                        <input v-model="tdxPicker.mrtDestStation" list="tdx-mrt-station-list" type="text" :placeholder="translate('To')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <button v-if="tdxPicker.mrtDestStation" type="button" @click="tdxPicker.mrtDestStation = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
-                    </div>
-                </div>
-                <datalist id="tdx-mrt-station-list">
-                    <option v-for="s in tdxCurrentMrtStations" :key="'mrt-st-' + s.zh" :value="isTdxZhLocale ? s.zh : (s.en || s.zh)">{{ s.code ? `${s.code} ` : '' }}{{ isTdxZhLocale ? s.zh : (s.en || s.zh) }}</option>
-                </datalist>
-            </div>
-            <div v-else-if="tdxPicker.mode === 'bus'" class="space-y-1.5">
-                <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
-                    <select v-model="tdxPicker.busCity" class="w-24 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <option v-for="c in TDX_BUS_CITIES" :key="'bus-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
-                    </select>
-                    <div class="relative" :class="tdxPicker.busRoute.trim() ? 'w-20 shrink-0' : 'flex-1 min-w-0'">
-                        <input v-model="tdxPicker.busRoute" type="text" :placeholder="translate('Route')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-5 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <button v-if="tdxPicker.busRoute" type="button" @click="tdxPicker.busRoute = ''" class="absolute right-0.5 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
-                    </div>
-                    <div v-if="tdxPicker.busRoute.trim()" class="relative flex-1 min-w-[80px]">
-                        <input v-model="tdxPicker.busStop" list="tdx-bus-stop-list" type="text" :placeholder="translate('Stop (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <button v-if="tdxPicker.busStop" type="button" @click="tdxPicker.busStop = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
-                    </div>
-                    <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
-                </div>
-                <div v-if="!tdxPicker.busRoute.trim()" class="flex items-center gap-1.5">
-                    <div class="relative flex-1 min-w-0">
-                        <input v-model="tdxPicker.busStop" list="tdx-bus-stop-list" type="text" :placeholder="translate('From')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <button v-if="tdxPicker.busStop" type="button" @click="tdxPicker.busStop = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
-                    </div>
-                    <button type="button" @click="swapTdxStations" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors active:scale-95" :title="translate('Swap')">⇄</button>
-                    <div class="relative flex-1 min-w-0">
-                        <input v-model="tdxPicker.busDestStop" list="tdx-bus-stop-list" type="text" :placeholder="translate('To')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <button v-if="tdxPicker.busDestStop" type="button" @click="tdxPicker.busDestStop = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
-                    </div>
-                </div>
-                <datalist id="tdx-bus-stop-list">
-                    <option v-for="s in tdxCurrentBusStops" :key="'bus-st-' + s.zh" :value="isTdxZhLocale ? s.zh : (s.en || s.zh)"></option>
-                </datalist>
-            </div>
-            <div v-else-if="tdxPicker.mode === 'air'" class="flex items-center gap-1.5">
-                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
-                <div class="relative flex-1 min-w-0">
-                    <input v-model="tdxPicker.airAirport" list="tdx-air-airport-list" type="text" :placeholder="translate('From')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <button v-if="tdxPicker.airAirport" type="button" @click="tdxPicker.airAirport = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
-                </div>
-                <button type="button" @click="swapTdxStations" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors active:scale-95" :title="translate('Swap')">⇄</button>
-                <div class="relative flex-1 min-w-0">
-                    <input v-model="tdxPicker.airDest" list="tdx-air-airport-list" type="text" :placeholder="translate('To')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <button v-if="tdxPicker.airDest" type="button" @click="tdxPicker.airDest = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
-                </div>
-                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
-                <datalist id="tdx-air-airport-list">
-                    <option v-for="a in TDX_AIRPORTS" :key="'air-' + a.code" :value="a.code">{{ a.code }} {{ isTdxZhLocale ? a.zh : a.en }}</option>
-                </datalist>
-            </div>
-            <div v-else-if="tdxPicker.mode === 'ship'" class="flex items-center gap-1.5">
-                <div class="relative flex-1 min-w-0">
-                    <input v-model="tdxPicker.shipOrigin" list="tdx-ship-port-list" type="text" :placeholder="translate('From')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <button v-if="tdxPicker.shipOrigin" type="button" @click="tdxPicker.shipOrigin = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
-                </div>
-                <button type="button" @click="swapTdxStations" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors active:scale-95" :title="translate('Swap')">⇄</button>
-                <div class="relative flex-1 min-w-0">
-                    <input v-model="tdxPicker.shipDest" list="tdx-ship-port-list" type="text" :placeholder="translate('To')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <button v-if="tdxPicker.shipDest" type="button" @click="tdxPicker.shipDest = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
-                </div>
-                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
-                <datalist id="tdx-ship-port-list">
-                    <option v-for="p in tdxShipPorts" :key="'ship-p-' + p.zh" :value="isTdxZhLocale ? p.zh : (p.en || p.zh)"></option>
-                </datalist>
-            </div>
-            <div v-else-if="tdxPicker.mode === 'parking'" class="space-y-1.5">
-                <div class="flex items-center gap-1.5">
-                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
-                    <select v-model="tdxPicker.parkingCity" class="w-24 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <option v-for="c in TDX_BUS_CITIES.filter(x => x.code !== 'InterCity')" :key="'park-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
-                    </select>
-                    <div class="flex shrink-0 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-md">
-                        <button type="button" @click="tdxPicker.parkingScope = 'offstreet'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.parkingScope !== 'onstreet' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('Off-street') }}</button>
-                        <button type="button" @click="tdxPicker.parkingScope = 'onstreet'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.parkingScope === 'onstreet' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('On-street') }}</button>
-                    </div>
-                    <div class="relative flex-1 min-w-0">
-                        <input v-model="tdxPicker.parkingKeyword" type="text" :placeholder="translate('Parking lot (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <button v-if="tdxPicker.parkingKeyword" type="button" @click="tdxPicker.parkingKeyword = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
-                    </div>
-                    <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
-                </div>
-            </div>
-            <div v-else class="flex items-center gap-1.5">
-                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
-                <select v-model="tdxPicker.bikeCity" class="w-28 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <option v-for="c in TDX_BUS_CITIES.filter(x => x.code !== 'InterCity')" :key="'bike-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
-                </select>
-                <div class="relative flex-1 min-w-0">
-                    <input v-model="tdxPicker.bikeKeyword" type="text" :placeholder="translate('Stop (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <button v-if="tdxPicker.bikeKeyword" type="button" @click="tdxPicker.bikeKeyword = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
-                </div>
-                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
-            </div>
-        </div>
-        <div v-if="tdxPicker.mode === 'air' && tdxModal.mode === 'air' && !tdxModal.loading && !tdxModal.error && tdxModal.items.some(i => i.direction === 0) && tdxModal.items.some(i => i.direction === 1)" class="mb-2">
-            <div class="grid grid-cols-2 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-lg">
-                <button type="button" @click="tdxAirDirection = 0" class="py-1 px-2 text-xs font-bold rounded-md transition-all" :class="tdxAirDirection === 0 ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'">🛫 {{ translate('Departure') }}</button>
-                <button type="button" @click="tdxAirDirection = 1" class="py-1 px-2 text-xs font-bold rounded-md transition-all" :class="tdxAirDirection === 1 ? 'bg-white dark:bg-gray-600 text-emerald-600 dark:text-emerald-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'">🛬 {{ translate('Arrival') }}</button>
-            </div>
-        </div>
-        <div v-if="tdxPicker.mode === 'mrt' && tdxModal.mode === 'mrt' && !tdxModal.loading && !tdxModal.error && (tdxModal.items.length || tdxModal.scheduleItems.length) && !tdxModal.items.some(i => i.kind === 'station')" class="mb-2">
-            <div class="grid grid-cols-2 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-lg">
-                <button
-                    type="button"
-                    @click="tdxMrtTab = 'live'"
-                    class="py-1 px-2 text-xs font-bold rounded-md transition-all"
-                    :class="tdxMrtTab === 'live' ? 'bg-white dark:bg-gray-600 text-emerald-600 dark:text-emerald-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
-                >📡 {{ translate('Live') }}</button>
-                <button
-                    type="button"
-                    @click="tdxMrtTab = 'schedule'"
-                    class="py-1 px-2 text-xs font-bold rounded-md transition-all"
-                    :class="tdxMrtTab === 'schedule' ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
-                >🕒 {{ translate('Timetable') }}</button>
-            </div>
-        </div>
-        <div v-if="tdxPicker.mode === 'bus' && tdxModal.mode === 'bus' && !tdxModal.loading && !tdxModal.error && (tdxModal.items.length || tdxModal.scheduleItems.length) && !tdxModal.items.some(i => i.kind === 'route')" class="space-y-1.5 mb-2">
-            <div class="grid grid-cols-2 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-lg">
-                <button
-                    type="button"
-                    @click="tdxBusTab = 'live'"
-                    class="py-1 px-2 text-xs font-bold rounded-md transition-all"
-                    :class="tdxBusTab === 'live' ? 'bg-white dark:bg-gray-600 text-emerald-600 dark:text-emerald-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
-                >📡 {{ translate('Live') }}</button>
-                <button
-                    type="button"
-                    @click="tdxBusTab = 'schedule'"
-                    class="py-1 px-2 text-xs font-bold rounded-md transition-all"
-                    :class="tdxBusTab === 'schedule' ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
-                >🕒 {{ translate('Timetable') }}</button>
-            </div>
-            <div class="grid grid-cols-2 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-lg">
-                <button
-                    type="button"
-                    @click="tdxBusDirection = 0"
-                    class="py-1 px-2 text-xs font-bold rounded-md transition-all truncate"
-                    :class="tdxBusDirection === 0 ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
-                >{{ tdxModal.outboundLabel || translate('Outbound') }}</button>
-                <button
-                    type="button"
-                    @click="tdxBusDirection = 1"
-                    class="py-1 px-2 text-xs font-bold rounded-md transition-all truncate"
-                    :class="tdxBusDirection === 1 ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
-                >{{ tdxModal.inboundLabel || translate('Inbound') }}</button>
-            </div>
-        </div>
-        <Teleport to="body" :disabled="!tdxMapFullscreen">
-        <div
-            v-if="tdxMapOpen"
-            :class="tdxMapFullscreen
-                ? 'fixed inset-0 z-[100] flex flex-col bg-white dark:bg-gray-900'
-                : 'mb-2 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden bg-gray-100 dark:bg-gray-900 shrink-0'"
-        >
-            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-gray-50 dark:bg-gray-800/90 border-b border-gray-200 dark:border-gray-700 text-[11px] shrink-0">
-                <span class="font-semibold text-gray-700 dark:text-gray-200 truncate">
-                    🗺️ {{ tdxMapData?.title || tdxModal.title }}
-                </span>
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <a
-                        v-if="tdxGoogleMapsUrl"
-                        :href="tdxGoogleMapsUrl"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-800/60 font-medium transition-colors"
-                    >Google Maps ↗</a>
-                    <button
-                        v-if="tdxMapData && (tdxMapData.polylines?.length || tdxMapData.markers?.length)"
-                        type="button"
-                        @click="exportTdxRouteKml"
-                        class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-800/60 font-medium transition-colors"
-                        title="Google My Maps KML"
-                    >KML ⬇</button>
-                    <button
-                        type="button"
-                        @click="toggleTdxMapFullscreen"
-                        class="px-1.5 py-0.5 rounded bg-gray-200/80 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600 font-bold transition-colors"
-                        :title="tdxMapFullscreen ? translate('Exit Fullscreen') : translate('Fullscreen')"
-                    >{{ tdxMapFullscreen ? '✕' : '⛶' }}</button>
-                </div>
-            </div>
-            <div class="relative w-full" :class="tdxMapFullscreen ? 'flex-1 min-h-0' : 'h-[210px]'">
-                <div ref="tdxMapContainer" class="h-full w-full z-0"></div>
-                <div v-if="tdxMapLoading" class="absolute inset-0 z-10 flex items-center justify-center bg-white/75 dark:bg-gray-900/75 text-xs text-gray-600 dark:text-gray-300 gap-1.5">
-                    <span class="animate-spin">⏳</span>
-                    <span>{{ translate('Loading...') }}</span>
-                </div>
-                <div v-else-if="tdxMapError" class="absolute inset-0 z-10 flex items-center justify-center bg-white/85 dark:bg-gray-900/85 text-xs text-rose-600 dark:text-rose-400 px-4 text-center">
-                    {{ tdxMapError }}
-                </div>
-            </div>
-        </div>
-        </Teleport>
-        <div v-if="(tdxModal.fares?.length || tdxModal.travelMinutes > 0) && !tdxModal.loading && !tdxModal.error && !tdxEditMode" class="mb-2 flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50/80 dark:bg-amber-900/20 border border-amber-200/80 dark:border-amber-800/60 text-xs">
-            <span class="shrink-0">🎫</span>
-            <span
-                v-for="(f, idx) in tdxModal.fares"
-                :key="'tdx-fare-' + idx"
-                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/80 dark:bg-gray-800/80 text-amber-800 dark:text-amber-300 font-medium tabular-nums"
-            >{{ f.label }} <strong class="font-bold">${{ Number(f.price).toLocaleString() }}</strong></span>
-            <span
-                v-if="tdxModal.travelMinutes > 0"
-                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/80 dark:bg-gray-800/80 text-sky-700 dark:text-sky-300 font-medium tabular-nums"
-            >⏱ ~{{ tdxModal.travelMinutes }}m</span>
-        </div>
-        <div class="overflow-y-auto space-y-1.5 flex-1 pr-0.5">
-            <template v-if="tdxEditMode">
-                <div
-                    v-for="(item, idx) in tdxEditDraft"
-                    :key="'tdx-edit-' + idx"
-                    class="p-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/40 space-y-1.5"
-                >
-                    <div class="flex items-center gap-1.5">
-                        <input
-                            v-model="item.departure"
-                            type="time"
-                            class="w-[82px] shrink-0 text-xs font-mono px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
-                        >
-                        <span class="text-xs text-gray-400">→</span>
-                        <input
-                            v-model="item.arrival"
-                            type="time"
-                            class="w-[82px] shrink-0 text-xs font-mono px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
-                        >
-                        <input
-                            v-model="item.type"
-                            type="text"
-                            :placeholder="translate('Type')"
-                            class="flex-1 min-w-0 text-xs px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
-                        >
-                        <button
-                            type="button"
-                            @click="removeTdxEditRow(idx)"
-                            class="w-6 h-6 shrink-0 rounded text-xs text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/30 flex items-center justify-center transition-colors"
-                        >✖</button>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <input
-                            v-model="item.trainNo"
-                            type="text"
-                            placeholder="#"
-                            class="w-20 shrink-0 text-xs font-mono px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
-                        >
-                        <input
-                            v-model="item.note"
-                            type="text"
-                            :placeholder="translate('Note')"
-                            class="flex-1 min-w-0 text-xs px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
-                        >
-                    </div>
-                </div>
-                <button
-                    type="button"
-                    @click="addTdxEditRow"
-                    class="w-full py-1.5 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 text-xs font-medium text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-900/20 transition-colors"
-                >+ {{ translate('Add') }}</button>
-            </template>
-            <div v-else-if="tdxModal.loading" class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-                <span class="inline-block animate-spin mr-1.5">⏳</span>{{ translate('Loading...') }}
-            </div>
-            <div v-else-if="tdxModal.error" class="p-3 rounded-lg bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 break-words">
-                {{ tdxModal.error }}
-            </div>
-            <div v-else-if="!tdxVisibleItems.length" class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-                {{ tdxModal.mode === tdxPicker.mode ? translate((tdxModal.mode === 'parking' || tdxModal.mode === 'bike') ? 'No matching data found.' : 'No upcoming departures found.') : '' }}
-            </div>
-            <template v-else-if="tdxModal.mode === 'bike'">
-                <div
-                    v-for="(item, idx) in tdxVisibleItems"
-                    :key="'tdx-bike-' + idx"
-                    @click="fillTdxOptionalKeyword('bike', item.name)"
-                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-start justify-between gap-2 transition-colors cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700"
-                >
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-1.5 min-w-0">
-                            <span class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ item.name }}</span>
-                            <span v-if="item.distance != null" class="text-[11px] font-mono text-rose-600 dark:text-rose-400 shrink-0">{{ item.distance < 1000 ? `${item.distance}m` : `${(item.distance / 1000).toFixed(1)}km` }}</span>
-                            <a
-                                v-if="item.lat != null && item.lng != null"
-                                :href="`https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                @click.stop
-                                class="text-xs text-sky-600 dark:text-sky-400 hover:underline shrink-0"
-                                title="Google Maps"
-                            >🗺️</a>
-                        </div>
-                        <div v-if="item.address" class="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">{{ item.address }}</div>
-                        <div v-if="item.electricBikes > 0" class="mt-0.5">
-                            <span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">⚡ 2.0E: {{ item.electricBikes }}</span>
-                        </div>
-                    </div>
-                    <div class="flex flex-col items-end gap-1 shrink-0">
-                        <span
-                            class="text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap"
-                            :class="item.paused
-                                ? 'bg-gray-200 text-gray-600 dark:bg-gray-600 dark:text-gray-300'
-                                : (item.rent === 0
-                                    ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'
-                                    : (item.rent <= 3
-                                        ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
-                                        : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'))"
-                        >{{ item.rentText }}</span>
-                        <span
-                            v-if="!item.paused"
-                            class="text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
-                            :class="item.returnCount === 0
-                                ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-300'
-                                : 'bg-sky-50 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'"
-                        >{{ item.returnText }}</span>
-                    </div>
-                </div>
-            </template>
-            <template v-else-if="tdxModal.mode === 'parking'">
-                <div
-                    v-for="(item, idx) in tdxVisibleItems"
-                    :key="'tdx-park-' + idx"
-                    @click="fillTdxOptionalKeyword('parking', item.name)"
-                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-start justify-between gap-2 transition-colors cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700"
-                >
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-1.5 min-w-0">
-                            <span class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ item.name }}</span>
-                            <span v-if="item.distance != null" class="text-[11px] font-mono text-rose-600 dark:text-rose-400 shrink-0">{{ item.distance < 1000 ? `${item.distance}m` : `${(item.distance / 1000).toFixed(1)}km` }}</span>
-                            <a
-                                v-if="item.lat != null && item.lng != null"
-                                :href="`https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                @click.stop
-                                class="text-xs text-sky-600 dark:text-sky-400 hover:underline shrink-0"
-                                title="Google Maps"
-                            >🗺️</a>
-                        </div>
-                        <div v-if="item.address" class="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">{{ item.address }}</div>
-                        <div v-if="item.fare" class="text-[11px] text-gray-400 dark:text-gray-500 line-clamp-2 mt-0.5">{{ item.fare }}</div>
-                    </div>
-                    <span
-                        class="text-xs font-bold px-2 py-1 rounded-full shrink-0 whitespace-nowrap"
-                        :class="item.available === 0
-                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'
-                            : (item.available !== null && item.available !== undefined
-                                ? (item.available <= 10
-                                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
-                                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300')
-                                : 'bg-gray-200 text-gray-600 dark:bg-gray-600 dark:text-gray-300')"
-                    >{{ item.statusText || item.departure }}</span>
-                </div>
-            </template>
-            <template v-else-if="tdxModal.mode === 'mrt' && tdxMrtTab === 'schedule'">
-                <button
-                    v-for="(item, idx) in tdxVisibleItems"
-                    :key="'tdx-mrt-sched-' + idx"
-                    type="button"
-                    @click="applyTdxDeparture(item)"
-                    class="w-full text-left px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors flex items-center justify-between gap-2 cursor-pointer"
-                >
-                    <div class="min-w-0 flex-1">
-                        <div class="text-sm font-bold font-mono tabular-nums text-gray-900 dark:text-white">{{ item.departure }}</div>
-                        <div v-if="item.note" class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">{{ item.note }}</div>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <span
-                            v-if="item.kind === 'timetable' && getTdxCountdownText(item.departure, tdxModal.date)"
-                            class="text-[11px] font-mono tabular-nums font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
-                        >⏳ {{ getTdxCountdownText(item.departure, tdxModal.date) }}</span>
-                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 shrink-0">{{ item.type }}</span>
-                    </div>
-                </button>
-            </template>
-            <template v-else-if="tdxModal.mode === 'mrt'">
-                <div
-                    v-for="(item, idx) in tdxVisibleItems"
-                    :key="'tdx-mrt-' + idx"
-                    @click="item.kind === 'station' ? fillTdxOptionalKeyword('mrt-station', item.stationName || item.stopName) : fillTdxOptionalKeyword('mrt-station', item.stopName)"
-                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-center justify-between gap-2 transition-colors cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700"
-                >
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-1.5 min-w-0">
-                            <span v-if="item.lineId" class="text-[10px] font-bold font-mono px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 shrink-0">{{ item.lineId }}</span>
-                            <span class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ item.stationName || item.stopName }}</span>
-                            <span v-if="item.distance != null" class="text-[11px] font-mono text-rose-600 dark:text-rose-400 shrink-0">{{ item.distance < 1000 ? `${item.distance}m` : `${(item.distance / 1000).toFixed(1)}km` }}</span>
-                            <a
-                                v-if="item.lat != null && item.lng != null"
-                                :href="`https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                @click.stop
-                                class="text-xs text-sky-600 dark:text-sky-400 hover:underline shrink-0"
-                                title="Google Maps"
-                            >🗺️</a>
-                        </div>
-                        <div v-if="item.note || item.address" class="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400 truncate">{{ item.note || item.address }}</div>
-                    </div>
-                    <span
-                        v-if="item.kind !== 'station'"
-                        class="text-xs font-bold px-2 py-1 rounded-full shrink-0 whitespace-nowrap"
-                        :class="item.etaMinutes !== null && item.etaMinutes !== undefined
-                            ? (item.etaMinutes <= 2
-                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
-                                : 'bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300')
-                            : 'bg-gray-200 text-gray-600 dark:bg-gray-600 dark:text-gray-300'"
-                    >{{ item.etaText || item.departure }}</span>
-                </div>
-            </template>
-            <template v-else-if="tdxModal.mode === 'bus' && tdxBusTab === 'schedule'">
-                <button
-                    v-for="(item, idx) in tdxVisibleItems"
-                    :key="'tdx-bus-sched-' + idx"
-                    type="button"
-                    @click="item.kind === 'timetable' && applyTdxDeparture(item)"
-                    class="w-full text-left px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 transition-colors flex items-center justify-between gap-2"
-                    :class="item.kind === 'timetable' ? 'hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:border-indigo-300 dark:hover:border-indigo-700 cursor-pointer' : 'cursor-default'"
-                >
-                    <div class="min-w-0 flex-1">
-                        <div class="text-sm font-bold font-mono tabular-nums text-gray-900 dark:text-white">{{ item.departure }}</div>
-                        <div v-if="item.stopName" class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">{{ item.stopName }}</div>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <span
-                            v-if="item.kind === 'timetable' && getTdxCountdownText(item.departure, tdxModal.date)"
-                            class="text-[11px] font-mono tabular-nums font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
-                        >⏳ {{ getTdxCountdownText(item.departure, tdxModal.date) }}</span>
-                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 shrink-0">{{ item.type }}</span>
-                    </div>
-                </button>
-            </template>
-            <template v-else-if="tdxModal.mode === 'bus'">
-                <div
-                    v-for="(item, idx) in tdxVisibleItems"
-                    :key="'tdx-bus-' + idx"
-                    @click="item.kind === 'route' ? fillTdxOptionalKeyword('bus-route', item.routeName || item.stopName, item.boardStop) : fillTdxOptionalKeyword('bus', item.stopName || item.arrival)"
-                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-center justify-between gap-2 transition-colors cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700"
-                >
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-1.5 min-w-0">
-                            <span v-if="item.stopSequence != null" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-200 dark:bg-gray-600 text-gray-600 dark:text-gray-200 shrink-0">{{ item.stopSequence }}</span>
-                            <span class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ item.routeName || item.stopName || item.arrival }}</span>
-                        </div>
-                        <div v-if="item.trainNo || item.note" class="mt-0.5 flex items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
-                            <span v-if="item.trainNo" class="font-mono">🚌 {{ item.trainNo }}</span>
-                            <span v-if="item.note" class="truncate">{{ item.note }}</span>
-                        </div>
-                    </div>
-                    <span
-                        v-if="item.kind !== 'route' || item.stopsCount != null"
-                        class="text-xs font-bold px-2 py-1 rounded-full shrink-0 whitespace-nowrap"
-                        :class="item.kind === 'route'
-                            ? 'bg-sky-50 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'
-                            : (item.etaMinutes !== null && item.etaMinutes !== undefined
-                                ? (item.etaMinutes <= 3
-                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
-                                    : 'bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300')
-                                : 'bg-gray-200 text-gray-600 dark:bg-gray-600 dark:text-gray-300')"
-                    >{{ item.etaText || item.departure }}</span>
-                </div>
-            </template>
-            <template v-else-if="tdxModal.mode === 'ship' && tdxVisibleItems.some(i => i.kind === 'route')">
-                <div
-                    v-for="(item, idx) in tdxVisibleItems"
-                    :key="'tdx-ship-route-' + idx"
-                    @click="fillTdxOptionalKeyword('ship-route', item.startPort || item.routeName || item.stopName, item.endPort || '')"
-                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 transition-colors cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700"
-                >
-                    <div class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ item.routeName }}</div>
-                    <div v-if="item.note" class="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400 truncate">{{ item.note }}</div>
-                </div>
-            </template>
-            <button
-                v-else
-                v-for="(item, idx) in tdxVisibleItems"
-                :key="'tdx-item-' + idx"
-                type="button"
-                @click="applyTdxDeparture(item)"
-                class="w-full text-left px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700 transition-colors"
-            >
-                <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-1.5 min-w-0">
-                        <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 shrink-0">{{ item.type }}</span>
-                        <span v-if="item.trainNo" class="text-xs font-mono text-gray-500 dark:text-gray-400 shrink-0">#{{ item.trainNo }}</span>
-                        <span v-if="item.note" class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ item.note }}</span>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <span v-if="item.fare > 0" class="text-[11px] font-mono font-bold tabular-nums px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">${{ Number(item.fare).toLocaleString() }}</span>
-                        <span v-if="item.duration" class="text-[11px] font-mono text-gray-500 dark:text-gray-400">{{ item.duration }}</span>
-                    </div>
-                </div>
-                <div class="mt-1 flex items-center justify-between gap-2">
-                    <span class="text-sm font-bold font-mono tabular-nums text-gray-900 dark:text-white">
-                        {{ item.departure }}<template v-if="item.arrival"> → {{ item.arrival }}</template>
-                    </span>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <span
-                            v-if="getTdxCountdownText(item.departure, tdxModal.date, item.delayMinutes)"
-                            class="text-[11px] font-mono tabular-nums font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
-                        >⏳ {{ getTdxCountdownText(item.departure, tdxModal.date, item.delayMinutes) }}</span>
-                        <span
-                            v-if="item.delayMinutes !== null && item.delayMinutes !== undefined"
-                            class="text-[11px] font-bold px-1.5 py-0.5 rounded-full shrink-0"
-                            :class="item.delayMinutes > 0
-                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'
-                                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'"
-                        >{{ item.delayMinutes > 0 ? `+${item.delayMinutes}m` : translate('On time') }}</span>
-                        <span
-                            v-if="['thsr', 'tra', 'air'].includes(tdxModal.mode)"
-                            role="button"
-                            tabindex="-1"
-                            @click.stop="openTdxBooking(item)"
-                            class="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100/90 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:hover:bg-amber-800/70 dark:text-amber-200 transition-colors cursor-pointer shrink-0"
-                            :title="translate('Book')"
-                        >🎫</span>
-                    </div>
-                </div>
-            </button>
-        </div>
-        <div class="flex items-center justify-between gap-2 mt-4">
-            <div class="flex items-center gap-2">
-                <a
-                    href="https://tdx.transportdata.tw/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 transition-colors"
-                >TDX ↗</a>
-                <button
-                    v-if="tdxEditMode && tdxHasCustomTimetable"
-                    type="button"
-                    @click="resetTdxCustomTimetable"
-                    class="px-3 py-1.5 text-xs font-medium rounded border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors"
-                >↺ {{ translate('Reset') }}</button>
-            </div>
-            <div class="flex items-center gap-2 ml-auto">
-                <template v-if="tdxEditMode">
-                    <button
-                        type="button"
-                        @click="cancelTdxEditMode"
-                        class="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
-                    >{{ translate('Cancel') }}</button>
-                    <button
-                        type="button"
-                        @click="saveTdxEditMode"
-                        class="px-4 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded transition-colors"
-                    >{{ translate('Save') }}</button>
-                </template>
-                <button
-                    v-else
-                    type="button"
-                    @click="closeTdxModal"
-                    class="px-4 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
-                >{{ translate('Close') }}</button>
-            </div>
-        </div>
-    </div>
-</div>
-<Teleport to="body">
-    <div v-if="moodPicker.isOpen" class="fixed inset-0 z-[70]" @click="closeMoodPicker">
-        <div
-            @click.stop
-            :style="{ top: moodPicker.top + 'px', left: moodPicker.left + 'px' }"
-            class="fixed w-[264px] p-2.5 bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700"
-        >
-            <div class="flex items-center justify-between mb-2 px-1">
-                <span class="text-xs font-bold text-gray-500 dark:text-gray-400">{{ translate('Select mood') }}</span>
-                <button
-                    v-if="moodPicker.current"
-                    type="button"
-                    @click="selectMood('')"
-                    class="text-[11px] text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
-                >✖ {{ translate('Clear') }}</button>
-            </div>
-            <div class="grid grid-cols-4 gap-1.5">
-                <button
-                    v-for="m in moodOptions"
-                    :key="'pick-mood-' + m.emoji"
-                    type="button"
-                    @click="selectMood(m.emoji)"
-                    class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg border transition-all cursor-pointer active:scale-95"
-                    :class="moodPicker.current === m.emoji ? 'bg-pink-50 dark:bg-pink-900/40 border-pink-400 dark:border-pink-500 shadow-sm' : 'bg-gray-50/70 dark:bg-gray-700/40 border-transparent hover:bg-gray-100 dark:hover:bg-gray-700'"
-                >
-                    <span class="text-xl leading-none">{{ m.emoji }}</span>
-                    <span class="text-[10px] mt-1 text-gray-600 dark:text-gray-300 truncate max-w-full">{{ m.label }}</span>
-                </button>
-            </div>
-        </div>
-    </div>
-</Teleport>
-<div v-if="photoViewer.isOpen"
-    class="fixed inset-0 bg-black/90 z-[100] flex items-center justify-center p-4 cursor-pointer select-none"
-    @click="onPhotoViewerClick"
-    @touchstart="onPhotoViewerTouchStart"
-    @touchend="onPhotoViewerTouchEnd">
-
-    <button
-        v-if="canStepPhotoViewer(-1)"
-        @click.stop="stepPhotoViewer(-1)"
-        class="absolute left-4 top-1/2 -translate-y-1/2 text-white hover:text-blue-400 transition-colors bg-black/40 hover:bg-black/70 rounded-full p-2 z-10"
-    >
-        <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
-    </button>
-
-    <img
-        :src="photoViewer.urls[photoViewer.currentIndex]"
-        class="max-w-full max-h-[90vh] object-contain rounded shadow-2xl cursor-default"
-        @click.stop
-        alt=""
-    />
-
-    <button
-        v-if="canStepPhotoViewer(1)"
-        @click.stop="stepPhotoViewer(1)"
-        class="absolute right-4 top-1/2 -translate-y-1/2 text-white hover:text-blue-400 transition-colors bg-black/40 hover:bg-black/70 rounded-full p-2 z-10"
-    >
-        <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-    </button>
-
-    <button class="absolute top-4 right-4 text-white hover:text-red-400 transition-colors z-10" @click.stop="onPhotoViewerClick">✖</button>
-
-    <div v-if="photoViewerRowIndex" class="absolute top-4 left-4 text-white bg-black/50 px-3 py-1 rounded-full text-sm z-10">
-        #{{ photoViewerRowIndex }} / {{ filteredRows.length }}
-    </div>
-
-    <div v-if="photoViewer.rowId" class="absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
-        <button type="button" @click.stop="navigatePhotoViewer(-1)" :disabled="!canNavigatePhotoViewer(-1)" :title="translate('Previous record')" class="w-9 h-9 flex items-center justify-center rounded-full bg-black/40 hover:bg-black/70 text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">▲</button>
-        <button type="button" @click.stop="navigatePhotoViewer(1)" :disabled="!canNavigatePhotoViewer(1)" :title="translate('Next record')" class="w-9 h-9 flex items-center justify-center rounded-full bg-black/40 hover:bg-black/70 text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">▼</button>
-    </div>
-
-    <div class="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
-        <div
-            v-if="photoViewer.urls.length > 1"
-            class="text-white bg-black/50 px-4 py-1 rounded-full text-sm tracking-widest cursor-default"
-            @click.stop
-        >
-            {{ photoViewer.currentIndex + 1 }} / {{ photoViewer.urls.length }}
-        </div>
-        <button
-            v-if="photoViewer.rowId && photoViewer.colId && photoViewer.urls.length > 1"
-            type="button"
-            @click.stop="clearAllPhotosInViewer"
-            class="text-white bg-black/50 hover:bg-red-600/80 rounded-full w-9 h-9 flex items-center justify-center text-sm transition-colors"
-            :data-tooltip="translate('Clear')"
-        >🗑🗑</button>
-        <button
-            v-if="photoViewer.rowId && photoViewer.colId"
-            type="button"
-            @click.stop="deletePhotoInViewer"
-            class="text-white bg-black/50 hover:bg-red-600/80 rounded-full w-9 h-9 flex items-center justify-center text-sm transition-colors"
-            :data-tooltip="translate('Delete')"
-        >🗑</button>
-    </div>
-</div>
-
-<div v-if="attachmentViewer.isOpen"
-    class="fixed inset-0 bg-black/90 z-[100] flex items-center justify-center p-4 cursor-pointer select-none"
-    @click="closeAttachmentViewer">
-
-    <button
-        v-if="attachmentViewerFiles.length > 1 && attachmentViewer.index > 0"
-        @click.stop="stepAttachmentViewer(-1)"
-        class="absolute left-4 top-1/2 -translate-y-1/2 text-white hover:text-blue-400 transition-colors bg-black/40 hover:bg-black/70 rounded-full p-2 z-10"
-    >
-        <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
-    </button>
-
-    <div v-if="attachmentViewerFile" class="max-w-full max-h-[90vh] flex flex-col items-center gap-3 cursor-default" @click.stop>
-        <img
-            v-if="(attachmentViewerFile.type || '').startsWith('image/')"
-            :src="attachmentViewerFile.data"
-            class="max-w-full max-h-[75vh] object-contain rounded shadow-2xl"
-            alt=""
-        />
-        <video
-            v-else-if="(attachmentViewerFile.type || '').startsWith('video/')"
-            :src="attachmentViewerFile.data"
-            controls
-            class="max-w-full max-h-[75vh] rounded shadow-2xl"
-        ></video>
-        <audio
-            v-else-if="(attachmentViewerFile.type || '').startsWith('audio/')"
-            :src="attachmentViewerFile.data"
-            controls
-            class="w-full max-w-md"
-        ></audio>
-        <div v-else class="flex flex-col items-center gap-3 text-white">
-            <span class="text-7xl">{{ getAttachmentIcon(attachmentViewerFile) }}</span>
-            <div v-if="(attachmentViewerFile.type || '') === 'application/pdf' && /^data:application\/pdf(;base64)?,/i.test(String(attachmentViewerFile.data || ''))" class="w-full max-w-3xl">
-                <iframe :src="attachmentViewerFile.data" sandbox="allow-same-origin" referrerpolicy="no-referrer" class="w-full h-[70vh] rounded bg-white"></iframe>
-            </div>
-        </div>
-        <div class="flex items-center gap-3 text-white">
-            <span class="text-sm truncate max-w-[50vw]">{{ attachmentViewerFile.name }}</span>
-            <span class="text-xs text-white/60 shrink-0">{{ formatAttachmentSize(attachmentViewerFile.size) }}</span>
-        </div>
-    </div>
-
-    <button
-        v-if="attachmentViewerFiles.length > 1 && attachmentViewer.index < attachmentViewerFiles.length - 1"
-        @click.stop="stepAttachmentViewer(1)"
-        class="absolute right-4 top-1/2 -translate-y-1/2 text-white hover:text-blue-400 transition-colors bg-black/40 hover:bg-black/70 rounded-full p-2 z-10"
-    >
-        <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-    </button>
-
-    <button class="absolute top-4 right-4 text-white hover:text-red-400 transition-colors z-10" @click.stop="closeAttachmentViewer">✖</button>
-
-    <div class="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
-        <div
-            v-if="attachmentViewerFiles.length > 1"
-            class="text-white bg-black/50 px-4 py-1 rounded-full text-sm tracking-widest cursor-default"
-            @click.stop
-        >
-            {{ attachmentViewer.index + 1 }} / {{ attachmentViewerFiles.length }}
-        </div>
-        <button
-            v-if="attachmentViewerFile"
-            type="button"
-            @click.stop="downloadAttachment(attachmentViewerFile)"
-            class="text-white bg-black/50 hover:bg-blue-600/80 rounded-full w-9 h-9 flex items-center justify-center text-sm transition-colors"
-            :data-tooltip="translate('Download')"
-        >⬇</button>
-        <button
-            v-if="attachmentViewer.rowId && attachmentViewer.colId"
-            type="button"
-            @click.stop="deleteAttachmentInViewer"
-            class="text-white bg-black/50 hover:bg-red-600/80 rounded-full w-9 h-9 flex items-center justify-center text-sm transition-colors"
-            :data-tooltip="translate('Delete')"
-        >🗑</button>
-    </div>
-</div>
-
-<div v-if="attachmentList.isOpen"
-    class="fixed inset-0 bg-black/70 z-[100] flex items-center justify-center p-4"
-    @click.self="closeAttachmentList">
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md max-h-[70vh] flex flex-col overflow-hidden">
-        <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-            <span class="font-semibold text-gray-800 dark:text-gray-100">{{ translate('Attachment') }} ({{ attachmentListFiles.length }})</span>
-            <button class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-xl leading-none" @click="closeAttachmentList">✖</button>
-        </div>
-        <div class="flex-1 overflow-y-auto p-2">
-            <div v-for="(file, idx) in attachmentListFiles" :key="idx"
-                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
-                <button type="button"
-                    @click="previewAttachmentFromList(idx)"
-                    class="flex-1 min-w-0 flex items-center gap-3 text-left">
-                    <span class="text-2xl shrink-0">{{ getAttachmentIcon(file) }}</span>
-                    <span class="flex-1 min-w-0">
-                        <span class="block truncate text-sm text-gray-800 dark:text-gray-100">{{ file.name }}</span>
-                        <span class="block text-xs text-gray-400 dark:text-gray-500">{{ formatAttachmentSize(file.size) }}</span>
-                    </span>
-                </button>
-                <button type="button" tabindex="-1"
-                    @click.stop="deleteAttachmentFromList(idx)"
-                    class="shrink-0 text-gray-300 hover:text-red-500 dark:hover:text-red-400 transition-colors px-1"
-                    :data-tooltip="translate('Delete')">🗑</button>
-            </div>
-            <div v-if="!attachmentListFiles.length" class="text-center text-gray-400 dark:text-gray-500 py-8 text-sm">
-                {{ translate('No files') }}
-            </div>
-        </div>
-        <div class="px-4 py-3 border-t border-gray-200 dark:border-gray-700 flex gap-2">
-            <button v-if="attachmentList.rowId"
-                @click="triggerAttachmentUpload(rows.find(r => r.id === attachmentList.rowId), attachmentList.colId)"
-                class="flex-1 px-3 py-2 bg-teal-50 hover:bg-teal-100 dark:bg-teal-900/30 dark:hover:bg-teal-800/50 text-teal-600 dark:text-teal-400 border border-teal-200 dark:border-teal-700/50 rounded-md text-sm transition-colors">
-                ➕ {{ translate('Attachment') }}
-            </button>
-            <button v-if="attachmentListFiles.length"
-                @click="clearAllAttachments"
-                class="px-3 py-2 bg-red-50 hover:bg-red-100 dark:bg-red-900/30 dark:hover:bg-red-800/50 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700/50 rounded-md text-sm transition-colors">
-                🗑 {{ translate('Clear') }}
-            </button>
-        </div>
-    </div>
-</div>
+<TdxModal :ctx="tdxCtx" />
+<MoodPicker :modal="moodPicker" @select="selectMood" @close="closeMoodPicker" />
+<PhotoViewer :viewer="photoViewer" :row-index="photoViewerRowIndex" :total-rows="filteredRows.length" :can-step="canStepPhotoViewer" :can-navigate="canNavigatePhotoViewer" @overlay-click="onPhotoViewerClick" @touch-start="onPhotoViewerTouchStart" @touch-end="onPhotoViewerTouchEnd" @step="stepPhotoViewer" @navigate="navigatePhotoViewer" @clear-all="clearAllPhotosInViewer" @delete-photo="deletePhotoInViewer" />
+<AttachmentViewer :viewer="attachmentViewer" :files="attachmentViewerFiles" :file="attachmentViewerFile" @close="closeAttachmentViewer" @step="stepAttachmentViewer" @download="downloadAttachment" @delete="deleteAttachmentInViewer" />
+<AttachmentListModal :list="attachmentList" :files="attachmentListFiles" @close="closeAttachmentList" @preview="previewAttachmentFromList" @delete="deleteAttachmentFromList" @upload="onAttachmentListUpload" @clear-all="clearAllAttachments" />
 <div v-if="!isPrinting"
     @mouseenter="onScrollBtnsEnter"
     @mouseleave="onScrollBtnsLeave"
@@ -4344,132 +2957,28 @@
         <div class="text-sm font-bold mt-1">{{ tooltipState.text }}</div>
     </div>
 </div>
-       <div v-if="shareModal.isOpen"
-    class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 transition-opacity"
-    @click.self="shareModal.isOpen = false">
-    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-2 transform transition-all flex flex-col items-center relative border border-gray-200 dark:border-gray-700 max-h-[92vh] overflow-y-auto w-full max-w-md">
-        <button @click="shareModal.isOpen = false" class="absolute top-3 right-3 sm:top-4 sm:right-4 w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors focus:outline-none">✖</button>
-        <h3 class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mb-2">🔗 {{ shareModal.title }}</h3>
-        <p class="text-sm text-gray-500 dark:text-gray-400 mb-6 text-center" v-html="shareModal.desc"></p>
-
-        <div class="bg-white mb-6">
-            <img :src="shareModal.qrUrl" alt="Share QR Code" class="w-56 h-56 sm:w-64 sm:h-64 pointer-events-none">
-        </div>
-        <div class="w-full relative mb-4">
-            <div class="w-full bg-indigo-50 dark:bg-gray-900 border border-indigo-100 dark:border-gray-700 rounded-lg p-4 pr-10 text-gray-600 dark:text-gray-400 text-sm break-all select-all cursor-text shadow-inner h-24 overflow-y-auto custom-scrollbar">
-                {{ shareModal.link }}
-            </div>
-            <button type="button" @click="copyShareLink(false)" :title="translate('Copy')" class="absolute top-2 right-2 w-7 h-7 flex items-center justify-center rounded-md bg-white/80 dark:bg-gray-800/80 border border-indigo-200 dark:border-gray-700 text-xs hover:bg-indigo-100 dark:hover:bg-gray-700 active:scale-95 transition-all">
-                {{ shareModal.sharedPlatforms?.link ? '✓' : '🔗' }}
-            </button>
-        </div>
-        <div v-if="shareModal.photos?.length" class="w-full mb-3 p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700">
-            <div class="flex items-center justify-between mb-2">
-                <label v-if="canWebShareFiles" class="flex items-center gap-2 text-xs font-bold text-gray-700 dark:text-gray-300 cursor-pointer select-none">
-                    <input type="checkbox" v-model="shareModal.includePhotos" class="w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer">
-                    <span>📷 {{ translate('Include photos') }} ({{ shareModal.photos.length }})</span>
-                </label>
-                <span v-else class="text-xs font-bold text-gray-700 dark:text-gray-300 select-none">
-                    📷 {{ translate('Photo') }} ({{ shareModal.photos.length }})
-                </span>
-            </div>
-            <div class="flex items-center gap-2 overflow-x-auto pb-0.5">
-                <div v-for="(photoSrc, pIdx) in shareModal.photos" :key="pIdx" class="relative shrink-0 group/sharephoto">
-                    <img :src="photoSrc" @click="viewPhoto(shareModal.photos, pIdx)" class="w-12 h-12 object-cover rounded-lg border border-gray-200 dark:border-gray-600 cursor-pointer shadow-sm" :class="{'opacity-40 grayscale': canWebShareFiles && !shareModal.includePhotos}" alt="" />
-                    <button
-                        type="button"
-                        @click.stop="copySharePhoto(photoSrc, pIdx)"
-                        :title="translate('Copy')"
-                        class="absolute -bottom-1 -right-1 w-5 h-5 flex items-center justify-center rounded-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-[10px] shadow hover:bg-indigo-100 dark:hover:bg-gray-700 active:scale-90 transition-all"
-                    >{{ shareModal.sharedPlatforms?.[`photo_${pIdx}`] ? '✓' : '📋' }}</button>
-                </div>
-            </div>
-        </div>
-        <div class="flex flex-wrap gap-2 w-full mb-3">
-            <button type="button" @click="shareToPlatform('line')" class="flex-1 min-w-[72px] py-2 px-1 rounded-xl text-xs font-bold text-white bg-[#06C755] hover:opacity-90 active:scale-95 transition-all shadow-sm">
-                <span v-if="shareModal.sharedPlatforms?.line">✓ </span>LINE
-            </button>
-            <button type="button" @click="shareToPlatform('telegram')" class="flex-1 min-w-[72px] py-2 px-1 rounded-xl text-xs font-bold text-white bg-[#229ED9] hover:opacity-90 active:scale-95 transition-all shadow-sm">
-                <span v-if="shareModal.sharedPlatforms?.telegram">✓ </span>Telegram
-            </button>
-            <button type="button" @click="shareToPlatform('threads')" class="flex-1 min-w-[72px] py-2 px-1 rounded-xl text-xs font-bold text-white bg-neutral-900 dark:bg-neutral-700 hover:opacity-90 active:scale-95 transition-all shadow-sm">
-                <span v-if="shareModal.sharedPlatforms?.threads">✓ </span>Threads
-            </button>
-            <button type="button" @click="shareToPlatform('x')" class="flex-1 min-w-[72px] py-2 px-1 rounded-xl text-xs font-bold text-white bg-black dark:bg-zinc-800 border border-transparent dark:border-zinc-600 hover:opacity-90 active:scale-95 transition-all shadow-sm">
-                <span v-if="shareModal.sharedPlatforms?.x">✓ </span>𝕏
-            </button>
-            <button type="button" @click="shareToPlatform('whatsapp')" class="flex-1 min-w-[72px] py-2 px-1 rounded-xl text-xs font-bold text-white bg-[#25D366] hover:opacity-90 active:scale-95 transition-all shadow-sm">
-                <span v-if="shareModal.sharedPlatforms?.whatsapp">✓ </span>WhatsApp
-            </button>
-            <button type="button" @click="shareToPlatform('facebook')" class="flex-1 min-w-[72px] py-2 px-1 rounded-xl text-xs font-bold text-white bg-[#1877F2] hover:opacity-90 active:scale-95 transition-all shadow-sm">
-                <span v-if="shareModal.sharedPlatforms?.facebook">✓ </span>Facebook
-            </button>
-        </div>
-        <div class="flex gap-2 w-full">
-            <button v-if="canWebShare" type="button" @click="shareToPlatform('native')" class="flex-1 bg-emerald-600 text-white py-3 rounded-xl text-base font-bold shadow-md hover:bg-emerald-700 hover:shadow-lg active:scale-95 transition-all flex items-center justify-center gap-1.5">
-                {{ shareModal.sharedPlatforms?.native ? '✓' : '📤' }} {{ translate('Share') }}
-            </button>
-            <button type="button" @click="copyShareLink(true)" class="flex-1 bg-indigo-600 text-white py-3 rounded-xl text-base font-bold shadow-md hover:bg-indigo-700 hover:shadow-lg active:scale-95 transition-all flex items-center justify-center gap-1.5">
-                {{ shareModal.sharedPlatforms?.copy ? '✓' : '📋' }} {{ translate('Copy') }}
-            </button>
-        </div>
-        <div v-if="shareSettings.header.trim() || shareSettings.footer.trim() || shareModal.monthlyTotalText || shareModal.recordedDaysText || shareModal.link" class="w-full mt-3 pt-2.5 border-t border-gray-200 dark:border-gray-700 flex flex-col gap-2">
-            <label v-if="shareSettings.header.trim()" class="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
-                <input type="checkbox" v-model="shareModal.includeHeader" class="mt-0.5 w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer shrink-0">
-                <span class="leading-snug min-w-0">
-                    <span class="font-bold">⬆️ {{ translate('Include header') }}</span>
-                    <span class="block text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 whitespace-pre-line break-words line-clamp-2">{{ shareSettings.header.trim() }}</span>
-                </span>
-            </label>
-            <label v-if="shareSettings.footer.trim()" class="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
-                <input type="checkbox" v-model="shareModal.includeFooter" class="mt-0.5 w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer shrink-0">
-                <span class="leading-snug min-w-0">
-                    <span class="font-bold">⬇️ {{ translate('Include footer') }}</span>
-                    <span class="block text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 whitespace-pre-line break-words line-clamp-2">{{ shareSettings.footer.trim() }}</span>
-                </span>
-            </label>
-            <div v-if="shareModal.monthlyTotalText" class="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300 select-none">
-                <input type="checkbox" v-model="shareModal.includeMonthlyTotal" class="mt-0.5 w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer shrink-0">
-                <div class="leading-snug flex-1 min-w-0">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <span @click="shareModal.includeMonthlyTotal = !shareModal.includeMonthlyTotal" class="font-bold cursor-pointer">📊 {{ translate('Include total') }}</span>
-                        <div v-if="hasDateColumn" class="inline-flex flex-wrap gap-1">
-                            <button
-                                v-for="opt in [{ key: 'day', label: translate('Today') }, { key: 'week', label: translate('This Week') }, { key: 'month', label: translate('This Month') }, { key: 'year', label: translate('This Year') }]"
-                                :key="opt.key"
-                                type="button"
-                                @click.stop="toggleShareModalTotalPeriod(opt.key)"
-                                class="px-2 py-0.5 text-[11px] font-bold rounded-full border transition-all whitespace-nowrap active:scale-95"
-                                :class="shareModal.totalPeriods.includes(opt.key)
-                                    ? 'bg-indigo-600 text-white border-indigo-600 dark:bg-indigo-500 dark:border-indigo-500 shadow-sm'
-                                    : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700/70 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
-                            >{{ opt.label }}</button>
-                        </div>
-                    </div>
-                    <span @click="shareModal.includeMonthlyTotal = !shareModal.includeMonthlyTotal" class="block text-[11px] text-gray-500 dark:text-gray-400 mt-1 whitespace-pre-line cursor-pointer">{{ shareModal.monthlyTotalText }}</span>
-                </div>
-            </div>
-            <label v-if="shareModal.recordedDaysText" class="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
-                <input type="checkbox" v-model="shareModal.includeRecordedDays" class="mt-0.5 w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer shrink-0">
-                <span class="leading-snug">
-                    <span class="font-bold">🗓️ {{ translate('Include recorded days') }}</span>
-                    <span class="block text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">{{ shareModal.recordedDaysText }}</span>
-                </span>
-            </label>
-            <label v-if="shareModal.link" class="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none">
-                <input type="checkbox" v-model="shareModal.includeLink" class="w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer shrink-0">
-                <span class="font-bold">🔗 {{ translate('Include TY-DB link') }}</span>
-            </label>
-        </div>
-    </div>
-</div>
+<ShareModal :modal="shareModal" :settings="shareSettings" :can-web-share="canWebShare" :can-web-share-files="canWebShareFiles" :has-date-column="hasDateColumn" @close="closeShareModal" @copy-link="copyShareLink" @copy-photo="copySharePhoto" @share="shareToPlatform" @toggle-total-period="toggleShareModalTotalPeriod" @view-photo="viewPhoto" />
 </template>
 
 <script>
 import { ref, reactive, shallowRef, triggerRef, computed, watch, nextTick, markRaw, toRaw, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 const WhiteboardModal = defineAsyncComponent(() => import('./components/WhiteboardModal.vue'))
+const ConfirmModal = defineAsyncComponent(() => import('./components/ConfirmModal.vue'))
+const WorkspaceModal = defineAsyncComponent(() => import('./components/WorkspaceModal.vue'))
+const RecurringModal = defineAsyncComponent(() => import('./components/RecurringModal.vue'))
+const AiPromptModal = defineAsyncComponent(() => import('./components/AiPromptModal.vue'))
+const CellTextModal = defineAsyncComponent(() => import('./components/CellTextModal.vue'))
+const LocationPickerModal = defineAsyncComponent(() => import('./components/LocationPickerModal.vue'))
+const MoodPicker = defineAsyncComponent(() => import('./components/MoodPicker.vue'))
+const PhotoViewer = defineAsyncComponent(() => import('./components/PhotoViewer.vue'))
+const AttachmentViewer = defineAsyncComponent(() => import('./components/AttachmentViewer.vue'))
+const AttachmentListModal = defineAsyncComponent(() => import('./components/AttachmentListModal.vue'))
+const ShareModal = defineAsyncComponent(() => import('./components/ShareModal.vue'))
+const OnboardingTour = defineAsyncComponent(() => import('./components/OnboardingTour.vue'))
+const TdxModal = defineAsyncComponent(() => import('./components/TdxModal.vue'))
 import { Workbox } from 'workbox-window'
-import { loadScript, currentLanguage, translate, debounce, SimpleDB, defaultColors } from './utils.js'
+import { loadScript, currentLanguage, translate, debounce, SimpleDB, defaultColors, getAttachmentIcon, formatAttachmentSize, downloadAttachment } from './utils.js'
+import { barcodeDirective, loadQRCode } from './barcode.js'
 import { TRA_STATIONS } from './tra-stations.js'
 import MarkdownIt from 'markdown-it'
 import {
@@ -4500,26 +3009,6 @@ import {
 } from './constants.js'
 
 const noteMarkdownIt = new MarkdownIt({ html: true, linkify: true, breaks: true })
-
-let qrcodeModulePromise = null
-const loadQRCode = () => {
-    if (!qrcodeModulePromise) {
-        qrcodeModulePromise = import('qrcode')
-            .then(m => m.default || m)
-            .catch(err => { qrcodeModulePromise = null; throw err })
-    }
-    return qrcodeModulePromise
-}
-
-let jsbarcodeModulePromise = null
-const loadJsBarcode = () => {
-    if (!jsbarcodeModulePromise) {
-        jsbarcodeModulePromise = import('jsbarcode/dist/JsBarcode.all.js')
-            .then(() => window.JsBarcode)
-            .catch(err => { jsbarcodeModulePromise = null; throw err })
-    }
-    return jsbarcodeModulePromise
-}
 
 let html5QrcodeModulePromise = null
 const loadHtml5Qrcode = () => {
@@ -4562,65 +3051,8 @@ const ensureChartJs = async (localeSlug = 'en-US') => {
     return window.Chart
 }
 
-const renderBarcodeEl = async (el, binding) => {
-    const value = binding || {}
-    const text = String(value.text ?? '').trim()
-    const format = String(value.format || 'CODE128').toUpperCase()
-    const large = Boolean(value.large)
-    const size = Number(value.size) || (large ? 260 : 96)
-    const isDarkMode = document.documentElement.classList.contains('dark')
-    el.innerHTML = ''
-    el._barcodeKey = `${format}|${size}|${large ? 1 : 0}|${isDarkMode ? 'd' : 'l'}|${text}`
-    if (!text) {
-        const span = document.createElement('span')
-        span.className = 'text-[10px] text-gray-300 dark:text-gray-600 select-none'
-        span.textContent = '—'
-        el.appendChild(span)
-        return
-    }
-    try {
-        if (format === 'QR' || format === 'QRCODE') {
-            const QRCode = await loadQRCode()
-            if (!QRCode || typeof QRCode.toString !== 'function') throw new Error('QR library missing')
-            const svg = await new Promise((resolve, reject) => {
-                QRCode.toString(text, { type: 'svg', margin: 1, width: size, color: { dark: '#111827', light: '#ffffff' } }, (err, str) => err ? reject(err) : resolve(str))
-            })
-            el.innerHTML = svg
-        } else {
-            const JsBarcode = await loadJsBarcode()
-            if (typeof JsBarcode !== 'function') throw new Error('JsBarcode library missing')
-            const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-            svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
-            el.appendChild(svgEl)
-            JsBarcode(svgEl, text, {
-                format: BARCODE_1D_FORMATS[format] || 'CODE128',
-                displayValue: true,
-                height: large ? 96 : 34,
-                width: large ? 2.2 : 1.2,
-                margin: large ? 16 : 8,
-                fontSize: large ? 18 : 11,
-                textMargin: large ? 4 : 2,
-                lineColor: '#111827',
-                background: isDarkMode ? '#ffffff' : 'transparent'
-            })
-        }
-    } catch (e) {
-        console.warn('Barcode render failed:', format, text, e)
-        el.textContent = text
-    }
-}
-const barcodeDirective = {
-    mounted(el, binding) { renderBarcodeEl(el, binding.value) },
-    updated(el, binding) {
-        const v = binding.value || {}
-        const themeKey = document.documentElement.classList.contains('dark') ? 'd' : 'l'
-        const key = `${String(v.format || 'CODE128').toUpperCase()}|${Number(v.size) || 0}|${v.large ? 1 : 0}|${themeKey}|${String(v.text ?? '').trim()}`
-        if (el._barcodeKey !== key) renderBarcodeEl(el, binding.value)
-    }
-}
-
 export default {
-    components: { WhiteboardModal },
+    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, TdxModal },
     directives: { barcode: barcodeDirective },
     setup() {
         const window = globalThis
@@ -4703,7 +3135,7 @@ export default {
 
         const activeMenuRow = ref(null)
         const isWorkspaceMenuOpen = ref(false)
-        const workspaceInputRef = ref(null)
+        const workspaceModalRef = ref(null)
         const workspaceModal = ref({
             isOpen: false,
             mode: 'add',
@@ -4768,7 +3200,7 @@ export default {
         const stockSourceCol = ref('')
         const weatherSourceCol = ref('')
         const aiSourceCol = ref('')
-        const aiPromptInputRef = ref(null)
+        const aiPromptModalRef = ref(null)
         const aiPromptModal = ref({
             isOpen: false,
             colId: '',
@@ -4790,7 +3222,7 @@ export default {
                 error: ''
             }
             await nextTick()
-            aiPromptInputRef.value?.focus()
+            aiPromptModalRef.value?.input?.focus()
         }
         const closeAiPromptModal = () => {
             aiPromptModal.value.isOpen = false
@@ -4821,7 +3253,7 @@ export default {
             })
             return `min(${maxPx}px, 45%)`
         })
-        const cellTextInputRef = ref(null)
+        const cellTextModalRef = ref(null)
         const isCellTextSpeaking = ref(false)
         const cellTextModal = ref({
             isOpen: false,
@@ -4854,12 +3286,6 @@ export default {
             })
             return photos
         })
-        const autoResizeCellTextInput = () => {
-            const el = cellTextInputRef.value
-            if (!el || el.tagName !== 'TEXTAREA') return
-            el.style.height = 'auto'
-            el.style.height = `${el.scrollHeight}px`
-        }
         const openCellTextModal = async (row, col) => {
             if (!row || !col || (col.id !== 'note' && !isCellTextExpandable(col.type))) return
             const val = String(row[col.id] ?? '')
@@ -4882,8 +3308,8 @@ export default {
                 initialValue: val
             }
             await nextTick()
-            cellTextInputRef.value?.focus()
-            autoResizeCellTextInput()
+            cellTextModalRef.value?.input?.focus()
+            cellTextModalRef.value?.autoResize()
         }
         const openNoteTextModal = (row) => {
             openCellTextModal(row, { id: 'note', label: translate('Note'), type: 'note' })
@@ -4905,7 +3331,7 @@ export default {
                 return
             }
             const fullText = String(cellTextModal.value.value || '')
-            const el = cellTextInputRef.value
+            const el = cellTextModalRef.value?.input
             let text = fullText.trim()
             if (el && typeof el.selectionStart === 'number' && el.selectionStart !== el.selectionEnd) {
                 text = fullText.slice(el.selectionStart, el.selectionEnd).trim()
@@ -5262,8 +3688,7 @@ export default {
             onlyOK: 0,
             resolvePromise: null
         })
-        const confirmCancelBtnRef = ref(null)
-        const confirmOkBtnRef = ref(null)
+        const confirmModalRef = ref(null)
         const isCalcType = (type) => CALC_TYPES.has(type)
         const isNumericType = (type) => type === 'number' || type === 'exchange' || type === 'stock' || CALC_TYPES.has(type)
         const getSafeUrl = (raw) => {
@@ -6267,6 +4692,9 @@ export default {
             includeLink: false,
             sharedPlatforms: {}
         })
+        const closeShareModal = () => {
+            shareModal.value.isOpen = false
+        }
         const onboardingTour = reactive({
             isOpen: false,
             step: 0,
@@ -10400,10 +8828,11 @@ export default {
                 error: ''
             }
             await nextTick()
-            if (workspaceInputRef.value) {
-                workspaceInputRef.value.focus()
+            const input = workspaceModalRef.value?.input
+            if (input) {
+                input.focus()
                 if (mode === 'rename') {
-                    workspaceInputRef.value.select()
+                    input.select()
                 }
             }
         }
@@ -18704,10 +17133,11 @@ export default {
                     resolvePromise: resolve
                 }
                 nextTick().then(() => {
-                    if (!onlyOK && confirmCancelBtnRef.value) {
-                        confirmCancelBtnRef.value.focus()
-                    } else if (confirmOkBtnRef.value) {
-                        confirmOkBtnRef.value.focus()
+                    const btns = confirmModalRef.value
+                    if (!onlyOK && btns?.cancelBtn) {
+                        btns.cancelBtn.focus()
+                    } else if (btns?.okBtn) {
+                        btns.okBtn.focus()
                     }
                 })
             })
@@ -19509,6 +17939,9 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
         const closeAttachmentList = () => {
             attachmentList.value.isOpen = false
         }
+        const onAttachmentListUpload = () => {
+            triggerAttachmentUpload(rows.value.find(r => r.id === attachmentList.value.rowId), attachmentList.value.colId)
+        }
         const previewAttachmentFromList = (index) => {
             const { rowId, colId } = attachmentList.value
             attachmentList.value.isOpen = false
@@ -19553,37 +17986,9 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             const next = attachmentViewer.value.index + direction
             if (next >= 0 && next < len) attachmentViewer.value.index = next
         }
-        const getAttachmentIcon = (file) => {
-            const t = file?.type || ''
-            if (t.startsWith('image/')) return '🖼️'
-            if (t.startsWith('video/')) return '🎬'
-            if (t.startsWith('audio/')) return '🎵'
-            if (t === 'application/pdf') return '📕'
-            if (/zip|compressed|x-rar|x-7z/.test(t)) return '🗜️'
-            if (/word|document/.test(t)) return '📘'
-            if (/sheet|excel|csv/.test(t)) return '📗'
-            if (/presentation|powerpoint/.test(t)) return '📙'
-            if (/text\//.test(t)) return '📄'
-            return '📎'
-        }
         const getAttachmentNames = (val) => {
             if (!Array.isArray(val)) return []
             return val.map(f => f?.name || '').filter(Boolean)
-        }
-        const formatAttachmentSize = (bytes) => {
-            const n = Number(bytes) || 0
-            if (n < 1024) return `${n} B`
-            if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
-            return `${(n / 1024 / 1024).toFixed(1)} MB`
-        }
-        const downloadAttachment = (file) => {
-            if (!file?.data) return
-            const link = document.createElement('a')
-            link.href = file.data
-            link.download = file.name || 'file'
-            document.body.appendChild(link)
-            link.click()
-            link.remove()
         }
         const deleteAttachmentInViewer = async () => {
             const { rowId, colId, index } = attachmentViewer.value
@@ -21189,22 +19594,23 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     return
                 }
                 if (!confirmModal.value.onlyOK) {
+                    const btns = confirmModalRef.value
                     if (e.key === 'ArrowLeft') {
                         e.preventDefault()
-                        confirmCancelBtnRef.value?.focus()
+                        btns?.cancelBtn?.focus()
                         return
                     }
                     if (e.key === 'ArrowRight') {
                         e.preventDefault()
-                        confirmOkBtnRef.value?.focus()
+                        btns?.okBtn?.focus()
                         return
                     }
                     if (e.key === 'Tab') {
                         e.preventDefault()
-                        if (document.activeElement === confirmCancelBtnRef.value) {
-                            confirmOkBtnRef.value?.focus()
+                        if (document.activeElement === btns?.cancelBtn) {
+                            btns?.okBtn?.focus()
                         } else {
-                            confirmCancelBtnRef.value?.focus()
+                            btns?.cancelBtn?.focus()
                         }
                         return
                     }
@@ -22532,7 +20938,27 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             document.body.style.overflow = ''
         })
 
+        const tdxCtx = {
+            tdxModal, tdxPicker, tdxLocating, tdxVisibleItems, tdxEditMode, tdxEditDraft,
+            tdxMrtTab, tdxBusTab, tdxAirDirection, tdxBusDirection, tdxActiveSubtableKey,
+            tdxMapData, tdxMapOpen, tdxMapError, tdxMapLoading, tdxMapFullscreen,
+            tdxMapContainer, tdxGoogleMapsUrl, tdxTraDropdownEl, tdxTraDropdownField,
+            tdxCurrentMrtStations, tdxCurrentBusStops, tdxShipPorts,
+            tdxHasCustomTimetable, tdxCanEditTimetable,
+            filteredTdxTraOriginStations, filteredTdxTraDestStations, isTdxZhLocale,
+            getDate, currentStorageKey, savedKeysList,
+            TDX_THSR_STATIONS, TDX_BUS_CITIES, TDX_AIRPORTS, TDX_MRT_SYSTEMS,
+            setTdxPickerMode, fillTdxOptionalKeyword, openTdxTraDropdown, closeTdxTraDropdown,
+            selectTdxTraStation, isSameTraStation, applyTdxDeparture, applyTdxPickerAndSearch,
+            getTdxCountdownText, formatTdxCachedTime, openTdxBooking, openTdxSubtableWorkspace,
+            locateNearestTdxOrigin, onTdxDateTimeChange, swapTdxStations,
+            startTdxEditMode, addTdxEditRow, removeTdxEditRow, saveTdxEditMode,
+            cancelTdxEditMode, resetTdxCustomTimetable, exportTdxRouteKml,
+            refreshTdxModal, toggleTdxRouteMap, toggleTdxMapFullscreen, closeTdxModal
+        }
+
         return {
+            tdxCtx,
             isBudgetOpen,
             toggleBudget,
             categoryBudgets,
@@ -22555,7 +20981,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             onStorageKeyChange,
             savedKeysList,
             isWorkspaceMenuOpen,
-            workspaceInputRef,
+            workspaceModalRef,
             workspaceModal,
             openWorkspaceModal,
             closeWorkspaceModal,
@@ -22605,26 +21031,26 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             translateViaGoogleSheets,
             browserAiAvailability,
             isBrowserAiSupported,
+            canAutoBatchRunAi,
             canRunAiCells,
             aiRunningColumns,
             runAiColumn,
             aiSourceCol,
             aiSourceColumns,
-            aiPromptInputRef,
+            aiPromptModalRef,
             aiPromptModal,
             openAiPromptModal,
             closeAiPromptModal,
             saveAiPromptModal,
             isCellTextExpandable,
             mobileCardLabelWidth,
-            cellTextInputRef,
+            cellTextModalRef,
             isCellTextSpeaking,
             cellTextModal,
             cellTextModalRowIndex,
             cellTextModalPhotos,
             openCellTextModal,
             openNoteTextModal,
-            autoResizeCellTextInput,
             closeCellTextModal,
             speakCellTextModal,
             copyCellTextModal,
@@ -22729,8 +21155,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             monthHeatClasses,
             toggleFilter,
             confirmModal,
-            confirmCancelBtnRef,
-            confirmOkBtnRef,
+            confirmModalRef,
             showGistTokenTips,
             showConfirm,
             onConfirmOk,
@@ -22836,6 +21261,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             attachmentListFiles,
             openAttachmentList,
             closeAttachmentList,
+            onAttachmentListUpload,
             previewAttachmentFromList,
             deleteAttachmentFromList,
             clearAllAttachments,
@@ -22865,6 +21291,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             chartViewMode,
             chartBalance,
             tooltipState,
+            closeShareModal,
             shareModal,
             canWebShare,
             canWebShareFiles,

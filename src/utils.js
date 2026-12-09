@@ -223,3 +223,34 @@ export class SimpleDB {
 }
 
 export const defaultColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#14b8a6', '#f43f5e', '#84cc16']
+
+export const getAttachmentIcon = (file) => {
+    const t = file?.type || ''
+    if (t.startsWith('image/')) return '🖼️'
+    if (t.startsWith('video/')) return '🎬'
+    if (t.startsWith('audio/')) return '🎵'
+    if (t === 'application/pdf') return '📕'
+    if (/zip|compressed|x-rar|x-7z/.test(t)) return '🗜️'
+    if (/word|document/.test(t)) return '📘'
+    if (/sheet|excel|csv/.test(t)) return '📗'
+    if (/presentation|powerpoint/.test(t)) return '📙'
+    if (/text\//.test(t)) return '📄'
+    return '📎'
+}
+
+export const formatAttachmentSize = (bytes) => {
+    const n = Number(bytes) || 0
+    if (n < 1024) return `${n} B`
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+    return `${(n / 1024 / 1024).toFixed(1)} MB`
+}
+
+export const downloadAttachment = (file) => {
+    if (!file?.data) return
+    const link = document.createElement('a')
+    link.href = file.data
+    link.download = file.name || 'file'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+}
