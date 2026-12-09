@@ -20,11 +20,14 @@
 * **📷 強大硬體擴充**：
     * **雙引擎條碼掃描**：支援調用手機原生 `BarcodeDetector API`，秒解 1D 商品條碼與 2D QR Code，並附 JS fallback。
     * **圖片附加 + OCR 辨識**：支援為每一筆資料拍攝或上傳照片，自動壓縮並轉為 Base64 儲存；更可透過 Tesseract OCR 辨識圖片文字並回填欄位。
-* **🛠️ 動態自訂欄位（25+ 種型態）**：
-    * 基礎：文字、密碼、TOTP 一次性密碼、數字、日期、時間、網址、電話、Email、確認框、分類、評分、心情、進度條、標籤、顏色、更新時間。
-    * 進階：位置（GPS 定位 + Google Maps 連結）、天氣、翻譯、AI 提示詞、台股股價、匯率換算。
+* **🛠️ 動態自訂欄位（30+ 種型態）**：
+    * 基礎：文字、密碼、TOTP 一次性密碼、數字、日期、時間、計時器（碼錶）、網址、電話、Email、確認框、分類、評分、心情、進度條、標籤、顏色、條碼顯示、附件、更新時間。
+    * 進階：位置（GPS 定位 + OpenStreetMap / Google Maps 連結）、天氣、翻譯、AI 提示詞、台股股價、匯率換算、**TDX 台灣交通**、**互動白板**。
     * **計算欄位**：支援 `A + B`、`A − B`、`A × B`、`A ÷ B`、`A × B × C`，且**運算欄位可巢狀引用其他運算欄位**，搭配每欄可設定的小數位數（Auto / 0–4 位）自動即時算出小計與總額。
     * 欄位刪除時會自動檢查相依性，避免弄壞既有公式。
+* **🚆 TDX 台灣交通欄位（BYOK）**：涵蓋 **高鐵、台鐵（含即時誤點）、捷運／輕軌、公車與公路客運（含起訖直達路線）、航空、渡輪、YouBike 2.0 / 2.0E、路外／路邊停車** 8 大模式；提供高鐵／台鐵／捷運起訖票價、班次與儲存格即時剩餘時間倒數（`⏳ HH:MM`）、起訖自動完成選單、**Leaflet + OpenStreetMap 全螢幕路線線型圖與 KML 匯出**、高鐵／台鐵／航空一鍵訂票、📍 GPS 最近站點定位與自訂時刻表子表。
+* **🎨 互動白板欄位（vue-konva）**：支援畫筆、螢光筆、橡皮擦、直線、箭頭、文字與 **8 種圖形選單**（矩形、圓形、三角形、菱形、六邊形、五角星、愛心、對話框，含填色開關）；支援插入／貼上相片、物件選取移動／縮放／旋轉／刪除、白底／格線／黑底切換、復原重做、匯出 PNG 與手機直向滿版畫布。
+* **⏱️ 計時器 & 📋 智慧貼上 / URL 快速新增**：內建跨頁持續計時的碼錶欄位；支援一鍵剪貼簿智慧貼上新增一筆（JSON、`欄位: 值`、TSV、純文字）與 `/add?json=...` URL 快速新增，方便搭配 iOS Siri 捷徑自動化記帳。
 * **🔢 TOTP 一次性密碼欄位**：貼上 `otpauth://` URI 或 Base32 secret 即自動產生 6 碼驗證碼，附 30 秒倒數進度條與點擊複製，登入 2FA 帳號免切換驗證器 App。
 * **🔐 密碼欄位 + 生物辨識**：密碼欄位預設遮蔽，點擊時透過 **WebAuthn** 喚起 Face ID / Touch ID / Android 生物辨識解鎖；驗證成功後 5 分鐘內免重複驗證，匯出 JSON/CSV 時亦會把關。
 * **🔗 革命性的無伺服器分享**：
@@ -84,16 +87,18 @@
 ## 🛠️ 技術架構
 
 * **Framework**: [Vue.js 3](https://vuejs.org/) (Composition API, bundled by Vite)
-* **Build**: [Vite](https://vite.dev/) + `vite-plugin-singlefile`（輸出單一 `index.html`）
+* **Build**: [Vite](https://vite.dev/) + `vite-plugin-singlefile`（輸出單一 `index.html` 搭配本地懶載入 `assets/` chunks）
 * **Styling**: [Tailwind CSS v4](https://tailwindcss.com/)
-* **Charts**: [Chart.js](https://www.chartjs.org/) + `chartjs-chart-matrix` + `chartjs-adapter-date-fns`（**執行期從 CDN 動態載入，圖表功能需網路**）
+* **Charts**: [Chart.js](https://www.chartjs.org/) + `chartjs-chart-matrix` + `chartjs-adapter-date-fns`（本地 npm 懶載入）
+* **Maps & Whiteboard**: [Leaflet](https://leafletjs.com/) + OpenStreetMap（TDX 路線圖與 KML 匯出）、[Konva / vue-konva](https://konvajs.org/)（向量白板，本地懶載入）
 * **Scanner**: Native `BarcodeDetector API` with [Html5Qrcode](https://github.com/mebjas/html5-qrcode) fallback
 * **Security**: [WebAuthn](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API)（密碼欄位生物辨識解鎖）
 * **OCR**: Tesseract.js（照片文字辨識）
 * **Storage**: localStorage / IndexedDB (Local) & GitHub Gist API / Google Sheets API (Cloud)
-* **Utilities**: [qrcode.js](https://github.com/soldair/node-qrcode), Service Worker / Workbox (PWA)
+* **Utilities**: [qrcode.js](https://github.com/soldair/node-qrcode), [JsBarcode](https://github.com/lindell/JsBarcode), [JSZip](https://stuk.github.io/jszip/), [markdown-it](https://github.com/markdown-it/markdown-it), Service Worker / Workbox (PWA)
 
-> ⚠️ **離線說明**：表格本體可離線使用，但圓餅圖/趨勢圖/熱力圖的 Chart.js 函式庫與 OCR 語言包首次使用時需從 CDN 載入；Service Worker 快取後即可離線使用圖表。
+> 📋 **更新紀錄**：完整版本異動請見 [CHANGELOG-zh-tw.md](./CHANGELOG-zh-tw.md)（[English](./CHANGELOG.md)）。
+> ⚠️ **離線說明**：表格本體、圖表、白板與多數工具皆由本站本地分包提供並由 Service Worker 快取；僅外部即時資料（TDX 交通、地圖圖磚、天氣、匯率、台股、雲端同步）與 OCR 語言包首次載入需連線。
 
 ---
 
@@ -111,11 +116,14 @@ A powerful, ultra-lightweight, and **100% Serverless** single-page dynamic table
 * **📷 Hardware Integration**:
     * **Dual-Engine Barcode Scanner**: Uses native `BarcodeDetector API` for lightning-fast 1D/2D scanning, with a JS fallback.
     * **Photo Attachments + OCR**: Take pictures or upload images per row (auto-compressed to Base64), and optionally recognize text via Tesseract OCR back into fields.
-* **🛠️ Dynamic Fields (25+ types)**:
-    * Basics: Text, Password, TOTP one-time password, Number, Date, Time, URL, Phone, Email, Checkbox, Category, Rating, Mood, Progress, Tags, Color, Updated At.
-    * Advanced: Location (GPS + Google Maps), Weather, Translate, AI prompt, TW Stock quotes, Currency Exchange.
+* **🛠️ Dynamic Fields (30+ types)**:
+    * Basics: Text, Password, TOTP one-time password, Number, Date, Time, Timer (stopwatch), URL, Phone, Email, Checkbox, Category, Rating, Mood, Progress, Tags, Color, Barcode display, Attachment, Updated At.
+    * Advanced: Location (GPS + OpenStreetMap / Google Maps), Weather, Translate, AI prompt, TW Stock quotes, Currency Exchange, **TDX Taiwan Transit**, **Interactive Whiteboard**.
     * **Calculate columns**: `A + B`, `A − B`, `A × B`, `A ÷ B`, `A × B × C` — calc columns can **nest inside other calc columns**, with per-column decimal places (Auto / 0–4).
     * Deleting a column automatically checks dependents to protect existing formulas.
+* **🚆 TDX Taiwan Transit Column (BYOK)**: Covers 8 transit modes — **THSR, TRA (with live delays), MRT / LRT, City & InterCity Bus (including direct `From → To` route lookup), Flight, Ferry, YouBike 2.0 / 2.0E, and Off-Street / On-Street Parking** — with OD fare display, live departure countdowns (`⏳ HH:MM`) in both modal and cells, origin/destination autocomplete dropdowns, **fullscreen Leaflet + OpenStreetMap route shape maps with KML export**, quick booking links (THSR/TRA/Google Flights), GPS nearest-station auto-locate, and custom timetable sub-tables.
+* **🎨 Interactive Whiteboard Column (vue-konva)**: Vector drawing modal with pen, highlighter, eraser, line, arrow, text, and an **8-shape picker** (rectangle, circle, triangle, diamond, hexagon, star, heart, callout, with fill toggle), photo insertion & clipboard image paste, object select/move/resize/rotate/delete, white/grid/dark backgrounds, undo/redo, PNG export, and full-screen portrait mobile canvas.
+* **⏱️ Timer & 📋 Smart Clipboard Paste / URL Quick Add**: Persistent stopwatch column plus one-tap clipboard paste to add rows (JSON, `key: value`, TSV, plain text) and `/add?json=...` URL quick-add parameters for iOS Siri Shortcuts automation.
 * **🔢 TOTP One-Time Password Column**: Paste an `otpauth://` URI or Base32 secret to auto-generate 6-digit codes with a 30-second countdown progress bar and click-to-copy — 2FA codes without switching authenticator apps.
 * **🔐 Password Fields + Biometrics**: Password cells are masked by default; tapping triggers **WebAuthn** (Face ID / Touch ID / Android biometrics) to unlock. Verified sessions stay unlocked for 5 minutes, and JSON/CSV exports are gated by the same check.
 * **🔗 Revolutionary Serverless Sharing**:
@@ -167,7 +175,8 @@ A powerful, ultra-lightweight, and **100% Serverless** single-page dynamic table
 
 ## ⚠️ Important Notes
 
-* **Chart.js CDN**: Charts are rendered by Chart.js loaded from CDN at runtime — the first chart render needs internet; the Service Worker caches it for later offline use.
+* **Offline & Lazy Chunks**: Chart.js, Leaflet, vue-konva, JSZip, and markdown-it are bundled locally as lazy chunks cached by the Service Worker; internet is only needed for live external APIs (TDX transit, map tiles, weather, stocks, exchange rates, cloud sync) and first-time OCR language packs.
+* **Changelog**: See [CHANGELOG.md](./CHANGELOG.md) ([繁體中文](./CHANGELOG-zh-tw.md)) for full release history.
 * **URL Length**: Sharing large datasets (or rows with multiple photos) via URL Hash might exceed limits in older browsers. For large tables, use the **GitHub Gist Sync** or **JSON/CSV Export** features.
 * **CSV Encoding**: Exports include a BOM (Byte Order Mark) to ensure compatibility with Microsoft Excel (no messy characters).
 
