@@ -6529,10 +6529,11 @@ export default {
             return entry
         }
 
+        const hasTdxColumns = computed(() => columns.value.some(c => c.type === 'tdx'))
         const tdxNowTick = ref(Date.now())
         let tdxClockTimer = null
-        watch(() => tdxModal.value.isOpen, (open) => {
-            if (open) {
+        watch([() => tdxModal.value.isOpen, hasTdxColumns], ([open, hasTdx]) => {
+            if (open || hasTdx) {
                 tdxNowTick.value = Date.now()
                 if (!tdxClockTimer) {
                     tdxClockTimer = setInterval(() => {
@@ -6543,7 +6544,7 @@ export default {
                 clearInterval(tdxClockTimer)
                 tdxClockTimer = null
             }
-        })
+        }, { immediate: true })
 
         const getTdxCountdownText = (departureTime, dateStr, delayMinutes = 0) => {
             const tm = String(departureTime || '').trim().match(/^(\d{1,2}):(\d{2})$/)
@@ -6664,11 +6665,22 @@ export default {
             const query = String(row?.[col.id] || '').trim()
             if (!query) return ''
             const cached = findCachedTdxResult(row, col, false)
-            if (!cached || !cached.items?.length) return ''
-            const first = cached.items[0]
+            const list = cached?.items?.length ? cached.items : (cached?.scheduleItems?.length ? cached.scheduleItems : null)
+            if (!cached || !list) return ''
+            const hasTimetable = list.some(item => /^\d{1,2}:\d{2}$/.test(String(item?.departure || '').trim()))
+            let target = list[0]
+            let countdown = ''
+            if (hasTimetable) {
+                const upcoming = list.find(item => getTdxCountdownText(item?.departure, cached.date, item?.delayMinutes))
+                if (upcoming) {
+                    target = upcoming
+                    countdown = getTdxCountdownText(target.departure, cached.date, target.delayMinutes)
+                }
+            }
             const icon = cached.mode === 'bike' ? '🚲' : (cached.mode === 'parking' ? '🅿️' : (cached.mode === 'bus' ? '🚌' : (cached.mode === 'mrt' ? '🚇' : (cached.mode === 'air' ? '✈️' : (cached.mode === 'ship' ? '⛴️' : (cached.mode === 'tra' ? '🚆' : '🚅'))))))
-            const delaySuffix = first.delayMinutes > 0 ? ` +${first.delayMinutes}m` : ''
-            return `${icon} ${first.departure}${delaySuffix}`
+            const delaySuffix = target.delayMinutes > 0 ? ` +${target.delayMinutes}m` : ''
+            const countdownSuffix = countdown ? ` ⏳${countdown}` : ''
+            return `${icon} ${target.departure}${delaySuffix}${countdownSuffix}`
         }
 
         const fetchTdxTimetable = async (row, col, force = false, overrideCtx = null) => {
