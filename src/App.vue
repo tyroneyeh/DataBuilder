@@ -1785,6 +1785,23 @@
                     >✖</button>
                 </div>
 
+                <div v-else-if="col.type === 'whiteboard' && !isPrinting" class="relative">
+                    <select
+                        v-model="columnFilters[col.id]"
+                        class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner pr-8 cursor-pointer"
+                    >
+                        <option value="">{{ translate('All') }}</option>
+                        <option value="has_whiteboard">🎨 {{ translate('Whiteboard') }}</option>
+                        <option value="no_whiteboard">🚫 {{ translate('No Whiteboard') }}</option>
+                    </select>
+                    <button
+                        v-show="columnFilters[col.id]"
+                        @click="clearFilter(col.id)"
+                        class="absolute right-6 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center"
+                        :title="translate('Clear filter')"
+                    >✖</button>
+                </div>
+
                 <div v-else-if="col.type === 'checkbox' && !isPrinting" class="relative w-full sm:w-auto"
                     :data-tooltip="columnTotals[col.id] ? `${columnTotals[col.id]} (${getCheckboxProgressPercent(columnTotals[col.id])}%)` : '0 / 0'">
                     <div class="relative w-full min-h-[38px] bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none overflow-hidden shadow-inner focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-colors">
@@ -9376,6 +9393,12 @@ export default {
                             const hasFile = Array.isArray(rawValue) && rawValue.length > 0
                             if (filterTextStr === 'has_file') return hasFile
                             if (filterTextStr === 'no_file') return !hasFile
+                            return true
+                        }
+                        if (colDef.type === 'whiteboard') {
+                            const hasBoard = Boolean(getWhiteboardPreview(rawValue) || (typeof rawValue === 'string' && rawValue.trim().length > 0))
+                            if (filterTextStr === 'has_whiteboard') return hasBoard
+                            if (filterTextStr === 'no_whiteboard') return !hasBoard
                             return true
                         }
                         if (colDef.type === 'checkbox') {
