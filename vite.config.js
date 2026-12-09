@@ -282,13 +282,13 @@ function copySingleFileAndSyncCsp() {
             const existingChunks = new Map()
             if (fs.existsSync(targetAssetsDir)) {
                 for (const file of fs.readdirSync(targetAssetsDir)) {
-                    const m = file.match(/^(.+)-(\d+)\.js$/)
+                    const m = file.match(/^(.+)-(\d+)\.(js|css)$/)
                     if (!m) continue
-                    const logicalName = m[1]
+                    const logicalKey = `${m[1]}.${m[3]}`
                     const ver = Number(m[2])
-                    const prev = existingChunks.get(logicalName)
+                    const prev = existingChunks.get(logicalKey)
                     if (!prev || ver > prev.ver) {
-                        existingChunks.set(logicalName, {
+                        existingChunks.set(logicalKey, {
                             ver,
                             content: fs.readFileSync(path.join(targetAssetsDir, file), 'utf8'),
                         })
@@ -298,23 +298,27 @@ function copySingleFileAndSyncCsp() {
 
             const distAssetsDir = path.join(distDir, 'assets')
             const builtChunks = []
-            const usedLogicalNames = new Set()
+            const usedLogicalKeys = new Set()
 
             if (fs.existsSync(distAssetsDir)) {
                 for (const file of fs.readdirSync(distAssetsDir).sort()) {
-                    const m = file.match(/^(.+)-([A-Za-z0-9_-]{8})\.js$/)
+                    const m = file.match(/^(.+)-([A-Za-z0-9_-]{8})\.(js|css)$/)
                     if (!m) continue
                     const rawBase = m[1]
+                    const ext = m[3]
                     let logicalName = rawBase
                     let dupIdx = 2
-                    while (usedLogicalNames.has(logicalName)) {
+                    while (usedLogicalKeys.has(`${logicalName}.${ext}`)) {
                         logicalName = `${rawBase}_${dupIdx++}`
                     }
-                    usedLogicalNames.add(logicalName)
-                    const existing = existingChunks.get(logicalName)
+                    const logicalKey = `${logicalName}.${ext}`
+                    usedLogicalKeys.add(logicalKey)
+                    const existing = existingChunks.get(logicalKey)
                     builtChunks.push({
                         oldFile: file,
                         logicalName,
+                        logicalKey,
+                        ext,
                         rawCode: fs.readFileSync(path.join(distAssetsDir, file), 'utf8'),
                         finalCode: '',
                         ver: existing ? existing.ver : nextVer,
@@ -325,7 +329,7 @@ function copySingleFileAndSyncCsp() {
             const replaceChunkRefs = (text) => {
                 let out = text
                 for (const chunk of builtChunks) {
-                    const newFile = `${chunk.logicalName}-${chunk.ver}.js`
+                    const newFile = `${chunk.logicalName}-${chunk.ver}.${chunk.ext}`
                     if (chunk.oldFile !== newFile && out.includes(chunk.oldFile)) {
                         out = out.split(chunk.oldFile).join(newFile)
                     }
@@ -338,7 +342,7 @@ function copySingleFileAndSyncCsp() {
                 for (const chunk of builtChunks) {
                     chunk.finalCode = replaceChunkRefs(chunk.rawCode)
                     if (chunk.ver !== nextVer) {
-                        const existing = existingChunks.get(chunk.logicalName)
+                        const existing = existingChunks.get(chunk.logicalKey)
                         if (!existing || chunk.finalCode !== existing.content) {
                             chunk.ver = nextVer
                             bumped = true
@@ -367,7 +371,7 @@ function copySingleFileAndSyncCsp() {
                         const srcFile = path.join(srcPath, file)
                         const chunk = builtChunkByOldFile.get(file)
                         if (chunk) {
-                            fs.writeFileSync(path.join(destPath, `${chunk.logicalName}-${chunk.ver}.js`), chunk.finalCode, 'utf8')
+                            fs.writeFileSync(path.join(destPath, `${chunk.logicalName}-${chunk.ver}.${chunk.ext}`), chunk.finalCode, 'utf8')
                         } else {
                             fs.cpSync(srcFile, path.join(destPath, file), { recursive: true })
                         }
@@ -489,7 +493,7 @@ export default defineConfig(({ command }) => ({
         viteSingleFile({
             removeViteModuleLoader: true,
             useRecommendedBuildConfig: false,
-            inlinePattern: ['assets/*.css'],
+            inlinePattern: ['assets/index-*.css'],
         }),
         serveRootStaticAssets(),
         copySingleFileAndSyncCsp(),
