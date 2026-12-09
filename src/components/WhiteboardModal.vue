@@ -66,13 +66,62 @@
                         v-for="t in tools"
                         :key="t.id"
                         type="button"
-                        @click="activeTool = t.id"
+                        @click="activeTool = t.id; shapeMenuOpen = false"
                         class="px-2 py-1 rounded-md font-medium transition-all"
                         :class="activeTool === t.id
                             ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
                             : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
                         :title="translate(t.label)"
                     >{{ t.icon }}</button>
+                    <div class="relative">
+                        <button
+                            type="button"
+                            @click.stop="toggleShapeMenu"
+                            class="px-2 py-1 rounded-md font-medium transition-all inline-flex items-center gap-0.5"
+                            :class="isShapeToolActive
+                                ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
+                                : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
+                            :title="translate(activeShapeDef.label)"
+                        >
+                            <span>{{ activeShapeDef.icon }}</span>
+                            <span class="text-[9px] opacity-70">▾</span>
+                        </button>
+                        <div
+                            v-if="shapeMenuOpen"
+                            class="absolute left-0 top-full mt-1 z-30 p-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg w-44"
+                        >
+                            <div class="grid grid-cols-4 gap-1">
+                                <button
+                                    v-for="s in shapeTools"
+                                    :key="s.id"
+                                    type="button"
+                                    @click="selectShapeTool(s.id)"
+                                    class="h-8 rounded-md flex items-center justify-center text-sm transition-colors"
+                                    :class="activeTool === s.id
+                                        ? 'bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 ring-1 ring-sky-400'
+                                        : 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200'"
+                                    :title="translate(s.label)"
+                                >{{ s.icon }}</button>
+                            </div>
+                            <label class="mt-1.5 pt-1.5 border-t border-gray-100 dark:border-gray-700 flex items-center gap-1.5 px-1 text-[11px] text-gray-600 dark:text-gray-300 cursor-pointer select-none">
+                                <input v-model="shapeFilled" type="checkbox" class="rounded text-sky-600">
+                                <span>{{ translate('Fill') }}</span>
+                            </label>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="triggerImagePicker"
+                        class="px-2 py-1 rounded-md font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-all"
+                        :title="translate('Photo')"
+                    >🖼️</button>
+                    <input
+                        ref="imageInputRef"
+                        type="file"
+                        accept="image/*"
+                        class="hidden"
+                        @change="onImageFileSelected"
+                    >
                 </div>
 
                 <!-- Colors -->
@@ -110,20 +159,6 @@
                             :style="{ width: `${Math.min(14, Math.max(3, w))}px`, height: `${Math.min(14, Math.max(3, w))}px` }"
                         ></span>
                     </button>
-                </div>
-
-                <!-- Background -->
-                <div class="flex items-center gap-1 ml-auto">
-                    <button
-                        v-for="b in backgrounds"
-                        :key="b.id"
-                        type="button"
-                        @click="setBg(b.id)"
-                        class="px-2 py-1 rounded border text-[11px] font-medium transition-colors"
-                        :class="bgMode === b.id
-                            ? 'border-sky-500 bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300'
-                            : 'border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'"
-                    >{{ b.icon }}</button>
                 </div>
             </div>
 
@@ -191,8 +226,40 @@
                                     @dragend="onShapeTransformEnd(item.id, $event)"
                                     @transformend="onShapeTransformEnd(item.id, $event)"
                                 />
+                                <VRegularPolygon
+                                    v-else-if="item.kind === 'triangle' || item.kind === 'diamond' || item.kind === 'hexagon'"
+                                    :config="item.config"
+                                    @click="selectItem(item.id, $event)"
+                                    @tap="selectItem(item.id, $event)"
+                                    @dragend="onShapeTransformEnd(item.id, $event)"
+                                    @transformend="onShapeTransformEnd(item.id, $event)"
+                                />
+                                <VStar
+                                    v-else-if="item.kind === 'star'"
+                                    :config="item.config"
+                                    @click="selectItem(item.id, $event)"
+                                    @tap="selectItem(item.id, $event)"
+                                    @dragend="onShapeTransformEnd(item.id, $event)"
+                                    @transformend="onShapeTransformEnd(item.id, $event)"
+                                />
+                                <VPath
+                                    v-else-if="item.kind === 'heart' || item.kind === 'callout'"
+                                    :config="item.config"
+                                    @click="selectItem(item.id, $event)"
+                                    @tap="selectItem(item.id, $event)"
+                                    @dragend="onShapeTransformEnd(item.id, $event)"
+                                    @transformend="onShapeTransformEnd(item.id, $event)"
+                                />
                                 <VText
                                     v-else-if="item.kind === 'text'"
+                                    :config="item.config"
+                                    @click="selectItem(item.id, $event)"
+                                    @tap="selectItem(item.id, $event)"
+                                    @dragend="onShapeTransformEnd(item.id, $event)"
+                                    @transformend="onShapeTransformEnd(item.id, $event)"
+                                />
+                                <VImage
+                                    v-else-if="item.kind === 'image' && item.config.image"
                                     :config="item.config"
                                     @click="selectItem(item.id, $event)"
                                     @tap="selectItem(item.id, $event)"
@@ -226,9 +293,23 @@
 
             <!-- Footer -->
             <div class="flex items-center justify-between gap-2 px-3 py-2 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/90 shrink-0">
-                <span class="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
-                    {{ items.length }} {{ translate('items') }}
-                </span>
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="flex items-center gap-1">
+                        <button
+                            v-for="b in backgrounds"
+                            :key="b.id"
+                            type="button"
+                            @click="setBg(b.id)"
+                            class="px-2 py-1 rounded border text-[11px] font-medium transition-colors"
+                            :class="bgMode === b.id
+                                ? 'border-sky-500 bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300'
+                                : 'border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'"
+                        >{{ b.icon }}</button>
+                    </div>
+                    <span class="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums truncate">
+                        {{ items.length }} {{ translate('items') }}
+                    </span>
+                </div>
                 <div class="flex items-center gap-2">
                     <button
                         type="button"
@@ -254,8 +335,12 @@ import {
     Line as VLine,
     Rect as VRect,
     Circle as VCircle,
+    RegularPolygon as VRegularPolygon,
+    Star as VStar,
+    Path as VPath,
     Arrow as VArrow,
     Text as VText,
+    Image as VImage,
     Transformer as VTransformer
 } from 'vue-konva'
 
@@ -277,10 +362,22 @@ const tools = [
     { id: 'eraser', icon: '🧹', label: 'Eraser' },
     { id: 'line', icon: '╱', label: 'Line' },
     { id: 'arrow', icon: '↗', label: 'Arrow' },
-    { id: 'rect', icon: '▭', label: 'Rectangle' },
-    { id: 'circle', icon: '◯', label: 'Circle' },
     { id: 'text', icon: 'T', label: 'Text' }
 ]
+
+const shapeTools = [
+    { id: 'rect', icon: '▭', label: 'Rectangle' },
+    { id: 'circle', icon: '◯', label: 'Circle' },
+    { id: 'triangle', icon: '△', label: 'Triangle' },
+    { id: 'diamond', icon: '◇', label: 'Diamond' },
+    { id: 'hexagon', icon: '⬡', label: 'Hexagon' },
+    { id: 'star', icon: '☆', label: 'Star' },
+    { id: 'heart', icon: '♡', label: 'Heart' },
+    { id: 'callout', icon: '💬', label: 'Callout' }
+]
+const SHAPE_TOOL_IDS = new Set(shapeTools.map(s => s.id))
+const HEART_PATH = 'M50 88 C20 66 6 48 6 29 C6 15 17 5 30 5 C39 5 46 10 50 18 C54 10 61 5 70 5 C83 5 94 15 94 29 C94 48 80 66 50 88 Z'
+const CALLOUT_PATH = 'M14 8 H86 A10 10 0 0 1 96 18 V62 A10 10 0 0 1 86 72 H40 L20 92 V72 H14 A10 10 0 0 1 4 62 V18 A10 10 0 0 1 14 8 Z'
 
 const palette = ['#111827', '#64748b', '#ef4444', '#f97316', '#eab308', '#10b981', '#2563eb', '#8b5cf6']
 const strokeWidths = [2, 4, 8, 16]
@@ -295,8 +392,32 @@ const stageRef = ref(null)
 const drawLayerRef = ref(null)
 const transformerRef = ref(null)
 const textInputRef = ref(null)
+const imageInputRef = ref(null)
+const imageCache = ref({})
+
+const ensureImageLoaded = (src) => {
+    if (!src || imageCache.value[src]) return
+    const img = new window.Image()
+    img.onload = () => {
+        imageCache.value = { ...imageCache.value, [src]: img }
+    }
+    img.src = src
+}
 
 const activeTool = ref('pen')
+const lastShapeTool = ref('rect')
+const shapeMenuOpen = ref(false)
+const shapeFilled = ref(false)
+const isShapeToolActive = computed(() => SHAPE_TOOL_IDS.has(activeTool.value))
+const activeShapeDef = computed(() => shapeTools.find(s => s.id === (isShapeToolActive.value ? activeTool.value : lastShapeTool.value)) || shapeTools[0])
+const toggleShapeMenu = () => {
+    shapeMenuOpen.value = !shapeMenuOpen.value
+}
+const selectShapeTool = (id) => {
+    lastShapeTool.value = id
+    activeTool.value = id
+    shapeMenuOpen.value = false
+}
 const selectedId = ref(null)
 const transformerConfig = {
     rotateEnabled: true,
@@ -330,6 +451,7 @@ const parseInitialData = () => {
         const parsed = props.modelValue ? JSON.parse(props.modelValue) : null
         if (parsed && typeof parsed === 'object' && Array.isArray(parsed.items)) {
             items.value = parsed.items.map((it) => ({ ...it, id: it.id || `wb-${idCounter++}` }))
+            items.value.forEach((it) => { if (it.kind === 'image' && it.src) ensureImageLoaded(it.src) })
             if (['white', 'grid', 'dark'].includes(parsed.bg)) bgMode.value = parsed.bg
             if (Number(parsed.w) > 0 && Number(parsed.h) > 0) {
                 logicalSize.value = { w: Number(parsed.w), h: Number(parsed.h) }
@@ -357,6 +479,7 @@ const restoreHistory = (idx) => {
         const parsed = JSON.parse(history.value[idx])
         bgMode.value = parsed.bg || 'white'
         items.value = Array.isArray(parsed.items) ? parsed.items : []
+        items.value.forEach((it) => { if (it.kind === 'image' && it.src) ensureImageLoaded(it.src) })
     } catch {}
 }
 
@@ -410,13 +533,27 @@ const onShapeTransformEnd = (id, e) => {
     const idx = items.value.findIndex(it => it.id === id)
     if (idx === -1) return
     const cur = items.value[idx]
-    const updated = {
-        ...cur,
-        x: Math.round(node.x() * 10) / 10,
-        y: Math.round(node.y() * 10) / 10,
-        scaleX: Math.round(node.scaleX() * 1000) / 1000,
-        scaleY: Math.round(node.scaleY() * 1000) / 1000,
-        rotation: Math.round(node.rotation() * 10) / 10
+    let updated
+    if (cur.kind === 'heart' || cur.kind === 'callout') {
+        updated = {
+            ...cur,
+            x: Math.round(node.x() * 10) / 10,
+            y: Math.round(node.y() * 10) / 10,
+            rectW: Math.max(12, Math.round(node.scaleX() * 100)),
+            rectH: Math.max(12, Math.round(node.scaleY() * 100)),
+            scaleX: 1,
+            scaleY: 1,
+            rotation: Math.round(node.rotation() * 10) / 10
+        }
+    } else {
+        updated = {
+            ...cur,
+            x: Math.round(node.x() * 10) / 10,
+            y: Math.round(node.y() * 10) / 10,
+            scaleX: Math.round(node.scaleX() * 1000) / 1000,
+            scaleY: Math.round(node.scaleY() * 1000) / 1000,
+            rotation: Math.round(node.rotation() * 10) / 10
+        }
     }
     const next = [...items.value]
     next[idx] = updated
@@ -538,6 +675,7 @@ const toKonvaItem = (it) => {
                 width: rw,
                 height: rh,
                 stroke: it.color,
+                fill: it.filled ? `${it.color}33` : undefined,
                 strokeWidth: it.width,
                 hitStrokeWidth: Math.max(18, (it.width || 4) + 12),
                 cornerRadius: 4
@@ -557,8 +695,80 @@ const toKonvaItem = (it) => {
                 y: cy,
                 radius: r,
                 stroke: it.color,
+                fill: it.filled ? `${it.color}33` : undefined,
                 strokeWidth: it.width,
                 hitStrokeWidth: Math.max(18, (it.width || 4) + 12)
+            }
+        }
+    }
+    if (it.kind === 'triangle' || it.kind === 'diamond' || it.kind === 'hexagon') {
+        const cx = it.x ?? (it.x1 + it.x2) / 2
+        const cy = it.y ?? (it.y1 + it.y2) / 2
+        const r = it.radius ?? Math.hypot(it.x2 - it.x1, it.y2 - it.y1) / 2
+        const sides = it.kind === 'triangle' ? 3 : (it.kind === 'diamond' ? 4 : 6)
+        return {
+            id: it.id,
+            kind: it.kind,
+            config: {
+                ...common,
+                x: cx,
+                y: cy,
+                sides,
+                radius: Math.max(4, r),
+                stroke: it.color,
+                fill: it.filled ? `${it.color}33` : undefined,
+                strokeWidth: it.width,
+                lineJoin: 'round',
+                hitStrokeWidth: Math.max(18, (it.width || 4) + 12)
+            }
+        }
+    }
+    if (it.kind === 'star') {
+        const cx = it.x ?? (it.x1 + it.x2) / 2
+        const cy = it.y ?? (it.y1 + it.y2) / 2
+        const r = Math.max(6, it.radius ?? Math.hypot(it.x2 - it.x1, it.y2 - it.y1) / 2)
+        return {
+            id: it.id,
+            kind: 'star',
+            config: {
+                ...common,
+                x: cx,
+                y: cy,
+                numPoints: 5,
+                innerRadius: r * 0.45,
+                outerRadius: r,
+                stroke: it.color,
+                fill: it.filled ? `${it.color}33` : undefined,
+                strokeWidth: it.width,
+                lineJoin: 'round',
+                hitStrokeWidth: Math.max(18, (it.width || 4) + 12)
+            }
+        }
+    }
+    if (it.kind === 'heart' || it.kind === 'callout') {
+        const rx = it.x ?? Math.min(it.x1, it.x2)
+        const ry = it.y ?? Math.min(it.y1, it.y2)
+        const rw = Math.max(12, it.rectW ?? Math.abs(it.x2 - it.x1))
+        const rh = Math.max(12, it.rectH ?? Math.abs(it.y2 - it.y1))
+        const sx = (it.scaleX ?? 1) * (rw / 100)
+        const sy = (it.scaleY ?? 1) * (rh / 100)
+        const invScale = Math.max(0.25, Math.min(sx, sy))
+        return {
+            id: it.id,
+            kind: it.kind,
+            config: {
+                ...common,
+                x: rx,
+                y: ry,
+                scaleX: sx,
+                scaleY: sy,
+                data: it.kind === 'heart' ? HEART_PATH : CALLOUT_PATH,
+                stroke: it.color,
+                fill: it.filled ? `${it.color}33` : undefined,
+                strokeWidth: it.width / invScale,
+                lineJoin: 'round',
+                lineCap: 'round',
+                hitStrokeWidth: Math.max(18, (it.width || 4) + 12) / invScale
             }
         }
     }
@@ -574,6 +784,21 @@ const toKonvaItem = (it) => {
                 fontSize: it.fontSize || 26,
                 fill: it.color,
                 fontFamily: 'system-ui, -apple-system, sans-serif'
+            }
+        }
+    }
+    if (it.kind === 'image') {
+        if (it.src && !imageCache.value[it.src]) ensureImageLoaded(it.src)
+        return {
+            id: it.id,
+            kind: 'image',
+            config: {
+                ...common,
+                x: it.x ?? 40,
+                y: it.y ?? 40,
+                width: it.imgW || 320,
+                height: it.imgH || 240,
+                image: imageCache.value[it.src] || null
             }
         }
     }
@@ -601,6 +826,7 @@ const getLogicalPointer = (e) => {
 
 const handlePointerDown = (e) => {
     if (e?.evt?.button && e.evt.button !== 0) return
+    shapeMenuOpen.value = false
     if (activeTool.value === 'select') {
         const stage = e?.target?.getStage?.()
         if (e?.target === stage) {
@@ -639,8 +865,8 @@ const handlePointerDown = (e) => {
         draftItem.value = { id, kind: tool, color: strokeColor.value, width, points: [pt.x, pt.y, pt.x + 0.1, pt.y + 0.1] }
     } else if (tool === 'line' || tool === 'arrow') {
         draftItem.value = { id, kind: tool, color: strokeColor.value, width, points: [pt.x, pt.y, pt.x, pt.y] }
-    } else if (tool === 'rect' || tool === 'circle') {
-        draftItem.value = { id, kind: tool, color: strokeColor.value, width, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y }
+    } else if (SHAPE_TOOL_IDS.has(tool)) {
+        draftItem.value = { id, kind: tool, color: strokeColor.value, width, filled: shapeFilled.value, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y }
     }
 }
 
@@ -654,7 +880,7 @@ const handlePointerMove = (e) => {
         draftItem.value = { ...cur, points: [...cur.points, pt.x, pt.y] }
     } else if (cur.kind === 'line' || cur.kind === 'arrow') {
         draftItem.value = { ...cur, points: [cur.points[0], cur.points[1], pt.x, pt.y] }
-    } else if (cur.kind === 'rect' || cur.kind === 'circle') {
+    } else if (SHAPE_TOOL_IDS.has(cur.kind)) {
         draftItem.value = { ...cur, x2: pt.x, y2: pt.y }
     }
 }
@@ -663,25 +889,106 @@ const handlePointerUp = () => {
     if (!isDrawing || !draftItem.value) return
     isDrawing = false
     let finalized = draftItem.value
-    if (finalized.kind === 'rect') {
+    if (finalized.kind === 'rect' || finalized.kind === 'heart' || finalized.kind === 'callout') {
         finalized = {
             ...finalized,
             x: Math.min(finalized.x1, finalized.x2),
             y: Math.min(finalized.y1, finalized.y2),
-            rectW: Math.abs(finalized.x2 - finalized.x1),
-            rectH: Math.abs(finalized.y2 - finalized.y1)
+            rectW: Math.max(16, Math.abs(finalized.x2 - finalized.x1)),
+            rectH: Math.max(16, Math.abs(finalized.y2 - finalized.y1))
         }
-    } else if (finalized.kind === 'circle') {
+    } else if (['circle', 'triangle', 'diamond', 'hexagon', 'star'].includes(finalized.kind)) {
         finalized = {
             ...finalized,
             x: (finalized.x1 + finalized.x2) / 2,
             y: (finalized.y1 + finalized.y2) / 2,
-            radius: Math.hypot(finalized.x2 - finalized.x1, finalized.y2 - finalized.y1) / 2
+            radius: Math.max(10, Math.hypot(finalized.x2 - finalized.x1, finalized.y2 - finalized.y1) / 2)
         }
     }
     items.value = [...items.value, finalized]
     draftItem.value = null
     pushHistory()
+}
+
+const triggerImagePicker = () => {
+    imageInputRef.value?.click?.()
+}
+
+const insertImageFile = (file) => {
+    if (!file || !file.type?.startsWith('image/')) return
+    const reader = new FileReader()
+    reader.onload = () => {
+        const rawSrc = String(reader.result || '')
+        if (!rawSrc) return
+        const img = new window.Image()
+        img.onload = () => {
+            const maxDim = 1024
+            let nw = img.naturalWidth || 400
+            let nh = img.naturalHeight || 300
+            let dataUrl = rawSrc
+            try {
+                const ratio = Math.min(1, maxDim / Math.max(nw, nh))
+                const cw = Math.max(1, Math.round(nw * ratio))
+                const ch = Math.max(1, Math.round(nh * ratio))
+                const c = document.createElement('canvas')
+                c.width = cw
+                c.height = ch
+                const ctx = c.getContext('2d')
+                ctx.drawImage(img, 0, 0, cw, ch)
+                let compressed = c.toDataURL('image/webp', 0.82)
+                if (!compressed.startsWith('data:image/webp')) {
+                    compressed = c.toDataURL('image/jpeg', 0.85)
+                }
+                if (compressed.length < rawSrc.length || ratio < 1) {
+                    dataUrl = compressed
+                    nw = cw
+                    nh = ch
+                }
+            } catch {}
+
+            const maxW = canvasLogicalW.value * 0.65
+            const maxH = canvasLogicalH.value * 0.65
+            const fit = Math.min(1, maxW / Math.max(1, nw), maxH / Math.max(1, nh))
+            const imgW = Math.round(nw * fit)
+            const imgH = Math.round(nh * fit)
+            const x = Math.round((canvasLogicalW.value - imgW) / 2)
+            const y = Math.round((canvasLogicalH.value - imgH) / 2)
+            const id = `wb-${Date.now()}-${idCounter++}`
+            const loadedImg = new window.Image()
+            loadedImg.onload = () => {
+                imageCache.value = { ...imageCache.value, [dataUrl]: loadedImg }
+                items.value = [...items.value, { id, kind: 'image', src: dataUrl, x, y, imgW, imgH }]
+                activeTool.value = 'select'
+                selectedId.value = id
+                pushHistory()
+            }
+            loadedImg.src = dataUrl
+        }
+        img.src = rawSrc
+    }
+    reader.readAsDataURL(file)
+}
+
+const onImageFileSelected = (e) => {
+    const file = e?.target?.files?.[0]
+    if (file) insertImageFile(file)
+    if (e?.target) e.target.value = ''
+}
+
+const onPaste = (e) => {
+    if (pendingText.value) return
+    const list = e?.clipboardData?.items
+    if (!list) return
+    for (const item of list) {
+        if (item.type?.startsWith('image/')) {
+            const file = item.getAsFile()
+            if (file) {
+                e.preventDefault()
+                insertImageFile(file)
+                break
+            }
+        }
+    }
 }
 
 const commitPendingText = () => {
@@ -800,10 +1107,12 @@ onMounted(() => {
         resizeObserver.observe(containerRef.value)
     }
     window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('paste', onPaste)
 })
 
 onUnmounted(() => {
     if (resizeObserver) resizeObserver.disconnect()
     window.removeEventListener('keydown', onKeyDown)
+    window.removeEventListener('paste', onPaste)
 })
 </script>
