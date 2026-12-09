@@ -7870,14 +7870,6 @@ export default {
                 const hasIn = src.some(i => i.direction === 1)
                 tdxBusDirection.value = hasOut ? 0 : (hasIn ? 1 : 0)
             }
-            if (tdxMapOpen.value) {
-                if (['thsr', 'tra', 'mrt', 'bus', 'air', 'ship'].includes(result.mode)) {
-                    renderTdxRouteMap()
-                } else {
-                    tdxMapOpen.value = false
-                    destroyTdxMap()
-                }
-            }
         }
 
         const refreshTdxModal = async (force = true) => {
@@ -8093,9 +8085,71 @@ export default {
             return leafletLoadPromise
         }
 
+        const drawTdxLeafletLayers = async (L, shapeData) => {
+            if (!shapeData) return
+            const hasGeo = (shapeData.polylines?.length || 0) > 0 || (shapeData.markers?.length || 0) > 0
+            if (!hasGeo) {
+                destroyTdxMap()
+                tdxMapError.value = translate('No data')
+                return
+            }
+            await nextTick()
+            const el = tdxMapContainer.value
+            if (!el) return
+            destroyTdxMap()
+            const map = L.map(el, { zoomControl: true, attributionControl: false })
+            tdxLeafletMap = map
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 18
+            }).addTo(map)
+            const isBusDirMode = shapeData.mode === 'bus' && (shapeData.polylines || []).some(pl => pl.direction === 0 || pl.direction === 1)
+            const activeDir = tdxBusDirection.value
+            const activeBounds = []
+            const allBounds = []
+            for (const pl of (shapeData.polylines || [])) {
+                if (!Array.isArray(pl.coords) || pl.coords.length < 2) continue
+                const isDimmed = isBusDirMode && (pl.direction === 0 || pl.direction === 1) && pl.direction !== activeDir
+                const line = L.polyline(pl.coords, {
+                    color: pl.color || '#0284c7',
+                    weight: isDimmed ? 2.5 : 4,
+                    opacity: isDimmed ? 0.28 : 0.92,
+                    dashArray: isDimmed ? '4 6' : (pl.dashed ? '6 6' : null)
+                }).addTo(map)
+                if (pl.label) line.bindTooltip(pl.label, { sticky: true })
+                pl.coords.forEach(pt => {
+                    allBounds.push(pt)
+                    if (!isDimmed) activeBounds.push(pt)
+                })
+            }
+            for (const mk of (shapeData.markers || [])) {
+                if (!Number.isFinite(mk.lat) || !Number.isFinite(mk.lng)) continue
+                const fill = mk.kind === 'destination' ? '#e11d48' : '#10b981'
+                const marker = L.circleMarker([mk.lat, mk.lng], {
+                    radius: 7,
+                    color: '#ffffff',
+                    weight: 2,
+                    fillColor: fill,
+                    fillOpacity: 1
+                }).addTo(map)
+                if (mk.label) {
+                    marker.bindTooltip(mk.label, { permanent: true, direction: 'top', offset: [0, -6] })
+                }
+                allBounds.push([mk.lat, mk.lng])
+                activeBounds.push([mk.lat, mk.lng])
+            }
+            const bounds = activeBounds.length >= 2 ? activeBounds : allBounds
+            if (bounds.length >= 2) {
+                map.fitBounds(bounds, { padding: [26, 26], maxZoom: 15 })
+            } else if (bounds.length === 1) {
+                map.setView(bounds[0], 14)
+            }
+        }
+
+        let tdxMapRenderSeq = 0
         const renderTdxRouteMap = async () => {
             const query = String(tdxModal.value.query || '').trim()
             if (!tdxMapOpen.value || !query) return
+            const seq = ++tdxMapRenderSeq
             const clientId = tdxClientId.value.trim()
             const clientSecret = tdxClientSecret.value.trim()
             tdxMapLoading.value = true
@@ -8121,63 +8175,43 @@ export default {
                             return j
                         })
                 ])
-                if (!tdxMapOpen.value || tdxModal.value.query !== query) return
+                if (seq !== tdxMapRenderSeq || !tdxMapOpen.value || tdxModal.value.query !== query) return
                 shapeData = fetched
                 tdxShapeCache.set(cacheKey, shapeData)
                 tdxMapData.value = shapeData
-                const hasGeo = (shapeData.polylines?.length || 0) > 0 || (shapeData.markers?.length || 0) > 0
-                if (!hasGeo) {
-                    destroyTdxMap()
-                    tdxMapError.value = translate('No data')
-                    return
-                }
-                await nextTick()
-                const el = tdxMapContainer.value
-                if (!el) return
-                destroyTdxMap()
-                const map = L.map(el, { zoomControl: true, attributionControl: false })
-                tdxLeafletMap = map
-                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    maxZoom: 18
-                }).addTo(map)
-                const bounds = []
-                for (const pl of (shapeData.polylines || [])) {
-                    if (!Array.isArray(pl.coords) || pl.coords.length < 2) continue
-                    const line = L.polyline(pl.coords, {
-                        color: pl.color || '#0284c7',
-                        weight: 4,
-                        opacity: 0.9,
-                        dashArray: pl.dashed ? '6 6' : null
-                    }).addTo(map)
-                    if (pl.label) line.bindTooltip(pl.label, { sticky: true })
-                    pl.coords.forEach(pt => bounds.push(pt))
-                }
-                for (const mk of (shapeData.markers || [])) {
-                    if (!Number.isFinite(mk.lat) || !Number.isFinite(mk.lng)) continue
-                    const fill = mk.kind === 'destination' ? '#e11d48' : '#10b981'
-                    const marker = L.circleMarker([mk.lat, mk.lng], {
-                        radius: 7,
-                        color: '#ffffff',
-                        weight: 2,
-                        fillColor: fill,
-                        fillOpacity: 1
-                    }).addTo(map)
-                    if (mk.label) {
-                        marker.bindTooltip(mk.label, { permanent: true, direction: 'top', offset: [0, -6] })
-                    }
-                    bounds.push([mk.lat, mk.lng])
-                }
-                if (bounds.length >= 2) {
-                    map.fitBounds(bounds, { padding: [26, 26], maxZoom: 15 })
-                } else if (bounds.length === 1) {
-                    map.setView(bounds[0], 14)
-                }
+                await drawTdxLeafletLayers(L, shapeData)
             } catch (err) {
-                tdxMapError.value = err?.message || 'Map failed to load'
+                if (seq === tdxMapRenderSeq) {
+                    tdxMapError.value = err?.message || 'Map failed to load'
+                }
             } finally {
-                tdxMapLoading.value = false
+                if (seq === tdxMapRenderSeq) {
+                    tdxMapLoading.value = false
+                }
             }
         }
+
+        watch(
+            () => [tdxModal.value.query, tdxModal.value.mode],
+            ([nextQuery, nextMode]) => {
+                if (!tdxMapOpen.value) return
+                const q = String(nextQuery || '').trim()
+                if (['thsr', 'tra', 'mrt', 'bus', 'air', 'ship'].includes(nextMode) && q) {
+                    renderTdxRouteMap()
+                } else {
+                    tdxMapFullscreen.value = false
+                    tdxMapOpen.value = false
+                    destroyTdxMap()
+                }
+            }
+        )
+
+        watch(tdxBusDirection, () => {
+            if (!tdxMapOpen.value || tdxModal.value.mode !== 'bus' || !tdxMapData.value) return
+            ensureLeafletLoaded()
+                .then(L => drawTdxLeafletLayers(L, tdxMapData.value))
+                .catch(() => {})
+        })
 
         const toggleTdxRouteMap = () => {
             if (tdxMapOpen.value) {
@@ -20540,7 +20574,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                     const texts = result.responses?.[0]?.textAnnotations
                     fullText = texts?.[0]?.description || ''
                 } else {
-                    await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@7/dist/tesseract.min.js')
+                    const tesseractMod = await import('tesseract.js')
+                    const Tesseract = tesseractMod.default || tesseractMod
                     let lang = 'eng'
                     switch(currentLanguage.value) {
                     case 'zh-TW':
@@ -20642,14 +20677,14 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
             isProcessing.value = 1
             try {
-                if (!window.tf) {
-                    await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js')
-                }
-                if (!window.cocoSsd) {
-                    await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js')
-                }
-
-                aiModel = await window.cocoSsd.load()
+                const [tf, , , cocoSsd] = await Promise.all([
+                    import('@tensorflow/tfjs-core'),
+                    import('@tensorflow/tfjs-backend-webgl'),
+                    import('@tensorflow/tfjs-backend-cpu'),
+                    import('@tensorflow-models/coco-ssd')
+                ])
+                await tf.ready()
+                aiModel = await cocoSsd.load()
                 startAutoCaptureLoop()
 
             } catch (error) {

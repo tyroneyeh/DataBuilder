@@ -2136,10 +2136,11 @@ const queryRouteShape = async (parsed, token, { useZh, t }) => {
                 const filtered = shapeRes.value.filter(s => exactRoute(s?.RouteName))
                 const src = filtered.length ? filtered : shapeRes.value.slice(0, 2)
                 src.forEach((s, idx) => {
-                    const color = s?.Direction === 1 || idx === 1 ? '#10b981' : '#0284c7'
-                    const dirLabel = s?.Direction === 1 ? t('Inbound') : t('Outbound')
+                    const dir = s?.Direction === 1 || (s?.Direction == null && idx === 1) ? 1 : 0
+                    const color = dir === 1 ? '#10b981' : '#0284c7'
+                    const dirLabel = dir === 1 ? t('Inbound') : t('Outbound')
                     for (const seg of parseWktGeometry(s?.Geometry)) {
-                        polylines.push({ coords: simplifyPolyline(seg, 220), color, label: `${parsed.route} (${dirLabel})` })
+                        polylines.push({ coords: simplifyPolyline(seg, 220), color, direction: dir, label: `${parsed.route} (${dirLabel})` })
                     }
                 })
             }
