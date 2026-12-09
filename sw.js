@@ -150,9 +150,12 @@ async function networkFirstNavigation() {
 }
 
 self.addEventListener('install', (event) => {
-    event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => cache.add(APP_SHELL_URL))
-    )
+    event.waitUntil((async () => {
+        try {
+            const res = await fetch(new Request(APP_SHELL_URL, { cache: 'no-cache', credentials: 'same-origin' }))
+            await putInCache(APP_SHELL_URL, res)
+        } catch {}
+    })())
 })
 
 self.addEventListener('message', (event) => {

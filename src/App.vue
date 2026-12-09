@@ -21286,32 +21286,61 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
             if ('serviceWorker' in navigator && import.meta.env.PROD) {
                 let hasPromptedUpdate = false
-                const promptReload = async (onConfirm) => {
-                    if (hasPromptedUpdate) return
-                    hasPromptedUpdate = true
-                    if (await showConfirm(translate('A new version is available. Do you want to reload?'))) {
-                        onConfirm()
-                    }
-                }
+                const justReloaded = (() => {
+                    try {
+                        const ts = Number(sessionStorage.getItem('ty_sw_reloaded_at') || 0)
+                        if (ts && Date.now() - ts < 10000) {
+                            sessionStorage.removeItem('ty_sw_reloaded_at')
+                            return true
+                        }
+                    } catch {}
+                    return false
+                })()
                 const registerSW = () => {
                     const wb = new Workbox('./sw.js')
-                    wb.addEventListener('waiting', () => {
-                        promptReload(() => {
-                            wb.addEventListener('controlling', () => {
+                    let swReg = null
+                    const applyUpdateAndReload = async () => {
+                        try { sessionStorage.setItem('ty_sw_reloaded_at', String(Date.now())) } catch {}
+                        const reg = swReg || await navigator.serviceWorker.getRegistration().catch(() => null)
+                        if (reg?.waiting) {
+                            let reloaded = false
+                            const doReload = () => {
+                                if (reloaded) return
+                                reloaded = true
                                 globalThis.location.reload()
-                            })
+                            }
+                            wb.addEventListener('controlling', doReload, { once: true })
                             wb.messageSkipWaiting()
-                        })
+                            setTimeout(doReload, 1500)
+                        } else {
+                            globalThis.location.reload()
+                        }
+                    }
+                    const promptReload = async () => {
+                        if (hasPromptedUpdate) return
+                        if (justReloaded) {
+                            const reg = swReg || await navigator.serviceWorker.getRegistration().catch(() => null)
+                            if (reg?.waiting) wb.messageSkipWaiting()
+                            return
+                        }
+                        hasPromptedUpdate = true
+                        if (await showConfirm(translate('A new version is available. Do you want to reload?'))) {
+                            await applyUpdateAndReload()
+                        }
+                    }
+                    wb.addEventListener('waiting', () => {
+                        promptReload()
                     })
                     wb.addEventListener('message', (event) => {
                         if (event.data?.type === 'NEW_VERSION_AVAILABLE') {
-                            promptReload(() => {
-                                globalThis.location.reload()
-                            })
+                            promptReload()
                         }
                     })
                     wb.register()
-                        .then(() => console.log('ServiceWorker registered successfully'))
+                        .then((reg) => {
+                            swReg = reg
+                            console.log('ServiceWorker registered successfully')
+                        })
                         .catch((err) => console.log('ServiceWorker registration failed:', err))
                 }
                 if (document.readyState === 'complete') {
