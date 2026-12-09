@@ -2505,6 +2505,41 @@
 
                 <div class="mt-4 p-4 dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
                     <div class="flex items-center justify-between gap-2 mb-2">
+                        <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300">☁️ {{ translate('Cloudflare Workers AI') }} (AI)</h4>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div class="relative w-full flex items-center">
+                            <input v-model="cfAccountId" type="text" autocomplete="off" placeholder="Account ID" class="w-full border border-gray-300 dark:border-gray-600 pl-3 pr-10 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-white placeholder-gray-400 shadow-inner">
+                            <button
+                                v-if="cfAccountId"
+                                @click="cfAccountId = ''"
+                                class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center"
+                                :title="translate('Clear')"
+                            >✖</button>
+                        </div>
+                        <div class="relative w-full flex items-center">
+                            <input v-model="cfApiToken" type="password" autocomplete="off" placeholder="API Token (Workers AI)" class="w-full border border-gray-300 dark:border-gray-600 pl-3 pr-10 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-white placeholder-gray-400 shadow-inner">
+                            <button
+                                v-if="cfApiToken"
+                                @click="cfApiToken = ''"
+                                class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center"
+                                :title="translate('Clear')"
+                            >✖</button>
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <select v-model="cfAiModel" class="w-full border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-white shadow-inner">
+                            <option v-for="m in CF_AI_MODELS" :key="m.id" :value="m.id">{{ m.label }}</option>
+                        </select>
+                    </div>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                        {{ translate('Optional: Use your own Cloudflare Workers AI credentials (10,000 free Neurons/day).') }}
+                        <a href="https://dash.cloudflare.com/?to=/:account/ai/workers-ai" target="_blank" rel="noopener noreferrer" class="text-orange-600 dark:text-orange-400 hover:underline ml-1">Cloudflare Dashboard ↗</a>
+                    </p>
+                </div>
+
+                <div class="mt-4 p-4 dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
+                    <div class="flex items-center justify-between gap-2 mb-2">
                         <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300">📍 {{ translate('Google Maps API Key') }} ({{ translate('Location') }})</h4>
                     </div>
                     <div class="relative w-full flex items-center">
@@ -5423,6 +5458,16 @@ export default {
         const scanningTarget = ref(null)
         const googleVisionKey = ref(localStorage.getItem('ty_google_vision_key') || '')
         const geminiApiKey = ref(localStorage.getItem('ty_gemini_api_key') || '')
+        const CF_AI_MODELS = [
+            { id: '@cf/meta/llama-3.1-8b-instruct', label: 'Llama 3.1 8B Instruct (Fast)' },
+            { id: '@cf/google/gemma-3-12b-it', label: 'Gemma 3 12B IT (Multilingual)' },
+            { id: '@cf/qwen/qwen2.5-7b-instruct', label: 'Qwen 2.5 7B Instruct (Chinese)' },
+            { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', label: 'Llama 3.3 70B Instruct (FP8 Fast)' },
+            { id: '@cf/mistralai/mistral-small-3.1-24b-instruct', label: 'Mistral Small 3.1 24B' }
+        ]
+        const cfAccountId = ref(localStorage.getItem('ty_cf_account_id') || '')
+        const cfApiToken = ref(localStorage.getItem('ty_cf_api_token') || '')
+        const cfAiModel = ref(localStorage.getItem('ty_cf_ai_model') || CF_AI_MODELS[0].id)
         const googleMapsKey = ref(localStorage.getItem('ty_google_maps_key') || '')
         const tdxClientId = ref(localStorage.getItem('ty_tdx_client_id') || '')
         const tdxClientSecret = ref(localStorage.getItem('ty_tdx_client_secret') || '')
@@ -6693,25 +6738,20 @@ export default {
             document.documentElement.lang = newVal
         })
 
-        watch(googleVisionKey, (newVal) => {
-            localStorage.setItem('ty_google_vision_key', newVal.trim())
-        })
+        const syncLocalStorageKey = (key, val) => {
+            const trimmed = String(val || '').trim()
+            if (trimmed) localStorage.setItem(key, trimmed)
+            else localStorage.removeItem(key)
+        }
 
-        watch(geminiApiKey, (newVal) => {
-            localStorage.setItem('ty_gemini_api_key', newVal.trim())
-        })
-
-        watch(googleMapsKey, (newVal) => {
-            localStorage.setItem('ty_google_maps_key', newVal.trim())
-        })
-
-        watch(tdxClientId, (newVal) => {
-            localStorage.setItem('ty_tdx_client_id', newVal.trim())
-        })
-
-        watch(tdxClientSecret, (newVal) => {
-            localStorage.setItem('ty_tdx_client_secret', newVal.trim())
-        })
+        watch(googleVisionKey, (newVal) => syncLocalStorageKey('ty_google_vision_key', newVal))
+        watch(geminiApiKey, (newVal) => syncLocalStorageKey('ty_gemini_api_key', newVal))
+        watch(cfAccountId, (newVal) => syncLocalStorageKey('ty_cf_account_id', newVal))
+        watch(cfApiToken, (newVal) => syncLocalStorageKey('ty_cf_api_token', newVal))
+        watch(cfAiModel, (newVal) => syncLocalStorageKey('ty_cf_ai_model', newVal))
+        watch(googleMapsKey, (newVal) => syncLocalStorageKey('ty_google_maps_key', newVal))
+        watch(tdxClientId, (newVal) => syncLocalStorageKey('ty_tdx_client_id', newVal))
+        watch(tdxClientSecret, (newVal) => syncLocalStorageKey('ty_tdx_client_secret', newVal))
 
         const saveTdxCache = (cacheKey, data) => {
             const entry = { ...data, cachedAt: Date.now() }
@@ -13603,8 +13643,9 @@ export default {
             }
         }
         const isBrowserAiSupported = computed(() => browserAiAvailability.value !== 'unavailable')
-        const canRunAiCells = computed(() => isBrowserAiSupported.value || Boolean(geminiApiKey.value.trim()))
-        const canAutoBatchRunAi = computed(() => isBrowserAiSupported.value && !geminiApiKey.value.trim())
+        const hasCfAiCredentials = computed(() => Boolean(cfAccountId.value.trim() && cfApiToken.value.trim()))
+        const canRunAiCells = computed(() => isBrowserAiSupported.value || Boolean(geminiApiKey.value.trim()) || hasCfAiCredentials.value)
+        const canAutoBatchRunAi = computed(() => isBrowserAiSupported.value && !geminiApiKey.value.trim() && !hasCfAiCredentials.value)
         const aiRunningColumns = ref({})
         const activeColumnAiRuns = new Set()
         const rowAiTimers = new Map()
@@ -13753,14 +13794,57 @@ export default {
             }
             return { error: lastError || new Error('Gemini API request failed') }
         }
+        const runAiWithCloudflare = async (promptText) => {
+            const accountId = cfAccountId.value.trim()
+            const apiToken = cfApiToken.value.trim()
+            if (!accountId || !apiToken) return { skipped: true }
+            if (!isOnline.value) {
+                return { error: new Error(translate('Offline')) }
+            }
+            const apiBase = globalThis.location?.protocol === 'file:'
+                ? 'https://ty-db.pages.dev/api/cf-ai'
+                : './api/cf-ai'
+            let res
+            try {
+                res = await fetch(apiBase, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        accountId,
+                        apiToken,
+                        model: cfAiModel.value || CF_AI_MODELS[0].id,
+                        systemPrompt: AI_SYSTEM_INSTRUCTION,
+                        prompt: promptText
+                    })
+                })
+            } catch (fetchErr) {
+                return { error: fetchErr }
+            }
+            const data = await res.json().catch(() => ({}))
+            if (res.ok && data?.text) {
+                const cleaned = cleanAiOutput(data.text)
+                if (cleaned) return { text: cleaned, engine: 'cloudflare' }
+            }
+            return { error: new Error(data?.error || `HTTP ${res.status}`) }
+        }
         const runAiText = async (promptText, { interactive = false } = {}) => {
             const hasGeminiKey = Boolean(geminiApiKey.value.trim())
+            const hasCfKey = hasCfAiCredentials.value
             const browserRes = await runAiWithBrowser(promptText, { interactive })
             if (browserRes?.text) return browserRes
+            let lastErr = browserRes?.error || null
             if (hasGeminiKey) {
                 const geminiRes = await runAiWithGemini(promptText)
                 if (geminiRes?.text) return geminiRes
-                return { error: geminiRes?.error || browserRes?.error || new Error('AI request failed') }
+                lastErr = geminiRes?.error || lastErr
+            }
+            if (hasCfKey) {
+                const cfRes = await runAiWithCloudflare(promptText)
+                if (cfRes?.text) return cfRes
+                lastErr = cfRes?.error || lastErr
+            }
+            if (hasGeminiKey || hasCfKey) {
+                return { error: lastErr || new Error('AI request failed') }
             }
             if (browserRes?.needsGesture) {
                 return { needsGesture: true }
@@ -22594,6 +22678,10 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             copyQuickAddLink,
             googleVisionKey,
             geminiApiKey,
+            CF_AI_MODELS,
+            cfAccountId,
+            cfApiToken,
+            cfAiModel,
             googleMapsKey,
             tdxClientId,
             tdxClientSecret,

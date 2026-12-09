@@ -95,17 +95,57 @@ async function tdxDevMiddleware(req, res, next) {
     }
 }
 
+let cachedCfAiMtime = 0
+let cachedCfAiHandler = null
+async function loadLatestCfAiHandler() {
+    const cfAiPath = path.resolve(__dirname, 'functions', 'api', 'cf-ai.js')
+    const stat = fs.statSync(cfAiPath)
+    if (!cachedCfAiHandler || stat.mtimeMs !== cachedCfAiMtime) {
+        const mod = await import(`${pathToFileURL(cfAiPath).href}?t=${stat.mtimeMs}`)
+        cachedCfAiHandler = mod.handleCfAiRequest
+        cachedCfAiMtime = stat.mtimeMs
+    }
+    return cachedCfAiHandler
+}
+
+async function cfAiDevMiddleware(req, res, next) {
+    const reqUrl = new URL(req.url || '/', 'http://localhost')
+    if (reqUrl.pathname !== '/api/cf-ai') return next()
+    if (req.method === 'OPTIONS') {
+        res.statusCode = 204
+        res.end()
+        return
+    }
+    try {
+        const chunks = []
+        for await (const chunk of req) chunks.push(chunk)
+        const raw = Buffer.concat(chunks).toString('utf8')
+        const body = raw ? JSON.parse(raw) : null
+        const handleCfAiRequest = await loadLatestCfAiHandler()
+        const { status, data } = await handleCfAiRequest(body)
+        res.statusCode = status
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.end(JSON.stringify(data))
+    } catch (err) {
+        res.statusCode = 502
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.end(JSON.stringify({ error: err?.message || 'Cloudflare Workers AI request failed' }))
+    }
+}
+
 function serveRootStaticAssets() {
     return {
         name: 'serve-root-static-assets',
         configureServer(server) {
             server.middlewares.use(twStockDevMiddleware)
             server.middlewares.use(tdxDevMiddleware)
+            server.middlewares.use(cfAiDevMiddleware)
             server.middlewares.use(rootStaticMiddleware)
         },
         configurePreviewServer(server) {
             server.middlewares.use(twStockDevMiddleware)
             server.middlewares.use(tdxDevMiddleware)
+            server.middlewares.use(cfAiDevMiddleware)
             server.middlewares.use(rootStaticMiddleware)
         },
     }
