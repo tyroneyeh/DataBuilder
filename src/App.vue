@@ -3567,7 +3567,13 @@
                         <div class="text-sm font-bold font-mono tabular-nums text-gray-900 dark:text-white">{{ item.departure }}</div>
                         <div v-if="item.note" class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">{{ item.note }}</div>
                     </div>
-                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 shrink-0">{{ item.type }}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span
+                            v-if="item.kind === 'timetable' && getTdxCountdownText(item.departure, tdxModal.date)"
+                            class="text-[11px] font-mono tabular-nums font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
+                        >⏳ {{ getTdxCountdownText(item.departure, tdxModal.date) }}</span>
+                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 shrink-0">{{ item.type }}</span>
+                    </div>
                 </button>
             </template>
             <template v-else-if="tdxModal.mode === 'mrt'">
@@ -3618,7 +3624,13 @@
                         <div class="text-sm font-bold font-mono tabular-nums text-gray-900 dark:text-white">{{ item.departure }}</div>
                         <div v-if="item.stopName" class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">{{ item.stopName }}</div>
                     </div>
-                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 shrink-0">{{ item.type }}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span
+                            v-if="item.kind === 'timetable' && getTdxCountdownText(item.departure, tdxModal.date)"
+                            class="text-[11px] font-mono tabular-nums font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
+                        >⏳ {{ getTdxCountdownText(item.departure, tdxModal.date) }}</span>
+                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 shrink-0">{{ item.type }}</span>
+                    </div>
                 </button>
             </template>
             <template v-else-if="tdxModal.mode === 'bus'">
@@ -3682,13 +3694,19 @@
                     <span class="text-sm font-bold font-mono tabular-nums text-gray-900 dark:text-white">
                         {{ item.departure }}<template v-if="item.arrival"> → {{ item.arrival }}</template>
                     </span>
-                    <span
-                        v-if="item.delayMinutes !== null && item.delayMinutes !== undefined"
-                        class="text-[11px] font-bold px-1.5 py-0.5 rounded-full shrink-0"
-                        :class="item.delayMinutes > 0
-                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'
-                            : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'"
-                    >{{ item.delayMinutes > 0 ? `+${item.delayMinutes}m` : translate('On time') }}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span
+                            v-if="getTdxCountdownText(item.departure, tdxModal.date, item.delayMinutes)"
+                            class="text-[11px] font-mono tabular-nums font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
+                        >⏳ {{ getTdxCountdownText(item.departure, tdxModal.date, item.delayMinutes) }}</span>
+                        <span
+                            v-if="item.delayMinutes !== null && item.delayMinutes !== undefined"
+                            class="text-[11px] font-bold px-1.5 py-0.5 rounded-full shrink-0"
+                            :class="item.delayMinutes > 0
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'
+                                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'"
+                        >{{ item.delayMinutes > 0 ? `+${item.delayMinutes}m` : translate('On time') }}</span>
+                    </div>
                 </div>
             </button>
         </div>
@@ -6509,6 +6527,40 @@ export default {
                 localStorage.setItem('ty_tdx_cache', JSON.stringify(merged))
             } catch {}
             return entry
+        }
+
+        const tdxNowTick = ref(Date.now())
+        let tdxClockTimer = null
+        watch(() => tdxModal.value.isOpen, (open) => {
+            if (open) {
+                tdxNowTick.value = Date.now()
+                if (!tdxClockTimer) {
+                    tdxClockTimer = setInterval(() => {
+                        tdxNowTick.value = Date.now()
+                    }, 30000)
+                }
+            } else if (tdxClockTimer) {
+                clearInterval(tdxClockTimer)
+                tdxClockTimer = null
+            }
+        })
+
+        const getTdxCountdownText = (departureTime, dateStr, delayMinutes = 0) => {
+            const tm = String(departureTime || '').trim().match(/^(\d{1,2}):(\d{2})$/)
+            if (!tm) return ''
+            const dm = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/)
+            const nowMs = tdxNowTick.value
+            const now = new Date(nowMs)
+            const target = dm
+                ? new Date(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]), Number(tm[1]), Number(tm[2]), 0, 0)
+                : new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(tm[1]), Number(tm[2]), 0, 0)
+            const delay = Number(delayMinutes)
+            const targetMs = target.getTime() + (Number.isFinite(delay) && delay > 0 ? delay * 60000 : 0)
+            const diffMin = Math.round((targetMs - nowMs) / 60000)
+            if (diffMin < 0 || diffMin >= 1440) return ''
+            const h = Math.floor(diffMin / 60)
+            const m = diffMin % 60
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
         }
 
         const formatTdxCachedTime = (ts) => {
@@ -21547,6 +21599,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             disposeGlobalNoteEditor()
             if (totpTimer) clearInterval(totpTimer)
             if (stopwatchInterval) clearInterval(stopwatchInterval)
+            if (tdxClockTimer) clearInterval(tdxClockTimer)
             clearTimeout(copiedTotpTimer)
             clearTimeout(filterClickTimer)
             clearTimeout(scrollHideTimer)
@@ -21946,6 +21999,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             fillTdxOptionalKeyword,
             getTdxCellTooltip,
             getTdxCellPreview,
+            getTdxCountdownText,
             formatTdxCachedTime,
             openTdxTimetableModal,
             refreshTdxModal,
