@@ -2123,7 +2123,7 @@ export default {
             utterance.onend = () => { isCellTextSpeaking.value = false }
             utterance.onerror = () => { isCellTextSpeaking.value = false }
             isCellTextSpeaking.value = true
-            window.speechSynthesis.speak(utterance)
+            setTimeout(() => window.speechSynthesis.speak(utterance), 50)
         }
         const copyCellTextModal = () => {
             const text = cellTextModal.value.value
@@ -17987,7 +17987,7 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
 
         const speakFeedback = (text, isError = false, force = false) => {
             if (!window.speechSynthesis || (!force && !isVoiceEnabled.value)) return
-            if (!force && navigator.userActivation && !navigator.userActivation.hasBeenActive) return
+            if (!force && navigator.userActivation?.hasBeenActive === false) return
 
             window.speechSynthesis.cancel()
 
@@ -18002,7 +18002,8 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
                 utterance.rate = voiceSettings.rate
                 utterance.pitch = voiceSettings.pitch
             }
-            window.speechSynthesis.speak(utterance)
+            // iOS Safari drops utterances queued synchronously after cancel(); defer to next task
+            setTimeout(() => window.speechSynthesis.speak(utterance), 50)
             return true
         }
 
