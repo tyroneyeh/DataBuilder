@@ -12055,7 +12055,7 @@ export default {
         const addRow = async (anchorRowId = null, options = {}) => {
 
             const newRowId = generateId()
-            const newRow = {id: newRowId, note: '', isExpanded: areAllExpanded.value}
+            const newRow = {id: newRowId, note: '', isExpanded: areAllExpanded.value || columns.value.length === 0}
             const {todayDate, currentTime} = getDate()
             const nowDateTime = getDateTimeNow()
             const isAppending = anchorRowId == null && !activeMenuRow.value
@@ -12137,6 +12137,9 @@ export default {
                         }
                     }, 50)
                 }
+            } else if (columns.value.length === 0) {
+                await nextTick()
+                document.getElementById(`note-${newRowId}`)?.focus()
             }
         }
 
