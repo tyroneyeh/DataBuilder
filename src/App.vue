@@ -18033,6 +18033,11 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             if (!window.speechSynthesis || (!force && !isVoiceEnabled.value)) return
             if (!force && navigator.userActivation?.hasBeenActive === false) return
 
+            // Route page audio through 'playback' session so iOS silent switch doesn't mute TTS
+            if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+                try { navigator.audioSession.type = 'playback' } catch {}
+            }
+
             window.speechSynthesis.cancel()
 
             const utterance = new SpeechSynthesisUtterance(formatForSpellOut(text))
