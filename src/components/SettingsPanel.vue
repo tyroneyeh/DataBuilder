@@ -59,18 +59,20 @@
                     <div v-if="isCalcType(newColType)" class="flex items-center gap-2 bg-blue-50 dark:bg-blue-900/30 px-2 py-1.5 rounded-md border border-blue-200 dark:border-blue-800 flex-[1.5] min-w-0">
                         <select v-model="formulaA" class="flex-1 min-w-0 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white text-base">
                             <option value="" disabled>{{ translate('Column A') }}</option>
-                            <option v-for="c in numberColumns" :key="'A'+c.id" :value="c.id">{{ c.label }}</option>
+                            <option v-for="c in numberColumns" :key="'A'+c.id" :value="c.id" :disabled="c.id === formulaB || c.id === formulaC">{{ c.label }}</option>
                         </select>
                         <span class="text-gray-500 dark:text-gray-400 font-bold shrink-0">{{ newColType === 'add' ? '+' : (newColType === 'minus' ? '−' : (newColType === 'divide' ? '÷' : '×')) }}</span>
+                        <button type="button" @click="swapFormulaOperands('formulaA', 'formulaB')" class="w-6 h-6 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors" :title="translate('Swap')">⇄</button>
                         <select v-model="formulaB" class="flex-1 min-w-0 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white text-base">
                             <option value="" disabled>{{ translate('Column B') }}</option>
-                            <option v-for="c in numberColumns" :key="'B'+c.id" :value="c.id">{{ c.label }}</option>
+                            <option v-for="c in numberColumns" :key="'B'+c.id" :value="c.id" :disabled="c.id === formulaA || c.id === formulaC">{{ c.label }}</option>
                         </select>
                         <span v-if="newColType === 'multiply3'" class="flex items-center gap-2 flex-1 min-w-0">
                             <span class="text-gray-500 dark:text-gray-400 font-bold shrink-0">×</span>
+                            <button type="button" @click="swapFormulaOperands('formulaB', 'formulaC')" class="w-6 h-6 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors" :title="translate('Swap')">⇄</button>
                             <select v-model="formulaC" class="flex-1 min-w-0 border border-gray-300 dark:border-gray-600 py-1 px-2 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white text-base">
                                 <option value="" disabled>{{ translate('Column C') }}</option>
-                                <option v-for="c in numberColumns" :key="'C'+c.id" :value="c.id">{{ c.label }}</option>
+                                <option v-for="c in numberColumns" :key="'C'+c.id" :value="c.id" :disabled="c.id === formulaA || c.id === formulaB">{{ c.label }}</option>
                             </select>
                         </span>
                     </div>
@@ -628,7 +630,15 @@ export default {
         ctx: { type: Object, required: true }
     },
     setup(props) {
-        return { ...props.ctx, translate }
+        const swapFormulaOperands = (keyA, keyB) => {
+            const a = props.ctx[keyA]
+            const b = props.ctx[keyB]
+            if (!a || !b) return
+            const tmp = a.value
+            a.value = b.value
+            b.value = tmp
+        }
+        return { ...props.ctx, translate, swapFormulaOperands }
     }
 }
 </script>
