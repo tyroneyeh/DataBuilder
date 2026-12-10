@@ -142,3 +142,4 @@ export const BARCODE_FORMAT_HINTS = {
     ITF14: '14 digits',
     QR: 'Any text'
 }
+export const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA'

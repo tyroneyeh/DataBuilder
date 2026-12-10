@@ -1769,9 +1769,9 @@ import {
     BROWSER_AI_SUPPORTED_LANGS,
     DATE_FNS_LOCALE_MAP,
     BARCODE_FORMAT_OPTIONS,
-    BARCODE_1D_FORMATS,
     BARCODE_FORMAT_HINTS,
-    DATE_FNS_LOCALE_LOADERS
+    DATE_FNS_LOCALE_LOADERS,
+    SILENT_WAV
 } from './constants.js'
 
 const noteMarkdownIt = new MarkdownIt({ html: true, linkify: true, breaks: true })
@@ -18029,9 +18029,19 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             return str
         }
 
+        let audioUnlocked = false
+        const unlockAudioPlayback = () => {
+            if (audioUnlocked) return
+            const audio = new Audio(SILENT_WAV)
+            audio.setAttribute('playsinline', '')
+            audio.play().then(() => { audioUnlocked = true }).catch(() => {})
+        }
+
         const speakFeedback = (text, isError = false, force = false) => {
             if (!window.speechSynthesis || (!force && !isVoiceEnabled.value)) return
             if (!force && navigator.userActivation?.hasBeenActive === false) return
+
+            unlockAudioPlayback()
 
             // Route page audio through 'playback' session so iOS silent switch doesn't mute TTS
             if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
