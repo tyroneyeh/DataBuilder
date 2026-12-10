@@ -4,7 +4,7 @@
 [![PWA Ready](https://img.shields.io/badge/PWA-Ready-orange.svg)](https://en.wikipedia.org/wiki/Progressive_web_app)
 [![No Backend](https://img.shields.io/badge/Backend-None-blue.svg)](https://en.wikipedia.org/wiki/Serverless_computing)
 
-一個強大、極輕量且**完全無需後端伺服器 (Serverless)** 的單頁式動態表格與資料視覺化應用。只需一個 HTML 檔案，點開瀏覽器即可開始使用！完美解決臨時資料收集、團購分帳、記帳統計與快速報價單生成等需求。
+一個強大、極輕量且**完全無需後端資料庫 (Serverless)** 的單頁式動態表格與資料視覺化應用。純靜態網頁部署，打開瀏覽器即可開始使用，也能安裝為 PWA 離線運行！完美解決臨時資料收集、團購分帳、記帳統計與快速報價單生成等需求。
 
 **🔗 立即使用 (Use it now)：[https://ty-db.pages.dev](https://ty-db.pages.dev)**
 
@@ -15,7 +15,7 @@
 
 ## ✨ 核心特色
 
-* **⚡ 零依賴 & 免安裝**：採用 Vue 3 (Composition API) + Tailwind CSS v4，以 Vite 打包為單一 HTML 檔，下載後即可離線運行，無須 `npm install`。
+* **⚡ 極輕量 & 懶載入架構**：採用 Vue 3 (Composition API) + Tailwind CSS v4，由 Vite 打包為 `index.html` 搭配按需載入的 ES Module chunks（`assets/`），首屏載入快速並支援 PWA 離線使用。
 * **📶 企業級 PWA 體驗**：支援 Service Worker 離線快取，可安裝至桌面或手機主畫面，並內建流暢的深色模式 (Dark Mode)。
 * **📷 強大硬體擴充**：
     * **雙引擎條碼掃描**：支援調用手機原生 `BarcodeDetector API`，秒解 1D 商品條碼與 2D QR Code，並附 JS fallback。
@@ -87,7 +87,7 @@
 ## 🛠️ 技術架構
 
 * **Framework**: [Vue.js 3](https://vuejs.org/) (Composition API, bundled by Vite)
-* **Build**: [Vite](https://vite.dev/) + `vite-plugin-singlefile`（輸出單一 `index.html` 搭配本地懶載入 `assets/` chunks）
+* **Build**: [Vite](https://vite.dev/)（輸出 `index.html` 搭配按需懶載入 `assets/` ES Module chunks）
 * **Styling**: [Tailwind CSS v4](https://tailwindcss.com/)
 * **Charts**: [Chart.js](https://www.chartjs.org/) + `chartjs-chart-matrix` + `chartjs-adapter-date-fns`（本地 npm 懶載入）
 * **Maps & Whiteboard**: [Leaflet](https://leafletjs.com/) + OpenStreetMap（TDX 路線圖與 KML 匯出）、[Konva / vue-konva](https://konvajs.org/)（向量白板，本地懶載入）
@@ -104,14 +104,14 @@
 
 # 📊 TY Data Builder (TY-DB)
 
-A powerful, ultra-lightweight, and **100% Serverless** single-page dynamic table and data visualization application. Just one HTML file, open it in your browser and start building! Perfect for temporary data collection, group buying statistics, expense tracking, and rapid invoice generation.
+A powerful, ultra-lightweight, and **Serverless** single-page dynamic table and data visualization application. Open it in your browser or install it as an offline-ready PWA! Perfect for temporary data collection, group buying statistics, expense tracking, and rapid invoice generation.
 
 ![TY Data Builder](https://ty-db.pages.dev/databuilder.gif)
 ![TY Data Builder (Mobile)](https://ty-db.pages.dev/databuilder-mobile.gif)
 
 ## ✨ Key Features
 
-* **⚡ Zero Dependencies**: Built with Vue 3 (Composition API) + Tailwind CSS v4, bundled by Vite into a single HTML file. No `npm install` required. Runs offline.
+* **⚡ Lightweight & Lazy-Loaded**: Built with Vue 3 (Composition API) + Tailwind CSS v4, bundled by Vite into `index.html` with on-demand ES module chunks (`assets/`) for fast startup and offline PWA support.
 * **📶 Enterprise PWA Experience**: Offline-ready via Service Workers. Install it as a desktop or mobile app with built-in Dark Mode.
 * **📷 Hardware Integration**:
     * **Dual-Engine Barcode Scanner**: Uses native `BarcodeDetector API` for lightning-fast 1D/2D scanning, with a JS fallback.
@@ -146,8 +146,8 @@ A powerful, ultra-lightweight, and **100% Serverless** single-page dynamic table
 
 ## 🚀 Quick Start
 
-1. Download `index.html` from this repository (or build it yourself with `npm run build`).
-2. Open it with any modern browser (Chrome, Edge, Firefox, Safari).
+1. Visit **[https://ty-db.pages.dev](https://ty-db.pages.dev)** directly, or clone this repository and run `npm install && npm run dev` (or serve `index.html` + `assets/` with any static HTTP server).
+2. Optionally install it to your home screen / desktop as a PWA for offline use.
 3. Start building your table!
 
 ## ⌨️ Keyboard Shortcuts
