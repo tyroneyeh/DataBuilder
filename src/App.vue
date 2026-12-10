@@ -965,7 +965,7 @@
                 <td :colspan="columns.length + 1" class="border-l sm:border-l-0 border-gray-200 sm:border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-0 flex-grow flex items-center sm:table-cell">
                     <div class="flex items-center w-full h-full">
                         <button @click="addRow()" class="flex-1 h-full min-h-[50px] sm:min-h-[40px] text-left pl-4 focus:outline-none outline-none">
-                            <span class="text-base sm:text-sm text-gray-500 dark:text-gray-400 font-medium hover:text-gray-700 dark:hover:text-gray-200 transition-colors">← {{ translate('Click to add a row') }}</span>
+                            <span v-if="columns.length" class="text-base sm:text-sm text-gray-500 dark:text-gray-400 font-medium hover:text-gray-700 dark:hover:text-gray-200 transition-colors">← {{ translate('Click to add a row') }}</span>
                         </button>
                         <button type="button" @click.stop="pasteRowFromClipboard" class="px-3 h-full min-h-[50px] sm:min-h-[40px] text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-colors shrink-0 flex items-center justify-center focus:outline-none outline-none" :data-tooltip="translate('Paste to add a row')">📋</button>
                     </div>
