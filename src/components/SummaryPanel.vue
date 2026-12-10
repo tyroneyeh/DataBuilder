@@ -336,7 +336,18 @@
                         {{ translate('{count} days').replace('{count}', calendarMonthData.recordedDays) }}
                     </span>
                 </div>
-                <div v-show="isHeatmapChartOpen" class="print:hidden inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none ml-auto shrink-0">
+                <div class="print:hidden flex items-center gap-1.5 ml-auto shrink-0">
+                    <button
+                        v-if="isHeatmapChartOpen && heatmapViewMode === 'calendar' && hasCalendarFieldCol"
+                        type="button"
+                        @click.stop="toggleCalendarDisplayMode"
+                        class="h-[26px] px-2 rounded-md text-[11px] font-bold flex items-center gap-1 border transition-colors whitespace-nowrap"
+                        :class="calendarDisplayMode === 'field'
+                            ? 'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-300 dark:border-indigo-700'
+                            : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
+                        :data-tooltip="calendarDisplayMode === 'field' ? translate('Show amounts') : translate('Show field values')"
+                    >{{ calendarDisplayMode === 'field' ? '🏷️ ' + translate('Field') : '💰 ' + translate('Amount') }}</button>
+                    <div v-show="isHeatmapChartOpen" class="inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none">
                         <button
                             type="button"
                             @click.stop="setHeatmapViewMode('heatmap')"
@@ -353,6 +364,7 @@
                                 ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
                                 : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
                         >📅 {{ translate('Calendar') }}</button>
+                    </div>
                 </div>
                 <span class="print:hidden absolute top-0 right-0 z-10 w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
                     <span class="transform transition-transform duration-300" :class="isHeatmapChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
@@ -400,20 +412,48 @@
                                 ? 'bg-indigo-600 text-white rounded-full w-4 h-4 sm:w-5 sm:h-5 text-[10px] sm:text-[11px] font-bold'
                                 : (cell.inMonth ? 'text-gray-600 dark:text-gray-300 print:text-gray-700' : 'text-gray-400 dark:text-gray-600')"
                         >{{ cell.day }}</span>
-                        <div v-if="cell.inMonth && calendarMonthData.isDualMode && (cell.income > 0 || cell.expense > 0)" class="w-full flex flex-col items-end gap-0.5 mt-0.5 leading-none">
-                            <span
-                                v-if="cell.income > 0"
-                                class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-emerald-600 dark:text-emerald-400 print:text-emerald-700"
-                            >+{{ isChartPrivacyMode ? '***' : formatNumber(cell.income) }}</span>
-                            <span
-                                v-if="cell.expense > 0"
-                                class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-rose-600 dark:text-rose-400 print:text-rose-700"
-                            >-{{ isChartPrivacyMode ? '***' : formatNumber(cell.expense) }}</span>
+                        <div v-if="cell.inMonth && calendarDisplayMode === 'field' && cell.items.length" class="w-full mt-0.5 leading-none flex flex-col items-end gap-0.5">
+                            <template v-if="!calendarExpandedDates.has(cell.dateStr)">
+                                <span
+                                    v-for="(it, i) in cell.items.slice(0, 3)"
+                                    :key="i"
+                                    class="w-full text-right text-[9px] sm:text-[10px] font-semibold leading-tight truncate tracking-tight text-gray-600 dark:text-gray-300 print:text-gray-700"
+                                    :class="{ 'line-through opacity-60': it.done }"
+                                    :title="it.text"
+                                >{{ it.text }}</span>
+                                <span
+                                    v-if="cell.items.length > 3"
+                                    @click.stop="toggleCalendarItemsExpand(cell.dateStr)"
+                                    class="text-[9px] sm:text-[10px] font-bold text-indigo-500 dark:text-indigo-400 leading-tight cursor-pointer select-none"
+                                    :title="translate('Show all')"
+                                >…</span>
+                            </template>
+                            <div v-else class="w-full max-h-[72px] overflow-y-auto flex flex-col items-end gap-0.5">
+                                <span
+                                    v-for="(it, i) in cell.items"
+                                    :key="i"
+                                    class="w-full text-right text-[9px] sm:text-[10px] font-semibold leading-tight truncate tracking-tight text-gray-600 dark:text-gray-300 print:text-gray-700"
+                                    :class="{ 'line-through opacity-60': it.done }"
+                                    :title="it.text"
+                                >{{ it.text }}</span>
+                            </div>
                         </div>
-                        <span
-                            v-else-if="cell.inMonth && !calendarMonthData.isDualMode && cell.amount !== 0"
-                            class="w-full text-right text-[10px] sm:text-xs font-bold tabular-nums leading-tight truncate tracking-tight text-indigo-700 dark:text-indigo-300 print:text-indigo-800"
-                        >{{ isChartPrivacyMode ? '***' : formatNumber(cell.amount) }}</span>
+                        <template v-else>
+                            <div v-if="cell.inMonth && calendarMonthData.isDualMode && (cell.income > 0 || cell.expense > 0)" class="w-full flex flex-col items-end gap-0.5 mt-0.5 leading-none">
+                                <span
+                                    v-if="cell.income > 0"
+                                    class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-emerald-600 dark:text-emerald-400 print:text-emerald-700"
+                                >+{{ isChartPrivacyMode ? '***' : formatNumber(cell.income) }}</span>
+                                <span
+                                    v-if="cell.expense > 0"
+                                    class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-rose-600 dark:text-rose-400 print:text-rose-700"
+                                >-{{ isChartPrivacyMode ? '***' : formatNumber(cell.expense) }}</span>
+                            </div>
+                            <span
+                                v-else-if="cell.inMonth && !calendarMonthData.isDualMode && cell.amount !== 0"
+                                class="w-full text-right text-[10px] sm:text-xs font-bold tabular-nums leading-tight truncate tracking-tight text-indigo-700 dark:text-indigo-300 print:text-indigo-800"
+                            >{{ isChartPrivacyMode ? '***' : formatNumber(cell.amount) }}</span>
+                        </template>
                     </button>
                 </div>
             </div>

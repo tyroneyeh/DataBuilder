@@ -3224,6 +3224,8 @@ export default {
         const heatmapViewMode = ref(localStorage.getItem('ty_heatmap_view_mode') === 'calendar' ? 'calendar' : 'heatmap')
         const heatmapRecordedDays = ref(0)
         const calendarViewMonth = ref('')
+        const calendarDisplayMode = ref(localStorage.getItem('ty_calendar_display_mode') === 'field' ? 'field' : 'amount')
+        const calendarExpandedDates = ref(new Set())
 
         const ensureCategoryBudgets = () => {
             const dataCatColId = mainCatColId.value
@@ -15250,11 +15252,27 @@ export default {
             }
         }
 
+        const toggleCalendarDisplayMode = () => {
+            calendarDisplayMode.value = calendarDisplayMode.value === 'field' ? 'amount' : 'field'
+            localStorage.setItem('ty_calendar_display_mode', calendarDisplayMode.value)
+            calendarExpandedDates.value = new Set()
+        }
+
+        const toggleCalendarItemsExpand = (dateStr) => {
+            const next = new Set(calendarExpandedDates.value)
+            if (next.has(dateStr)) next.delete(dateStr)
+            else next.add(dateStr)
+            calendarExpandedDates.value = next
+        }
+
         const calendarWeekdayHeaders = computed(() => {
             // Re-run whenever language changes
             void currentLanguage.value
             return getLocalizedWeekdays()
         })
+
+        const calendarFieldColId = computed(() => selectedChartCatColId.value || columns.value.find(c => ['text', 'category'].includes(c.type))?.id)
+        const hasCalendarFieldCol = computed(() => Boolean(calendarFieldColId.value))
 
         const calendarAvailableMonths = computed(() => {
             const dateColId = selectedChartDateColId.value
@@ -15309,12 +15327,15 @@ export default {
             const dateColId = selectedChartDateColId.value
             const amountColId = selectedChartNumColId.value
             const catColId = selectedChartCatColId.value
+            const fieldColId = calendarFieldColId.value
+            const checkboxColId = columns.value.find(c => c.type === 'checkbox')?.id
             const amountColDef = columns.value.find(c => c.id === amountColId)
             const countMode = isSummaryCountMode.value
             const isDualMode = Boolean(!countMode && hasIncomeCategories.value && catColId)
             const dailySums = {}
             const dailyExpense = {}
             const dailyIncome = {}
+            const dailyItems = {}
             const activeDateSet = new Set()
             let monthTotal = 0
             let monthExpense = 0
@@ -15341,6 +15362,12 @@ export default {
                     const amt = countMode ? 1 : (amountColDef ? getRowNumericValue(row, amountColDef) : 0)
                     if (amt === 0) return
                     activeDateSet.add(cleanDateStr)
+                    if (fieldColId) {
+                        const fieldText = row[fieldColId] != null ? String(row[fieldColId]).trim() : ''
+                        const rawCheck = checkboxColId ? row[checkboxColId] : false
+                        const done = rawCheck === true || ['true', '1', 'yes', 'y', 'on', '✓', '✔'].includes(String(rawCheck).toLowerCase())
+                        ;(dailyItems[cleanDateStr] = dailyItems[cleanDateStr] || []).push({ text: fieldText || '—', done })
+                    }
                     if (isDualMode) {
                         if (isIncome) {
                             dailyIncome[cleanDateStr] = (dailyIncome[cleanDateStr] || 0) + Math.abs(amt)
@@ -15400,6 +15427,7 @@ export default {
                     hasValue,
                     isToday: dateStr === todayStr,
                     isSelected: inMonth && selectedChartDate.value === dayKey,
+                    items: inMonth ? (dailyItems[dateStr] || []) : [],
                     heatLevel: maxAbsVal > 0 ? Math.abs(amount) / maxAbsVal : 0,
                     expenseHeat: maxExpenseVal > 0 ? expense / maxExpenseVal : 0,
                     incomeHeat: maxIncomeVal > 0 ? income / maxIncomeVal : 0
@@ -15452,6 +15480,9 @@ export default {
         const getCalendarCellTooltip = (cell) => {
             if (!cell.inMonth) return ''
             const header = `${cell.dateStr}${getWeekdayStr(cell.dateStr)}`
+            const itemsSuffix = calendarDisplayMode.value === 'field' && cell.items?.length
+                ? `\n${cell.items.map(i => `${i.done ? '✓ ' : ''}${i.text}`).join('\n')}`
+                : ''
             if (calendarMonthData.value.isDualMode) {
                 if (!cell.hasValue) return `${header}: 0`
                 const parts = []
@@ -15467,9 +15498,9 @@ export default {
                     const netText = isChartPrivacyMode.value ? '***' : `${net > 0 ? '+' : ''}${net.toLocaleString()}`
                     netSuffix = ` (${netText})`
                 }
-                return `${header} · ${parts.join(' / ')}${netSuffix}`
+                return `${header} · ${parts.join(' / ')}${netSuffix}${itemsSuffix}`
             }
-            return `${header}: ${isChartPrivacyMode.value ? '***' : (cell.amount ? cell.amount.toLocaleString() : '0')}`
+            return `${header}: ${isChartPrivacyMode.value ? '***' : (cell.amount ? cell.amount.toLocaleString() : '0')}${itemsSuffix}`
         }
 
         const toggleCalendarDate = (cell) => {
@@ -19709,16 +19740,16 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
         })
 
         const summaryCtx = {
-            activeChartViewIndex, calendarMonthData, calendarWeekdayHeaders, canOpenSummary, chartBalance, 
+            activeChartViewIndex, calendarDisplayMode, calendarExpandedDates, calendarMonthData, calendarWeekdayHeaders, canOpenSummary, chartBalance, 
             chartViewMode, chartViewModes, columns, customLegendItems, debouncedUpdateChart, formatNumber, 
-            getCalendarCellStyle, getCalendarCellTooltip, hasBudgetCategories, hasDateColumn, 
+            getCalendarCellStyle, getCalendarCellTooltip, hasBudgetCategories, hasCalendarFieldCol, hasDateColumn, 
             hasFutureDatedRows, hasHeatmapData, hasIncomeCategories, hasTrendData, heatmapRecordedDays, 
             heatmapViewMode, heatmapWrapperStyle, isChartOpen, isChartPrivacyMode, isCollapseFutureEnabled, 
             isFilterOpen, isHeatmapChartOpen, isInitialDataLoaded, isNumericType, isPieChartOpen, isPrinting, 
             isSummaryCountMode, isTrendChartOpen, legendBudgetPct, legendRankTextColor, lockedChartMinHeight, 
             monthFilters, monthHeatClasses, selectedChartCatColId, selectedChartDateColId, 
             selectedChartNumColId, setHeatmapViewMode, stepCalendarMonth, summarySettings, timeUnit, 
-            toLocaleString, toggleCalendarDate, toggleChart, toggleChartPrivacy, toggleChartSection, 
+            toLocaleString, toggleCalendarDate, toggleCalendarDisplayMode, toggleCalendarItemsExpand, toggleChart, toggleChartPrivacy, toggleChartSection, 
             toggleFilter, toggleLegend, toggleTrendChartType, translate, trendChartType, yearFilters, 
             yearHeatClasses, chartContainer, heatmapCanvas, heatmapCanvasWrapper, heatmapScrollContainer
         }
