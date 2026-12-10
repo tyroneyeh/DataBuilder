@@ -347,6 +347,16 @@
                             : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
                         :data-tooltip="calendarDisplayMode === 'field' ? translate('Show amounts') : translate('Show field values')"
                     >{{ calendarDisplayMode === 'field' ? '🏷️ ' + translate('Field') : '💰 ' + translate('Amount') }}</button>
+                    <button
+                        v-if="isHeatmapChartOpen && heatmapViewMode === 'calendar' && calendarDisplayMode === 'field' && hasCalendarCheckboxCol"
+                        type="button"
+                        @click.stop="toggleCalendarShowDoneItems"
+                        class="h-[26px] px-2 rounded-md text-[11px] font-bold flex items-center gap-1 border transition-colors whitespace-nowrap"
+                        :class="calendarShowDoneItems
+                            ? 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-700'
+                            : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
+                        :data-tooltip="calendarShowDoneItems ? translate('Hide completed') : translate('Show completed')"
+                    >{{ calendarShowDoneItems ? '✅ ' + translate('Done') : '🚫 ' + translate('Done') }}</button>
                     <div v-show="isHeatmapChartOpen" class="inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none">
                         <button
                             type="button"
@@ -395,8 +405,9 @@
                         :disabled="!cell.inMonth"
                         :style="getCalendarCellStyle(cell)"
                         :title="getCalendarCellTooltip(cell)"
-                        class="p-1 sm:p-1.5 rounded-md border flex flex-col justify-between text-left transition-all relative overflow-hidden"
+                        class="p-1 sm:p-1.5 rounded-md border flex flex-col text-left transition-all relative overflow-hidden"
                         :class="[
+                            calendarDisplayMode === 'field' && cell.inMonth && cell.visibleItems.length ? 'justify-start' : 'justify-between',
                             calendarMonthData.isDualMode && calendarMonthData.monthIncome > 0 ? 'min-h-[52px] sm:min-h-[64px]' : 'min-h-[42px] sm:min-h-[50px]',
                             !cell.inMonth
                                 ? 'opacity-25 border-transparent bg-gray-50 dark:bg-gray-900/40 cursor-default'
@@ -412,17 +423,17 @@
                                 ? 'bg-indigo-600 text-white rounded-full w-4 h-4 sm:w-5 sm:h-5 text-[10px] sm:text-[11px] font-bold'
                                 : (cell.inMonth ? 'text-gray-600 dark:text-gray-300 print:text-gray-700' : 'text-gray-400 dark:text-gray-600')"
                         >{{ cell.day }}</span>
-                        <div v-if="cell.inMonth && calendarDisplayMode === 'field' && cell.items.length" class="w-full mt-0.5 leading-none flex flex-col items-end gap-0.5">
+                        <div v-if="cell.inMonth && calendarDisplayMode === 'field' && cell.visibleItems.length" class="w-full mt-0.5 leading-none flex flex-col items-end gap-0.5">
                             <template v-if="!calendarExpandedDates.has(cell.dateStr)">
                                 <span
-                                    v-for="(it, i) in cell.items.slice(0, 3)"
+                                    v-for="(it, i) in cell.visibleItems.slice(0, 3)"
                                     :key="i"
                                     class="w-full text-right text-[9px] sm:text-[10px] font-semibold leading-tight truncate tracking-tight text-gray-600 dark:text-gray-300 print:text-gray-700"
                                     :class="{ 'line-through opacity-60': it.done }"
                                     :title="it.text"
                                 >{{ it.text }}</span>
                                 <span
-                                    v-if="cell.items.length > 3"
+                                    v-if="cell.visibleItems.length > 3"
                                     @click.stop="toggleCalendarItemsExpand(cell.dateStr)"
                                     class="text-[9px] sm:text-[10px] font-bold text-indigo-500 dark:text-indigo-400 leading-tight cursor-pointer select-none"
                                     :title="translate('Show all')"
@@ -430,7 +441,7 @@
                             </template>
                             <div v-else class="w-full max-h-[72px] overflow-y-auto flex flex-col items-end gap-0.5">
                                 <span
-                                    v-for="(it, i) in cell.items"
+                                    v-for="(it, i) in cell.visibleItems"
                                     :key="i"
                                     class="w-full text-right text-[9px] sm:text-[10px] font-semibold leading-tight truncate tracking-tight text-gray-600 dark:text-gray-300 print:text-gray-700"
                                     :class="{ 'line-through opacity-60': it.done }"
