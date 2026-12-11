@@ -16482,9 +16482,7 @@ export default {
             if (!audioCtx) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)()
             }
-            if (audioCtx.state === 'suspended') {
-                audioCtx.resume()
-            }
+            unlockIosAudio(audioCtx)
 
             const now = audioCtx.currentTime
             const osc = audioCtx.createOscillator()
@@ -16495,7 +16493,7 @@ export default {
             osc.frequency.setValueAtTime(1320, now + 0.06)
 
             gain.gain.setValueAtTime(0.001, now)
-gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
+            gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18)
 
             osc.connect(gain)
@@ -18029,24 +18027,26 @@ gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
             return str
         }
 
-        let audioUnlocked = false
-        const unlockAudioPlayback = () => {
-            if (audioUnlocked) return
-            const audio = new Audio(SILENT_WAV)
-            audio.setAttribute('playsinline', '')
-            audio.play().then(() => { audioUnlocked = true }).catch(() => {})
+        let iosAudioUnlocked = false
+        const unlockIosAudio = (ctx) => {
+            if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+                try { navigator.audioSession.type = 'playback' } catch {}
+            }
+            if (!iosAudioUnlocked) {
+                const audio = new Audio(SILENT_WAV)
+                audio.setAttribute('playsinline', '')
+                audio.play().then(() => { iosAudioUnlocked = true }).catch(() => {})
+            }
+            if (ctx && ctx.state === 'suspended') {
+                ctx.resume()
+            }
         }
 
         const speakFeedback = (text, isError = false, force = false) => {
             if (!window.speechSynthesis || (!force && !isVoiceEnabled.value)) return
             if (!force && navigator.userActivation?.hasBeenActive === false) return
 
-            unlockAudioPlayback()
-
-            // Route page audio through 'playback' session so iOS silent switch doesn't mute TTS
-            if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
-                try { navigator.audioSession.type = 'playback' } catch {}
-            }
+            unlockIosAudio()
 
             window.speechSynthesis.cancel()
 
