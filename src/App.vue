@@ -275,7 +275,7 @@
                                     type="text"
                                     :data-tooltip="row[col.id] || ''"
                                     :placeholder="translatePendingGesture[`${row.id}-${col.id}`] ? translate('Click to translate') : '...'"
-                                    class="w-full min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-indigo-700 dark:text-indigo-300 dark:placeholder-indigo-400/60 placeholder-indigo-400/70 truncate"
+                                    class="w-full min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-indigo-700 dark:text-indigo-300 dark:placeholder-indigo-400/60 placeholder-indigo-400/70 truncate sm:pr-14"
                                     :class="{ 'pr-7': canTranslateCells && row[col.sourceCol] }"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @input="onTranslateCellInput(row, col)"
@@ -292,6 +292,14 @@
                                     :class="translatePendingGesture[`${row.id}-${col.id}`] || !row[col.id] ? 'opacity-100 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40' : 'opacity-40 sm:opacity-0 group-hover/cell:opacity-100 focus:opacity-100 text-indigo-500 hover:bg-indigo-100 dark:hover:bg-indigo-800/50'"
                                     :data-tooltip="!isBrowserTranslatorSupported && canGoogleSheetsTranslate ? translate('Translate via Google Sheets') : translate('Click to translate')"
                                 >🌐</button>
+                                <button
+                                    tabindex="-1"
+                                    @click.stop="openCellTextModal(row, col)"
+                                    class="hidden sm:flex absolute sm:top-1/2 sm:-translate-y-1/2 sm:right-8 w-5 h-5 opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity shrink-0 items-center justify-center z-10 [@media(pointer:coarse)_and_(orientation:landscape)]:hidden"
+                                    :data-tooltip="translate('Expand')"
+                                >
+                                    <span class="text-[10px] leading-none text-gray-400 group-hover/cell:text-indigo-600 dark:text-gray-400 dark:group-hover/cell:text-indigo-300">⤢</span>
+                                </button>
                             </template>
                         </template>
                     </div>
@@ -309,7 +317,7 @@
                                     type="text"
                                     :data-tooltip="row[col.id] || col.aiPrompt || ''"
                                     :placeholder="translatePendingGesture[`${row.id}-${col.id}`] ? translate('Click to run AI') : '...'"
-                                    class="w-full min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-purple-700 dark:text-purple-300 dark:placeholder-purple-400/60 placeholder-purple-400/70 truncate"
+                                    class="w-full min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-purple-700 dark:text-purple-300 dark:placeholder-purple-400/60 placeholder-purple-400/70 truncate sm:pr-14"
                                     :class="{ 'pr-7': row[col.sourceCol] }"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @input="onTranslateCellInput(row, col)"
@@ -326,6 +334,14 @@
                                     :class="translatePendingGesture[`${row.id}-${col.id}`] || !row[col.id] || /^=AI\(/i.test(String(row[col.id])) ? 'opacity-100 text-purple-600 dark:text-purple-400 hover:bg-purple-100 dark:hover:bg-purple-900/40' : 'opacity-40 sm:opacity-0 group-hover/cell:opacity-100 focus:opacity-100 text-purple-500 hover:bg-purple-100 dark:hover:bg-purple-800/50'"
                                     :data-tooltip="translate('Run AI')"
                                 >✨</button>
+                                <button
+                                    tabindex="-1"
+                                    @click.stop="openCellTextModal(row, col)"
+                                    class="hidden sm:flex absolute sm:top-1/2 sm:-translate-y-1/2 sm:right-8 w-5 h-5 opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity shrink-0 items-center justify-center z-10 [@media(pointer:coarse)_and_(orientation:landscape)]:hidden"
+                                    :data-tooltip="translate('Expand')"
+                                >
+                                    <span class="text-[10px] leading-none text-gray-400 group-hover/cell:text-purple-600 dark:text-gray-400 dark:group-hover/cell:text-purple-300">⤢</span>
+                                </button>
                             </template>
                         </template>
                     </div>
@@ -1612,7 +1628,7 @@
 <WorkspaceModal ref="workspaceModalRef" :modal="workspaceModal" @submit="submitWorkspaceModal" @close="closeWorkspaceModal" />
 <RecurringModal :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
 <AiPromptModal ref="aiPromptModalRef" :modal="aiPromptModal" :source-columns="aiSourceColumns" :can-rerun="canAutoBatchRunAi" @save="saveAiPromptModal" @close="closeAiPromptModal" />
-<CellTextModal ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" />
+<CellTextModal ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
 <LocationPickerModal :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" />
 <WhiteboardModal
     v-if="whiteboardModal.isOpen"
@@ -2021,6 +2037,7 @@ export default {
         })
         const cellTextModalRef = ref(null)
         const isCellTextSpeaking = ref(false)
+        let activeCellUtterance = null
         const cellTextModal = ref({
             isOpen: false,
             rowId: null,
@@ -2033,7 +2050,12 @@ export default {
             biometricBusy: false,
             lang: '',
             value: '',
-            initialValue: ''
+            initialValue: '',
+            sourceLabel: '',
+            sourceValue: '',
+            sourceColId: '',
+            sourceInitialValue: '',
+            sourceEditable: false
         })
         const cellTextModalRowIndex = computed(() => {
             const index = filteredRows.value.findIndex(r => r.id === cellTextModal.value.rowId)
@@ -2052,9 +2074,11 @@ export default {
             })
             return photos
         })
+        const cellTextSpeechProgress = reactive({ text: '', charIndex: -1 })
         const openCellTextModal = async (row, col) => {
             if (!row || !col || (col.id !== 'note' && !isCellTextExpandable(col.type))) return
             const val = String(row[col.id] ?? '')
+            const sourceColDef = col.sourceCol ? columns.value.find(c => c.id === col.sourceCol) : null
             if (isCellTextSpeaking.value && 'speechSynthesis' in globalThis) {
                 window.speechSynthesis.cancel()
             }
@@ -2071,7 +2095,12 @@ export default {
                 biometricBusy: false,
                 lang: col.type === 'translate' ? (col.targetLang || '') : '',
                 value: val,
-                initialValue: val
+                initialValue: val,
+                sourceLabel: sourceColDef?.label || '',
+                sourceValue: sourceColDef ? String(row[sourceColDef.id] ?? '') : '',
+                sourceColId: sourceColDef?.id || '',
+                sourceInitialValue: sourceColDef ? String(row[sourceColDef.id] ?? '') : '',
+                sourceEditable: sourceColDef ? ['text', 'category', 'url', 'tel', 'email', 'location', 'weather', 'tdx', 'translate', 'ai'].includes(sourceColDef.type) : false
             }
             await nextTick()
             cellTextModalRef.value?.input?.focus()
@@ -2106,6 +2135,8 @@ export default {
             if (!text) return
             window.speechSynthesis.cancel()
             const utterance = new SpeechSynthesisUtterance(text)
+            cellTextSpeechProgress.text = text
+            cellTextSpeechProgress.charIndex = -1
             let lang = cellTextModal.value.lang || ''
             if (!lang) {
                 const scriptLang = guessLanguageFromScript(text)
@@ -2121,8 +2152,23 @@ export default {
             utterance.volume = voiceSettings.volume
             utterance.rate = voiceSettings.rate
             utterance.pitch = voiceSettings.pitch
-            utterance.onend = () => { isCellTextSpeaking.value = false }
-            utterance.onerror = () => { isCellTextSpeaking.value = false }
+            utterance.onboundary = (e) => {
+                if (activeCellUtterance !== utterance) return
+                if (typeof e.charIndex === 'number' && e.charIndex >= 0) {
+                    cellTextSpeechProgress.charIndex = e.charIndex
+                }
+            }
+            utterance.onend = () => {
+                if (activeCellUtterance !== utterance) return
+                isCellTextSpeaking.value = false
+                cellTextSpeechProgress.charIndex = cellTextSpeechProgress.text.length
+            }
+            utterance.onerror = () => {
+                if (activeCellUtterance !== utterance) return
+                isCellTextSpeaking.value = false
+                cellTextSpeechProgress.charIndex = cellTextSpeechProgress.text.length
+            }
+            activeCellUtterance = utterance
             isCellTextSpeaking.value = true
             setTimeout(() => window.speechSynthesis.speak(utterance), 50)
         }
@@ -2323,15 +2369,25 @@ export default {
                 ? { id: 'note', type: 'note' }
                 : columns.value.find(c => c.id === cellTextModal.value.colId)
             if (!row || !col) return null
+            const sourceChanged = Boolean(cellTextModal.value.sourceColId) && cellTextModal.value.sourceValue !== cellTextModal.value.sourceInitialValue
             return {
                 row,
                 col,
                 nextVal: cellTextModal.value.value,
-                changed: cellTextModal.value.value !== cellTextModal.value.initialValue
+                changed: cellTextModal.value.value !== cellTextModal.value.initialValue || sourceChanged,
+                sourceColId: cellTextModal.value.sourceColId || null,
+                sourceNextVal: cellTextModal.value.sourceValue,
+                sourceChanged
             }
         }
         const applyCellTextModalEdit = (edit) => {
             edit.row[edit.col.id] = edit.nextVal
+            if (edit.sourceColId && edit.sourceChanged) {
+                edit.row[edit.sourceColId] = edit.sourceNextVal
+                scheduleAutoTranslateForCell(edit.row, edit.sourceColId, true)
+                scheduleAutoFetchStockForCell(edit.row, edit.sourceColId, true)
+                autoFetchDependentWeatherCols(edit.row, edit.sourceColId)
+            }
             if (edit.col.type === 'translate' || edit.col.type === 'ai') {
                 onTranslateCellInput(edit.row, edit.col)
             }
@@ -19995,6 +20051,7 @@ export default {
             cellTextModal,
             cellTextModalRowIndex,
             cellTextModalPhotos,
+            cellTextSpeechProgress,
             openCellTextModal,
             openNoteTextModal,
             closeCellTextModal,

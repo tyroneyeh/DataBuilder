@@ -44,6 +44,17 @@
                 class="barcode-view inline-flex items-center justify-center bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3"></div>
             <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ translate(formatHints[modal.barcodeFormat] || '') }}</span>
         </div>
+        <div v-if="modal.sourceLabel" class="mb-2 px-3 py-2 rounded-md bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600">
+            <div class="text-[11px] font-semibold text-gray-400 dark:text-gray-500 mb-0.5">{{ modal.sourceLabel }}</div>
+            <input
+                v-if="modal.sourceEditable"
+                v-model="modal.sourceValue"
+                type="text"
+                class="w-full bg-transparent outline-none text-sm text-gray-700 dark:text-gray-200 dark:placeholder-gray-500"
+                placeholder="..."
+            >
+            <div v-else class="text-sm text-gray-700 dark:text-gray-200 whitespace-pre-wrap break-words">{{ modal.sourceValue || '—' }}</div>
+        </div>
         <input
             v-if="modal.colType === 'password'"
             ref="inputRef"
@@ -58,6 +69,11 @@
             @blur="modal.revealPassword = false"
             class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 flex-1"
         >
+        <div
+            v-else-if="typing"
+            class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md w-full text-base bg-white dark:bg-gray-700 dark:text-white min-h-[1rem] max-h-[80vh] overflow-y-auto cursor-text whitespace-pre-wrap break-words"
+            @click="skipTypingEffect"
+        >{{ typedText }}<span class="inline-block w-1.5 h-4 align-text-bottom bg-indigo-500 animate-pulse ml-0.5"></span></div>
         <textarea
             v-else
             ref="inputRef"
@@ -106,7 +122,7 @@
 </template>
 
 <script>
-import { ref, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { translate } from '../utils.js'
 import { BARCODE_FORMAT_HINTS } from '../constants.js'
 import { barcodeDirective } from '../barcode.js'
@@ -120,12 +136,100 @@ export default {
         photos: { type: Array, default: () => [] },
         speaking: { type: Boolean, default: false },
         canNavigate: { type: Function, required: true },
-        autoRead: { type: Boolean, default: false }
+        autoRead: { type: Boolean, default: false },
+        typingRate: { type: Number, default: 1 },
+        speechProgress: { type: Object, default: () => ({ text: '', charIndex: -1 }) }
     },
     emits: ['save', 'close', 'navigate', 'speak', 'copy', 'viewPhoto', 'unlockPassword', 'toggleAutoRead'],
     setup(props, { expose }) {
         const inputRef = ref(null)
         const formatHints = BARCODE_FORMAT_HINTS
+        const typing = ref(false)
+        const typedLength = ref(0)
+        let typeTimer = null
+
+        const typedText = computed(() => String(props.modal.value || '').slice(0, typedLength.value))
+        const speechSync = ref(false)
+        const boundarySamples = []
+
+        const modalTextLen = () => String(props.modal.value || '').length
+
+        const spokenOffset = computed(() => {
+            const spoken = props.speechProgress?.text || ''
+            const value = String(props.modal.value || '')
+            if (!spoken) return 0
+            const idx = value.indexOf(spoken)
+            return idx >= 0 ? idx : 0
+        })
+
+        const revealLengthFor = (charIndex) => {
+            const value = String(props.modal.value || '')
+            const abs = Math.min(value.length, spokenOffset.value + charIndex)
+            const ch = value[abs] || ''
+            if (/\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul}/u.test(ch)) {
+                return Math.min(value.length, abs + 1)
+            }
+            let end = abs
+            while (end < value.length && !/\s/.test(value[end])) end++
+            return end
+        }
+
+        const pushBoundary = (charIndex) => {
+            const disp = Math.min(modalTextLen(), revealLengthFor(charIndex))
+            boundarySamples.push({ disp, t: performance.now() })
+            if (boundarySamples.length > 2) boundarySamples.shift()
+            typedLength.value = disp
+        }
+
+        const finishTypingEffect = () => {
+            typedLength.value = modalTextLen()
+            stopTypingEffect()
+        }
+
+        const stopTypingEffect = () => {
+            if (typeTimer) {
+                clearInterval(typeTimer)
+                typeTimer = null
+            }
+            typing.value = false
+        }
+
+        const skipTypingEffect = () => {
+            stopTypingEffect()
+        }
+
+        const startTypingEffect = () => {
+            stopTypingEffect()
+            boundarySamples.length = 0
+            const text = String(props.modal.value || '')
+            const reduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+            if (!['translate', 'ai'].includes(props.modal.colType) || !text || reduceMotion) return
+            speechSync.value = false
+            typing.value = true
+            typedLength.value = 0
+            const isCjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(text)
+            const cps = (isCjk ? 2.5 : 10) * Math.max(0.1, props.typingRate)
+            const durationMs = Math.min(30000, Math.max(500, (text.length / cps) * 1000))
+            const tickCount = Math.max(10, Math.round(durationMs / 20))
+            const step = Math.max(1, Math.ceil(text.length / tickCount))
+            typeTimer = globalThis.setInterval(() => {
+                const len = modalTextLen()
+                let target = typedLength.value + step
+                if (boundarySamples.length) {
+                    const last = boundarySamples[boundarySamples.length - 1]
+                    let rate = cps
+                    if (boundarySamples.length >= 2) {
+                        const prev = boundarySamples[boundarySamples.length - 2]
+                        const dt = last.t - prev.t
+                        if (dt > 0) rate = Math.max(0, (last.disp - prev.disp) / (dt / 1000))
+                    }
+                    rate = Math.min(rate, 300)
+                    target = last.disp + (performance.now() - last.t) * rate / 1000
+                }
+                typedLength.value = Math.min(len, Math.max(typedLength.value, target))
+                if (typedLength.value >= len) finishTypingEffect()
+            }, 20)
+        }
 
         const autoResize = () => {
             const el = inputRef.value
@@ -134,8 +238,27 @@ export default {
             el.style.height = `${el.scrollHeight}px`
         }
 
-        watch(() => props.modal.isOpen, (open) => {
-            if (open) nextTick(autoResize)
+        watch(() => [props.modal.isOpen, props.modal.rowId, props.modal.colId], ([open]) => {
+            if (open) {
+                nextTick(autoResize)
+                if (props.speaking || props.autoRead) startTypingEffect()
+            } else {
+                stopTypingEffect()
+            }
+        })
+
+        watch(() => props.speaking, (val) => {
+            if (val) startTypingEffect()
+        })
+
+        watch(() => props.speechProgress?.charIndex, (idx) => {
+            if (!typing.value || typeof idx !== 'number' || idx < 0) return
+            speechSync.value = true
+            pushBoundary(idx)
+            const spokenLen = (props.speechProgress?.text || '').length
+            if (idx >= spokenLen || typedLength.value >= modalTextLen()) {
+                finishTypingEffect()
+            }
         })
 
         expose({
@@ -143,7 +266,7 @@ export default {
             autoResize
         })
 
-        return { translate, inputRef, autoResize, formatHints }
+        return { translate, inputRef, autoResize, formatHints, typing, typedText, skipTypingEffect }
     }
 }
 </script>
