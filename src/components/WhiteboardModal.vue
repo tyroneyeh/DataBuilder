@@ -2,7 +2,6 @@
     <div
         class="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 backdrop-blur-xs"
         :class="isFullscreen ? 'p-0' : 'p-0 sm:p-4'"
-        @click.self="$emit('close')"
     >
         <div
             class="bg-white dark:bg-gray-800 shadow-2xl flex flex-col overflow-hidden transition-all"
