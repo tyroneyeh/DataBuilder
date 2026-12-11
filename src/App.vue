@@ -19173,6 +19173,12 @@ export default {
             if (confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen || cellTextModal.value.isOpen || locationPickerModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen) return
             const touch = e.touches && e.touches[0]
             if (!touch) return
+            const touchTarget = e.target
+            if (touchTarget && (touchTarget.tagName === 'INPUT' || touchTarget.tagName === 'TEXTAREA' || touchTarget.isContentEditable)) {
+                clearTouchSelectionTimer()
+                touchSelection.row = -1
+                return
+            }
             touchSelection.x = touch.clientX
             touchSelection.y = touch.clientY
             touchSelection.row = rowIndex
