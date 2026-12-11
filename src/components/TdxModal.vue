@@ -742,7 +742,7 @@
                                 : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'"
                         >{{ item.delayMinutes > 0 ? `+${item.delayMinutes}m` : translate('On time') }}</span>
                         <span
-                            v-if="['thsr', 'tra', 'air'].includes(tdxModal.mode)"
+                            v-if="['thsr', 'air'].includes(tdxModal.mode)"
                             role="button"
                             tabindex="-1"
                             @click.stop="openTdxBooking(item)"
