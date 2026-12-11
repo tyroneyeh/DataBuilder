@@ -1612,7 +1612,7 @@
 <WorkspaceModal ref="workspaceModalRef" :modal="workspaceModal" @submit="submitWorkspaceModal" @close="closeWorkspaceModal" />
 <RecurringModal :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
 <AiPromptModal ref="aiPromptModalRef" :modal="aiPromptModal" :source-columns="aiSourceColumns" :can-rerun="canAutoBatchRunAi" @save="saveAiPromptModal" @close="closeAiPromptModal" />
-<CellTextModal ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" />
+<CellTextModal ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" />
 <LocationPickerModal :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" />
 <WhiteboardModal
     v-if="whiteboardModal.isOpen"
@@ -2085,6 +2085,7 @@ export default {
                 window.speechSynthesis.cancel()
             }
             isCellTextSpeaking.value = false
+            stopColumnReadAloud()
             cellTextModal.value.isOpen = false
             cellTextModal.value.rowId = null
             cellTextModal.value.colId = ''
@@ -2356,6 +2357,7 @@ export default {
             if (!target) return
             commitCellTextModal()
             await openCellTextModal(target.row, target.col)
+            if (columnReadAloud.active) speakCellTextModalForced()
         }
         const handleMobileLabelClick = (event, row, col) => {
             if (!col) return
@@ -18042,13 +18044,13 @@ export default {
             }
         }
 
-        const speakFeedback = (text, isError = false, force = false) => {
+        const speakFeedback = (text, isError = false, force = false, queue = false) => {
             if (!window.speechSynthesis || (!force && !isVoiceEnabled.value)) return
             if (!force && navigator.userActivation?.hasBeenActive === false) return
 
             unlockIosAudio()
 
-            window.speechSynthesis.cancel()
+            if (!queue) window.speechSynthesis.cancel()
 
             const utterance = new SpeechSynthesisUtterance(formatForSpellOut(text))
             utterance.lang = currentLanguage.value
@@ -18069,6 +18071,51 @@ export default {
         const playTestSound = () => {
             speakFeedback(translate('This is a test message.'), false, true)
         }
+
+        const COLUMN_READ_INTERVAL = 1000
+        const columnReadAloud = reactive({ active: false, timer: null })
+
+        const stopColumnReadAloud = () => {
+            columnReadAloud.active = false
+            if (columnReadAloud.timer) {
+                clearTimeout(columnReadAloud.timer)
+                columnReadAloud.timer = null
+            }
+            window.speechSynthesis?.cancel()
+        }
+
+        const speakCellTextModalForced = () => {
+            if (isCellTextSpeaking.value) {
+                window.speechSynthesis.cancel()
+                isCellTextSpeaking.value = false
+            }
+            speakCellTextModal()
+        }
+
+        const tickColumnReadAloud = async () => {
+            if (!columnReadAloud.active) return
+            if (!canNavigateCellTextModal(1)) {
+                columnReadAloud.timer = null
+                return
+            }
+            await navigateCellTextModal(1)
+            if (columnReadAloud.active) {
+                columnReadAloud.timer = setTimeout(tickColumnReadAloud, COLUMN_READ_INTERVAL)
+            }
+        }
+
+        const toggleColumnReadAloud = () => {
+            if (columnReadAloud.active) {
+                stopColumnReadAloud()
+                return
+            }
+            if (!window.speechSynthesis || !cellTextModal.value.isOpen) return
+            columnReadAloud.active = true
+            speakCellTextModalForced()
+            columnReadAloud.timer = setTimeout(tickColumnReadAloud, COLUMN_READ_INTERVAL)
+        }
+
+        const onToggleColumnReadAloud = () => toggleColumnReadAloud()
 
         let openMenuRaf = null
         const openGlobalMenu = (event, row, col) => {
@@ -18509,6 +18556,10 @@ export default {
                     return
                 }
                 return
+            }
+
+            if (e.key === 'Escape' && columnReadAloud.active) {
+                stopColumnReadAloud()
             }
 
             const activeEl = document.activeElement
@@ -19694,6 +19745,7 @@ export default {
             window.removeEventListener('resize', updateOnboardingRect)
             window.removeEventListener('keydown', handleOnboardingKeydown)
             document.removeEventListener('visibilitychange', handleAppResume)
+            stopColumnReadAloud()
             if (calendarAutoPushTimer) {
                 clearTimeout(calendarAutoPushTimer)
                 calendarAutoPushTimer = null
@@ -19922,6 +19974,8 @@ export default {
             mobileCardLabelWidth,
             cellTextModalRef,
             isCellTextSpeaking,
+            columnReadAloud,
+            onToggleColumnReadAloud,
             cellTextModal,
             cellTextModalRowIndex,
             cellTextModalPhotos,

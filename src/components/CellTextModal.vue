@@ -80,7 +80,14 @@
             >
         </div>
         <div class="flex items-center justify-between mt-4">
-            <span class="text-xs text-gray-400 dark:text-gray-500 font-mono">{{ modal.value.length }}</span>
+            <div class="flex items-center gap-3">
+                <span class="text-xs text-gray-400 dark:text-gray-500 font-mono">{{ modal.value.length }}</span>
+                <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300 cursor-pointer select-none"
+                    :title="translate('Read down this column automatically')">
+                    <input type="checkbox" :checked="autoRead" @change="$emit('toggleAutoRead')" class="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                    {{ translate('Auto ↓') }}
+                </label>
+            </div>
             <div class="flex space-x-3">
                 <button
                     type="button"
@@ -112,9 +119,10 @@ export default {
         rowIndex: { type: Number, default: null },
         photos: { type: Array, default: () => [] },
         speaking: { type: Boolean, default: false },
-        canNavigate: { type: Function, required: true }
+        canNavigate: { type: Function, required: true },
+        autoRead: { type: Boolean, default: false }
     },
-    emits: ['save', 'close', 'navigate', 'speak', 'copy', 'viewPhoto', 'unlockPassword'],
+    emits: ['save', 'close', 'navigate', 'speak', 'copy', 'viewPhoto', 'unlockPassword', 'toggleAutoRead'],
     setup(props, { expose }) {
         const inputRef = ref(null)
         const formatHints = BARCODE_FORMAT_HINTS
