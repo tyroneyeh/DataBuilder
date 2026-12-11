@@ -9,14 +9,14 @@
                 <span class="truncate">{{ modal.colLabel }}</span>
                 <span v-if="modal.colTypeLabel" class="ml-1.5 text-xs font-normal text-gray-400 dark:text-gray-500 shrink-0">({{ modal.colTypeLabel }})</span>
             </h3>
-            <div v-if="modal.value" class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center gap-1.5 shrink-0">
+                <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300 cursor-pointer select-none"
+                    :title="translate('Read down this column automatically')">
+                    <input type="checkbox" :checked="autoRead" @change="$emit('toggleAutoRead')" class="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                    {{ translate('Auto ↓') }}
+                </label>
                 <button
-                    type="button"
-                    @click="$emit('speak')"
-                    class="px-2 py-1 text-xs rounded-md transition-colors"
-                    :class="speaking ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/60' : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50'"
-                >{{ speaking ? '⏹️ ' + translate('Stop') : '🔊 ' + translate('Speak') }}</button>
-                <button
+                    v-if="modal.value"
                     type="button"
                     @click="$emit('copy')"
                     class="px-2 py-1 text-xs rounded-md bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
@@ -28,7 +28,7 @@
                 class="barcode-view inline-flex items-center justify-center bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3"></div>
             <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ translate(formatHints[modal.barcodeFormat] || '') }}</span>
         </div>
-        <div v-if="modal.sourceLabel" class="mb-2 px-3 py-2 rounded-md bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600">
+        <div v-if="modal.sourceColId" class="mb-2 px-3 py-2 rounded-md bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600">
             <div class="text-[11px] font-semibold text-gray-400 dark:text-gray-500 mb-0.5">{{ modal.sourceLabel }}</div>
             <input
                 v-if="modal.sourceEditable"
@@ -81,12 +81,15 @@
         </div>
         <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 mt-4">
             <div class="flex items-center gap-3 justify-self-start">
+                <template v-if="modal.value">
+                    <button
+                        type="button"
+                        @click="$emit('speak')"
+                        class="px-2 py-1 text-xs rounded-md transition-colors"
+                        :class="speaking ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/60' : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50'"
+                    >{{ speaking ? '⏹️ ' + translate('Stop') : '🔊 ' + translate('Speak') }}</button>
+                </template>
                 <span class="text-xs text-gray-400 dark:text-gray-500 font-mono">{{ modal.value.length }}</span>
-                <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300 cursor-pointer select-none"
-                    :title="translate('Read down this column automatically')">
-                    <input type="checkbox" :checked="autoRead" @change="$emit('toggleAutoRead')" class="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
-                    {{ translate('Auto ↓') }}
-                </label>
             </div>
             <div class="flex items-center gap-1 justify-self-center">
                 <button
@@ -94,26 +97,26 @@
                     @click="$emit('navigate', -1)"
                     :disabled="!canNavigate(-1)"
                     :title="translate('Previous record')"
-                    class="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    class="w-8 flex items-center justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >▲</button>
                 <button
                     type="button"
                     @click="$emit('navigate', 1)"
                     :disabled="!canNavigate(1)"
                     :title="translate('Next record')"
-                    class="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    class="w-8 flex items-center justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >▼</button>
             </div>
             <div class="flex space-x-3 justify-self-end">
                 <button
                     type="button"
                     @click="$emit('close')"
-                    class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
+                    class="px-2 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
                 >{{ translate('Cancel') }}</button>
                 <button
                     type="button"
                     @click="$emit('save')"
-                    class="px-4 py-2 bg-indigo-600 text-white font-medium rounded hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
+                    class="px-2 py-1 bg-indigo-600 text-white font-medium rounded hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
                 >{{ translate('OK') }}</button>
             </div>
         </div>

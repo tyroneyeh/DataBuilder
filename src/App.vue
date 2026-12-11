@@ -2051,7 +2051,6 @@ export default {
             lang: '',
             value: '',
             initialValue: '',
-            sourceLabel: '',
             sourceValue: '',
             sourceColId: '',
             sourceInitialValue: '',
@@ -2096,7 +2095,7 @@ export default {
                 lang: col.type === 'translate' ? (col.targetLang || '') : '',
                 value: val,
                 initialValue: val,
-                sourceLabel: sourceColDef?.label || '',
+
                 sourceValue: sourceColDef ? String(row[sourceColDef.id] ?? '') : '',
                 sourceColId: sourceColDef?.id || '',
                 sourceInitialValue: sourceColDef ? String(row[sourceColDef.id] ?? '') : '',
