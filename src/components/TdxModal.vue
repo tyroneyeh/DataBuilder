@@ -443,7 +443,7 @@
                 class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/80 dark:bg-gray-800/80 text-sky-700 dark:text-sky-300 font-medium tabular-nums"
             >⏱ ~{{ tdxModal.travelMinutes }}m</span>
         </div>
-        <div class="overflow-y-auto space-y-1.5 flex-1 pr-0.5">
+        <div ref="tdxResultsScroll" class="overflow-y-auto space-y-1.5 flex-1 pr-0.5">
             <template v-if="tdxEditMode">
                 <div
                     v-for="(item, idx) in tdxEditDraft"
@@ -794,6 +794,7 @@
 </template>
 
 <script>
+import { ref, watch, nextTick } from 'vue'
 import { translate } from '../utils.js'
 
 export default {
@@ -802,7 +803,50 @@ export default {
         ctx: { type: Object, required: true }
     },
     setup(props) {
-        return { ...props.ctx, translate }
+        const ctx = props.ctx
+        const tdxResultsScroll = ref(null)
+
+        const tdxItemDepartureMin = (item) => {
+            const m = String(item?.departure || '').match(/^(\d{1,2}):(\d{2})/)
+            return m ? Number(m[1]) * 60 + Number(m[2]) : null
+        }
+
+        const scrollTdxResultsToNow = async () => {
+            await nextTick()
+            const el = tdxResultsScroll.value
+            const modal = ctx.tdxModal.value
+            if (!el || modal.loading || modal.error || ctx.tdxEditMode.value) return
+            if (modal.mode === 'bike' || modal.mode === 'parking') return
+            const { todayDate, currentTime } = ctx.getDate()
+            if (modal.date && modal.date !== todayDate) return
+            const nowMatch = String(currentTime || '').match(/^(\d{1,2}):(\d{2})/)
+            if (!nowMatch) return
+            const nowMin = Number(nowMatch[1]) * 60 + Number(nowMatch[2])
+            const items = ctx.tdxVisibleItems.value
+            let idx = items.findIndex(it => {
+                const d = tdxItemDepartureMin(it)
+                return d != null && d >= nowMin
+            })
+            if (idx === -1) {
+                for (let i = items.length - 1; i >= 0; i--) {
+                    if (tdxItemDepartureMin(items[i]) != null) { idx = i; break }
+                }
+            }
+            if (idx === -1) return
+            const target = el.children[idx]
+            if (!target) return
+            const top = target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop
+            el.scrollTo({ top: Math.max(0, top) })
+        }
+
+        watch(() => ctx.tdxModal.value.loading, (loading, prev) => {
+            if (prev && !loading) scrollTdxResultsToNow()
+        })
+        watch([() => ctx.tdxMrtTab.value, () => ctx.tdxBusTab.value, () => ctx.tdxAirDirection.value, () => ctx.tdxBusDirection.value], () => {
+            scrollTdxResultsToNow()
+        })
+
+        return { ...ctx, translate, tdxResultsScroll }
     }
 }
 </script>

@@ -649,6 +649,13 @@
                                 </template>
                                 <span v-else>🚄</span>
                             </button>
+                            <button
+                                type="button"
+                                tabindex="-1"
+                                @click.stop="openTdxBigDeparture(row, col)"
+                                class="shrink-0 w-6 h-6 inline-flex items-center justify-center rounded text-[11px] text-gray-400 hover:text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-900/30 dark:hover:text-sky-300 transition-colors"
+                                :title="translate('Expand')"
+                            >⤢</button>
                         </template>
                     </div>
 
@@ -1641,6 +1648,7 @@
 />
 
 <TdxModal :ctx="tdxCtx" />
+<TdxDepartureModal :modal="tdxBigDeparture" :now-tick="tdxNowTick" :get-countdown="(d, delay) => getTdxCountdownText(d, tdxBigDeparture.date, delay)" @close="tdxBigDeparture.isOpen = false" />
 <MoodPicker :modal="moodPicker" @select="selectMood" @close="closeMoodPicker" />
 <PhotoViewer :viewer="photoViewer" :row-index="photoViewerRowIndex" :total-rows="filteredRows.length" :can-step="canStepPhotoViewer" :can-navigate="canNavigatePhotoViewer" @overlay-click="onPhotoViewerClick" @touch-start="onPhotoViewerTouchStart" @touch-end="onPhotoViewerTouchEnd" @step="stepPhotoViewer" @navigate="navigatePhotoViewer" @clear-all="clearAllPhotosInViewer" @delete-photo="deletePhotoInViewer" />
 <AttachmentViewer :viewer="attachmentViewer" :files="attachmentViewerFiles" :file="attachmentViewerFile" @close="closeAttachmentViewer" @step="stepAttachmentViewer" @download="downloadAttachment" @delete="deleteAttachmentInViewer" />
@@ -1755,6 +1763,7 @@ const AttachmentListModal = defineAsyncComponent(() => import('./components/Atta
 const ShareModal = defineAsyncComponent(() => import('./components/ShareModal.vue'))
 const OnboardingTour = defineAsyncComponent(() => import('./components/OnboardingTour.vue'))
 const TdxModal = defineAsyncComponent(() => import('./components/TdxModal.vue'))
+const TdxDepartureModal = defineAsyncComponent(() => import('./components/TdxDepartureModal.vue'))
 const SummaryPanel = defineAsyncComponent(() => import('./components/SummaryPanel.vue'))
 const BudgetPanel = defineAsyncComponent(() => import('./components/BudgetPanel.vue'))
 const FeaturesPanel = defineAsyncComponent(() => import('./components/FeaturesPanel.vue'))
@@ -1835,7 +1844,7 @@ const ensureChartJs = async (localeSlug = 'en-US') => {
 }
 
 export default {
-    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, TdxModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
+    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
     directives: { barcode: barcodeDirective },
     setup() {
         const window = globalThis
@@ -3677,7 +3686,7 @@ export default {
         }
         const isAnyModalOpen = computed(() => Boolean(
             confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen ||
-            cellTextModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
+            cellTextModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || tdxBigDeparture.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
             moodPicker.value.isOpen || onboardingTour.isOpen || scanningTarget.value || isScannerOpen.value
         ))
         const shareSettings = reactive((() => {
@@ -5126,6 +5135,68 @@ export default {
                 tdxBusDirection.value = hasOut ? 0 : (hasIn ? 1 : 0)
             }
         }
+
+        const tdxBigDeparture = reactive({
+            isOpen: false,
+            loading: false,
+            error: '',
+            query: '',
+            title: '',
+            mode: '',
+            date: '',
+            item: null,
+            list: []
+        })
+
+        const getTdxNextDepartureItem = (list, date) => {
+            if (!Array.isArray(list) || !list.length) return null
+            const hasTimetable = list.some(item => /^\d{1,2}:\d{2}$/.test(String(item?.departure || '').trim()))
+            if (!hasTimetable) return list[0]
+            return list.find(item => getTdxCountdownText(item?.departure, date, item?.delayMinutes)) || list[0]
+        }
+
+        const openTdxBigDeparture = async (row, col) => {
+            const query = String(row?.[col.id] || '').trim()
+            if (!query) return
+            tdxBigDeparture.isOpen = true
+            tdxBigDeparture.loading = true
+            tdxBigDeparture.error = ''
+            tdxBigDeparture.query = query
+            tdxBigDeparture.title = ''
+            tdxBigDeparture.mode = ''
+            tdxBigDeparture.date = ''
+            tdxBigDeparture.item = null
+            tdxBigDeparture.list = []
+            let cached = findCachedTdxResult(row, col, false)
+            if (!cached) {
+                const result = await fetchTdxTimetable(row, col, false)
+                if (!tdxBigDeparture.isOpen) return
+                if (result?.error) {
+                    tdxBigDeparture.loading = false
+                    tdxBigDeparture.error = result.error
+                    return
+                }
+                cached = result
+            }
+            const mode = cached?.mode || ''
+            if (mode === 'bike' || mode === 'parking') {
+                tdxBigDeparture.isOpen = false
+                openTdxTimetableModal(row, col)
+                return
+            }
+            const list = cached?.items?.length ? cached.items : (cached?.scheduleItems?.length ? cached.scheduleItems : [])
+            tdxBigDeparture.mode = mode
+            tdxBigDeparture.title = cached?.title || query
+            tdxBigDeparture.date = cached?.date || ''
+            tdxBigDeparture.list = list
+            tdxBigDeparture.item = getTdxNextDepartureItem(list, cached?.date)
+            tdxBigDeparture.loading = false
+        }
+
+        watch(tdxNowTick, () => {
+            if (!tdxBigDeparture.isOpen || !tdxBigDeparture.list.length) return
+            tdxBigDeparture.item = getTdxNextDepartureItem(tdxBigDeparture.list, tdxBigDeparture.date)
+        })
 
         const refreshTdxModal = async (force = true) => {
             const row = rows.value.find(r => r.id === tdxModal.value.rowId)
@@ -18431,7 +18502,7 @@ export default {
         }
 
         const selectAllTableCells = () => {
-            if (confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen || cellTextModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen) return false
+            if (confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen || cellTextModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || tdxBigDeparture.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen) return false
             if (filteredRows.value.length === 0 || columns.value.length === 0) return false
             startCell.value = { row: 0, col: 0 }
             endCell.value = { row: filteredRows.value.length - 1, col: columns.value.length - 1 }
@@ -18606,6 +18677,14 @@ export default {
                     e.preventDefault()
                     attachmentList.value.isOpen = false
                     return
+                }
+                return
+            }
+
+            if (tdxBigDeparture.isOpen) {
+                if (e.key === 'Escape') {
+                    e.preventDefault()
+                    tdxBigDeparture.isOpen = false
                 }
                 return
             }
@@ -20305,6 +20384,9 @@ export default {
             tdxClientId,
             tdxClientSecret,
             tdxLoadingCells,
+            tdxNowTick,
+            tdxBigDeparture,
+            openTdxBigDeparture,
             tdxModal,
             tdxMapOpen,
             tdxMapFullscreen,
