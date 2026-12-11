@@ -2,7 +2,50 @@
 <div v-if="modal.isOpen"
     class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
     @click.self="$emit('close')">
-    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm p-6 relative">
+    <div
+        v-if="standbyActive"
+        class="fixed -inset-1 z-[70] bg-black text-white flex flex-col cursor-pointer"
+        :style="{ transform: `translate(${standbyJitter.x}px, ${standbyJitter.y}px)` }"
+        @click="standbyExited = true"
+    >
+        <div class="flex items-center justify-between px-5 pt-4">
+            <div class="text-4xl sm:text-5xl font-mono font-bold tabular-nums tracking-tight">{{ nowClock }}</div>
+            <button
+                type="button"
+                @click.stop="$emit('close')"
+                class="w-9 h-9 rounded-full flex items-center justify-center text-sm text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+            >✕</button>
+        </div>
+        <div class="flex-1 flex flex-col items-center justify-center gap-4 px-6 min-h-0">
+            <template v-if="standbyFocus">
+                <div class="flex items-center justify-center gap-2 text-sm flex-wrap px-2">
+                    <span class="text-gray-300 break-words text-center leading-snug">{{ modal.title || modal.query }}</span>
+                    <span v-if="standbyFocus.type" class="text-gray-400 shrink-0">{{ standbyFocus.type }}</span>
+                    <span v-if="standbyFocus.trainNo" class="font-mono text-gray-400 shrink-0">#{{ standbyFocus.trainNo }}</span>
+                    <span v-if="standbyFocus.delayMinutes > 0" class="text-amber-400 font-mono shrink-0">+{{ standbyFocus.delayMinutes }}m</span>
+                </div>
+                <div class="text-7xl sm:text-8xl font-mono font-bold tabular-nums text-red-600 leading-none">{{ standbyCountdown(standbyFocus) || standbyFocus.departure }}</div>
+                <div class="text-2xl sm:text-3xl font-mono tabular-nums text-gray-300">
+                    {{ standbyFocus.departure }}<template v-if="standbyFocus.arrival"> → {{ standbyFocus.arrival }}</template>
+                </div>
+            </template>
+            <div v-else class="text-2xl text-gray-500">{{ translate('No upcoming departures found.') }}</div>
+            <div class="w-full max-w-md flex flex-col gap-1 overflow-hidden">
+                <div
+                    v-for="(s, i) in standbyItems"
+                    :key="'standby-' + i"
+                    class="flex items-baseline justify-between gap-3 px-3 py-1.5 rounded-lg"
+                    :class="i === standbyFocusIdx ? 'bg-red-500/15' : ''"
+                >
+                    <span class="font-mono font-bold tabular-nums" :class="i === standbyFocusIdx ? 'text-2xl text-red-500' : 'text-lg text-gray-300'">{{ s.departure }}</span>
+                    <span class="flex-1 text-xs text-gray-500 truncate text-right">{{ s.note || s.stopName || '' }}</span>
+                    <span class="font-mono tabular-nums text-xs" :class="i === standbyFocusIdx ? 'text-red-400' : 'text-gray-500'">{{ standbyCountdown(s) }}</span>
+                </div>
+            </div>
+        </div>
+        <div class="pb-3 text-center text-[10px] text-gray-600">{{ translate('Tap to exit standby') }}</div>
+    </div>
+    <div v-else class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm p-6 relative">
         <button
             type="button"
             @click="$emit('close')"
@@ -18,7 +61,7 @@
             {{ translate('No upcoming departures found.') }}
         </div>
         <template v-else>
-            <div class="text-xs font-semibold text-gray-500 dark:text-gray-400 truncate mb-1">{{ modal.title || modal.query }}</div>
+            <div class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 break-words leading-snug mb-1">{{ modal.title || modal.query }}</div>
             <div class="flex items-baseline justify-center gap-2">
                 <span class="text-6xl font-mono font-bold tabular-nums text-gray-900 dark:text-white leading-none">{{ modal.item.departure }}</span>
                 <span v-if="modal.item.arrival" class="text-2xl font-mono tabular-nums text-gray-400 dark:text-gray-500">→ {{ modal.item.arrival }}</span>
@@ -45,6 +88,7 @@
 </template>
 
 <script>
+import { ref, computed, watch, onUnmounted } from 'vue'
 import { translate } from '../utils.js'
 
 export default {
@@ -55,8 +99,146 @@ export default {
         getCountdown: { type: Function, required: true }
     },
     emits: ['close'],
-    setup() {
-        return { translate }
+    setup(props) {
+        const standbyMedia = window.matchMedia('(orientation: landscape) and (max-height: 560px) and (pointer: coarse)')
+        const standbyExited = ref(false)
+        const standbyNow = ref(Date.now())
+        const standbyJitter = ref({ x: 0, y: 0 })
+        const standbyRowCount = ref(6)
+        const nowClock = ref('')
+
+        const updateStandbyRowCount = () => {
+            standbyRowCount.value = Math.max(3, Math.min(10, Math.floor((window.innerHeight - 240) / 48)))
+        }
+        updateStandbyRowCount()
+        window.addEventListener('resize', updateStandbyRowCount)
+        let standbyTimer = null
+        let wakeLockSentinel = null
+
+        const standbyActive = computed(() =>
+            standbyMedia.matches && !standbyExited.value && Boolean(props.modal.isOpen)
+        )
+
+        const formatStandbyClock = (ms) => {
+            const d = new Date(ms)
+            const p = (n) => String(n).padStart(2, '0')
+            return `${p(d.getHours())}:${p(d.getMinutes())}`
+        }
+
+        const pad2 = (n) => String(n).padStart(2, '0')
+        const departureTs = (item) => {
+            const tm = String(item?.departure || '').match(/^(\d{1,2}):(\d{2})/)
+            if (!tm) return null
+            const dm = String(props.modal.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/)
+            const now = new Date(standbyNow.value)
+            const target = dm
+                ? new Date(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]), Number(tm[1]), Number(tm[2]), 0, 0)
+                : new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(tm[1]), Number(tm[2]), 0, 0)
+            const delay = Number(item?.delayMinutes) > 0 ? Number(item.delayMinutes) : 0
+            return target.getTime() + delay * 60000
+        }
+        const standbyCountdown = (item) => {
+            const tm = String(item?.departure || '').match(/^(\d{1,2}):(\d{2})/)
+            if (!tm) return ''
+            const dm = String(props.modal.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/)
+            const now = new Date(standbyNow.value)
+            const target = dm
+                ? new Date(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]), Number(tm[1]), Number(tm[2]), 0, 0)
+                : new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(tm[1]), Number(tm[2]), 0, 0)
+            const delay = Number(item?.delayMinutes) > 0 ? Number(item.delayMinutes) : 0
+            const diffSec = Math.floor((target.getTime() + delay * 60000 - standbyNow.value) / 1000)
+            if (diffSec < 0 || diffSec >= 86400) return ''
+            const totalMin = Math.floor(diffSec / 60)
+            return `${pad2(Math.floor(totalMin / 60))}:${pad2(totalMin % 60)}`
+        }
+
+        const standbySorted = computed(() => {
+            if (!standbyActive.value) return []
+            const src = (props.modal.list?.length ? props.modal.list : (props.modal.item ? [props.modal.item] : []))
+            return src
+                .map(item => ({ item, ts: departureTs(item) }))
+                .filter(x => x.ts != null)
+                .sort((a, b) => a.ts - b.ts)
+                .map(x => x.item)
+        })
+
+        const standbyItems = computed(() => {
+            const now = standbyNow.value
+            const upcoming = standbySorted.value.filter(item => departureTs(item) >= now - 10 * 60000)
+            const list = upcoming.length ? upcoming : standbySorted.value.slice(-standbyRowCount.value)
+            return list.slice(0, standbyRowCount.value)
+        })
+
+        const standbyFocus = computed(() => {
+            if (!standbyItems.value.length) return props.modal.item || null
+            const now = standbyNow.value
+            return standbyItems.value.find(item => departureTs(item) >= now) || standbyItems.value[standbyItems.value.length - 1]
+        })
+
+        const standbyFocusIdx = computed(() => standbyItems.value.indexOf(standbyFocus.value))
+
+        const requestStandbyWakeLock = async () => {
+            try {
+                wakeLockSentinel = await navigator.wakeLock?.request('screen')
+            } catch {}
+        }
+
+        const standbyTick = () => {
+            standbyNow.value = Date.now()
+            nowClock.value = formatStandbyClock(standbyNow.value)
+            standbyJitter.value = { x: Math.floor(Math.random() * 5) - 2, y: Math.floor(Math.random() * 5) - 2 }
+            const d = new Date()
+            standbyTimer = setTimeout(standbyTick, 60000 - ((d.getSeconds() % 60) * 1000 + d.getMilliseconds()) + 250)
+        }
+
+        const startStandbyTimer = () => {
+            if (standbyTimer) return
+            standbyTick()
+        }
+        const stopStandbyTimer = () => {
+            if (standbyTimer) {
+                clearTimeout(standbyTimer)
+                standbyTimer = null
+            }
+        }
+
+        watch(standbyActive, async (active) => {
+            if (active) {
+                standbyNow.value = Date.now()
+                nowClock.value = formatStandbyClock(standbyNow.value)
+                startStandbyTimer()
+                requestStandbyWakeLock()
+            } else {
+                stopStandbyTimer()
+                try { await wakeLockSentinel?.release() } catch {}
+                wakeLockSentinel = null
+            }
+        })
+
+        watch(() => props.modal.isOpen, (open) => {
+            if (open) standbyExited.value = false
+        })
+        standbyMedia.addEventListener?.('change', () => {
+            if (!standbyMedia.matches) standbyExited.value = false
+        })
+        document.addEventListener('visibilitychange', () => {
+            if (!standbyActive.value) return
+            if (document.visibilityState === 'visible') {
+                standbyNow.value = Date.now()
+                nowClock.value = formatStandbyClock(standbyNow.value)
+                startStandbyTimer()
+                requestStandbyWakeLock()
+            } else {
+                stopStandbyTimer()
+            }
+        })
+        onUnmounted(() => {
+            stopStandbyTimer()
+            window.removeEventListener('resize', updateStandbyRowCount)
+            try { wakeLockSentinel?.release() } catch {}
+        })
+
+        return { translate, standbyActive, standbyExited, nowClock, standbyJitter, standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown }
     }
 }
 </script>
