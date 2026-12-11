@@ -6,7 +6,7 @@
         v-if="standbyActive"
         class="fixed -inset-1 z-[70] bg-black text-white flex flex-col cursor-pointer"
         :style="{ transform: `translate(${standbyJitter.x}px, ${standbyJitter.y}px)` }"
-        @click="standbyExited = true"
+        @click="standbyMode = false"
     >
         <div class="flex items-center justify-between px-5 pt-4">
             <div class="text-4xl sm:text-5xl font-mono font-bold tabular-nums tracking-tight">{{ nowClock }}</div>
@@ -45,10 +45,14 @@
         </div>
         <div class="pb-3 text-center text-[10px] text-gray-600">{{ translate('Tap to exit standby') }}</div>
     </div>
-    <div v-else class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm p-6 relative">
+    <div
+        v-else
+        class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm p-6 relative cursor-pointer"
+        @click="standbyMode = true"
+    >
         <button
             type="button"
-            @click="$emit('close')"
+            @click.stop="$emit('close')"
             class="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center text-sm text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
         >✕</button>
         <div v-if="modal.loading" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
@@ -100,8 +104,7 @@ export default {
     },
     emits: ['close'],
     setup(props) {
-        const standbyMedia = window.matchMedia('(orientation: landscape) and (max-height: 560px) and (pointer: coarse)')
-        const standbyExited = ref(false)
+        const standbyMode = ref(false)
         const standbyNow = ref(Date.now())
         const standbyJitter = ref({ x: 0, y: 0 })
         const standbyRowCount = ref(6)
@@ -116,7 +119,7 @@ export default {
         let wakeLockSentinel = null
 
         const standbyActive = computed(() =>
-            standbyMedia.matches && !standbyExited.value && Boolean(props.modal.isOpen)
+            standbyMode.value && Boolean(props.modal.isOpen)
         )
 
         const formatStandbyClock = (ms) => {
@@ -216,10 +219,7 @@ export default {
         })
 
         watch(() => props.modal.isOpen, (open) => {
-            if (open) standbyExited.value = false
-        })
-        standbyMedia.addEventListener?.('change', () => {
-            if (!standbyMedia.matches) standbyExited.value = false
+            if (open) standbyMode.value = false
         })
         document.addEventListener('visibilitychange', () => {
             if (!standbyActive.value) return
@@ -238,7 +238,7 @@ export default {
             try { wakeLockSentinel?.release() } catch {}
         })
 
-        return { translate, standbyActive, standbyExited, nowClock, standbyJitter, standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown }
+        return { translate, standbyActive, standbyMode, nowClock, standbyJitter, standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown }
     }
 }
 </script>
