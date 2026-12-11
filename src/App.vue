@@ -18092,6 +18092,24 @@ export default {
             speakCellTextModal()
         }
 
+        const waitForCellSpeechEnd = () => new Promise(resolve => {
+            const started = Date.now()
+            const check = () => {
+                if (!columnReadAloud.active || !isCellTextSpeaking.value || Date.now() - started > 20000) return resolve()
+                setTimeout(check, 100)
+            }
+            check()
+        })
+
+        const scheduleColumnReadTick = async () => {
+            await waitForCellSpeechEnd()
+            if (!columnReadAloud.active) return
+            columnReadAloud.timer = setTimeout(() => {
+                columnReadAloud.timer = null
+                tickColumnReadAloud()
+            }, COLUMN_READ_INTERVAL)
+        }
+
         const tickColumnReadAloud = async () => {
             if (!columnReadAloud.active) return
             if (!canNavigateCellTextModal(1)) {
@@ -18099,9 +18117,7 @@ export default {
                 return
             }
             await navigateCellTextModal(1)
-            if (columnReadAloud.active) {
-                columnReadAloud.timer = setTimeout(tickColumnReadAloud, COLUMN_READ_INTERVAL)
-            }
+            scheduleColumnReadTick()
         }
 
         const toggleColumnReadAloud = () => {
@@ -18112,7 +18128,7 @@ export default {
             if (!window.speechSynthesis || !cellTextModal.value.isOpen) return
             columnReadAloud.active = true
             speakCellTextModalForced()
-            columnReadAloud.timer = setTimeout(tickColumnReadAloud, COLUMN_READ_INTERVAL)
+            scheduleColumnReadTick()
         }
 
         const onToggleColumnReadAloud = () => toggleColumnReadAloud()
