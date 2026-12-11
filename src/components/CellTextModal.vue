@@ -3,29 +3,13 @@
     class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
     @click.self="$emit('close')">
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-5 transform transition-all flex flex-col max-h-[85vh]">
-        <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 mb-3">
+        <div class="flex items-center justify-between gap-2 mb-3">
             <h3 class="text-base font-bold text-gray-900 dark:text-white flex items-center min-w-0">
                 <span v-if="rowIndex !== null" class="shrink-0 mr-1.5 text-xs font-semibold text-gray-400 dark:text-gray-500">#{{ rowIndex }}</span>
                 <span class="truncate">{{ modal.colLabel }}</span>
                 <span v-if="modal.colTypeLabel" class="ml-1.5 text-xs font-normal text-gray-400 dark:text-gray-500 shrink-0">({{ modal.colTypeLabel }})</span>
             </h3>
-            <div class="flex items-center gap-1">
-                <button
-                    type="button"
-                    @click="$emit('navigate', -1)"
-                    :disabled="!canNavigate(-1)"
-                    :title="translate('Previous record')"
-                    class="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                >▲</button>
-                <button
-                    type="button"
-                    @click="$emit('navigate', 1)"
-                    :disabled="!canNavigate(1)"
-                    :title="translate('Next record')"
-                    class="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                >▼</button>
-            </div>
-            <div v-if="modal.value" class="flex items-center justify-end gap-1.5">
+            <div v-if="modal.value" class="flex items-center gap-1.5 shrink-0">
                 <button
                     type="button"
                     @click="$emit('speak')"
@@ -95,8 +79,8 @@
                 alt=""
             >
         </div>
-        <div class="flex items-center justify-between mt-4">
-            <div class="flex items-center gap-3">
+        <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 mt-4">
+            <div class="flex items-center gap-3 justify-self-start">
                 <span class="text-xs text-gray-400 dark:text-gray-500 font-mono">{{ modal.value.length }}</span>
                 <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300 cursor-pointer select-none"
                     :title="translate('Read down this column automatically')">
@@ -104,7 +88,23 @@
                     {{ translate('Auto ↓') }}
                 </label>
             </div>
-            <div class="flex space-x-3">
+            <div class="flex items-center gap-1 justify-self-center">
+                <button
+                    type="button"
+                    @click="$emit('navigate', -1)"
+                    :disabled="!canNavigate(-1)"
+                    :title="translate('Previous record')"
+                    class="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >▲</button>
+                <button
+                    type="button"
+                    @click="$emit('navigate', 1)"
+                    :disabled="!canNavigate(1)"
+                    :title="translate('Next record')"
+                    class="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >▼</button>
+            </div>
+            <div class="flex space-x-3 justify-self-end">
                 <button
                     type="button"
                     @click="$emit('close')"
