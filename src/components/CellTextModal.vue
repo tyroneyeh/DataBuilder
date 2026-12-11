@@ -203,18 +203,31 @@ export default {
             boundarySamples.length = 0
             const text = String(props.modal.value || '')
             const reduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-            if (!['translate', 'ai'].includes(props.modal.colType) || !text || reduceMotion) return
+            if (props.modal.colType === 'password' || !text || reduceMotion) return
             speechSync.value = false
             typing.value = true
             typedLength.value = 0
             const isCjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(text)
             const cps = (isCjk ? 2.5 : 10) * Math.max(0.1, props.typingRate)
-            const durationMs = Math.min(30000, Math.max(500, (text.length / cps) * 1000))
-            const tickCount = Math.max(10, Math.round(durationMs / 20))
-            const step = Math.max(1, Math.ceil(text.length / tickCount))
+            const costs = []
+            let totalCost = 0
+            for (const ch of text) {
+                let w = 1
+                if (ch === '\n') w = 5
+                else if (/\s/.test(ch)) w = 1.5
+                else if (/[，。！？；：、,.!?;:…—~]/.test(ch)) w = 3
+                totalCost += w
+                costs.push(totalCost)
+            }
+            const durationMs = Math.min(30000, Math.max(500, (totalCost / cps) * 1000))
+            const startTime = performance.now()
+            const lenForCost = (cost) => {
+                const idx = costs.findIndex(c => c > cost)
+                return idx === -1 ? text.length : idx
+            }
             typeTimer = globalThis.setInterval(() => {
                 const len = modalTextLen()
-                let target = typedLength.value + step
+                let target
                 if (boundarySamples.length) {
                     const last = boundarySamples[boundarySamples.length - 1]
                     let rate = cps
@@ -225,6 +238,9 @@ export default {
                     }
                     rate = Math.min(rate, 300)
                     target = last.disp + (performance.now() - last.t) * rate / 1000
+                } else {
+                    const frac = Math.min(1, (performance.now() - startTime) / durationMs)
+                    target = lenForCost(frac * totalCost)
                 }
                 typedLength.value = Math.min(len, Math.max(typedLength.value, target))
                 if (typedLength.value >= len) finishTypingEffect()
