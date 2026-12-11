@@ -23,22 +23,22 @@
                 <span class="text-6xl font-mono font-bold tabular-nums text-gray-900 dark:text-white leading-none">{{ modal.item.departure }}</span>
                 <span v-if="modal.item.arrival" class="text-2xl font-mono tabular-nums text-gray-400 dark:text-gray-500">→ {{ modal.item.arrival }}</span>
             </div>
-            <div class="mt-3 flex items-center justify-center gap-1.5 flex-wrap">
-                <span v-if="modal.item.type" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300">{{ modal.item.type }}</span>
-                <span v-if="modal.item.trainNo" class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">#{{ modal.item.trainNo }}</span>
-                <span
-                    v-if="modal.item.delayMinutes > 0"
-                    class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300"
-                >+{{ modal.item.delayMinutes }}m</span>
-            </div>
             <div class="mt-4 flex justify-center">
                 <span
                     v-if="getCountdown(modal.item.departure, modal.item.delayMinutes)"
                     class="inline-block text-3xl font-mono tabular-nums font-bold px-4 py-1.5 rounded-2xl bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300"
                 >⏳ {{ getCountdown(modal.item.departure, modal.item.delayMinutes) }}</span>
             </div>
-            <div v-if="modal.item.note || modal.item.stopName" class="mt-3 text-xs text-gray-500 dark:text-gray-400 truncate">{{ modal.item.stopName || modal.item.note }}</div>
             <div v-if="modal.item.fare > 0" class="mt-1 text-xs font-mono font-bold tabular-nums text-amber-700 dark:text-amber-300">${{ Number(modal.item.fare).toLocaleString() }}</div>
+            <div v-if="modal.item.note || modal.item.stopName || modal.item.type || modal.item.trainNo || modal.item.delayMinutes > 0" class="mt-3 flex items-center justify-center gap-1.5 flex-wrap">
+                <span v-if="modal.item.note || modal.item.stopName" class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ modal.item.stopName || modal.item.note }}</span>
+                <span v-if="modal.item.type" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 shrink-0">{{ modal.item.type }}</span>
+                <span v-if="modal.item.trainNo" class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 shrink-0">#{{ modal.item.trainNo }}</span>
+                <span
+                    v-if="modal.item.delayMinutes > 0"
+                    class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 shrink-0"
+                >+{{ modal.item.delayMinutes }}m</span>
+            </div>
         </template>
     </div>
 </div>
