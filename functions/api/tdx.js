@@ -791,12 +791,12 @@ const parseTransitQuery = (rawQuery, t) => {
     return { mode: 'unknown', error: t('Examples: THSR Taipei→Zuoying, TRA Taipei→Hsinchu, Bus Taipei 307') }
 }
 
-const sliceUpcoming = (items, baseTime, limit = 12) => {
+const sliceUpcoming = (items, baseTime, limit = 0) => {
     const baseMin = timeToMinutes(baseTime) ?? 0
     const sorted = [...items].sort((a, b) => (timeToMinutes(a.departure) ?? 9999) - (timeToMinutes(b.departure) ?? 9999))
     const upcoming = sorted.filter(item => (timeToMinutes(item.departure) ?? -1) >= baseMin)
-    if (upcoming.length > 0) return upcoming.slice(0, limit)
-    return sorted.slice(-Math.min(limit, sorted.length))
+    if (upcoming.length > 0) return limit > 0 ? upcoming.slice(0, limit) : upcoming
+    return limit > 0 ? sorted.slice(-Math.min(limit, sorted.length)) : sorted
 }
 
 const parseThsrFares = (fareData, t) => {
@@ -1544,8 +1544,8 @@ const queryBike = async (parsed, date, time, limit, token, { useZh, t }, userCoo
         return b.rent - a.rent
     })
 
-    const maxItems = Math.min(25, Math.max(limit, 15))
-    const items = filtered.slice(0, maxItems).map(({ rawZh, rawEn, ...rest }) => rest)
+    const limited = limit > 0 ? filtered.slice(0, limit) : filtered
+    const items = limited.map(({ rawZh, rawEn, ...rest }) => rest)
     const cityDisplay = useZh ? parsed.cityLabel : parsed.city
     return {
         mode: 'bike',
@@ -1742,7 +1742,7 @@ const queryMrt = async (parsed, date, time, limit, token, { useZh, t }, userCoor
             })
         }
     }
-    const scheduleItems = sliceUpcoming(allDeps, time, Math.max(limit, 24))
+    const scheduleItems = sliceUpcoming(allDeps, time, limit)
 
     return {
         mode: 'mrt',
@@ -1805,8 +1805,8 @@ const queryAir = async (parsed, date, time, limit, token, { useZh, t }) => {
         })
     }
 
-    const depList = sliceUpcoming(mapped.filter(i => i.direction === 0), time, Math.max(limit, 20))
-    const arrList = isOd ? [] : sliceUpcoming(mapped.filter(i => i.direction === 1), time, Math.max(limit, 20))
+    const depList = sliceUpcoming(mapped.filter(i => i.direction === 0), time, limit)
+    const arrList = isOd ? [] : sliceUpcoming(mapped.filter(i => i.direction === 1), time, limit)
     const items = [...depList, ...arrList]
     return {
         mode: 'air',
@@ -1902,7 +1902,7 @@ const queryShip = async (parsed, date, time, limit, token, { useZh, t }) => {
             note: [depPort && arrPort ? `${depPort}→${arrPort}` : (depPort || arrPort), vessel].filter(Boolean).join(' · ')
         })
     }
-    const items = sliceUpcoming(matched, time, Math.max(limit, 20))
+    const items = sliceUpcoming(matched, time, limit)
     const titleSuffix = (origRaw || destRaw)
         ? `${origRaw}${destRaw ? ` → ${destRaw}` : ''}`
         : kwRaw
@@ -2430,7 +2430,8 @@ async function handleTdxQueryInner(body, langBundle) {
     const isPastDate = Boolean(rawDate && rawDate < nowTw.date)
     const date = (rawDate && !isPastDate) ? rawDate : nowTw.date
     const time = (!isPastDate && /^\d{1,2}:\d{2}/.test(String(body.time || ''))) ? String(body.time).slice(0, 5) : nowTw.time
-    const limit = Math.min(20, Math.max(1, Number(body.limit) || 12))
+    const rawLimit = Number(body.limit)
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.floor(rawLimit) : 0
 
     const token = await getAccessToken(clientId, clientSecret)
     const skipFare = Boolean(body.skipFare)

@@ -1,7 +1,7 @@
 {
   "name": "ty-data-builder",
   "private": true,
-  "version": "1.12.86",
+  "version": "1.12.87",
   "type": "module",
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",

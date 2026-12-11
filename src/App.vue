@@ -4386,7 +4386,7 @@ export default {
                 const apiBase = globalThis.location?.protocol === 'file:'
                     ? 'https://ty-db.pages.dev/api/tdx'
                     : './api/tdx'
-                const reqBody = { clientId, clientSecret, query, date, time, limit: 12, lang }
+                const reqBody = { clientId, clientSecret, query, date, time, lang }
                 if (cachedFareEntry) reqBody.skipFare = true
                 if (tdxPicker.value.userLat != null && tdxPicker.value.userLng != null) {
                     reqBody.lat = tdxPicker.value.userLat
