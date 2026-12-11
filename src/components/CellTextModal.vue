@@ -174,11 +174,11 @@ export default {
             return end
         }
 
-        const pushBoundary = (charIndex) => {
+        const pushBoundary = (charIndex, allowReset = false) => {
             const disp = Math.min(modalTextLen(), revealLengthFor(charIndex))
             boundarySamples.push({ disp, t: performance.now() })
             if (boundarySamples.length > 2) boundarySamples.shift()
-            typedLength.value = disp
+            typedLength.value = allowReset ? disp : Math.max(typedLength.value, disp)
         }
 
         const finishTypingEffect = () => {
@@ -247,14 +247,19 @@ export default {
             }
         })
 
+        watch(typing, (v) => {
+            if (!v) nextTick(autoResize)
+        })
+
         watch(() => props.speaking, (val) => {
             if (val) startTypingEffect()
         })
 
         watch(() => props.speechProgress?.charIndex, (idx) => {
             if (!typing.value || typeof idx !== 'number' || idx < 0) return
+            const wasSync = speechSync.value
             speechSync.value = true
-            pushBoundary(idx)
+            pushBoundary(idx, !wasSync)
             const spokenLen = (props.speechProgress?.text || '').length
             if (idx >= spokenLen || typedLength.value >= modalTextLen()) {
                 finishTypingEffect()
