@@ -17327,26 +17327,6 @@ export default {
             }
 
             const formatPeriodLine = (labelPrefix, stats) => {
-                if (targetCategory && catColId) {
-                    const budgetCfg = categoryBudgets.value?.[targetCategory]
-                    const catAbs = Math.abs(stats.catSum)
-                    if (hasIncomeCategories.value) {
-                        const isIncomeCat = budgetCfg?.type === 'income'
-                        const totalCompare = isIncomeCat ? stats.incomeSum : stats.expenseSum
-                        const ratio = totalCompare > 0 ? ` (${((catAbs / totalCompare) * 100).toFixed(1)}%)` : ''
-                        return `${labelPrefix}: ${formatNumber(catAbs) || '0'} / ${formatNumber(totalCompare) || '0'}${ratio}`
-                    }
-                    const totalAbs = Math.abs(stats.plainSum) || stats.plainAbsSum
-                    const ratio = totalAbs > 0 ? ` (${((catAbs / totalAbs) * 100).toFixed(1)}%)` : ''
-                    return `${labelPrefix}: ${formatNumber(stats.catSum) || '0'} / ${formatNumber(stats.plainSum) || '0'}${ratio}`
-                }
-
-                if (hasIncomeCategories.value && catColId) {
-                    const net = stats.incomeSum - stats.expenseSum
-                    const netSign = net > 0 ? '+' : ''
-                    const ratio = stats.incomeSum > 0 ? `${((stats.expenseSum / stats.incomeSum) * 100).toFixed(1)}%, ` : ''
-                    return `${labelPrefix}: ${translate('Expense')} ${formatNumber(stats.expenseSum) || '0'} / ${translate('Income')} ${formatNumber(stats.incomeSum) || '0'} (${ratio}${netSign}${formatNumber(net) || '0'})`
-                }
                 return `${labelPrefix}: ${formatNumber(stats.plainSum) || '0'}`
             }
 
