@@ -6979,7 +6979,7 @@ export default {
             }
             const chartDate = selectedChartDate.value
 
-            if (chartDate) {
+            if (chartDate && selectedChartDateColId.value) {
                 result = result.filter(row => {
                     const rowDate = row[selectedChartDateColId.value]
                     if (!rowDate) return false
@@ -7444,7 +7444,7 @@ export default {
         const isAnyFilterActive = computed(() => {
             const hasTextFilter = Object.values(columnFilters.value).some(val => val && String(val).trim() !== '')
             const hasDateFilter = Object.values(dateRangeFilters.value).some(range => range.start !== '' || range.end !== '')
-            const hasChartDateFilter = selectedChartDate.value !== null
+            const hasChartDateFilter = selectedChartDate.value !== null && Boolean(selectedChartDateColId.value)
             const hasLegendFilter = hiddenCategoryNames.value.length > 0
             return hasTextFilter || hasDateFilter || hasChartDateFilter || hasLegendFilter
         })
@@ -12199,8 +12199,16 @@ export default {
             const blankDateTime = Boolean(options?.blankDateTime)
             let insertedBeforeFuture = false
 
+            const dateCols = columns.value.filter(c => c.type === 'date')
+            const targetDateColId = dateCols.some(c => c.id === selectedChartDateColId.value)
+                ? selectedChartDateColId.value
+                : (dateCols.length === 1 ? dateCols[0].id : null)
+            const selectedDayDate = !blankDateTime && targetDateColId && selectedChartDate.value
+                ? (String(selectedChartDate.value).match(/^\d{4}-\d{2}-\d{2}/) || [null])[0]
+                : null
+
             columns.value.forEach(col => {
-                if (col.type === 'date') newRow[col.id] = blankDateTime ? '' : todayDate
+                if (col.type === 'date') newRow[col.id] = blankDateTime ? '' : (selectedDayDate && col.id === targetDateColId ? selectedDayDate : todayDate)
                 else if (col.type === 'time') newRow[col.id] = blankDateTime ? '' : currentTime
                 else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
                 else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
@@ -12225,7 +12233,7 @@ export default {
                 }
                 if (anchorRowId == null) activeMenuRow.value = null
             } else {
-                const insertIdx = findInsertBeforeFutureIndex(todayDate, currentTime)
+                const insertIdx = findInsertBeforeFutureIndex(selectedDayDate || todayDate, currentTime)
                 if (insertIdx < rows.value.length) {
                     insertedBeforeFuture = true
                     rows.value = [
