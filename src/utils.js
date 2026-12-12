@@ -138,6 +138,8 @@ export const debounce = (func, delay) => {
 }
 
 export class SimpleDB {
+    static _initQueues = new Map()
+
     constructor(storeName = 'ty-db', dbName = 'ty-db') {
         this.dbName = dbName
         this.storeName = storeName
@@ -145,15 +147,35 @@ export class SimpleDB {
         this._initPromise = null
     }
 
-    async _openDB(version) {
+    _bindLifecycle(db) {
+        const reset = () => {
+            if (this.db === db) {
+                this.db = null
+                this._initPromise = null
+            }
+        }
+        db.onversionchange = () => {
+            db.close()
+            reset()
+        }
+        db.onclose = reset
+    }
+
+    _openDB(version) {
         return new Promise((resolve, reject) => {
-            const req = indexedDB.open(this.dbName, version)
+            const req = version !== undefined
+                ? indexedDB.open(this.dbName, version)
+                : indexedDB.open(this.dbName)
 
             req.onupgradeneeded = () => {
                 const db = req.result
                 if (!db.objectStoreNames.contains(this.storeName)) {
-                    db.createObjectStore(this.storeName, {keyPath: 'key'})
+                    db.createObjectStore(this.storeName, { keyPath: 'key' })
                 }
+            }
+
+            req.onblocked = () => {
+                console.warn(`[SimpleDB] 升級 ${this.dbName} 被其他連線阻塞，等待關閉中...`)
             }
 
             req.onsuccess = () => resolve(req.result)
@@ -164,20 +186,28 @@ export class SimpleDB {
     async init() {
         if (this.db) return this.db
         if (this._initPromise) return this._initPromise
-        this._initPromise = (async () => {
-            const first = await this._openDB()
-            if (first.objectStoreNames.contains(this.storeName)) {
-                this.db = first
-                return this.db
+
+        const prevQueue = SimpleDB._initQueues.get(this.dbName) || Promise.resolve()
+
+        const task = prevQueue.catch(() => {}).then(async () => {
+            let db = await this._openDB()
+            if (!db.objectStoreNames.contains(this.storeName)) {
+                const nextVersion = db.version + 1
+                db.close()
+                db = await this._openDB(nextVersion)
             }
-            const nextVersion = first.version + 1
-            first.close()
-            this.db = await this._openDB(nextVersion)
-            return this.db
-        })().catch((err) => {
+            this._bindLifecycle(db)
+            this.db = db
+            return db
+        })
+
+        SimpleDB._initQueues.set(this.dbName, task)
+
+        this._initPromise = task.catch((err) => {
             this._initPromise = null
             throw err
         })
+
         return this._initPromise
     }
 
@@ -185,16 +215,11 @@ export class SimpleDB {
         const db = await this.init()
         return new Promise((resolve, reject) => {
             const tx = db.transaction(this.storeName, 'readonly')
-            const store = tx.objectStore(this.storeName)
-            const req = store.get(key)
+            const req = tx.objectStore(this.storeName).get(key)
 
-            req.onsuccess = () => {
-                const item = req.result
-                if (!item) return resolve(null)
-                resolve(item.value)
-            }
-
+            req.onsuccess = () => resolve(req.result ? req.result.value : null)
             req.onerror = () => reject(req.error)
+            tx.onabort = () => reject(tx.error || new Error('Transaction aborted'))
         })
     }
 
@@ -202,15 +227,27 @@ export class SimpleDB {
         const db = await this.init()
         return new Promise((resolve, reject) => {
             const tx = db.transaction(this.storeName, 'readwrite')
+            tx.objectStore(this.storeName).put({ key, value })
+
+            tx.oncomplete = () => resolve(true)
+            tx.onerror = () => reject(tx.error)
+            tx.onabort = () => reject(tx.error || new Error('Transaction aborted'))
+        })
+    }
+
+    async setMany(entries) {
+        const db = await this.init()
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, 'readwrite')
             const store = tx.objectStore(this.storeName)
 
-            const req = store.put({
-                key,
-                value
-            })
+            for (const [key, value] of entries) {
+                store.put({ key, value })
+            }
 
-            req.onsuccess = () => resolve(true)
-            req.onerror = () => reject(req.error)
+            tx.oncomplete = () => resolve(true)
+            tx.onerror = () => reject(tx.error)
+            tx.onabort = () => reject(tx.error || new Error('Transaction aborted'))
         })
     }
 
@@ -218,12 +255,20 @@ export class SimpleDB {
         const db = await this.init()
         return new Promise((resolve, reject) => {
             const tx = db.transaction(this.storeName, 'readwrite')
-            const store = tx.objectStore(this.storeName)
-            const req = store.delete(key)
+            tx.objectStore(this.storeName).delete(key)
 
-            req.onsuccess = () => resolve(true)
-            req.onerror = () => reject(req.error)
+            tx.oncomplete = () => resolve(true)
+            tx.onerror = () => reject(tx.error)
+            tx.onabort = () => reject(tx.error || new Error('Transaction aborted'))
         })
+    }
+
+    close() {
+        if (this.db) {
+            this.db.close()
+            this.db = null
+            this._initPromise = null
+        }
     }
 }
 
