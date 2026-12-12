@@ -9,11 +9,11 @@
         @click="standbyMode = false"
     >
         <div class="flex items-center justify-between px-5 pt-4">
-            <div class="text-4xl sm:text-5xl font-mono font-bold tabular-nums tracking-tight">{{ nowClock }}</div>
+            <div class="text-4xl sm:text-5xl font-mono font-bold tabular-nums tracking-tight portrait:hidden">{{ nowClock }}</div>
             <button
                 type="button"
                 @click.stop="$emit('close')"
-                class="w-9 h-9 rounded-full flex items-center justify-center text-sm text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+                class="ml-auto w-9 h-9 rounded-full flex items-center justify-center text-sm text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
             >✕</button>
         </div>
         <div class="flex-1 flex flex-col items-center justify-center gap-4 px-6 min-h-0">
