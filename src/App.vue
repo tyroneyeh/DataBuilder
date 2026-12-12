@@ -1861,6 +1861,7 @@ export default {
         const isProcessing = ref(0)
         const db = new SimpleDB()
         const sheetSyncSnapshotDb = new SimpleDB('snapshots', 'ty-db-sheet-snapshots')
+        const tdxCacheDb = new SimpleDB('tdx-cache', 'ty-db-tdx-cache')
         const sheetSyncSnapshotCache = new Map()
         const getSheetSyncSnapshot = async (spreadsheetId, workspaceKey) => {
             const key = `${spreadsheetId}::${workspaceKey}`
@@ -2940,16 +2941,34 @@ export default {
             { code: 'KLRT', zh: '高雄輕軌', en: 'Kaohsiung LRT', lat: 22.6200, lng: 120.2870 }
         ]
         const tdxTraStations = ref(TRA_STATIONS)
-        const loadTdxJsonFromStorage = (key, fallback) => {
+        const isTdxLiveAvailabilityMode = (mode) => mode === 'bike' || mode === 'parking'
+        const isTdxLiveAvailabilityQuery = (q) => /^(?:youbike|ubike|bike|單車|单车|腳踏車|脚踏车|自行車|自行车|停車|停车场|停車場|停车|車位|车位|parking)\b/i.test(String(q || '').trim())
+        const stripLiveTdxCacheEntries = (obj) => {
+            if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {}
+            const cleaned = {}
+            for (const [k, v] of Object.entries(obj)) {
+                if (!v || isTdxLiveAvailabilityMode(v.mode) || isTdxLiveAvailabilityQuery(k.split('|')[0])) continue
+                cleaned[k] = v
+            }
+            return cleaned
+        }
+        const writeTdxCacheDb = (key, val) => {
             try {
-                const raw = localStorage.getItem(key)
+                const plain = JSON.parse(JSON.stringify(val))
+                tdxCacheDb.set(key, plain).catch(() => {})
+            } catch {}
+        }
+        const loadLegacyTdxStorage = (lsKey, fallback) => {
+            try {
+                const raw = localStorage.getItem(lsKey)
                 const parsed = raw ? JSON.parse(raw) : null
                 return parsed && typeof parsed === 'object' ? parsed : fallback
             } catch { return fallback }
         }
-        const tdxMrtStationsMap = ref(loadTdxJsonFromStorage('ty_tdx_mrt_stations', {}))
+        const tdxMrtStationsMap = ref({})
         const tdxBusStopsMap = ref({})
-        const tdxShipPorts = ref(loadTdxJsonFromStorage('ty_tdx_ship_ports', []))
+        const tdxShipPorts = ref([])
+        const tdxFareCache = ref({})
         const tdxCurrentMrtStations = computed(() => tdxMrtStationsMap.value[tdxPicker.value.mrtSystem] || [])
         const tdxCurrentBusStops = computed(() => tdxBusStopsMap.value[tdxPicker.value.busCity] || [])
         const tdxLocating = ref(false)
@@ -3043,15 +3062,6 @@ export default {
             const fallback = TDX_THSR_STATIONS[idx + 1] || TDX_THSR_STATIONS[idx - 1]
             if (fallback) tdxPicker.value.thsrDestination = getLabel(fallback)
         })
-        const loadTdxCacheFromStorage = () => {
-            try {
-                const raw = localStorage.getItem('ty_tdx_cache')
-                const parsed = raw ? JSON.parse(raw) : {}
-                return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
-            } catch {
-                return {}
-            }
-        }
         const tdxSubtableCache = ref({})
         const getTdxSubtableKey = (col) => String(col?.label || col?.name || '').trim() || 'TDX'
         const buildDefaultTdxSubtableColumns = () => [
@@ -3135,7 +3145,49 @@ export default {
         }
         const tdxEditMode = ref(false)
         const tdxEditDraft = ref([])
-        const tdxResultCache = ref(loadTdxCacheFromStorage())
+        const tdxResultCache = ref({})
+        const tdxCacheReady = (async () => {
+            const readOrMigrate = async (idbKey, legacyLsKey, fallback, transform = (v) => v) => {
+                try {
+                    const fromDb = await tdxCacheDb.get(idbKey)
+                    if (fromDb != null && typeof fromDb === 'object') {
+                        return transform(fromDb)
+                    }
+                } catch {}
+                if (legacyLsKey) {
+                    const legacy = loadLegacyTdxStorage(legacyLsKey, null)
+                    if (legacy != null) {
+                        const transformed = transform(legacy)
+                        writeTdxCacheDb(idbKey, transformed)
+                        try { localStorage.removeItem(legacyLsKey) } catch {}
+                        return transformed
+                    }
+                }
+                return fallback
+            }
+            const [results, fares, mrtStations, shipPorts, busStops] = await Promise.all([
+                readOrMigrate('results', 'ty_tdx_cache', {}, stripLiveTdxCacheEntries),
+                readOrMigrate('fares', 'ty_tdx_fare_cache_v2', {}),
+                readOrMigrate('mrt_stations', 'ty_tdx_mrt_stations', {}),
+                readOrMigrate('ship_ports', 'ty_tdx_ship_ports', []),
+                readOrMigrate('bus_stops', null, {})
+            ])
+            if (Object.keys(results).length) {
+                tdxResultCache.value = { ...results, ...tdxResultCache.value }
+            }
+            if (Object.keys(fares).length) {
+                tdxFareCache.value = { ...fares, ...tdxFareCache.value }
+            }
+            if (Object.keys(mrtStations).length) {
+                tdxMrtStationsMap.value = { ...mrtStations, ...tdxMrtStationsMap.value }
+            }
+            if (Array.isArray(shipPorts) && shipPorts.length && !tdxShipPorts.value.length) {
+                tdxShipPorts.value = shipPorts
+            }
+            if (Object.keys(busStops).length) {
+                tdxBusStopsMap.value = { ...busStops, ...tdxBusStopsMap.value }
+            }
+        })()
         const tdxBusDirection = ref(0)
         const tdxBusTab = ref('live')
         const tdxMrtTab = ref('live')
@@ -4191,16 +4243,17 @@ export default {
 
         const saveTdxCache = (cacheKey, data) => {
             const entry = { ...data, cachedAt: Date.now() }
+            if (isTdxLiveAvailabilityMode(data?.mode) || isTdxLiveAvailabilityQuery(cacheKey.split('|')[0])) {
+                return entry
+            }
             const merged = { ...tdxResultCache.value, [cacheKey]: entry }
             const keys = Object.keys(merged)
-            if (keys.length > 30) {
+            if (keys.length > 50) {
                 keys.sort((a, b) => (merged[b]?.cachedAt || 0) - (merged[a]?.cachedAt || 0))
-                keys.slice(30).forEach(k => { delete merged[k] })
+                keys.slice(50).forEach(k => { delete merged[k] })
             }
             tdxResultCache.value = merged
-            try {
-                localStorage.setItem('ty_tdx_cache', JSON.stringify(merged))
-            } catch {}
+            writeTdxCacheDb('results', merged)
             return entry
         }
 
@@ -4297,7 +4350,7 @@ export default {
 
         const findCachedTdxResult = (row, col, allowRouteFallback = false, overrideCtx = null) => {
             const query = String(row?.[col.id] || '').trim()
-            if (!query) return null
+            if (!query || isTdxLiveAvailabilityQuery(query)) return null
             const { date, time, hasExplicitTime } = getTdxRowContext(row, overrideCtx)
             const customRes = buildCustomTdxResult(col, query, date, time)
             if (customRes) return customRes
@@ -4363,6 +4416,7 @@ export default {
             if (!query) {
                 return { error: translate('Please enter a route first (e.g. THSR Taipei→Zuoying, TRA Taipei→Hsinchu, Bus Taipei 307).') }
             }
+            await tdxCacheReady
             const { date, time } = getTdxRowContext(row, overrideCtx)
             const lang = currentLanguage.value || 'en'
             const cacheKey = `${query}|${date}|${time}|${lang}`
@@ -4374,13 +4428,10 @@ export default {
             const clientSecret = tdxClientSecret.value.trim()
             const fareCacheKey = `${query}|${lang}`
             let cachedFareEntry = null
-            try {
-                const rawFareMap = JSON.parse(localStorage.getItem('ty_tdx_fare_cache_v2') || '{}')
-                const entry = rawFareMap?.[fareCacheKey]
-                if (entry && Array.isArray(entry.fares) && entry.fares.length && entry.cachedAt && (Date.now() - entry.cachedAt) < 90 * 86400 * 1000) {
-                    cachedFareEntry = entry
-                }
-            } catch {}
+            const existingFare = tdxFareCache.value?.[fareCacheKey]
+            if (existingFare && Array.isArray(existingFare.fares) && existingFare.fares.length && existingFare.cachedAt && (Date.now() - existingFare.cachedAt) < 90 * 86400 * 1000) {
+                cachedFareEntry = existingFare
+            }
             const cellKey = `${row.id}-${col.id}`
             tdxLoadingCells.value = { ...tdxLoadingCells.value, [cellKey]: true }
             try {
@@ -4407,21 +4458,22 @@ export default {
                     return { error: data?.error || `HTTP ${res.status}`, date, baseTime: time }
                 }
                 if (Array.isArray(data.fares) && data.fares.length) {
-                    try {
-                        const map = JSON.parse(localStorage.getItem('ty_tdx_fare_cache_v2') || '{}')
-                        map[fareCacheKey] = {
+                    const map = {
+                        ...tdxFareCache.value,
+                        [fareCacheKey]: {
                             fares: data.fares,
                             travelMinutes: data.travelMinutes ?? null,
                             cachedAt: Date.now()
                         }
-                        const keys = Object.keys(map)
-                        if (keys.length > 200) {
-                            keys.sort((a, b) => (map[a]?.cachedAt || 0) - (map[b]?.cachedAt || 0))
-                                .slice(0, keys.length - 200)
-                                .forEach(k => delete map[k])
-                        }
-                        localStorage.setItem('ty_tdx_fare_cache_v2', JSON.stringify(map))
-                    } catch {}
+                    }
+                    const keys = Object.keys(map)
+                    if (keys.length > 200) {
+                        keys.sort((a, b) => (map[a]?.cachedAt || 0) - (map[b]?.cachedAt || 0))
+                            .slice(0, keys.length - 200)
+                            .forEach(k => delete map[k])
+                    }
+                    tdxFareCache.value = map
+                    writeTdxCacheDb('fares', map)
                 } else if (cachedFareEntry) {
                     data.fares = cachedFareEntry.fares
                     if (data.travelMinutes == null && cachedFareEntry.travelMinutes != null) {
@@ -4444,6 +4496,7 @@ export default {
 
         const tdxMrtStationsPending = new Map()
         const ensureTdxMrtStations = async (sys = tdxPicker.value.mrtSystem) => {
+            await tdxCacheReady
             const code = String(sys || '').trim().toUpperCase()
             if (!code || tdxMrtStationsMap.value[code]?.length) return
             if (tdxMrtStationsPending.has(code)) return tdxMrtStationsPending.get(code)
@@ -4463,7 +4516,7 @@ export default {
                     const data = await res.json().catch(() => null)
                     if (res.ok && Array.isArray(data?.stations) && data.stations.length) {
                         tdxMrtStationsMap.value = { ...tdxMrtStationsMap.value, [code]: data.stations }
-                        try { localStorage.setItem('ty_tdx_mrt_stations', JSON.stringify(tdxMrtStationsMap.value)) } catch {}
+                        writeTdxCacheDb('mrt_stations', tdxMrtStationsMap.value)
                     }
                 } catch {}
             })().finally(() => tdxMrtStationsPending.delete(code))
@@ -4473,6 +4526,7 @@ export default {
 
         const tdxBusStopsPending = new Map()
         const ensureTdxBusStops = async (city = tdxPicker.value.busCity) => {
+            await tdxCacheReady
             const code = String(city || '').trim()
             if (!code || tdxBusStopsMap.value[code]?.length) return
             if (tdxBusStopsPending.has(code)) return tdxBusStopsPending.get(code)
@@ -4492,6 +4546,7 @@ export default {
                     const data = await res.json().catch(() => null)
                     if (res.ok && Array.isArray(data?.stops) && data.stops.length) {
                         tdxBusStopsMap.value = { ...tdxBusStopsMap.value, [code]: data.stops }
+                        writeTdxCacheDb('bus_stops', tdxBusStopsMap.value)
                     }
                 } catch {}
             })().finally(() => tdxBusStopsPending.delete(code))
@@ -4501,6 +4556,7 @@ export default {
 
         let tdxShipPortsPromise = null
         const ensureTdxShipPorts = async () => {
+            await tdxCacheReady
             if (tdxShipPorts.value.length) return
             if (tdxShipPortsPromise) return tdxShipPortsPromise
             const clientId = tdxClientId.value.trim()
@@ -4519,7 +4575,7 @@ export default {
                     const data = await res.json().catch(() => null)
                     if (res.ok && Array.isArray(data?.ports) && data.ports.length) {
                         tdxShipPorts.value = data.ports
-                        try { localStorage.setItem('ty_tdx_ship_ports', JSON.stringify(data.ports)) } catch {}
+                        writeTdxCacheDb('ship_ports', data.ports)
                     }
                 } catch {}
             })().finally(() => { tdxShipPortsPromise = null })
@@ -5064,10 +5120,11 @@ export default {
                 onDataEdited('rows')
             }
             const overrideCtx = { date: tdxModal.value.date, time: tdxModal.value.baseTime }
-            const cached = findCachedTdxResult(row, col, false, overrideCtx)
+            const isLiveAvail = isTdxLiveAvailabilityMode(tdxPicker.value.mode)
+            const cached = isLiveAvail ? null : findCachedTdxResult(row, col, false, overrideCtx)
             const isStaticMode = ['thsr', 'tra', 'ship'].includes(tdxPicker.value.mode)
             const maxAgeMs = isStaticMode ? 6 * 3600 * 1000 : 60 * 1000
-            const isFresh = Boolean(cached && (cached.isCustom || (cached.cachedAt && (Date.now() - cached.cachedAt) < maxAgeMs)))
+            const isFresh = Boolean(!isLiveAvail && cached && (cached.isCustom || (cached.cachedAt && (Date.now() - cached.cachedAt) < maxAgeMs)))
             await openTdxTimetableModal(row, col, !isFresh, overrideCtx)
         }
 
