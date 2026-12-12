@@ -398,7 +398,9 @@
                 </div>
             </div>
 
-            <div v-show="isHeatmapChartOpen && isCalendarViewMode" class="w-full">
+            <div v-show="isHeatmapChartOpen && isCalendarViewMode" class="w-full"
+                @touchstart.passive="onCalendarTouchStart"
+                @touchend="onCalendarTouchEnd">
                 <div class="grid grid-cols-7 mb-1">
                     <div
                         v-for="(wd, idx) in calendarWeekdayHeaders"
@@ -520,6 +522,22 @@ export default {
                 nextTick(() => props.ctx.debouncedUpdateChart())
             }
         }
+        let calendarTouchStart = null
+        const onCalendarTouchStart = (e) => {
+            const t = e.changedTouches?.[0]
+            calendarTouchStart = t ? { x: t.clientX, y: t.clientY } : null
+        }
+        const onCalendarTouchEnd = (e) => {
+            const start = calendarTouchStart
+            calendarTouchStart = null
+            if (!start) return
+            const t = e.changedTouches?.[0]
+            if (!t || typeof props.ctx.stepCalendarMonth !== 'function') return
+            const dx = t.clientX - start.x
+            const dy = t.clientY - start.y
+            if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return
+            props.ctx.stepCalendarMonth(dx < 0 ? 1 : -1)
+        }
         onMounted(syncChartWhenMounted)
         watch(
             () => [unref(props.ctx.isInitialDataLoaded), unref(props.ctx.isChartOpen)],
@@ -527,7 +545,7 @@ export default {
                 if (loaded && open) syncChartWhenMounted()
             }
         )
-        return { ...props.ctx, translate, calendarOnlyMode, isCalendarViewMode, isHeatmapViewMode }
+        return { ...props.ctx, translate, calendarOnlyMode, isCalendarViewMode, isHeatmapViewMode, onCalendarTouchStart, onCalendarTouchEnd }
     }
 }
 </script>
