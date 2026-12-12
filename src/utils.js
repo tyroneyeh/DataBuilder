@@ -142,6 +142,7 @@ export class SimpleDB {
         this.dbName = dbName
         this.storeName = storeName
         this.db = null
+        this._initPromise = null
     }
 
     async _openDB(version) {
@@ -162,24 +163,28 @@ export class SimpleDB {
 
     async init() {
         if (this.db) return this.db
-
-        let version = 1
-        try {
-            const tmp = await this._openDB()
-            version = tmp.version
-            const hasStore = tmp.objectStoreNames.contains(this.storeName)
-            tmp.close()
-            if (!hasStore) version += 1
-        } catch {}
-
-        this.db = await this._openDB(version)
-        return this.db
+        if (this._initPromise) return this._initPromise
+        this._initPromise = (async () => {
+            const first = await this._openDB()
+            if (first.objectStoreNames.contains(this.storeName)) {
+                this.db = first
+                return this.db
+            }
+            const nextVersion = first.version + 1
+            first.close()
+            this.db = await this._openDB(nextVersion)
+            return this.db
+        })().catch((err) => {
+            this._initPromise = null
+            throw err
+        })
+        return this._initPromise
     }
 
     async get(key) {
         const db = await this.init()
         return new Promise((resolve, reject) => {
-            const tx = db.transaction(this.storeName, 'readwrite')
+            const tx = db.transaction(this.storeName, 'readonly')
             const store = tx.objectStore(this.storeName)
             const req = store.get(key)
 

@@ -3146,48 +3146,53 @@ export default {
         const tdxEditMode = ref(false)
         const tdxEditDraft = ref([])
         const tdxResultCache = ref({})
-        const tdxCacheReady = (async () => {
-            const readOrMigrate = async (idbKey, legacyLsKey, fallback, transform = (v) => v) => {
-                try {
-                    const fromDb = await tdxCacheDb.get(idbKey)
-                    if (fromDb != null && typeof fromDb === 'object') {
-                        return transform(fromDb)
+        let tdxCachePromise = null
+        const ensureTdxCacheLoaded = () => {
+            if (tdxCachePromise) return tdxCachePromise
+            tdxCachePromise = (async () => {
+                const readOrMigrate = async (idbKey, legacyLsKey, fallback, transform = (v) => v) => {
+                    try {
+                        const fromDb = await tdxCacheDb.get(idbKey)
+                        if (fromDb != null && typeof fromDb === 'object') {
+                            return transform(fromDb)
+                        }
+                    } catch {}
+                    if (legacyLsKey) {
+                        const legacy = loadLegacyTdxStorage(legacyLsKey, null)
+                        if (legacy != null) {
+                            const transformed = transform(legacy)
+                            writeTdxCacheDb(idbKey, transformed)
+                            try { localStorage.removeItem(legacyLsKey) } catch {}
+                            return transformed
+                        }
                     }
-                } catch {}
-                if (legacyLsKey) {
-                    const legacy = loadLegacyTdxStorage(legacyLsKey, null)
-                    if (legacy != null) {
-                        const transformed = transform(legacy)
-                        writeTdxCacheDb(idbKey, transformed)
-                        try { localStorage.removeItem(legacyLsKey) } catch {}
-                        return transformed
-                    }
+                    return fallback
                 }
-                return fallback
-            }
-            const [results, fares, mrtStations, shipPorts, busStops] = await Promise.all([
-                readOrMigrate('results', 'ty_tdx_cache', {}, stripLiveTdxCacheEntries),
-                readOrMigrate('fares', 'ty_tdx_fare_cache_v2', {}),
-                readOrMigrate('mrt_stations', 'ty_tdx_mrt_stations', {}),
-                readOrMigrate('ship_ports', 'ty_tdx_ship_ports', []),
-                readOrMigrate('bus_stops', null, {})
-            ])
-            if (Object.keys(results).length) {
-                tdxResultCache.value = { ...results, ...tdxResultCache.value }
-            }
-            if (Object.keys(fares).length) {
-                tdxFareCache.value = { ...fares, ...tdxFareCache.value }
-            }
-            if (Object.keys(mrtStations).length) {
-                tdxMrtStationsMap.value = { ...mrtStations, ...tdxMrtStationsMap.value }
-            }
-            if (Array.isArray(shipPorts) && shipPorts.length && !tdxShipPorts.value.length) {
-                tdxShipPorts.value = shipPorts
-            }
-            if (Object.keys(busStops).length) {
-                tdxBusStopsMap.value = { ...busStops, ...tdxBusStopsMap.value }
-            }
-        })()
+                const [results, fares, mrtStations, shipPorts, busStops] = await Promise.all([
+                    readOrMigrate('results', 'ty_tdx_cache', {}, stripLiveTdxCacheEntries),
+                    readOrMigrate('fares', 'ty_tdx_fare_cache_v2', {}),
+                    readOrMigrate('mrt_stations', 'ty_tdx_mrt_stations', {}),
+                    readOrMigrate('ship_ports', 'ty_tdx_ship_ports', []),
+                    readOrMigrate('bus_stops', null, {})
+                ])
+                if (Object.keys(results).length) {
+                    tdxResultCache.value = { ...results, ...tdxResultCache.value }
+                }
+                if (Object.keys(fares).length) {
+                    tdxFareCache.value = { ...fares, ...tdxFareCache.value }
+                }
+                if (Object.keys(mrtStations).length) {
+                    tdxMrtStationsMap.value = { ...mrtStations, ...tdxMrtStationsMap.value }
+                }
+                if (Array.isArray(shipPorts) && shipPorts.length && !tdxShipPorts.value.length) {
+                    tdxShipPorts.value = shipPorts
+                }
+                if (Object.keys(busStops).length) {
+                    tdxBusStopsMap.value = { ...busStops, ...tdxBusStopsMap.value }
+                }
+            })()
+            return tdxCachePromise
+        }
         const tdxBusDirection = ref(0)
         const tdxBusTab = ref('live')
         const tdxMrtTab = ref('live')
@@ -4262,6 +4267,7 @@ export default {
         let tdxClockTimer = null
         watch([() => tdxModal.value.isOpen, hasTdxColumns], ([open, hasTdx]) => {
             if (open || hasTdx) {
+                ensureTdxCacheLoaded()
                 tdxNowTick.value = Date.now()
                 if (!tdxClockTimer) {
                     tdxClockTimer = setInterval(() => {
@@ -4416,7 +4422,7 @@ export default {
             if (!query) {
                 return { error: translate('Please enter a route first (e.g. THSR Taipei→Zuoying, TRA Taipei→Hsinchu, Bus Taipei 307).') }
             }
-            await tdxCacheReady
+            await ensureTdxCacheLoaded()
             const { date, time } = getTdxRowContext(row, overrideCtx)
             const lang = currentLanguage.value || 'en'
             const cacheKey = `${query}|${date}|${time}|${lang}`
@@ -4496,7 +4502,7 @@ export default {
 
         const tdxMrtStationsPending = new Map()
         const ensureTdxMrtStations = async (sys = tdxPicker.value.mrtSystem) => {
-            await tdxCacheReady
+            await ensureTdxCacheLoaded()
             const code = String(sys || '').trim().toUpperCase()
             if (!code || tdxMrtStationsMap.value[code]?.length) return
             if (tdxMrtStationsPending.has(code)) return tdxMrtStationsPending.get(code)
@@ -4526,7 +4532,7 @@ export default {
 
         const tdxBusStopsPending = new Map()
         const ensureTdxBusStops = async (city = tdxPicker.value.busCity) => {
-            await tdxCacheReady
+            await ensureTdxCacheLoaded()
             const code = String(city || '').trim()
             if (!code || tdxBusStopsMap.value[code]?.length) return
             if (tdxBusStopsPending.has(code)) return tdxBusStopsPending.get(code)
@@ -4556,7 +4562,7 @@ export default {
 
         let tdxShipPortsPromise = null
         const ensureTdxShipPorts = async () => {
-            await tdxCacheReady
+            await ensureTdxCacheLoaded()
             if (tdxShipPorts.value.length) return
             if (tdxShipPortsPromise) return tdxShipPortsPromise
             const clientId = tdxClientId.value.trim()
@@ -15540,16 +15546,23 @@ export default {
             { id: 'holiday_category', label: translate('Category'), type: 'category' },
             { id: 'holiday_note', label: translate('Note'), type: 'text' }
         ]
-        const refreshHolidayWorkspaceCache = async () => {
+        let loadedHolidayWsKey = ''
+        let holidayWsNeedsRefresh = true
+        const refreshHolidayWorkspaceCache = async (force = false) => {
             const wsKey = holidayWorkspaceKey.value
             if (!wsKey) {
                 holidayWorkspaceCache.value = null
+                loadedHolidayWsKey = ''
+                holidayWsNeedsRefresh = false
                 return
             }
             if (wsKey === currentStorageKey.value) return
+            if (!force && !holidayWsNeedsRefresh && loadedHolidayWsKey === wsKey) return
             try {
                 const wsData = await db.get(wsKey)
                 holidayWorkspaceCache.value = wsData ? parseHolidayWorkspaceData(wsData) : null
+                loadedHolidayWsKey = wsKey
+                holidayWsNeedsRefresh = false
             } catch {}
         }
         const activeHolidayWorkspaceData = computed(() => {
@@ -15560,14 +15573,25 @@ export default {
             }
             return holidayWorkspaceCache.value
         })
-        watch([holidayWorkspaceKey, currentStorageKey], () => {
-            refreshHolidayWorkspaceCache()
-        }, { immediate: true })
+        watch([holidayWorkspaceKey, currentStorageKey], ([wsKey, curKey], [prevWsKey, prevCurKey]) => {
+            if (!wsKey) {
+                holidayWorkspaceCache.value = null
+                loadedHolidayWsKey = ''
+                holidayWsNeedsRefresh = false
+                return
+            }
+            if (wsKey !== prevWsKey || prevCurKey === wsKey) {
+                holidayWsNeedsRefresh = true
+            }
+        })
 
         const resolveIsOfficeHoliday = async (dateStr) => {
             if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false
             const dow = new Date(`${dateStr}T00:00:00Z`).getUTCDay()
             if (dow === 0 || dow === 6) return false
+            if (holidayWorkspaceKey.value && holidayWorkspaceKey.value !== currentStorageKey.value) {
+                await refreshHolidayWorkspaceCache()
+            }
             if (!activeHolidayWorkspaceData.value) return isTwOfficeHoliday(dateStr)
             const apiMap = await fetchTwYearHolidays(dateStr.slice(0, 4))
             const resolved = resolveDayHolidays({
@@ -15843,12 +15867,29 @@ export default {
             }
         })
 
+        const isSummaryCalendarVisible = computed(() =>
+            isChartOpen.value && isHeatmapChartOpen.value && (heatmapViewMode.value === 'calendar' || !hasHeatmapData.value)
+        )
         watch(
-            [isChartOpen, isHeatmapChartOpen, heatmapViewMode, hasHeatmapData, () => calendarMonthData.value.monthLabel, showTwCalendarHolidays],
-            ([chartOpen, heatmapOpen, viewMode, heatmapData, monthLabel, showTw]) => {
-                if (chartOpen && heatmapOpen && (viewMode === 'calendar' || !heatmapData) && showTw && monthLabel) {
-                    ensureTwCalendarHolidays(monthLabel.slice(0, 4))
+            () => {
+                if (!isSummaryCalendarVisible.value) return null
+                const fallbackMonth = calendarAvailableMonths.value.length > 0
+                    ? calendarAvailableMonths.value[calendarAvailableMonths.value.length - 1]
+                    : `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
+                const activeMonth = /^\d{4}-\d{2}$/.test(calendarViewMonth.value)
+                    ? calendarViewMonth.value
+                    : fallbackMonth
+                return {
+                    year: activeMonth.slice(0, 4),
+                    showTw: showTwCalendarHolidays.value,
+                    wsKey: holidayWorkspaceKey.value,
+                    curKey: currentStorageKey.value
                 }
+            },
+            (ctx) => {
+                if (!ctx) return
+                if (ctx.showTw && ctx.year) ensureTwCalendarHolidays(ctx.year)
+                if (ctx.wsKey && ctx.wsKey !== ctx.curKey) refreshHolidayWorkspaceCache()
             },
             { immediate: true }
         )
