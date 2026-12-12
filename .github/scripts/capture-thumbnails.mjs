@@ -101,8 +101,21 @@ async function captureVariant(browser, variant) {
         if (await summaryToggle.isVisible().catch(() => false)) {
             await summaryToggle.click().catch(() => {})
             await page.waitForTimeout(1400)
+            // doughnut chart animates scale from 0 — wait until the canvas has non-blank pixels
+            await page.waitForFunction(() => {
+                const canvas = document.getElementById('expenseChart')
+                if (!canvas || !canvas.width || !canvas.height) return false
+                const ctx = canvas.getContext('2d')
+                if (!ctx) return false
+                const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+                for (let i = 3; i < data.length; i += 400) {
+                    if (data[i] !== 0) return true
+                }
+                return false
+            }, { timeout: 15000 }).catch(() => {})
+            // animation (~1s) may still be running once first pixels appear
+            await page.waitForTimeout(1200)
             await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-            await page.waitForTimeout(400)
             await saveFrame()
         }
 
