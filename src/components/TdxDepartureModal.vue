@@ -4,17 +4,26 @@
     @click.self="$emit('close')">
     <div
         v-if="standbyActive"
-        class="fixed -inset-1 z-[70] bg-black text-white flex flex-col cursor-pointer"
+        class="fixed -inset-1 z-[70] bg-black text-white flex flex-col cursor-pointer touch-none select-none"
         :style="{ transform: `translate(${standbyJitter.x}px, ${standbyJitter.y}px)` }"
-        @click="standbyMode = false"
+        @click="onStandbyTap"
     >
         <div class="flex items-center justify-between px-5 pt-4">
             <div class="text-4xl sm:text-5xl font-mono font-bold tabular-nums tracking-tight portrait:hidden">{{ nowClock }}</div>
-            <button
-                type="button"
-                @click.stop="$emit('close')"
-                class="ml-auto w-9 h-9 rounded-full flex items-center justify-center text-sm text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
-            >✕</button>
+            <div class="ml-auto flex items-center gap-2">
+                <button
+                    type="button"
+                    @click.stop="standbyLocked = !standbyLocked"
+                    class="w-9 h-9 rounded-full flex items-center justify-center text-sm transition-colors"
+                    :class="standbyLocked ? 'text-amber-400 hover:bg-white/10' : 'text-gray-400 hover:text-white hover:bg-white/10'"
+                    :data-tooltip="standbyLocked ? translate('Unlock standby') : translate('Lock standby')"
+                >{{ standbyLocked ? '🔒' : '🔓' }}</button>
+                <button
+                    type="button"
+                    @click.stop="$emit('close')"
+                    class="w-9 h-9 rounded-full flex items-center justify-center text-sm text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+                >✕</button>
+            </div>
         </div>
         <div class="flex-1 flex flex-col items-center justify-center gap-4 px-6 min-h-0">
             <template v-if="standbyFocus">
@@ -43,7 +52,7 @@
                 </div>
             </div>
         </div>
-        <div class="pb-3 text-center text-[10px] text-gray-600">{{ translate('Tap to exit standby') }}</div>
+        <div class="pb-3 text-center text-[10px] text-gray-600">{{ standbyLocked ? translate('Standby locked') : translate('Tap to exit standby') }}</div>
     </div>
     <div
         v-else
@@ -105,6 +114,7 @@ export default {
     emits: ['close'],
     setup(props) {
         const standbyMode = ref(false)
+        const standbyLocked = ref(false)
         const standbyNow = ref(Date.now())
         const standbyJitter = ref({ x: 0, y: 0 })
         const standbyRowCount = ref(6)
@@ -186,6 +196,10 @@ export default {
             } catch {}
         }
 
+        const onStandbyTap = () => {
+            if (!standbyLocked.value) standbyMode.value = false
+        }
+
         const standbyTick = () => {
             standbyNow.value = Date.now()
             nowClock.value = formatStandbyClock(standbyNow.value)
@@ -209,6 +223,7 @@ export default {
             if (active) {
                 standbyNow.value = Date.now()
                 nowClock.value = formatStandbyClock(standbyNow.value)
+                standbyLocked.value = false
                 startStandbyTimer()
                 requestStandbyWakeLock()
             } else {
@@ -238,7 +253,7 @@ export default {
             try { wakeLockSentinel?.release() } catch {}
         })
 
-        return { translate, standbyActive, standbyMode, nowClock, standbyJitter, standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown }
+        return { translate, standbyActive, standbyMode, standbyLocked, onStandbyTap, nowClock, standbyJitter, standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown }
     }
 }
 </script>
