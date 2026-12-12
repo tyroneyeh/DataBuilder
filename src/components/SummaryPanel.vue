@@ -262,11 +262,11 @@
                 </div>
             </div>
         </div>
-        <div v-show="summarySettings.showHeatmapChart && selectedChartDateColId && hasHeatmapData" class="bg-white dark:bg-gray-800 print:bg-transparent mx-0 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
+        <div v-show="summarySettings.showHeatmapChart && (hasHeatmapData || showTwCalendarHolidays)" class="bg-white dark:bg-gray-800 print:bg-transparent mx-0 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
             <div @click="toggleChartSection('heatmap')"
                 class="relative flex flex-wrap items-center justify-between gap-2 pr-10 cursor-pointer select-none"
                 :class="isHeatmapChartOpen ? 'mb-2' : ''">
-                <div v-if="heatmapViewMode === 'heatmap'" class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1.5">
+                <div v-if="isHeatmapViewMode" class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1.5">
                     <span>🔥 {{ translate('Heatmap') }}</span>
                     <span
                         v-if="heatmapRecordedDays > 0"
@@ -338,7 +338,7 @@
                 </div>
                 <div class="print:hidden flex items-center gap-1.5 ml-auto shrink-0">
                     <button
-                        v-if="isHeatmapChartOpen && heatmapViewMode === 'calendar' && hasCalendarFieldCol"
+                        v-if="isHeatmapChartOpen && isCalendarViewMode && !calendarOnlyMode && hasCalendarFieldCol"
                         type="button"
                         @click.stop="toggleCalendarDisplayMode"
                         class="h-[26px] px-2 rounded-md text-[11px] font-bold flex items-center gap-1 border transition-colors whitespace-nowrap"
@@ -348,7 +348,7 @@
                         :data-tooltip="calendarDisplayMode === 'field' ? translate('Show amounts') : translate('Show field values')"
                     >{{ calendarDisplayMode === 'field' ? '🏷️ ' + translate('Field') : '💰 ' + translate('Amount') }}</button>
                     <button
-                        v-if="isHeatmapChartOpen && heatmapViewMode === 'calendar' && calendarDisplayMode === 'field' && hasCalendarCheckboxCol"
+                        v-if="isHeatmapChartOpen && isCalendarViewMode && !calendarOnlyMode && calendarDisplayMode === 'field' && hasCalendarCheckboxCol"
                         type="button"
                         @click.stop="toggleCalendarShowDoneItems"
                         class="h-[26px] px-2 rounded-md text-[11px] font-bold flex items-center gap-1 border transition-colors whitespace-nowrap"
@@ -357,12 +357,12 @@
                             : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
                         :data-tooltip="calendarShowDoneItems ? translate('Hide completed') : translate('Show completed')"
                     >{{ calendarShowDoneItems ? '✅ ' + translate('Done') : '🚫 ' + translate('Done') }}</button>
-                    <div v-show="isHeatmapChartOpen" class="inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none">
+                    <div v-show="isHeatmapChartOpen && !calendarOnlyMode" class="inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none">
                         <button
                             type="button"
                             @click.stop="setHeatmapViewMode('heatmap')"
                             class="px-2.5 py-1 text-xs font-bold rounded-md transition-all whitespace-nowrap flex items-center gap-1"
-                            :class="heatmapViewMode === 'heatmap'
+                            :class="isHeatmapViewMode
                                 ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
                                 : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
                         >🔥 {{ translate('Heatmap') }}</button>
@@ -370,7 +370,7 @@
                             type="button"
                             @click.stop="setHeatmapViewMode('calendar')"
                             class="px-2.5 py-1 text-xs font-bold rounded-md transition-all whitespace-nowrap flex items-center gap-1"
-                            :class="heatmapViewMode === 'calendar'
+                            :class="isCalendarViewMode
                                 ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
                                 : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
                         >📅 {{ translate('Calendar') }}</button>
@@ -381,13 +381,13 @@
                 </span>
             </div>
 
-            <div v-show="isHeatmapChartOpen && heatmapViewMode === 'heatmap'" class="overflow-x-auto print:overflow-visible" ref="heatmapScrollContainer">
+            <div v-show="isHeatmapChartOpen && isHeatmapViewMode" class="overflow-x-auto print:overflow-visible" ref="heatmapScrollContainer">
                 <div ref="heatmapCanvasWrapper" class="relative mx-auto print:!max-w-full print:mx-0" :style="heatmapWrapperStyle">
                     <canvas ref="heatmapCanvas"></canvas>
                 </div>
             </div>
 
-            <div v-show="isHeatmapChartOpen && heatmapViewMode === 'calendar'" class="w-full">
+            <div v-show="isHeatmapChartOpen && isCalendarViewMode" class="w-full">
                 <div class="grid grid-cols-7 mb-1">
                     <div
                         v-for="(wd, idx) in calendarWeekdayHeaders"
@@ -417,12 +417,27 @@
                             cell.inMonth && !cell.hasValue ? 'bg-gray-50/70 dark:bg-gray-900/40 print:bg-gray-50' : ''
                         ]"
                     >
-                        <span
-                            class="mx-auto text-[11px] sm:text-xs leading-none font-medium inline-flex items-center justify-center"
-                            :class="cell.isToday
-                                ? 'bg-indigo-600 text-white rounded-full w-4 h-4 sm:w-5 sm:h-5 text-[10px] sm:text-[11px] font-bold'
-                                : (cell.inMonth ? 'text-gray-600 dark:text-gray-300 print:text-gray-700' : 'text-gray-400 dark:text-gray-600')"
-                        >{{ cell.day }}</span>
+                        <div class="w-full flex flex-col items-center">
+                            <span
+                                class="text-[11px] sm:text-xs leading-none font-medium inline-flex items-center justify-center"
+                                :class="cell.isToday
+                                    ? 'bg-indigo-600 text-white rounded-full w-4 h-4 sm:w-5 sm:h-5 text-[10px] sm:text-[11px] font-bold'
+                                    : (!cell.inMonth
+                                        ? 'text-gray-400 dark:text-gray-600'
+                                        : (cell.isNationalHoliday || (cell.dow === 0 && !cell.isMakeupWorkday)
+                                            ? 'text-rose-500 dark:text-rose-400 print:text-rose-600 font-semibold'
+                                            : (cell.dow === 6 && !cell.isMakeupWorkday
+                                                ? 'text-blue-500 dark:text-blue-400 print:text-blue-600 font-semibold'
+                                                : 'text-gray-600 dark:text-gray-300 print:text-gray-700')))"
+                            >{{ cell.day }}</span>
+                            <span
+                                v-if="cell.inMonth && cell.holidayShortName"
+                                class="w-full text-center text-[8px] sm:text-[9px] leading-tight truncate font-medium mt-0.5"
+                                :class="cell.isMakeupWorkday
+                                    ? 'text-amber-600 dark:text-amber-400 print:text-amber-700'
+                                    : 'text-rose-500/90 dark:text-rose-400/90 print:text-rose-600'"
+                            >{{ cell.holidayShortName }}</span>
+                        </div>
                         <div v-if="cell.inMonth && calendarDisplayMode === 'field' && cell.visibleItems.length" class="w-full mt-0.5 leading-none flex flex-col items-end gap-0.5">
                             <template v-if="!calendarExpandedDates.has(cell.dateStr)">
                                 <span
@@ -474,6 +489,7 @@
 </template>
 
 <script>
+import { computed, unref } from 'vue'
 import { translate } from '../utils.js'
 
 export default {
@@ -482,7 +498,10 @@ export default {
         ctx: { type: Object, required: true }
     },
     setup(props) {
-        return { ...props.ctx, translate }
+        const calendarOnlyMode = computed(() => !unref(props.ctx.hasHeatmapData) && Boolean(unref(props.ctx.showTwCalendarHolidays)))
+        const isCalendarViewMode = computed(() => unref(props.ctx.heatmapViewMode) === 'calendar' || calendarOnlyMode.value)
+        const isHeatmapViewMode = computed(() => unref(props.ctx.heatmapViewMode) === 'heatmap' && !calendarOnlyMode.value)
+        return { ...props.ctx, translate, calendarOnlyMode, isCalendarViewMode, isHeatmapViewMode }
     }
 }
 </script>

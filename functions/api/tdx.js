@@ -16,44 +16,6 @@ const tdxInFlight = new Map()
 const tokenPacer = new Map()
 const TDX_MIN_INTERVAL_MS = 350
 const TDX_MEM_CACHE_MAX = 120
-let traStationsCache = { data: null, expiresAt: 0 }
-
-// 台灣國定假日查詢（holiday.gh.miniasp.com，行政院辦公日曆表資料），按年快取 365 天
-const twHolidayCache = new Map()
-const TW_HOLIDAY_CACHE_TTL = 365 * 24 * 3600 * 1000
-const TW_HOLIDAY_FAIL_TTL = 10 * 60 * 1000
-
-const isTwOfficeHoliday = async (dateStr) => {
-    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false
-    // 週末本來就走 Saturday/Sunday 班表，不需要查國定假日
-    const day = new Date(`${dateStr}T00:00:00Z`).getUTCDay()
-    if (day === 0 || day === 6) return false
-    const year = dateStr.slice(0, 4)
-    let entry = twHolidayCache.get(year)
-    if (!entry || entry.expiresAt <= Date.now()) {
-        entry = { dates: new Set(), expiresAt: Date.now() + TW_HOLIDAY_CACHE_TTL }
-        try {
-            const res = await fetch(`https://holiday.gh.miniasp.com/${year}.json`, {
-                headers: { 'Accept': 'application/json' },
-                signal: AbortSignal.timeout(5000)
-            })
-            if (res.ok) {
-                const list = await res.json()
-                if (Array.isArray(list)) {
-                    for (const d of list) {
-                        if (Number(d?.isHoliday) === 1) entry.dates.add(String(d.date))
-                    }
-                }
-            } else {
-                entry.expiresAt = Date.now() + TW_HOLIDAY_FAIL_TTL
-            }
-        } catch {
-            entry.expiresAt = Date.now() + TW_HOLIDAY_FAIL_TTL
-        }
-        twHolidayCache.set(year, entry)
-    }
-    return entry.dates.has(dateStr.replace(/-/g, ''))
-}
 
 const normalizeZh = (s) => String(s || '').trim().replace(/台/g, '臺')
 
@@ -1053,7 +1015,7 @@ const queryTra = async (parsed, date, time, limit, token, { useZh, t }, { skipFa
     }
 }
 
-const queryBus = async (parsed, date, time, limit, token, { useZh, t }) => {
+const queryBus = async (parsed, date, time, limit, token, { useZh, t }, { isHoliday = false } = {}) => {
     const busScope = parsed.city === 'InterCity' ? 'InterCity' : `City/${parsed.city}`
     if (!parsed.route && parsed.originStop) {
         const originRaw = String(parsed.originStop || '').trim()
@@ -1280,7 +1242,7 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }) => {
     if (scheduleRes.status === 'fulfilled' && Array.isArray(scheduleRes.value)) {
         const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
         const dayKey = dayNames[new Date(`${date}T00:00:00Z`).getUTCDay()] || 'Monday'
-        const isOfficeHoliday = await isTwOfficeHoliday(date)
+        const isOfficeHoliday = Boolean(isHoliday)
         // 國定假日改看 ServiceDay.NationalHolidays；無該旗標時退回 weekday 判斷
         const serviceDayKey = isOfficeHoliday ? 'NationalHolidays' : dayKey
         const isServiceDayActive = (sd) => {
@@ -1599,7 +1561,7 @@ const queryBike = async (parsed, date, time, limit, token, { useZh, t }, userCoo
     }
 }
 
-const queryMrt = async (parsed, date, time, limit, token, { useZh, t }, userCoords = null, { skipFare = false } = {}) => {
+const queryMrt = async (parsed, date, time, limit, token, { useZh, t }, userCoords = null, { skipFare = false, isHoliday = false } = {}) => {
     const hasCoords = Boolean(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lng))
     const sysDisplay = useZh ? parsed.systemLabel : parsed.system
 
@@ -1762,7 +1724,7 @@ const queryMrt = async (parsed, date, time, limit, token, { useZh, t }, userCoor
     const schedList = schedRes.status === 'fulfilled' && Array.isArray(schedRes.value) ? schedRes.value : []
     const weekdayKeys = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
     const dayKey = weekdayKeys[new Date(`${date}T12:00:00+08:00`).getUTCDay()] || 'Monday'
-    const isOfficeHoliday = await isTwOfficeHoliday(date)
+    const isOfficeHoliday = Boolean(isHoliday)
     const serviceDayKey = isOfficeHoliday ? 'NationalHolidays' : dayKey
     const matchedScheds = schedList.filter(s => matchStation(s?.StationName, s?.StationID))
     const dayScheds = matchedScheds.filter(s => {
@@ -2486,6 +2448,7 @@ async function handleTdxQueryInner(body, langBundle) {
 
     const token = await getAccessToken(clientId, clientSecret)
     const skipFare = Boolean(body.skipFare)
+    const isHoliday = Boolean(body.isHoliday)
     let result
     if (parsed.mode === 'thsr') {
         result = await queryThsr(parsed, date, time, limit, token, langBundle)
@@ -2495,9 +2458,9 @@ async function handleTdxQueryInner(body, langBundle) {
         const userCoords = (Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)))
             ? { lat: Number(body.lat), lng: Number(body.lng) }
             : null
-        result = await queryMrt(parsed, date, time, limit, token, langBundle, userCoords, { skipFare })
+        result = await queryMrt(parsed, date, time, limit, token, langBundle, userCoords, { skipFare, isHoliday })
     } else if (parsed.mode === 'bus') {
-        result = await queryBus(parsed, date, time, limit, token, langBundle)
+        result = await queryBus(parsed, date, time, limit, token, langBundle, { isHoliday })
     } else if (parsed.mode === 'air') {
         result = await queryAir(parsed, date, time, limit, token, langBundle)
     } else if (parsed.mode === 'ship') {

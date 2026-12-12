@@ -1772,6 +1772,7 @@ import { Workbox } from 'workbox-window'
 import { loadScript, currentLanguage, translate, debounce, SimpleDB, defaultColors, getAttachmentIcon, formatAttachmentSize, downloadAttachment } from './utils.js'
 import { barcodeDirective, loadQRCode } from './barcode.js'
 import { TRA_STATIONS } from './tra-stations.js'
+import { fetchTwYearHolidays, getCachedTwYearHolidays, isTwOfficeHoliday } from './tw-holidays.js'
 import MarkdownIt from 'markdown-it'
 import {
     translateTargetLangOptions,
@@ -4387,6 +4388,10 @@ export default {
                     ? 'https://ty-db.pages.dev/api/tdx'
                     : './api/tdx'
                 const reqBody = { clientId, clientSecret, query, date, time, lang }
+                const inferredMode = inferTdxModeFromQuery(query)
+                if (inferredMode === 'bus' || inferredMode === 'mrt') {
+                    reqBody.isHoliday = await isTwOfficeHoliday(date)
+                }
                 if (cachedFareEntry) reqBody.skipFare = true
                 if (tdxPicker.value.userLat != null && tdxPicker.value.userLng != null) {
                     reqBody.lat = tdxPicker.value.userLat
@@ -15449,6 +15454,32 @@ export default {
             calendarViewMonth.value = `${nextYear}-${nextMonth}`
         }
 
+        const twHolidaysByYear = ref({})
+        const showTwCalendarHolidays = computed(() => currentLanguage.value === 'zh-TW')
+
+        const getWeekdayStr = (dateStr) => {
+            const d = parseLocalDate(dateStr)
+            if (!d) return ''
+            let weekday = new Intl.DateTimeFormat(currentLanguage.value, { weekday: 'short' }).format(d)
+            if (currentLanguage.value.startsWith('zh')) {
+                weekday = weekday.slice(-1)
+            }
+            return ` (${weekday})`
+        }
+        const ensureTwCalendarHolidays = async (yearStr) => {
+            const y = String(yearStr || '').trim()
+            if (!/^\d{4}$/.test(y) || twHolidaysByYear.value[y]) return
+            const cached = getCachedTwYearHolidays(y)
+            if (cached) {
+                twHolidaysByYear.value = { ...twHolidaysByYear.value, [y]: cached }
+                return
+            }
+            const data = await fetchTwYearHolidays(y)
+            if (data) {
+                twHolidaysByYear.value = { ...twHolidaysByYear.value, [y]: data }
+            }
+        }
+
         const calendarMonthData = computed(() => {
             const now = new Date()
             const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -15543,10 +15574,16 @@ export default {
             }
 
             const cells = []
+            const yearKey = String(yearNum)
+            const holidayMap = showTwCalendarHolidays.value
+                ? (twHolidaysByYear.value[yearKey] || getCachedTwYearHolidays(yearKey) || null)
+                : null
             for (let d = new Date(startGrid); d <= endGrid; d.setDate(d.getDate() + 1)) {
                 const dY = d.getFullYear()
                 const dM = d.getMonth() + 1
                 const dD = d.getDate()
+                const dow = d.getDay()
+                const isWeekend = dow === 0 || dow === 6
                 const dateStr = `${dY}-${String(dM).padStart(2, '0')}-${String(dD).padStart(2, '0')}`
                 const inMonth = dY === yearNum && dM === monthNum
                 const amount = inMonth ? (dailySums[dateStr] || 0) : 0
@@ -15555,9 +15592,18 @@ export default {
                 const hasValue = isDualMode ? (expense > 0 || income > 0) : amount !== 0
                 const dayKey = `${dateStr}${getWeekdayStr(dateStr)}`
                 const dayItems = inMonth ? (dailyItems[dateStr] || []) : []
+                const hEntry = inMonth && holidayMap ? holidayMap[dateStr] : null
+                const isNationalHoliday = Boolean(hEntry && hEntry.h)
+                const isMakeupWorkday = Boolean(hEntry && !hEntry.h && (isWeekend || String(hEntry.c || '').includes('補行上班')))
+                const holidayName = hEntry
+                    ? (hEntry.n || (isMakeupWorkday ? '補班' : (hEntry.h && hEntry.c ? hEntry.c : '')))
+                    : ''
+                const holidayShortName = holidayName ? holidayName.replace(/^中華民國/, '') : ''
+                const holidayDescription = hEntry?.d || ''
                 cells.push({
                     dateStr,
                     day: dD,
+                    dow,
                     inMonth,
                     amount,
                     expense,
@@ -15565,6 +15611,11 @@ export default {
                     hasValue,
                     isToday: dateStr === todayStr,
                     isSelected: inMonth && selectedChartDate.value === dayKey,
+                    isNationalHoliday,
+                    isMakeupWorkday,
+                    holidayName,
+                    holidayShortName,
+                    holidayDescription,
                     items: dayItems,
                     visibleItems: showDoneItems ? dayItems : dayItems.filter(i => !i.done),
                     heatLevel: maxAbsVal > 0 ? Math.abs(amount) / maxAbsVal : 0,
@@ -15584,6 +15635,16 @@ export default {
                 cells
             }
         })
+
+        watch(
+            [isChartOpen, isHeatmapChartOpen, heatmapViewMode, hasHeatmapData, () => calendarMonthData.value.monthLabel, showTwCalendarHolidays],
+            ([chartOpen, heatmapOpen, viewMode, heatmapData, monthLabel, showTw]) => {
+                if (chartOpen && heatmapOpen && (viewMode === 'calendar' || !heatmapData) && showTw && monthLabel) {
+                    ensureTwCalendarHolidays(monthLabel.slice(0, 4))
+                }
+            },
+            { immediate: true }
+        )
 
         const getCalendarCellStyle = (cell) => {
             if (!cell.inMonth || !cell.hasValue) return undefined
@@ -15618,7 +15679,10 @@ export default {
 
         const getCalendarCellTooltip = (cell) => {
             if (!cell.inMonth) return ''
-            const header = `${cell.dateStr}${getWeekdayStr(cell.dateStr)}`
+            const holidayParts = [cell.holidayName, cell.holidayDescription && cell.holidayDescription !== cell.holidayName ? cell.holidayDescription : ''].filter(Boolean)
+            const holidaySuffix = holidayParts.length ? ` [${holidayParts.join(' · ')}]` : ''
+            const header = `${cell.dateStr}${getWeekdayStr(cell.dateStr)}${holidaySuffix}`
+            if (!selectedChartDateColId.value) return header
             const itemsSuffix = calendarDisplayMode.value === 'field' && cell.items?.length
                 ? `\n${cell.items.map(i => `${i.done ? '✓ ' : ''}${i.text}`).join('\n')}`
                 : ''
@@ -16497,16 +16561,6 @@ export default {
             if (diffDays === 0) return 'bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300 font-medium'
             if (diffDays > 0) return 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
             return 'text-gray-400 dark:text-gray-500'
-        }
-
-        const getWeekdayStr = (dateStr) => {
-            const d = parseLocalDate(dateStr)
-            if (!d) return ''
-            let weekday = new Intl.DateTimeFormat(currentLanguage.value, { weekday: 'short' }).format(d)
-            if (currentLanguage.value.startsWith('zh')) {
-                weekday = weekday.slice(-1)
-            }
-            return ` (${weekday})`
         }
 
         const getDateGroupKey = (dateStr, unit) => {
@@ -19962,7 +20016,7 @@ export default {
             isFilterOpen, isHeatmapChartOpen, isInitialDataLoaded, isNumericType, isPieChartOpen, isPrinting, 
             isSummaryCountMode, isTrendChartOpen, legendBudgetPct, legendRankTextColor, lockedChartMinHeight, 
             monthFilters, monthHeatClasses, selectedChartCatColId, selectedChartDateColId, 
-            selectedChartNumColId, setHeatmapViewMode, stepCalendarMonth, summarySettings, timeUnit, 
+            selectedChartNumColId, setHeatmapViewMode, showTwCalendarHolidays, stepCalendarMonth, summarySettings, timeUnit, 
             toLocaleString, toggleCalendarDate, toggleCalendarDisplayMode, toggleCalendarItemsExpand, toggleCalendarShowDoneItems, toggleChart, toggleChartPrivacy, toggleChartSection, 
             toggleFilter, toggleLegend, toggleTrendChartType, translate, trendChartType, yearFilters, 
             yearHeatClasses, chartContainer, heatmapCanvas, heatmapCanvasWrapper, heatmapScrollContainer
