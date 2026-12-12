@@ -2488,14 +2488,21 @@ export default {
         const summarySettings = reactive((() => {
             try {
                 const saved = JSON.parse(localStorage.getItem('ty_summary_settings') || '{}')
+                const showFilters = saved.showFilters !== false
+                const showPieChart = saved.showPieChart !== false
+                const showTrendChart = saved.showTrendChart !== false
+                const showHeatmapChart = saved.showHeatmapChart !== false
+                const hasAnySub = showFilters || showPieChart || showTrendChart || showHeatmapChart
                 return {
-                    showFilters: saved.showFilters !== false,
-                    showPieChart: saved.showPieChart !== false,
-                    showTrendChart: saved.showTrendChart !== false,
-                    showHeatmapChart: saved.showHeatmapChart !== false
+                    showSummary: saved.showSummary !== false && hasAnySub,
+                    showFilters,
+                    showPieChart,
+                    showTrendChart,
+                    showHeatmapChart
                 }
             } catch {
                 return {
+                    showSummary: true,
                     showFilters: true,
                     showPieChart: true,
                     showTrendChart: true,
@@ -6280,14 +6287,31 @@ export default {
             }))
         })
 
+        let prevShowSummary = summarySettings.showSummary
         watch(summarySettings, (newVal) => {
+            const hasAnySub = Boolean(newVal?.showFilters || newVal?.showPieChart || newVal?.showTrendChart || newVal?.showHeatmapChart)
+            if (newVal?.showSummary && !prevShowSummary && !hasAnySub) {
+                prevShowSummary = true
+                summarySettings.showFilters = true
+                summarySettings.showPieChart = true
+                summarySettings.showTrendChart = true
+                summarySettings.showHeatmapChart = true
+                return
+            }
+            if (newVal?.showSummary && !hasAnySub) {
+                prevShowSummary = false
+                summarySettings.showSummary = false
+                return
+            }
+            prevShowSummary = Boolean(newVal?.showSummary)
             localStorage.setItem('ty_summary_settings', JSON.stringify({
+                showSummary: newVal?.showSummary !== false,
                 showFilters: newVal?.showFilters !== false,
                 showPieChart: newVal?.showPieChart !== false,
                 showTrendChart: newVal?.showTrendChart !== false,
                 showHeatmapChart: newVal?.showHeatmapChart !== false
             }))
-            if (isChartOpen.value) {
+            if (newVal?.showSummary !== false && isChartOpen.value) {
                 nextTick(() => {
                     if (newVal?.showPieChart && isPieChartOpen.value) {
                         if (expenseChart.value) expenseChart.value.resize()

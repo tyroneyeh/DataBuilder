@@ -107,33 +107,68 @@ async function captureVariant(browser, variant) {
             await page.waitForTimeout(1200)
         }
 
-        // If tour was not visible, still capture static PNG + 1st frame
         const expenseCanvas = page.locator('#expenseChart')
-        const chartAlreadyOpen = await expenseCanvas.isVisible().catch(() => false)
-        if (frameIdx === 1) {
-            if (chartAlreadyOpen) {
-                await waitForPieChart()
-                await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+        const summaryToggle = page.locator('[data-tour="summary"] > div').first()
+        const hadTourFrames = frameIdx > 1
+
+        if (!hadTourFrames) {
+            // Frame 1: Summary & Pie Chart (also saved as static PNG)
+            if (!(await expenseCanvas.isVisible().catch(() => false)) && await summaryToggle.isVisible().catch(() => false)) {
+                await summaryToggle.click().catch(() => {})
+                await page.waitForTimeout(500)
             }
+            if (await expenseCanvas.isVisible().catch(() => false)) {
+                await waitForPieChart()
+            }
+            await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
             const framePath = await saveFrame()
             fs.copyFileSync(framePath, `${variant.prefix}.png`)
-        }
 
-        // Expand Summary & Charts for a clean final showcase frame (don't collapse if already open)
-        const summaryToggle = page.locator('[data-tour="summary"] > div').first()
-        if (await summaryToggle.isVisible().catch(() => false)) {
-            const isOpenNow = await expenseCanvas.isVisible().catch(() => false)
-            if (!isOpenNow) {
+            // Frame 2: Collapse Summary to showcase Data Table & Quick Add
+            if (await summaryToggle.isVisible().catch(() => false)) {
                 await summaryToggle.click().catch(() => {})
-                await page.waitForTimeout(600)
-                await waitForPieChart()
-                await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-                await saveFrame()
-            } else if (frameIdx > 2 || !chartAlreadyOpen) {
-                await waitForPieChart()
+                await page.waitForTimeout(500)
                 await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
                 await saveFrame()
             }
+
+            // Frame 3: Expand Settings panel (Columns & Options)
+            const settingsPanel = page.locator('[data-tour="settings"]').last()
+            const settingsToggle = settingsPanel.locator('> div').first()
+            if (await settingsToggle.isVisible().catch(() => false)) {
+                await settingsToggle.click().catch(() => {})
+                await page.waitForTimeout(600)
+                await settingsPanel.scrollIntoViewIfNeeded().catch(() => {})
+                await page.waitForTimeout(200)
+                await saveFrame()
+
+                // Frame 4: Toggle Dark Mode & showcase Dark Summary + Pie Chart
+                const darkModeBtn = settingsPanel.locator('button').first()
+                if (await darkModeBtn.isVisible().catch(() => false)) {
+                    await darkModeBtn.click().catch(() => {})
+                    await page.waitForTimeout(300)
+                }
+                await settingsToggle.click().catch(() => {})
+                await page.waitForTimeout(400)
+                if (await summaryToggle.isVisible().catch(() => false) && !(await expenseCanvas.isVisible().catch(() => false))) {
+                    await summaryToggle.click().catch(() => {})
+                    await page.waitForTimeout(500)
+                }
+                if (await expenseCanvas.isVisible().catch(() => false)) {
+                    await waitForPieChart()
+                }
+                await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+                await saveFrame()
+            }
+        } else if (await summaryToggle.isVisible().catch(() => false)) {
+            // Tour ran: append a clean final frame with Summary & Pie Chart expanded
+            if (!(await expenseCanvas.isVisible().catch(() => false))) {
+                await summaryToggle.click().catch(() => {})
+                await page.waitForTimeout(600)
+            }
+            await waitForPieChart()
+            await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+            await saveFrame()
         }
 
         buildGifFromFrames(framesDir, `${variant.prefix}.gif`)

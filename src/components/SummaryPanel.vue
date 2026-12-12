@@ -1,5 +1,5 @@
 <template>
-<div v-if="isInitialDataLoaded" data-tour="summary" class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-8 print:border-none print:shadow-none">
+<div v-if="isInitialDataLoaded" v-show="summarySettings.showSummary" data-tour="summary" class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-8 print:border-none print:shadow-none">
     <div v-if="!isPrinting"
         @click="toggleChart"
         class="px-2 text-lg font-bold text-gray-700 dark:text-gray-300 flex justify-between items-center transition-colors select-none"
@@ -28,10 +28,11 @@
     </div>
     <div ref="chartContainer" v-show="canOpenSummary && isChartOpen" class="w-full mt-2 mb-2"
         :style="!isPrinting && lockedChartMinHeight ? { minHeight: lockedChartMinHeight + 'px' } : undefined">
-        <div v-if="!isPrinting" class="w-full flex flex-col mx-auto bg-gray-50 dark:bg-gray-700/30 p-2 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5">
+        <div v-if="!isPrinting && (hasDateColumn || summarySettings.showFilters)" class="w-full flex flex-col mx-auto bg-gray-50 dark:bg-gray-700/30 p-2 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5">
             <div v-if="!isPrinting"
-                @click="toggleChartSection('filter')"
-                class="flex items-center justify-end cursor-pointer select-none"
+                @click="summarySettings.showFilters && toggleChartSection('filter')"
+                class="flex items-center justify-end select-none"
+                :class="summarySettings.showFilters ? 'cursor-pointer' : ''"
             >
                 <div v-if="hasDateColumn && yearFilters.length > 1" class="flex flex-wrap gap-1.5 items-center justify-center sm:border-r border-gray-200 dark:border-gray-600 pr-2">
                     <span class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium flex items-center mr-1">📅 {{ translate('Year') }}:</span>
@@ -57,7 +58,7 @@
                         {{ m.month.toString().padStart(2, '0') }}
                     </button>
                 </div>
-                <span class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
+                <span v-if="summarySettings.showFilters" class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
                     <span class="transform transition-transform duration-300" :class="isFilterOpen ? 'rotate-180' : 'rotate-0'">▼</span>
                 </span>
             </div>
