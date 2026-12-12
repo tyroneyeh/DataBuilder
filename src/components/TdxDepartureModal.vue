@@ -4,9 +4,12 @@
     @click.self="$emit('close')">
     <div
         v-if="standbyActive"
-        class="fixed -inset-1 z-[70] bg-black text-white flex flex-col cursor-pointer touch-none select-none"
+        class="fixed -inset-1 z-[70] bg-black text-white flex flex-col cursor-pointer select-none touch-pan-y"
         :style="{ transform: `translate(${standbyJitter.x}px, ${standbyJitter.y}px)` }"
         @click="onStandbyTap"
+        @wheel="onStandbyWheel"
+        @touchstart.passive="onStandbyTouchStart"
+        @touchmove="onStandbyTouchMove"
     >
         <div class="flex items-center justify-between px-5 pt-4">
             <div class="text-4xl sm:text-5xl font-mono font-bold tabular-nums tracking-tight portrait:hidden">{{ nowClock }}</div>
@@ -39,7 +42,7 @@
                 </div>
             </template>
             <div v-else class="text-2xl text-gray-500">{{ translate('No upcoming departures found.') }}</div>
-            <div class="w-full max-w-md flex flex-col gap-1 overflow-hidden">
+            <div ref="standbyListEl" class="w-full max-w-md flex flex-col gap-1 overflow-y-auto overscroll-contain min-h-0 max-h-[45vh]">
                 <div
                     v-for="(s, i) in standbyItems"
                     :key="'standby-' + i"
@@ -52,7 +55,6 @@
                 </div>
             </div>
         </div>
-        <div class="pb-3 text-center text-[10px] text-gray-600">{{ standbyLocked ? translate('Standby locked') : translate('Tap to exit standby') }}</div>
     </div>
     <div
         v-else
@@ -117,14 +119,9 @@ export default {
         const standbyLocked = ref(false)
         const standbyNow = ref(Date.now())
         const standbyJitter = ref({ x: 0, y: 0 })
-        const standbyRowCount = ref(6)
+        const standbyListEl = ref(null)
         const nowClock = ref('')
 
-        const updateStandbyRowCount = () => {
-            standbyRowCount.value = Math.max(3, Math.min(10, Math.floor((window.innerHeight - 240) / 48)))
-        }
-        updateStandbyRowCount()
-        window.addEventListener('resize', updateStandbyRowCount)
         let standbyTimer = null
         let wakeLockSentinel = null
 
@@ -178,8 +175,8 @@ export default {
         const standbyItems = computed(() => {
             const now = standbyNow.value
             const upcoming = standbySorted.value.filter(item => departureTs(item) >= now - 10 * 60000)
-            const list = upcoming.length ? upcoming : standbySorted.value.slice(-standbyRowCount.value)
-            return list.slice(0, standbyRowCount.value)
+            const list = upcoming.length ? upcoming : standbySorted.value.slice(-30)
+            return list.slice(0, 30)
         })
 
         const standbyFocus = computed(() => {
@@ -198,6 +195,42 @@ export default {
 
         const onStandbyTap = () => {
             if (!standbyLocked.value) standbyMode.value = false
+        }
+
+        let standbyLastTouchY = null
+        const onStandbyTouchStart = (e) => {
+            standbyLastTouchY = e.changedTouches?.[0]?.clientY ?? null
+        }
+        const onStandbyTouchMove = (e) => {
+            const t = e.changedTouches?.[0]
+            const el = standbyListEl.value
+            const inside = el && el.contains(e.target)
+            const scrollable = inside && el.scrollHeight > el.clientHeight
+            let allow = false
+            if (!standbyLocked.value && scrollable && t && standbyLastTouchY != null) {
+                const dy = t.clientY - standbyLastTouchY
+                const atTop = el.scrollTop <= 0 && dy > 0
+                const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && dy < 0
+                allow = !atTop && !atBottom
+            }
+            standbyLastTouchY = t ? t.clientY : standbyLastTouchY
+            if (!allow) e.preventDefault()
+        }
+
+        const onStandbyWheel = (e) => {
+            if (standbyLocked.value) {
+                e.preventDefault()
+                return
+            }
+            const el = standbyListEl.value
+            const inside = el && el.contains(e.target)
+            if (inside && el.scrollHeight > el.clientHeight) {
+                const delta = e.deltaY
+                const atTop = el.scrollTop <= 0 && delta < 0
+                const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && delta > 0
+                if (!atTop && !atBottom) return
+            }
+            e.preventDefault()
         }
 
         const standbyTick = () => {
@@ -249,11 +282,10 @@ export default {
         })
         onUnmounted(() => {
             stopStandbyTimer()
-            window.removeEventListener('resize', updateStandbyRowCount)
             try { wakeLockSentinel?.release() } catch {}
         })
 
-        return { translate, standbyActive, standbyMode, standbyLocked, onStandbyTap, nowClock, standbyJitter, standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown }
+        return { translate, standbyActive, standbyMode, standbyLocked, onStandbyTap, onStandbyWheel, onStandbyTouchStart, onStandbyTouchMove, standbyListEl, nowClock, standbyJitter, standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown }
     }
 }
 </script>
