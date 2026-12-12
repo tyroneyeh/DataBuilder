@@ -90,17 +90,7 @@ async function captureVariant(browser, variant) {
             await page.waitForTimeout(850)
         }
 
-        // If tour was not visible, still capture static PNG + 1st frame
-        if (frameIdx === 1) {
-            const framePath = await saveFrame()
-            fs.copyFileSync(framePath, `${variant.prefix}.png`)
-        }
-
-        // Expand Summary & Charts for a clean final showcase frame
-        const summaryToggle = page.locator('[data-tour="summary"] > div').first()
-        if (await summaryToggle.isVisible().catch(() => false)) {
-            await summaryToggle.click().catch(() => {})
-            await page.waitForTimeout(1400)
+        const waitForPieChart = async () => {
             // doughnut chart animates scale from 0 — wait until the canvas has non-blank pixels
             await page.waitForFunction(() => {
                 const canvas = document.getElementById('expenseChart')
@@ -115,8 +105,35 @@ async function captureVariant(browser, variant) {
             }, { timeout: 15000 }).catch(() => {})
             // animation (~1s) may still be running once first pixels appear
             await page.waitForTimeout(1200)
-            await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-            await saveFrame()
+        }
+
+        // If tour was not visible, still capture static PNG + 1st frame
+        const expenseCanvas = page.locator('#expenseChart')
+        const chartAlreadyOpen = await expenseCanvas.isVisible().catch(() => false)
+        if (frameIdx === 1) {
+            if (chartAlreadyOpen) {
+                await waitForPieChart()
+                await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+            }
+            const framePath = await saveFrame()
+            fs.copyFileSync(framePath, `${variant.prefix}.png`)
+        }
+
+        // Expand Summary & Charts for a clean final showcase frame (don't collapse if already open)
+        const summaryToggle = page.locator('[data-tour="summary"] > div').first()
+        if (await summaryToggle.isVisible().catch(() => false)) {
+            const isOpenNow = await expenseCanvas.isVisible().catch(() => false)
+            if (!isOpenNow) {
+                await summaryToggle.click().catch(() => {})
+                await page.waitForTimeout(600)
+                await waitForPieChart()
+                await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+                await saveFrame()
+            } else if (frameIdx > 2 || !chartAlreadyOpen) {
+                await waitForPieChart()
+                await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+                await saveFrame()
+            }
         }
 
         buildGifFromFrames(framesDir, `${variant.prefix}.gif`)

@@ -502,7 +502,7 @@
 </template>
 
 <script>
-import { computed, unref } from 'vue'
+import { computed, nextTick, onMounted, unref, watch } from 'vue'
 import { translate } from '../utils.js'
 
 export default {
@@ -514,6 +514,18 @@ export default {
         const calendarOnlyMode = computed(() => !unref(props.ctx.hasHeatmapData) && Boolean(unref(props.ctx.showTwCalendarHolidays)))
         const isCalendarViewMode = computed(() => unref(props.ctx.heatmapViewMode) === 'calendar' || calendarOnlyMode.value)
         const isHeatmapViewMode = computed(() => unref(props.ctx.heatmapViewMode) === 'heatmap' && !calendarOnlyMode.value)
+        const syncChartWhenMounted = () => {
+            if (unref(props.ctx.isInitialDataLoaded) && unref(props.ctx.isChartOpen) && typeof props.ctx.debouncedUpdateChart === 'function') {
+                nextTick(() => props.ctx.debouncedUpdateChart())
+            }
+        }
+        onMounted(syncChartWhenMounted)
+        watch(
+            () => [unref(props.ctx.isInitialDataLoaded), unref(props.ctx.isChartOpen)],
+            ([loaded, open]) => {
+                if (loaded && open) syncChartWhenMounted()
+            }
+        )
         return { ...props.ctx, translate, calendarOnlyMode, isCalendarViewMode, isHeatmapViewMode }
     }
 }
