@@ -1772,7 +1772,7 @@ import { Workbox } from 'workbox-window'
 import { loadScript, currentLanguage, translate, debounce, SimpleDB, defaultColors, getAttachmentIcon, formatAttachmentSize, downloadAttachment } from './utils.js'
 import { barcodeDirective, loadQRCode } from './barcode.js'
 import { TRA_STATIONS } from './tra-stations.js'
-import { fetchTwYearHolidays, getCachedTwYearHolidays, isTwOfficeHoliday } from './tw-holidays.js'
+import { fetchTwYearHolidays, getCachedTwYearHolidays, isTwOfficeHoliday, parseHolidayWorkspaceData, resolveDayHolidays, buildTwHolidayImportRows } from './tw-holidays.js'
 import MarkdownIt from 'markdown-it'
 import {
     translateTargetLangOptions,
@@ -4390,7 +4390,7 @@ export default {
                 const reqBody = { clientId, clientSecret, query, date, time, lang }
                 const inferredMode = inferTdxModeFromQuery(query)
                 if (inferredMode === 'bus' || inferredMode === 'mrt') {
-                    reqBody.isHoliday = await isTwOfficeHoliday(date)
+                    reqBody.isHoliday = await resolveIsOfficeHoliday(date)
                 }
                 if (cachedFareEntry) reqBody.skipFare = true
                 if (tdxPicker.value.userLat != null && tdxPicker.value.userLng != null) {
@@ -15456,6 +15456,150 @@ export default {
 
         const twHolidaysByYear = ref({})
         const showTwCalendarHolidays = computed(() => currentLanguage.value === 'zh-TW')
+        const HOLIDAY_WS_KEY_STORAGE = 'ty_holiday_ws_key'
+        const HOLIDAY_WS_DEFAULT_NAMES = ['國定假日', '国定假日', 'Holidays', 'National Holidays', '祝日', '공휴일', 'Festivos', 'Jours fériés', 'Feiertage', 'Festività', 'Feriados', 'Праздники', 'Hari Libur', 'Ngày lễ', 'วันหยุด', 'Cuti Umum', 'Tatiller', 'العطلات', 'छुट्टियाँ', 'Свята', 'Helgdagar', 'Svátky', 'Feestdagen', 'Święta', 'Mga Piyesta', 'விடுமுறைகள்']
+        const storedHolidayWsKey = ref(localStorage.getItem(HOLIDAY_WS_KEY_STORAGE) || '')
+        const holidayWorkspaceKey = computed(() => {
+            if (storedHolidayWsKey.value && savedKeysList.value.includes(storedHolidayWsKey.value)) {
+                return storedHolidayWsKey.value
+            }
+            const defaultName = translate('National Holidays')
+            return savedKeysList.value.find(k => k === defaultName || HOLIDAY_WS_DEFAULT_NAMES.includes(k)) || ''
+        })
+        const holidayWorkspaceCache = ref(null)
+        const buildDefaultHolidayWorkspaceColumns = () => [
+            { id: 'holiday_date', label: translate('Date'), type: 'date' },
+            { id: 'holiday_name', label: translate('Holiday Name'), type: 'text' },
+            { id: 'holiday_is_off', label: translate('Day Off'), type: 'checkbox' },
+            { id: 'holiday_annual', label: translate('Repeat Yearly'), type: 'checkbox' },
+            { id: 'holiday_category', label: translate('Category'), type: 'category' },
+            { id: 'holiday_note', label: translate('Note'), type: 'text' }
+        ]
+        const refreshHolidayWorkspaceCache = async () => {
+            const wsKey = holidayWorkspaceKey.value
+            if (!wsKey) {
+                holidayWorkspaceCache.value = null
+                return
+            }
+            if (wsKey === currentStorageKey.value) return
+            try {
+                const wsData = await db.get(wsKey)
+                holidayWorkspaceCache.value = wsData ? parseHolidayWorkspaceData(wsData) : null
+            } catch {}
+        }
+        const activeHolidayWorkspaceData = computed(() => {
+            const wsKey = holidayWorkspaceKey.value
+            if (!wsKey) return null
+            if (wsKey === currentStorageKey.value) {
+                return parseHolidayWorkspaceData({ columns: columns.value, rows: rows.value })
+            }
+            return holidayWorkspaceCache.value
+        })
+        watch([holidayWorkspaceKey, currentStorageKey], () => {
+            refreshHolidayWorkspaceCache()
+        }, { immediate: true })
+
+        const resolveIsOfficeHoliday = async (dateStr) => {
+            if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false
+            const dow = new Date(`${dateStr}T00:00:00Z`).getUTCDay()
+            if (dow === 0 || dow === 6) return false
+            if (!activeHolidayWorkspaceData.value) return isTwOfficeHoliday(dateStr)
+            const apiMap = await fetchTwYearHolidays(dateStr.slice(0, 4))
+            const resolved = resolveDayHolidays({
+                dateStr,
+                dow,
+                apiEntry: apiMap?.[dateStr] || null,
+                wsData: activeHolidayWorkspaceData.value
+            })
+            return resolved.isNationalHoliday
+        }
+
+        const HOLIDAY_IMPORTED_YEARS_STORAGE = 'ty_holiday_imported_years'
+        const readImportedHolidayYears = () => {
+            try {
+                const list = JSON.parse(localStorage.getItem(HOLIDAY_IMPORTED_YEARS_STORAGE) || '[]')
+                return Array.isArray(list) ? list : []
+            } catch {
+                return []
+            }
+        }
+        const markHolidayYearImported = (wsKey, yearStr) => {
+            try {
+                const tag = `${wsKey}:${yearStr}`
+                const list = readImportedHolidayYears()
+                if (!list.includes(tag)) {
+                    list.push(tag)
+                    localStorage.setItem(HOLIDAY_IMPORTED_YEARS_STORAGE, JSON.stringify(list))
+                }
+            } catch {}
+        }
+
+        const openHolidayWorkspace = async () => {
+            const targetYear = (calendarMonthData.value.monthLabel || '').slice(0, 4) || String(new Date().getFullYear())
+            const existingKey = holidayWorkspaceKey.value
+            const yearMap = showTwCalendarHolidays.value ? await fetchTwYearHolidays(targetYear) : null
+            const importedTags = readImportedHolidayYears()
+
+            if (existingKey && currentStorageKey.value === existingKey) {
+                if (yearMap && !importedTags.includes(`${existingKey}:${targetYear}`)) {
+                    const { newRows, addedCount } = buildTwHolidayImportRows({ yearMap, cols: columns.value, existingRows: rows.value })
+                    if (addedCount > 0) {
+                        rows.value = [...rows.value, ...newRows]
+                        onDataEdited('rows')
+                    }
+                    markHolidayYearImported(existingKey, targetYear)
+                }
+                return
+            }
+
+            if (existingKey) {
+                if (yearMap && !importedTags.includes(`${existingKey}:${targetYear}`)) {
+                    const existing = await db.get(existingKey)
+                    if (existing) {
+                        const wsCols = (Array.isArray(existing.columns) && existing.columns.length) ? existing.columns : buildDefaultHolidayWorkspaceColumns()
+                        const { newRows, addedCount } = buildTwHolidayImportRows({ yearMap, cols: wsCols, existingRows: existing.rows || [] })
+                        if (addedCount > 0) {
+                            const nextWsData = {
+                                ...existing,
+                                columns: wsCols,
+                                rows: [...(existing.rows || []), ...newRows],
+                                updatedAt: Date.now()
+                            }
+                            await db.set(existingKey, nextWsData)
+                            holidayWorkspaceCache.value = parseHolidayWorkspaceData(nextWsData)
+                        }
+                        markHolidayYearImported(existingKey, targetYear)
+                    }
+                }
+                selectWorkspaceKey(existingKey)
+                return
+            }
+
+            const wsKey = translate('National Holidays')
+            const wsCols = buildDefaultHolidayWorkspaceColumns()
+            const now = Date.now()
+            const { newRows } = yearMap ? buildTwHolidayImportRows({ yearMap, cols: wsCols, existingRows: [], now }) : { newRows: [] }
+            const nextWsData = {
+                title: wsKey,
+                colCount: wsCols.length,
+                columns: wsCols,
+                rows: newRows,
+                note: '',
+                budgets: {},
+                isBlank: false,
+                updatedAt: now
+            }
+            await db.set(wsKey, nextWsData)
+            if (!savedKeysList.value.includes(wsKey)) {
+                savedKeysList.value = [...savedKeysList.value, wsKey]
+                localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
+            }
+            storedHolidayWsKey.value = wsKey
+            localStorage.setItem(HOLIDAY_WS_KEY_STORAGE, wsKey)
+            if (yearMap) markHolidayYearImported(wsKey, targetYear)
+            holidayWorkspaceCache.value = parseHolidayWorkspaceData(nextWsData)
+            selectWorkspaceKey(wsKey)
+        }
 
         const getWeekdayStr = (dateStr) => {
             const d = parseLocalDate(dateStr)
@@ -15578,12 +15722,12 @@ export default {
             const holidayMap = showTwCalendarHolidays.value
                 ? (twHolidaysByYear.value[yearKey] || getCachedTwYearHolidays(yearKey) || null)
                 : null
+            const customWsHolidays = activeHolidayWorkspaceData.value
             for (let d = new Date(startGrid); d <= endGrid; d.setDate(d.getDate() + 1)) {
                 const dY = d.getFullYear()
                 const dM = d.getMonth() + 1
                 const dD = d.getDate()
                 const dow = d.getDay()
-                const isWeekend = dow === 0 || dow === 6
                 const dateStr = `${dY}-${String(dM).padStart(2, '0')}-${String(dD).padStart(2, '0')}`
                 const inMonth = dY === yearNum && dM === monthNum
                 const amount = inMonth ? (dailySums[dateStr] || 0) : 0
@@ -15592,14 +15736,14 @@ export default {
                 const hasValue = isDualMode ? (expense > 0 || income > 0) : amount !== 0
                 const dayKey = `${dateStr}${getWeekdayStr(dateStr)}`
                 const dayItems = inMonth ? (dailyItems[dateStr] || []) : []
-                const hEntry = inMonth && holidayMap ? holidayMap[dateStr] : null
-                const isNationalHoliday = Boolean(hEntry && hEntry.h)
-                const isMakeupWorkday = Boolean(hEntry && !hEntry.h && (isWeekend || String(hEntry.c || '').includes('補行上班')))
-                const holidayName = hEntry
-                    ? (hEntry.n || (isMakeupWorkday ? '補班' : (hEntry.h && hEntry.c ? hEntry.c : '')))
-                    : ''
-                const holidayShortName = holidayName ? holidayName.replace(/^中華民國/, '') : ''
-                const holidayDescription = hEntry?.d || ''
+                const resolvedHoliday = inMonth
+                    ? resolveDayHolidays({
+                        dateStr,
+                        dow,
+                        apiEntry: holidayMap ? holidayMap[dateStr] : null,
+                        wsData: customWsHolidays
+                    })
+                    : { isNationalHoliday: false, isMakeupWorkday: false, badges: [] }
                 cells.push({
                     dateStr,
                     day: dD,
@@ -15611,11 +15755,9 @@ export default {
                     hasValue,
                     isToday: dateStr === todayStr,
                     isSelected: inMonth && selectedChartDate.value === dayKey,
-                    isNationalHoliday,
-                    isMakeupWorkday,
-                    holidayName,
-                    holidayShortName,
-                    holidayDescription,
+                    isNationalHoliday: resolvedHoliday.isNationalHoliday,
+                    isMakeupWorkday: resolvedHoliday.isMakeupWorkday,
+                    holidayBadges: resolvedHoliday.badges,
                     items: dayItems,
                     visibleItems: showDoneItems ? dayItems : dayItems.filter(i => !i.done),
                     heatLevel: maxAbsVal > 0 ? Math.abs(amount) / maxAbsVal : 0,
@@ -15679,8 +15821,10 @@ export default {
 
         const getCalendarCellTooltip = (cell) => {
             if (!cell.inMonth) return ''
-            const holidayParts = [cell.holidayName, cell.holidayDescription && cell.holidayDescription !== cell.holidayName ? cell.holidayDescription : ''].filter(Boolean)
-            const holidaySuffix = holidayParts.length ? ` [${holidayParts.join(' · ')}]` : ''
+            const holidayParts = (cell.holidayBadges || []).map(b =>
+                b.description && b.description !== b.name ? `${b.name} · ${b.description}` : b.name
+            ).filter(Boolean)
+            const holidaySuffix = holidayParts.length ? ` [${holidayParts.join(' / ')}]` : ''
             const header = `${cell.dateStr}${getWeekdayStr(cell.dateStr)}${holidaySuffix}`
             if (!selectedChartDateColId.value) return header
             const itemsSuffix = calendarDisplayMode.value === 'field' && cell.items?.length
@@ -20017,6 +20161,7 @@ export default {
             isSummaryCountMode, isTrendChartOpen, legendBudgetPct, legendRankTextColor, lockedChartMinHeight, 
             monthFilters, monthHeatClasses, selectedChartCatColId, selectedChartDateColId, 
             selectedChartNumColId, setHeatmapViewMode, showTwCalendarHolidays, stepCalendarMonth, summarySettings, timeUnit, 
+            holidayWorkspaceKey, openHolidayWorkspace,
             toLocaleString, toggleCalendarDate, toggleCalendarDisplayMode, toggleCalendarItemsExpand, toggleCalendarShowDoneItems, toggleChart, toggleChartPrivacy, toggleChartSection, 
             toggleFilter, toggleLegend, toggleTrendChartType, translate, trendChartType, yearFilters, 
             yearHeatClasses, chartContainer, heatmapCanvas, heatmapCanvasWrapper, heatmapScrollContainer

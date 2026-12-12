@@ -338,6 +338,16 @@
                 </div>
                 <div class="print:hidden flex items-center gap-1.5 ml-auto shrink-0">
                     <button
+                        v-if="isHeatmapChartOpen && isCalendarViewMode"
+                        type="button"
+                        @click.stop="openHolidayWorkspace"
+                        class="h-[26px] px-2 rounded-md text-[11px] font-bold flex items-center gap-1 border transition-colors whitespace-nowrap"
+                        :class="holidayWorkspaceKey
+                            ? 'bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700 hover:bg-rose-100 dark:hover:bg-rose-900/60'
+                            : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
+                        :data-tooltip="holidayWorkspaceKey ? translate('Open holiday workspace') : translate('Create holiday workspace')"
+                    >🎉 {{ translate('Holidays') }}</button>
+                    <button
                         v-if="isHeatmapChartOpen && isCalendarViewMode && !calendarOnlyMode && hasCalendarFieldCol"
                         type="button"
                         @click.stop="toggleCalendarDisplayMode"
@@ -431,12 +441,15 @@
                                                 : 'text-gray-600 dark:text-gray-300 print:text-gray-700')))"
                             >{{ cell.day }}</span>
                             <span
-                                v-if="cell.inMonth && cell.holidayShortName"
+                                v-for="(badge, bIdx) in (cell.inMonth ? (cell.holidayBadges || []).slice(0, 2) : [])"
+                                :key="bIdx"
                                 class="w-full text-center text-[8px] sm:text-[9px] leading-tight truncate font-medium mt-0.5"
-                                :class="cell.isMakeupWorkday
+                                :class="badge.kind === 'makeup'
                                     ? 'text-amber-600 dark:text-amber-400 print:text-amber-700'
-                                    : 'text-rose-500/90 dark:text-rose-400/90 print:text-rose-600'"
-                            >{{ cell.holidayShortName }}</span>
+                                    : (badge.kind === 'custom'
+                                        ? 'text-violet-600 dark:text-violet-400 print:text-violet-700'
+                                        : 'text-rose-500/90 dark:text-rose-400/90 print:text-rose-600')"
+                            >{{ badge.shortName }}</span>
                         </div>
                         <div v-if="cell.inMonth && calendarDisplayMode === 'field' && cell.visibleItems.length" class="w-full mt-0.5 leading-none flex flex-col items-end gap-0.5">
                             <template v-if="!calendarExpandedDates.has(cell.dateStr)">
