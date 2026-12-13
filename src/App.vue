@@ -15685,43 +15685,53 @@ export default {
             } catch {}
         }
 
+        const hasHolidayEntries = (yearMap) => Boolean(yearMap && typeof yearMap === 'object' && Object.keys(yearMap).length > 0)
+
+        const importTwHolidayYearToWorkspace = async (existingKey, targetYear, yearMap) => {
+            if (!existingKey || !hasHolidayEntries(yearMap)) return 0
+            const importedTags = readImportedHolidayYears()
+            if (importedTags.includes(`${existingKey}:${targetYear}`)) return 0
+
+            if (currentStorageKey.value === existingKey) {
+                const { newRows, addedCount } = buildTwHolidayImportRows({ yearMap, cols: columns.value, existingRows: rows.value })
+                if (addedCount > 0) {
+                    rows.value = [...rows.value, ...newRows]
+                    onDataEdited('rows')
+                }
+                markHolidayYearImported(existingKey, targetYear)
+                return addedCount
+            }
+
+            const existing = await db.get(existingKey)
+            if (!existing) return 0
+            const wsCols = (Array.isArray(existing.columns) && existing.columns.length) ? existing.columns : buildDefaultHolidayWorkspaceColumns()
+            const { newRows, addedCount } = buildTwHolidayImportRows({ yearMap, cols: wsCols, existingRows: existing.rows || [] })
+            if (addedCount > 0) {
+                const nextWsData = {
+                    ...existing,
+                    columns: wsCols,
+                    rows: [...(existing.rows || []), ...newRows],
+                    updatedAt: Date.now()
+                }
+                await db.set(existingKey, nextWsData)
+                holidayWorkspaceCache.value = parseHolidayWorkspaceData(nextWsData)
+            }
+            markHolidayYearImported(existingKey, targetYear)
+            return addedCount
+        }
+
         const openHolidayWorkspace = async () => {
             const targetYear = (calendarMonthData.value.monthLabel || '').slice(0, 4) || String(new Date().getFullYear())
             const existingKey = holidayWorkspaceKey.value
             const yearMap = showTwCalendarHolidays.value ? await fetchTwYearHolidays(targetYear) : null
-            const importedTags = readImportedHolidayYears()
 
             if (existingKey && currentStorageKey.value === existingKey) {
-                if (yearMap && !importedTags.includes(`${existingKey}:${targetYear}`)) {
-                    const { newRows, addedCount } = buildTwHolidayImportRows({ yearMap, cols: columns.value, existingRows: rows.value })
-                    if (addedCount > 0) {
-                        rows.value = [...rows.value, ...newRows]
-                        onDataEdited('rows')
-                    }
-                    markHolidayYearImported(existingKey, targetYear)
-                }
+                await importTwHolidayYearToWorkspace(existingKey, targetYear, yearMap)
                 return
             }
 
             if (existingKey) {
-                if (yearMap && !importedTags.includes(`${existingKey}:${targetYear}`)) {
-                    const existing = await db.get(existingKey)
-                    if (existing) {
-                        const wsCols = (Array.isArray(existing.columns) && existing.columns.length) ? existing.columns : buildDefaultHolidayWorkspaceColumns()
-                        const { newRows, addedCount } = buildTwHolidayImportRows({ yearMap, cols: wsCols, existingRows: existing.rows || [] })
-                        if (addedCount > 0) {
-                            const nextWsData = {
-                                ...existing,
-                                columns: wsCols,
-                                rows: [...(existing.rows || []), ...newRows],
-                                updatedAt: Date.now()
-                            }
-                            await db.set(existingKey, nextWsData)
-                            holidayWorkspaceCache.value = parseHolidayWorkspaceData(nextWsData)
-                        }
-                        markHolidayYearImported(existingKey, targetYear)
-                    }
-                }
+                await importTwHolidayYearToWorkspace(existingKey, targetYear, yearMap)
                 selectWorkspaceKey(existingKey)
                 return
             }
@@ -15729,7 +15739,7 @@ export default {
             const wsKey = translate('National Holidays')
             const wsCols = buildDefaultHolidayWorkspaceColumns()
             const now = Date.now()
-            const { newRows } = yearMap ? buildTwHolidayImportRows({ yearMap, cols: wsCols, existingRows: [], now }) : { newRows: [] }
+            const { newRows } = hasHolidayEntries(yearMap) ? buildTwHolidayImportRows({ yearMap, cols: wsCols, existingRows: [], now }) : { newRows: [] }
             const nextWsData = {
                 title: wsKey,
                 colCount: wsCols.length,
@@ -15747,7 +15757,7 @@ export default {
             }
             storedHolidayWsKey.value = wsKey
             localStorage.setItem(HOLIDAY_WS_KEY_STORAGE, wsKey)
-            if (yearMap) markHolidayYearImported(wsKey, targetYear)
+            if (hasHolidayEntries(yearMap)) markHolidayYearImported(wsKey, targetYear)
             holidayWorkspaceCache.value = parseHolidayWorkspaceData(nextWsData)
             selectWorkspaceKey(wsKey)
         }
@@ -15763,15 +15773,16 @@ export default {
         }
         const ensureTwCalendarHolidays = async (yearStr) => {
             const y = String(yearStr || '').trim()
-            if (!/^\d{4}$/.test(y) || twHolidaysByYear.value[y]) return
-            const cached = getCachedTwYearHolidays(y)
-            if (cached) {
-                twHolidaysByYear.value = { ...twHolidaysByYear.value, [y]: cached }
-                return
+            if (!/^\d{4}$/.test(y)) return
+            let data = twHolidaysByYear.value[y] || getCachedTwYearHolidays(y)
+            if (!data) {
+                data = await fetchTwYearHolidays(y)
             }
-            const data = await fetchTwYearHolidays(y)
-            if (data) {
+            if (data && !twHolidaysByYear.value[y]) {
                 twHolidaysByYear.value = { ...twHolidaysByYear.value, [y]: data }
+            }
+            if (holidayWorkspaceKey.value && hasHolidayEntries(data)) {
+                await importTwHolidayYearToWorkspace(holidayWorkspaceKey.value, y, data)
             }
         }
 
