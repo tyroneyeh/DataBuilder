@@ -14,7 +14,7 @@ const tokenInFlight = new Map()
 const tdxMemCache = new Map()
 const tdxInFlight = new Map()
 const tokenPacer = new Map()
-const TDX_MIN_INTERVAL_MS = 350
+const TDX_MIN_INTERVAL_MS = 750
 const TDX_MEM_CACHE_MAX = 120
 const TTL_1D = 86400
 const TTL_7D = 604800
@@ -532,9 +532,10 @@ const tdxGet = async (path, token, { ttlSec = 0 } = {}) => {
             lastErr = new Error(`TDX API error (${res.status}): ${text.slice(0, 160)}`)
             if ((res.status === 429 || res.status === 503) && attempt < 2) {
                 const retryAfter = Number(res.headers.get('Retry-After'))
+                const jitter = Math.floor(Math.random() * 350)
                 const backoffMs = Number.isFinite(retryAfter) && retryAfter > 0
-                    ? Math.min(3000, retryAfter * 1000)
-                    : Math.min(3000, 900 * (attempt + 1))
+                    ? Math.min(4000, retryAfter * 1000 + jitter)
+                    : Math.min(4000, 1200 * (attempt + 1) + jitter)
                 await sleepMs(backoffMs)
                 continue
             }
@@ -1344,11 +1345,11 @@ const queryParking = async (parsed, date, time, limit, token, { useZh, t }, user
     const [availRes, infoRes] = await Promise.allSettled(
         isOnStreet
             ? [
-                tdxGet(`/v1/Parking/OnStreet/ParkingSegmentAvailability/City/${parsed.city}?$format=JSON`, token, { ttlSec: 0 }),
+                tdxGet(`/v1/Parking/OnStreet/ParkingSegmentAvailability/City/${parsed.city}?$format=JSON`, token, { ttlSec: 30 }),
                 tdxGet(`/v1/Parking/OnStreet/ParkingSegment/City/${parsed.city}?$format=JSON`, token, { ttlSec: TTL_7D })
             ]
             : [
-                tdxGet(`/v1/Parking/OffStreet/ParkingAvailability/City/${parsed.city}?$format=JSON`, token, { ttlSec: 0 }),
+                tdxGet(`/v1/Parking/OffStreet/ParkingAvailability/City/${parsed.city}?$format=JSON`, token, { ttlSec: 30 }),
                 tdxGet(`/v1/Parking/OffStreet/CarPark/City/${parsed.city}?$select=CarParkID,Address,FareDescription,CarParkPosition&$format=JSON`, token, { ttlSec: TTL_7D })
             ]
     )
@@ -1477,7 +1478,7 @@ const haversineMeters = (lat1, lng1, lat2, lng2) => {
 
 const queryBike = async (parsed, date, time, limit, token, { useZh, t }, userCoords = null) => {
     const [availRes, stationRes] = await Promise.allSettled([
-        tdxGet(`/v2/Bike/Availability/City/${parsed.city}?$format=JSON`, token, { ttlSec: 0 }),
+        tdxGet(`/v2/Bike/Availability/City/${parsed.city}?$format=JSON`, token, { ttlSec: 30 }),
         tdxGet(`/v2/Bike/Station/City/${parsed.city}?$select=StationUID,StationName,StationAddress,StationPosition&$format=JSON`, token, { ttlSec: TTL_7D })
     ])
     if (availRes.status === 'rejected') throw availRes.reason
