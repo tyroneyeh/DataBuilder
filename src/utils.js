@@ -263,6 +263,29 @@ export class SimpleDB {
         })
     }
 
+    async getAllKeys() {
+        const db = await this.init()
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, 'readonly')
+            const request = tx.objectStore(this.storeName).getAllKeys()
+
+            request.onsuccess = () => resolve(request.result || [])
+            request.onerror = () => reject(request.error)
+        })
+    }
+
+    async clear() {
+        const db = await this.init()
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, 'readwrite')
+            tx.objectStore(this.storeName).clear()
+
+            tx.oncomplete = () => resolve(true)
+            tx.onerror = () => reject(tx.error)
+            tx.onabort = () => reject(tx.error || new Error('Transaction aborted'))
+        })
+    }
+
     close() {
         if (this.db) {
             this.db.close()

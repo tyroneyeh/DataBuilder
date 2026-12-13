@@ -203,6 +203,20 @@
                             <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-500 peer-checked:bg-blue-500"></div>
                         </label>
                     </div>
+                    <div class="flex items-center justify-between pt-3 border-t border-gray-200 dark:border-gray-600 mt-3">
+                        <div>
+                            <div class="text-sm font-bold text-gray-800 dark:text-gray-200">
+                                💾 {{ translate('Sync Snapshot Cache') }}
+                            </div>
+                            <div class="text-xs text-gray-500 dark:text-gray-400 mt-1 mr-4 leading-relaxed">
+                                {{ translate('Cache synced sheet data locally to speed up diff updates and reduce API reads. Turning off clears cached snapshots.') }}
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input type="checkbox" v-model="isSheetSnapshotEnabled" class="sr-only peer">
+                            <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-500 peer-checked:bg-blue-500"></div>
+                        </label>
+                    </div>
                     <div v-if="isAutoSyncEnabled && sheetImportUrl" class="mt-3 pt-3 border-t border-gray-200 dark:border-gray-600">
                         <div class="text-xs font-bold text-gray-700 dark:text-gray-300">{{ translate('Worksheets to sync') }}</div>
                         <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">{{ translate('Only checked worksheets will auto sync to Google Sheets.') }}</div>

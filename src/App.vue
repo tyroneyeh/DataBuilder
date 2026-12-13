@@ -1862,8 +1862,10 @@ export default {
         const db = new SimpleDB()
         const sheetSyncSnapshotDb = new SimpleDB('snapshots', 'ty-db-sheet-snapshots')
         const tdxCacheDb = new SimpleDB('tdx-cache', 'ty-db-tdx-cache')
+        const isSheetSnapshotEnabled = ref(localStorage.getItem('ty_sheet_snapshot_enabled') !== '0')
         const sheetSyncSnapshotCache = new Map()
         const getSheetSyncSnapshot = async (spreadsheetId, workspaceKey) => {
+            if (!isSheetSnapshotEnabled.value) return null
             const key = `${spreadsheetId}::${workspaceKey}`
             if (sheetSyncSnapshotCache.has(key)) return sheetSyncSnapshotCache.get(key)
             try {
@@ -1875,6 +1877,7 @@ export default {
             }
         }
         const saveSheetSyncSnapshot = async (spreadsheetId, workspaceKey, snap) => {
+            if (!isSheetSnapshotEnabled.value) return
             const key = `${spreadsheetId}::${workspaceKey}`
             sheetSyncSnapshotCache.set(key, snap)
             try {
@@ -1888,6 +1891,30 @@ export default {
                 await sheetSyncSnapshotDb.remove(key)
             } catch {}
         }
+        const clearWorkspaceSheetSnapshots = async (workspaceKey) => {
+            if (!workspaceKey) return
+            const suffix = `::${workspaceKey}`
+            for (const key of Array.from(sheetSyncSnapshotCache.keys())) {
+                if (key.endsWith(suffix)) sheetSyncSnapshotCache.delete(key)
+            }
+            try {
+                const keys = await sheetSyncSnapshotDb.getAllKeys()
+                for (const key of keys) {
+                    if (typeof key === 'string' && key.endsWith(suffix)) {
+                        await sheetSyncSnapshotDb.remove(key)
+                    }
+                }
+            } catch {}
+        }
+        watch(isSheetSnapshotEnabled, async (enabled) => {
+            localStorage.setItem('ty_sheet_snapshot_enabled', enabled ? '1' : '0')
+            if (!enabled) {
+                sheetSyncSnapshotCache.clear()
+                try {
+                    await sheetSyncSnapshotDb.clear()
+                } catch {}
+            }
+        })
         const currentStorageKey = ref('')
         const storageKeyInput = ref('')
         const isWorkspaceDropdownOpen = ref(false)
@@ -7901,6 +7928,7 @@ export default {
 
             debouncedSave.cancel()
             await db.remove(targetKey)
+            await clearWorkspaceSheetSnapshots(targetKey)
             WORKSPACE_STORAGE_SUFFIXES.forEach(suffix => {
                 localStorage.removeItem(`${targetKey}${suffix}`)
             })
@@ -13633,6 +13661,7 @@ export default {
                 clearRestoreScrollTimers()
                 localStorage.removeItem(`${currentStorageKey.value}_scrollTop`)
                 await db.remove(currentStorageKey.value)
+                await clearWorkspaceSheetSnapshots(currentStorageKey.value)
 
                 if (rows.value.length === 0) {
                     savedKeysList.value = savedKeysList.value.filter(key => key !== currentStorageKey.value)
@@ -20319,7 +20348,7 @@ export default {
             exchangeSourceColumns, exchangeToCurrency, exchangeToCurrencyOptions, fetchCfAiModels, formulaA, 
             formulaB, formulaC, geminiApiKey, gistId, gistIdFocused, githubToken, 
             googleCalendarEnabledWorkspaces, googleClientId, googleMapsKey, googleSyncEnabledWorkspaces, 
-            googleVisionKey, hasDateColumn, isAutoSyncEnabled, isCalcType, isCalendarPushEnabled, isDark, 
+            googleVisionKey, hasDateColumn, isAutoSyncEnabled, isCalcType, isCalendarPushEnabled, isDark, isSheetSnapshotEnabled, 
             isInsertBeforeFutureEnabled, isPrinting, isSettingsOpen, isVoiceEnabled, newBarcodeFormat, 
             newColAiPrompt, newColDecimals, newColLabel, newColTargetLang, newColType, numberColumns, 
             playTestSound, rows, savedKeysList, shareSettings, sheetImportUrl, showGistTokenTips, 
@@ -20867,6 +20896,7 @@ export default {
             importFromGoogleSheets,
             exportToGoogleSheets,
             isAutoSyncEnabled,
+            isSheetSnapshotEnabled,
             isInsertBeforeFutureEnabled,
             isCollapseFutureEnabled,
             isCalendarPushEnabled,
