@@ -2112,7 +2112,7 @@ export default {
             })
             return photos
         })
-        const cellTextSpeechProgress = reactive({ text: '', charIndex: -1 })
+        const cellTextSpeechProgress = reactive({ text: '', charIndex: -1, isSelection: false })
         const openCellTextModal = async (row, col) => {
             if (!row || !col || (col.id !== 'note' && !isCellTextExpandable(col.type))) return
             const val = String(row[col.id] ?? '')
@@ -2121,6 +2121,9 @@ export default {
                 window.speechSynthesis.cancel()
             }
             isCellTextSpeaking.value = false
+            cellTextSpeechProgress.text = ''
+            cellTextSpeechProgress.charIndex = -1
+            cellTextSpeechProgress.isSelection = false
             cellTextModal.value = {
                 isOpen: true,
                 rowId: row.id,
@@ -2152,6 +2155,9 @@ export default {
                 window.speechSynthesis.cancel()
             }
             isCellTextSpeaking.value = false
+            cellTextSpeechProgress.text = ''
+            cellTextSpeechProgress.charIndex = -1
+            cellTextSpeechProgress.isSelection = false
             stopColumnReadAloud()
             cellTextModal.value.isOpen = false
             cellTextModal.value.rowId = null
@@ -2167,14 +2173,17 @@ export default {
             const fullText = String(cellTextModal.value.value || '')
             const el = cellTextModalRef.value?.input
             let text = fullText.trim()
+            let isSelection = false
             if (el && typeof el.selectionStart === 'number' && el.selectionStart !== el.selectionEnd) {
                 text = fullText.slice(el.selectionStart, el.selectionEnd).trim()
+                isSelection = true
             }
             if (!text) return
             window.speechSynthesis.cancel()
             const utterance = new SpeechSynthesisUtterance(text)
             cellTextSpeechProgress.text = text
             cellTextSpeechProgress.charIndex = -1
+            cellTextSpeechProgress.isSelection = isSelection
             let lang = cellTextModal.value.lang || ''
             if (!lang) {
                 const scriptLang = guessLanguageFromScript(text)

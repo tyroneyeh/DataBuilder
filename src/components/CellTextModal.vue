@@ -84,6 +84,7 @@
                 <template v-if="modal.value">
                     <button
                         type="button"
+                        @mousedown.prevent
                         @click="$emit('speak')"
                         class="px-2 py-1 text-xs rounded-md transition-colors"
                         :class="speaking ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/60' : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50'"
@@ -141,7 +142,7 @@ export default {
         canNavigate: { type: Function, required: true },
         autoRead: { type: Boolean, default: false },
         typingRate: { type: Number, default: 1 },
-        speechProgress: { type: Object, default: () => ({ text: '', charIndex: -1 }) }
+        speechProgress: { type: Object, default: () => ({ text: '', charIndex: -1, isSelection: false }) }
     },
     emits: ['save', 'close', 'navigate', 'speak', 'copy', 'viewPhoto', 'unlockPassword', 'toggleAutoRead'],
     setup(props, { expose }) {
@@ -206,7 +207,7 @@ export default {
             boundarySamples.length = 0
             const text = String(props.modal.value || '')
             const reduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-            if (props.modal.colType === 'password' || !text || reduceMotion) return
+            if (props.modal.colType === 'password' || !text || reduceMotion || props.speechProgress?.isSelection) return
             speechSync.value = false
             typing.value = true
             typedLength.value = 0
@@ -271,7 +272,7 @@ export default {
         })
 
         watch(() => props.speaking, (val) => {
-            if (val) startTypingEffect()
+            if (val && !props.speechProgress?.isSelection) startTypingEffect()
         })
 
         watch(() => props.speechProgress?.charIndex, (idx) => {
