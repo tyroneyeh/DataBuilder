@@ -9958,9 +9958,10 @@ export default {
             }
         }
 
-        const GOOGLE_SCOPE_VERSION = '3'
+        const GOOGLE_SCOPE_VERSION = '4'
+        let tokenClientHasCalendarRead = false
 
-        const initGoogleClient = async () => {
+        const initGoogleClient = async ({ requireCalendarRead = false } = {}) => {
             if (!googleClientId.value.trim()) {
                 showConfirm(translate('Please enter Google Client ID.'), 1)
                 return false
@@ -9969,12 +9970,21 @@ export default {
                 clearGoogleToken()
                 localStorage.setItem('TY_GOOGLE_SCOPE_VERSION', GOOGLE_SCOPE_VERSION)
             }
-            if (tokenClient) return true
+            const wantCalendarRead = Boolean(isCalendarPushEnabled.value || requireCalendarRead || googleCalendarPullId.value)
+            if (tokenClient && (!wantCalendarRead || tokenClientHasCalendarRead)) return true
+            if (tokenClient && wantCalendarRead && !tokenClientHasCalendarRead) {
+                tokenClient = null
+                clearGoogleToken()
+            }
 
             let scopes = 'https://www.googleapis.com/auth/spreadsheets'
             if (isCalendarPushEnabled.value) {
                 scopes += ' https://www.googleapis.com/auth/calendar.events'
             }
+            if (wantCalendarRead) {
+                scopes += ' https://www.googleapis.com/auth/calendar.readonly'
+            }
+            tokenClientHasCalendarRead = wantCalendarRead
 
             return new Promise((resolve) => {
                 loadScript('https://accounts.google.com/gsi/client')
@@ -10033,8 +10043,8 @@ export default {
             })
         }
 
-        const getValidGoogleToken = async (allowInteractive = true) => {
-            const isReady = await initGoogleClient()
+        const getValidGoogleToken = async (allowInteractive = true, options = {}) => {
+            const isReady = await initGoogleClient(options)
             if (!isReady) throw new Error('Google Client not initialized.')
 
             if (googleAccessToken.value && Date.now() < googleTokenExpiresAt.value) {
@@ -15839,6 +15849,401 @@ export default {
             selectWorkspaceKey(wsKey)
         }
 
+        const GCAL_PULL_ID_STORAGE = 'ty_gcal_pull_id'
+        const GCAL_PULL_NAME_STORAGE = 'ty_gcal_pull_name'
+        const GCAL_PULL_WS_STORAGE = 'ty_gcal_pull_ws'
+        const GCAL_PULL_OVERLAY_STORAGE = 'ty_gcal_pull_overlay'
+        const CALENDAR_SHOW_HOLIDAYS_STORAGE = 'ty_calendar_show_holidays'
+
+        const googleCalendarPullId = ref(localStorage.getItem(GCAL_PULL_ID_STORAGE) || '')
+        const googleCalendarPullName = ref(localStorage.getItem(GCAL_PULL_NAME_STORAGE) || '')
+        const storedGcalWsKey = ref(localStorage.getItem(GCAL_PULL_WS_STORAGE) || '')
+        const isGoogleCalendarOverlayEnabled = ref(localStorage.getItem(GCAL_PULL_OVERLAY_STORAGE) === '1')
+        const isCalendarHolidaysVisible = ref(localStorage.getItem(CALENDAR_SHOW_HOLIDAYS_STORAGE) !== '0')
+        const googleCalendarList = ref([])
+        const googleCalendarPullYear = ref(String(new Date().getFullYear()))
+        const isGoogleCalendarListLoading = ref(false)
+        const isGoogleCalendarSyncing = ref(false)
+        const googleCalendarSyncMessage = ref('')
+
+        const googleCalendarPullWsKey = computed(() => {
+            if (storedGcalWsKey.value && savedKeysList.value.includes(storedGcalWsKey.value)) {
+                return storedGcalWsKey.value
+            }
+            return ''
+        })
+
+        watch(googleCalendarPullId, (newId) => {
+            syncLocalStorageKey(GCAL_PULL_ID_STORAGE, newId)
+            const matched = googleCalendarList.value.find(c => c.id === newId)
+            if (matched) {
+                googleCalendarPullName.value = matched.summary || matched.id
+            }
+        })
+        watch(googleCalendarPullName, (newName) => {
+            syncLocalStorageKey(GCAL_PULL_NAME_STORAGE, newName)
+        })
+        watch(isGoogleCalendarOverlayEnabled, (enabled) => {
+            if (enabled) localStorage.setItem(GCAL_PULL_OVERLAY_STORAGE, '1')
+            else localStorage.removeItem(GCAL_PULL_OVERLAY_STORAGE)
+            if (enabled) refreshGcalOverlayCache(true)
+        })
+        watch(isCalendarHolidaysVisible, (visible) => {
+            if (visible) localStorage.removeItem(CALENDAR_SHOW_HOLIDAYS_STORAGE)
+            else localStorage.setItem(CALENDAR_SHOW_HOLIDAYS_STORAGE, '0')
+        })
+
+        const buildDefaultGcalWorkspaceColumns = () => [
+            { id: 'gcal_date', label: translate('Date'), type: 'date' },
+            { id: 'gcal_time', label: translate('Time'), type: 'time' },
+            { id: 'gcal_title', label: translate('Title'), type: 'text' },
+            { id: 'gcal_location', label: translate('Location'), type: 'text' },
+            { id: 'gcal_category', label: translate('Category'), type: 'category' },
+            { id: 'gcal_note', label: translate('Note'), type: 'text' }
+        ]
+
+        const parseGcalWorkspaceData = (wsData) => {
+            const cols = Array.isArray(wsData?.columns) ? wsData.columns : []
+            const wsRows = Array.isArray(wsData?.rows) ? wsData.rows : []
+            const dateCol = cols.find(c => c.id === 'gcal_date') || cols.find(c => c.type === 'date')
+            if (!dateCol) return {}
+            const timeCol = cols.find(c => c.id === 'gcal_time') || cols.find(c => c.type === 'time')
+            const titleCol = cols.find(c => c.id === 'gcal_title') || cols.find(c => c.type === 'text')
+            const locCol = cols.find(c => c.id === 'gcal_location')
+            const catCol = cols.find(c => c.id === 'gcal_category') || cols.find(c => c.type === 'category')
+            const byDate = {}
+            for (const row of wsRows) {
+                const rawDate = row?.[dateCol.id]
+                if (!rawDate) continue
+                const dateStr = String(rawDate).slice(0, 10).replace(/\//g, '-')
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue
+                const title = titleCol && row[titleCol.id] != null ? String(row[titleCol.id]).trim() : ''
+                if (!title) continue
+                const time = timeCol && row[timeCol.id] != null ? String(row[timeCol.id]).trim() : ''
+                const location = locCol && row[locCol.id] != null ? String(row[locCol.id]).trim() : ''
+                const calendar = catCol && row[catCol.id] != null ? String(row[catCol.id]).trim() : ''
+                ;(byDate[dateStr] = byDate[dateStr] || []).push({ title, time, location, calendar })
+            }
+            for (const k of Object.keys(byDate)) {
+                byDate[k].sort((a, b) => (a.time || '').localeCompare(b.time || ''))
+            }
+            return byDate
+        }
+
+        const gcalOverlayCache = ref(null)
+        let loadedGcalWsKey = ''
+        let gcalOverlayNeedsRefresh = true
+
+        const refreshGcalOverlayCache = async (force = false) => {
+            const wsKey = googleCalendarPullWsKey.value
+            if (!wsKey || !isGoogleCalendarOverlayEnabled.value) {
+                gcalOverlayCache.value = null
+                loadedGcalWsKey = ''
+                gcalOverlayNeedsRefresh = false
+                return
+            }
+            if (wsKey === currentStorageKey.value) return
+            if (!force && !gcalOverlayNeedsRefresh && loadedGcalWsKey === wsKey) return
+            try {
+                const wsData = await db.get(wsKey)
+                gcalOverlayCache.value = wsData ? parseGcalWorkspaceData(wsData) : null
+                loadedGcalWsKey = wsKey
+                gcalOverlayNeedsRefresh = false
+            } catch {}
+        }
+
+        const activeGcalOverlayMap = computed(() => {
+            if (!isGoogleCalendarOverlayEnabled.value) return null
+            const wsKey = googleCalendarPullWsKey.value
+            if (!wsKey || wsKey === currentStorageKey.value) return null
+            return gcalOverlayCache.value
+        })
+
+        watch([googleCalendarPullWsKey, currentStorageKey], ([wsKey, curKey], [prevWsKey, prevCurKey]) => {
+            if (!wsKey) {
+                gcalOverlayCache.value = null
+                loadedGcalWsKey = ''
+                gcalOverlayNeedsRefresh = false
+                return
+            }
+            if (wsKey !== prevWsKey || prevCurKey === wsKey) {
+                gcalOverlayNeedsRefresh = true
+            }
+        })
+
+        const fetchGoogleCalendarList = async () => {
+            if (!googleClientId.value.trim()) {
+                showConfirm(translate('Please enter Google Client ID.'), 1)
+                return
+            }
+            isGoogleCalendarListLoading.value = true
+            googleCalendarSyncMessage.value = ''
+            try {
+                const token = await getValidGoogleToken(true, { requireCalendarRead: true })
+                const res = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader', {
+                    headers: { Authorization: `Bearer ${token}` }
+                })
+                if (res.status === 401 || res.status === 403) {
+                    clearGoogleToken()
+                    throw new Error(translate('Google Calendar permission required. Please try again to re-authorize.'))
+                }
+                if (!res.ok) throw new Error(`HTTP ${res.status}`)
+                const data = await res.json()
+                const items = (data.items || [])
+                    .map(c => ({
+                        id: c.id,
+                        summary: c.summaryOverride || c.summary || c.id,
+                        primary: Boolean(c.primary)
+                    }))
+                    .sort((a, b) => Number(b.primary) - Number(a.primary))
+                googleCalendarList.value = items
+                if (!googleCalendarPullId.value && items.length > 0) {
+                    googleCalendarPullId.value = items[0].id
+                    googleCalendarPullName.value = items[0].summary
+                } else {
+                    const matched = items.find(c => c.id === googleCalendarPullId.value)
+                    if (matched) googleCalendarPullName.value = matched.summary
+                }
+            } catch (err) {
+                console.error('Fetch Google Calendar list failed:', err)
+                googleCalendarSyncMessage.value = err?.message || String(err)
+            } finally {
+                isGoogleCalendarListLoading.value = false
+            }
+        }
+
+        const expandGoogleCalendarEventToRows = (ev, calName, colMap) => {
+            if (!ev || ev.status === 'cancelled') return []
+            const summary = (ev.summary || '').trim()
+            if (!summary) return []
+            const location = (ev.location || '').trim()
+            const description = (ev.description || '').trim()
+            const result = []
+
+            const pushEntry = (dateStr, timeStr) => {
+                const row = {
+                    id: generateId(),
+                    note: '',
+                    isExpanded: false,
+                    _gcalKey: `${ev.id || summary}@${dateStr}`
+                }
+                if (colMap.date) row[colMap.date] = dateStr
+                if (colMap.time) row[colMap.time] = timeStr
+                if (colMap.title) row[colMap.title] = summary
+                if (colMap.location) row[colMap.location] = location
+                if (colMap.category) row[colMap.category] = calName
+                if (colMap.note) row[colMap.note] = description
+                result.push(row)
+            }
+
+            if (ev.start?.date) {
+                const startDate = new Date(`${ev.start.date}T00:00:00`)
+                const endExclusive = ev.end?.date ? new Date(`${ev.end.date}T00:00:00`) : new Date(startDate.getTime() + 86400000)
+                if (Number.isNaN(startDate.getTime())) return []
+                const maxDays = 31
+                let count = 0
+                for (let d = new Date(startDate); d < endExclusive && count < maxDays; d.setDate(d.getDate() + 1), count++) {
+                    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+                    pushEntry(dateStr, '')
+                }
+            } else if (ev.start?.dateTime) {
+                const startDt = new Date(ev.start.dateTime)
+                if (Number.isNaN(startDt.getTime())) return []
+                const dateStr = `${startDt.getFullYear()}-${String(startDt.getMonth() + 1).padStart(2, '0')}-${String(startDt.getDate()).padStart(2, '0')}`
+                const timeStr = `${String(startDt.getHours()).padStart(2, '0')}:${String(startDt.getMinutes()).padStart(2, '0')}`
+                pushEntry(dateStr, timeStr)
+            }
+            return result
+        }
+
+        const GCAL_SYNCED_YEARS_STORAGE = 'ty_gcal_synced_years'
+        const gcalAutoSyncAttempted = new Set()
+        const readSyncedGcalYears = () => {
+            try {
+                const list = JSON.parse(localStorage.getItem(GCAL_SYNCED_YEARS_STORAGE) || '[]')
+                return Array.isArray(list) ? list : []
+            } catch {
+                return []
+            }
+        }
+        const markGcalYearSynced = (calId, yearStr) => {
+            try {
+                const tag = `${calId}:${yearStr}`
+                const list = readSyncedGcalYears()
+                if (!list.includes(tag)) {
+                    list.push(tag)
+                    localStorage.setItem(GCAL_SYNCED_YEARS_STORAGE, JSON.stringify(list))
+                }
+            } catch {}
+        }
+
+        const syncGoogleCalendarToWorkspace = async (targetYear = null, { silent = false } = {}) => {
+            if (!googleClientId.value.trim()) {
+                if (!silent) showConfirm(translate('Please enter Google Client ID.'), 1)
+                return
+            }
+            if (!googleCalendarPullId.value) {
+                if (silent) return
+                await fetchGoogleCalendarList()
+                if (!googleCalendarPullId.value) return
+            }
+            const rawYear = (typeof targetYear === 'number' || typeof targetYear === 'string') ? targetYear : googleCalendarPullYear.value
+            const yearNum = parseInt(rawYear, 10) || new Date().getFullYear()
+            const calId = googleCalendarPullId.value
+            const calName = googleCalendarPullName.value || translate('Google Calendar')
+
+            isGoogleCalendarSyncing.value = true
+            if (!silent) googleCalendarSyncMessage.value = ''
+            try {
+                const token = await getValidGoogleToken(!silent, { requireCalendarRead: true })
+                const timeMin = new Date(yearNum, 0, 1, 0, 0, 0).toISOString()
+                const timeMax = new Date(yearNum + 1, 0, 1, 0, 0, 0).toISOString()
+                const allEvents = []
+                let pageToken = ''
+                do {
+                    const params = new URLSearchParams({
+                        singleEvents: 'true',
+                        orderBy: 'startTime',
+                        timeMin,
+                        timeMax,
+                        maxResults: '2500'
+                    })
+                    if (pageToken) params.set('pageToken', pageToken)
+                    const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events?${params.toString()}`
+                    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+                    if (res.status === 401 || res.status === 403) {
+                        clearGoogleToken()
+                        throw new Error(translate('Google Calendar permission required. Please try again to re-authorize.'))
+                    }
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+                    const data = await res.json()
+                    if (Array.isArray(data.items)) allEvents.push(...data.items)
+                    pageToken = data.nextPageToken || ''
+                } while (pageToken)
+
+                const wsKey = googleCalendarPullWsKey.value || calName || translate('Google Calendar')
+                const isCurrentWs = currentStorageKey.value === wsKey
+                const existingWs = isCurrentWs ? null : await db.get(wsKey)
+                const wsCols = isCurrentWs
+                    ? (columns.value.length ? columns.value : buildDefaultGcalWorkspaceColumns())
+                    : ((Array.isArray(existingWs?.columns) && existingWs.columns.length) ? existingWs.columns : buildDefaultGcalWorkspaceColumns())
+
+                const colMap = {
+                    date: (wsCols.find(c => c.id === 'gcal_date') || wsCols.find(c => c.type === 'date'))?.id || '',
+                    time: (wsCols.find(c => c.id === 'gcal_time') || wsCols.find(c => c.type === 'time'))?.id || '',
+                    title: (wsCols.find(c => c.id === 'gcal_title') || wsCols.find(c => c.type === 'text'))?.id || '',
+                    location: wsCols.find(c => c.id === 'gcal_location')?.id || '',
+                    category: (wsCols.find(c => c.id === 'gcal_category') || wsCols.find(c => c.type === 'category'))?.id || '',
+                    note: wsCols.find(c => c.id === 'gcal_note')?.id || ''
+                }
+
+                const currentRows = isCurrentWs ? [...rows.value] : [...(existingWs?.rows || [])]
+                const byGcalKey = new Map()
+                const byFallback = new Map()
+                currentRows.forEach((r, idx) => {
+                    if (r._gcalKey) byGcalKey.set(r._gcalKey, idx)
+                    if (colMap.date && colMap.title && r[colMap.date] && r[colMap.title]) {
+                        byFallback.set(`${String(r[colMap.date]).slice(0, 10)}|${String(r[colMap.title]).trim()}`, idx)
+                    }
+                })
+
+                let addedCount = 0
+                let updatedCount = 0
+                for (const ev of allEvents) {
+                    const expanded = expandGoogleCalendarEventToRows(ev, calName, colMap)
+                    for (const entry of expanded) {
+                        const fallbackKey = colMap.date && colMap.title ? `${entry[colMap.date]}|${entry[colMap.title]}` : ''
+                        const existingIdx = byGcalKey.has(entry._gcalKey)
+                            ? byGcalKey.get(entry._gcalKey)
+                            : (fallbackKey && byFallback.has(fallbackKey) ? byFallback.get(fallbackKey) : -1)
+                        if (existingIdx >= 0) {
+                            const prev = currentRows[existingIdx]
+                            let changed = false
+                            const nextRow = { ...prev, _gcalKey: entry._gcalKey }
+                            for (const field of [colMap.time, colMap.title, colMap.location, colMap.category, colMap.note]) {
+                                if (field && nextRow[field] !== entry[field]) {
+                                    nextRow[field] = entry[field]
+                                    changed = true
+                                }
+                            }
+                            if (changed) {
+                                currentRows[existingIdx] = nextRow
+                                updatedCount++
+                            }
+                        } else {
+                            byGcalKey.set(entry._gcalKey, currentRows.length)
+                            if (fallbackKey) byFallback.set(fallbackKey, currentRows.length)
+                            currentRows.push(entry)
+                            addedCount++
+                        }
+                    }
+                }
+
+                const now = Date.now()
+                if (isCurrentWs) {
+                    if (!columns.value.length) columns.value = wsCols
+                    rows.value = currentRows
+                    onDataEdited('rows')
+                } else {
+                    const nextWsData = {
+                        ...(existingWs || {}),
+                        title: wsKey,
+                        colCount: wsCols.length,
+                        columns: wsCols,
+                        rows: currentRows,
+                        note: existingWs?.note || '',
+                        budgets: existingWs?.budgets || {},
+                        isBlank: false,
+                        updatedAt: now
+                    }
+                    await db.set(wsKey, nextWsData)
+                    if (!savedKeysList.value.includes(wsKey)) {
+                        savedKeysList.value = [...savedKeysList.value, wsKey]
+                        localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
+                    }
+                    if (isGoogleCalendarOverlayEnabled.value) {
+                        gcalOverlayCache.value = parseGcalWorkspaceData(nextWsData)
+                        loadedGcalWsKey = wsKey
+                        gcalOverlayNeedsRefresh = false
+                    }
+                }
+
+                storedGcalWsKey.value = wsKey
+                localStorage.setItem(GCAL_PULL_WS_STORAGE, wsKey)
+                markGcalYearSynced(calId, String(yearNum))
+                if (!silent) {
+                    googleCalendarSyncMessage.value = translate('Synced {added} new, {updated} updated ({ws})')
+                        .replace('{added}', String(addedCount))
+                        .replace('{updated}', String(updatedCount))
+                        .replace('{ws}', wsKey)
+                }
+            } catch (err) {
+                if (!silent) {
+                    console.error('Sync Google Calendar failed:', err)
+                    googleCalendarSyncMessage.value = err?.message || String(err)
+                }
+            } finally {
+                isGoogleCalendarSyncing.value = false
+            }
+        }
+
+        const ensureGcalYearSynced = (yearStr) => {
+            if (!yearStr || !/^\d{4}$/.test(yearStr)) return
+            if (!navigator.onLine || isGoogleCalendarSyncing.value) return
+            const calId = googleCalendarPullId.value
+            if (!calId || !googleClientId.value.trim()) return
+            const tag = `${calId}:${yearStr}`
+            if (gcalAutoSyncAttempted.has(tag) || readSyncedGcalYears().includes(tag)) return
+            gcalAutoSyncAttempted.add(tag)
+            syncGoogleCalendarToWorkspace(yearStr, { silent: true })
+        }
+
+        const openGcalWorkspace = () => {
+            const wsKey = googleCalendarPullWsKey.value
+            if (!wsKey || wsKey === currentStorageKey.value) return
+            selectWorkspaceKey(wsKey)
+        }
+
         const getWeekdayStr = (dateStr) => {
             const d = parseLocalDate(dateStr)
             if (!d) return ''
@@ -15962,6 +16367,7 @@ export default {
                 ? (twHolidaysByYear.value[yearKey] || getCachedTwYearHolidays(yearKey) || null)
                 : null
             const customWsHolidays = activeHolidayWorkspaceData.value
+            const gcalOverlayMap = activeGcalOverlayMap.value
             for (let d = new Date(startGrid); d <= endGrid; d.setDate(d.getDate() + 1)) {
                 const dY = d.getFullYear()
                 const dM = d.getMonth() + 1
@@ -15975,7 +16381,8 @@ export default {
                 const hasValue = isDualMode ? (expense > 0 || income > 0) : amount !== 0
                 const dayKey = `${dateStr}${getWeekdayStr(dateStr)}`
                 const dayItems = inMonth ? (dailyItems[dateStr] || []) : []
-                const resolvedHoliday = inMonth
+                const gcalEvents = inMonth && gcalOverlayMap ? (gcalOverlayMap[dateStr] || []) : []
+                const resolvedHoliday = inMonth && isCalendarHolidaysVisible.value
                     ? resolveDayHolidays({
                         dateStr,
                         dow,
@@ -15997,6 +16404,7 @@ export default {
                     isNationalHoliday: resolvedHoliday.isNationalHoliday,
                     isMakeupWorkday: resolvedHoliday.isMakeupWorkday,
                     holidayBadges: resolvedHoliday.badges,
+                    gcalEvents,
                     items: dayItems,
                     visibleItems: showDoneItems ? dayItems : dayItems.filter(i => !i.done),
                     heatLevel: maxAbsVal > 0 ? Math.abs(amount) / maxAbsVal : 0,
@@ -16033,6 +16441,9 @@ export default {
                     year: activeMonth.slice(0, 4),
                     showTw: showTwCalendarHolidays.value,
                     wsKey: holidayWorkspaceKey.value,
+                    gcalId: googleCalendarPullId.value,
+                    gcalWsKey: googleCalendarPullWsKey.value,
+                    gcalOverlay: isGoogleCalendarOverlayEnabled.value,
                     curKey: currentStorageKey.value
                 }
             },
@@ -16040,6 +16451,10 @@ export default {
                 if (!ctx) return
                 if (ctx.showTw && ctx.year) ensureTwCalendarHolidays(ctx.year)
                 if (ctx.wsKey && ctx.wsKey !== ctx.curKey) refreshHolidayWorkspaceCache()
+                if (ctx.gcalOverlay && ctx.gcalWsKey && ctx.gcalWsKey !== ctx.curKey) refreshGcalOverlayCache()
+                if (ctx.gcalId && ctx.year && (ctx.gcalOverlay || (ctx.gcalWsKey && ctx.gcalWsKey === ctx.curKey))) {
+                    ensureGcalYearSynced(ctx.year)
+                }
             },
             { immediate: true }
         )
@@ -16081,13 +16496,16 @@ export default {
                 b.description && b.description !== b.name ? `${b.name} · ${b.description}` : b.name
             ).filter(Boolean)
             const holidaySuffix = holidayParts.length ? ` [${holidayParts.join(' / ')}]` : ''
+            const gcalSuffix = cell.gcalEvents?.length
+                ? `\n${cell.gcalEvents.map(ev => `📅 ${ev.time ? ev.time + ' ' : ''}${ev.title}`).join('\n')}`
+                : ''
             const header = `${cell.dateStr}${getWeekdayStr(cell.dateStr)}${holidaySuffix}`
-            if (!selectedChartDateColId.value) return header
+            if (!selectedChartDateColId.value) return `${header}${gcalSuffix}`
             const itemsSuffix = calendarDisplayMode.value === 'field' && cell.items?.length
                 ? `\n${cell.items.map(i => `${i.done ? '✓ ' : ''}${i.text}`).join('\n')}`
                 : ''
             if (calendarMonthData.value.isDualMode) {
-                if (!cell.hasValue) return `${header}: 0`
+                if (!cell.hasValue) return `${header}: 0${gcalSuffix}`
                 const parts = []
                 if (cell.income > 0) {
                     parts.push(`${translate('Income')} +${isChartPrivacyMode.value ? '***' : cell.income.toLocaleString()}`)
@@ -16101,9 +16519,9 @@ export default {
                     const netText = isChartPrivacyMode.value ? '***' : `${net > 0 ? '+' : ''}${net.toLocaleString()}`
                     netSuffix = ` (${netText})`
                 }
-                return `${header} · ${parts.join(' / ')}${netSuffix}${itemsSuffix}`
+                return `${header} · ${parts.join(' / ')}${netSuffix}${itemsSuffix}${gcalSuffix}`
             }
-            return `${header}: ${isChartPrivacyMode.value ? '***' : (cell.amount ? cell.amount.toLocaleString() : '0')}${itemsSuffix}`
+            return `${header}: ${isChartPrivacyMode.value ? '***' : (cell.amount ? cell.amount.toLocaleString() : '0')}${itemsSuffix}${gcalSuffix}`
         }
 
         const toggleCalendarDate = (cell) => {
@@ -20413,6 +20831,7 @@ export default {
             monthFilters, monthHeatClasses, selectedChartCatColId, selectedChartDate, selectedChartDateColId, 
             selectedChartNumColId, setHeatmapViewMode, showTwCalendarHolidays, stepCalendarMonth, summarySettings, timeUnit, 
             holidayWorkspaceKey, openHolidayWorkspace,
+            googleCalendarPullWsKey, isCalendarHolidaysVisible, isGoogleCalendarOverlayEnabled, openGcalWorkspace,
             toLocaleString, toggleCalendarDate, toggleCalendarDisplayMode, toggleCalendarItemsExpand, toggleCalendarShowDoneItems, toggleChart, toggleChartPrivacy, toggleChartSection, 
             toggleFilter, toggleLegend, toggleTrendChartType, translate, trendChartType, yearFilters, 
             yearHeatClasses, chartContainer, heatmapCanvas, heatmapCanvasWrapper, heatmapScrollContainer
@@ -20439,8 +20858,11 @@ export default {
             currentLanguage, displayLastSync, exchangeCustomRate, exchangeFromCurrency, exchangeSourceCol, 
             exchangeSourceColumns, exchangeToCurrency, exchangeToCurrencyOptions, fetchCfAiModels, formulaA, 
             formulaB, formulaC, geminiApiKey, gistId, gistIdFocused, githubToken, 
-            googleCalendarEnabledWorkspaces, googleClientId, googleMapsKey, googleSyncEnabledWorkspaces, 
-            googleVisionKey, hasDateColumn, isAutoSyncEnabled, isCalcType, isCalendarPushEnabled, isDark, isSheetSnapshotEnabled, 
+            googleCalendarEnabledWorkspaces, googleCalendarList, googleCalendarPullId, googleCalendarPullName, googleCalendarPullWsKey,
+            googleCalendarPullYear, googleCalendarSyncMessage, googleClientId, googleMapsKey, googleSyncEnabledWorkspaces,
+            googleVisionKey, hasDateColumn, isAutoSyncEnabled, isCalcType, isCalendarPushEnabled, isDark, isGoogleCalendarListLoading,
+            isGoogleCalendarOverlayEnabled, isGoogleCalendarSyncing, isSheetSnapshotEnabled,
+            fetchGoogleCalendarList, openGcalWorkspace, syncGoogleCalendarToWorkspace, 
             isInsertBeforeFutureEnabled, isPrinting, isSettingsOpen, isVoiceEnabled, newBarcodeFormat, 
             newColAiPrompt, newColDecimals, newColLabel, newColTargetLang, newColType, numberColumns, 
             playTestSound, rows, savedKeysList, shareSettings, sheetImportUrl, showGistTokenTips, 

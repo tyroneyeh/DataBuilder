@@ -263,6 +263,126 @@
                                 </label>
                             </div>
                         </div>
+                        <div class="mt-3 pt-3 border-t border-gray-200 dark:border-gray-600">
+                            <div class="text-sm font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                                <span>📆</span>
+                                <span>{{ translate('Sync from Google Calendar') }}</span>
+                            </div>
+                            <div class="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
+                                {{ translate('Pull events from a Google Calendar into a dedicated workspace. Optionally overlay them on other workspaces\' Calendar view.') }}
+                            </div>
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                <select
+                                    v-model="googleCalendarPullId"
+                                    class="flex-1 min-w-[160px] border border-gray-300 dark:border-gray-600 rounded-lg px-2.5 py-1.5 text-xs bg-white dark:bg-gray-800 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                >
+                                    <option value="">{{ translate('Select a Google Calendar...') }}</option>
+                                    <option v-if="googleCalendarPullId && !googleCalendarList.some(c => c.id === googleCalendarPullId)" :value="googleCalendarPullId">
+                                        {{ googleCalendarPullName || googleCalendarPullId }}
+                                    </option>
+                                    <option v-for="cal in googleCalendarList" :key="cal.id" :value="cal.id">
+                                        {{ cal.summary }}{{ cal.primary ? ' ★' : '' }}
+                                    </option>
+                                </select>
+                                <button
+                                    type="button"
+                                    @click="fetchGoogleCalendarList"
+                                    :disabled="isGoogleCalendarListLoading"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 transition-colors disabled:opacity-50"
+                                    :data-tooltip="translate('Load Google Calendars')"
+                                >{{ isGoogleCalendarListLoading ? '⏳' : '🔄' }}</button>
+                                <input
+                                    v-model="googleCalendarPullYear"
+                                    type="number"
+                                    min="2000"
+                                    max="2100"
+                                    class="w-20 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1.5 text-xs text-center bg-white dark:bg-gray-800 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                    :data-tooltip="translate('Year')"
+                                >
+                                <button
+                                    type="button"
+                                    @click="syncGoogleCalendarToWorkspace"
+                                    :disabled="isGoogleCalendarSyncing"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white transition-colors disabled:opacity-50"
+                                >{{ isGoogleCalendarSyncing ? '⏳ ' + translate('Syncing...') : '⬇️ ' + translate('Sync now') }}</button>
+                                <button
+                                    v-if="googleCalendarPullWsKey"
+                                    type="button"
+                                    @click="openGcalWorkspace"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-sky-100 dark:bg-sky-900/40 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 transition-colors"
+                                >📂 {{ googleCalendarPullWsKey }}</button>
+                            </div>
+                            <div v-if="googleCalendarSyncMessage" class="mt-1.5 text-xs text-sky-700 dark:text-sky-300">
+                                {{ googleCalendarSyncMessage }}
+                            </div>
+                            <div class="mt-2.5 flex items-center justify-between gap-2">
+                                <span class="text-xs text-gray-700 dark:text-gray-300">{{ translate('Show on other workspaces\' Calendar') }}</span>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input type="checkbox" v-model="isGoogleCalendarOverlayEnabled" class="sr-only peer">
+                                    <div class="toggle-track bg-gray-300 dark:bg-gray-600 dark:border-gray-500 peer-checked:bg-sky-500"></div>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="mt-3 pt-3 border-t border-gray-200 dark:border-gray-600">
+                            <div class="text-sm font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                                <span>📆</span>
+                                <span>{{ translate('Sync from Google Calendar') }}</span>
+                            </div>
+                            <div class="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
+                                {{ translate('Pull events from a Google Calendar into a dedicated workspace. Optionally overlay them on other workspaces\' Calendar view.') }}
+                            </div>
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                <select
+                                    v-model="googleCalendarPullId"
+                                    class="flex-1 min-w-[160px] border border-gray-300 dark:border-gray-600 rounded-lg px-2.5 py-1.5 text-xs bg-white dark:bg-gray-800 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                >
+                                    <option value="">{{ translate('Select a Google Calendar...') }}</option>
+                                    <option v-if="googleCalendarPullId && !googleCalendarList.some(c => c.id === googleCalendarPullId)" :value="googleCalendarPullId">
+                                        {{ googleCalendarPullName || googleCalendarPullId }}
+                                    </option>
+                                    <option v-for="cal in googleCalendarList" :key="cal.id" :value="cal.id">
+                                        {{ cal.summary }}{{ cal.primary ? ' ★' : '' }}
+                                    </option>
+                                </select>
+                                <button
+                                    type="button"
+                                    @click="fetchGoogleCalendarList"
+                                    :disabled="isGoogleCalendarListLoading"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 transition-colors disabled:opacity-50"
+                                    :data-tooltip="translate('Load Google Calendars')"
+                                >{{ isGoogleCalendarListLoading ? '⏳' : '🔄' }}</button>
+                                <input
+                                    v-model="googleCalendarPullYear"
+                                    type="number"
+                                    min="2000"
+                                    max="2100"
+                                    class="w-20 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1.5 text-xs text-center bg-white dark:bg-gray-800 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                    :data-tooltip="translate('Year')"
+                                >
+                                <button
+                                    type="button"
+                                    @click="syncGoogleCalendarToWorkspace"
+                                    :disabled="isGoogleCalendarSyncing"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white transition-colors disabled:opacity-50"
+                                >{{ isGoogleCalendarSyncing ? '⏳ ' + translate('Syncing...') : '⬇️ ' + translate('Sync now') }}</button>
+                                <button
+                                    v-if="googleCalendarPullWsKey"
+                                    type="button"
+                                    @click="openGcalWorkspace"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-sky-100 dark:bg-sky-900/40 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 transition-colors"
+                                >📂 {{ googleCalendarPullWsKey }}</button>
+                            </div>
+                            <div v-if="googleCalendarSyncMessage" class="mt-1.5 text-xs text-sky-700 dark:text-sky-300">
+                                {{ googleCalendarSyncMessage }}
+                            </div>
+                            <div class="mt-2.5 flex items-center justify-between gap-2">
+                                <span class="text-xs text-gray-700 dark:text-gray-300">{{ translate('Show on other workspaces\' Calendar') }}</span>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input type="checkbox" v-model="isGoogleCalendarOverlayEnabled" class="sr-only peer">
+                                    <div class="toggle-track bg-gray-300 dark:bg-gray-600 dark:border-gray-500 peer-checked:bg-sky-500"></div>
+                                </label>
+                            </div>
+                        </div>
                     </div>
                     <div v-if="isAutoSyncEnabled && displayLastSync" class="mt-3 pt-3 border-t border-gray-200 dark:border-gray-600 flex items-center text-xs text-gray-500 dark:text-gray-400">
                         <svg class="w-3.5 h-3.5 mr-1 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -589,6 +709,66 @@
                                 </label>
                             </div>
                         </div>
+                        <div class="mt-3 pt-3 border-t border-gray-200 dark:border-gray-600">
+                            <div class="text-sm font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                                <span>📆</span>
+                                <span>{{ translate('Sync from Google Calendar') }}</span>
+                            </div>
+                            <div class="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
+                                {{ translate('Pull events from a Google Calendar into a dedicated workspace. Optionally overlay them on other workspaces\' Calendar view.') }}
+                            </div>
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                <select
+                                    v-model="googleCalendarPullId"
+                                    class="flex-1 min-w-[160px] border border-gray-300 dark:border-gray-600 rounded-lg px-2.5 py-1.5 text-xs bg-white dark:bg-gray-800 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                >
+                                    <option value="">{{ translate('Select a Google Calendar...') }}</option>
+                                    <option v-if="googleCalendarPullId && !googleCalendarList.some(c => c.id === googleCalendarPullId)" :value="googleCalendarPullId">
+                                        {{ googleCalendarPullName || googleCalendarPullId }}
+                                    </option>
+                                    <option v-for="cal in googleCalendarList" :key="cal.id" :value="cal.id">
+                                        {{ cal.summary }}{{ cal.primary ? ' ★' : '' }}
+                                    </option>
+                                </select>
+                                <button
+                                    type="button"
+                                    @click="fetchGoogleCalendarList"
+                                    :disabled="isGoogleCalendarListLoading"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 transition-colors disabled:opacity-50"
+                                    :data-tooltip="translate('Load Google Calendars')"
+                                >{{ isGoogleCalendarListLoading ? '⏳' : '🔄' }}</button>
+                                <input
+                                    v-model="googleCalendarPullYear"
+                                    type="number"
+                                    min="2000"
+                                    max="2100"
+                                    class="w-20 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1.5 text-xs text-center bg-white dark:bg-gray-800 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                    :data-tooltip="translate('Year')"
+                                >
+                                <button
+                                    type="button"
+                                    @click="syncGoogleCalendarToWorkspace"
+                                    :disabled="isGoogleCalendarSyncing"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white transition-colors disabled:opacity-50"
+                                >{{ isGoogleCalendarSyncing ? '⏳ ' + translate('Syncing...') : '⬇️ ' + translate('Sync now') }}</button>
+                                <button
+                                    v-if="googleCalendarPullWsKey"
+                                    type="button"
+                                    @click="openGcalWorkspace"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-sky-100 dark:bg-sky-900/40 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 transition-colors"
+                                >📂 {{ googleCalendarPullWsKey }}</button>
+                            </div>
+                            <div v-if="googleCalendarSyncMessage" class="mt-1.5 text-xs text-sky-700 dark:text-sky-300">
+                                {{ googleCalendarSyncMessage }}
+                            </div>
+                            <div class="mt-2.5 flex items-center justify-between gap-2">
+                                <span class="text-xs text-gray-700 dark:text-gray-300">{{ translate('Show on other workspaces\' Calendar') }}</span>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input type="checkbox" v-model="isGoogleCalendarOverlayEnabled" class="sr-only peer">
+                                    <div class="toggle-track bg-gray-300 dark:bg-gray-600 dark:border-gray-500 peer-checked:bg-sky-500"></div>
+                                </label>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -631,6 +811,66 @@
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" v-model="summarySettings.showHeatmapChart" class="sr-only peer">
                                     <div class="toggle-track"></div>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="mt-3 pt-3 border-t border-gray-200 dark:border-gray-600">
+                            <div class="text-sm font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                                <span>📆</span>
+                                <span>{{ translate('Sync from Google Calendar') }}</span>
+                            </div>
+                            <div class="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
+                                {{ translate('Pull events from a Google Calendar into a dedicated workspace. Optionally overlay them on other workspaces\' Calendar view.') }}
+                            </div>
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                <select
+                                    v-model="googleCalendarPullId"
+                                    class="flex-1 min-w-[160px] border border-gray-300 dark:border-gray-600 rounded-lg px-2.5 py-1.5 text-xs bg-white dark:bg-gray-800 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                >
+                                    <option value="">{{ translate('Select a Google Calendar...') }}</option>
+                                    <option v-if="googleCalendarPullId && !googleCalendarList.some(c => c.id === googleCalendarPullId)" :value="googleCalendarPullId">
+                                        {{ googleCalendarPullName || googleCalendarPullId }}
+                                    </option>
+                                    <option v-for="cal in googleCalendarList" :key="cal.id" :value="cal.id">
+                                        {{ cal.summary }}{{ cal.primary ? ' ★' : '' }}
+                                    </option>
+                                </select>
+                                <button
+                                    type="button"
+                                    @click="fetchGoogleCalendarList"
+                                    :disabled="isGoogleCalendarListLoading"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 transition-colors disabled:opacity-50"
+                                    :data-tooltip="translate('Load Google Calendars')"
+                                >{{ isGoogleCalendarListLoading ? '⏳' : '🔄' }}</button>
+                                <input
+                                    v-model="googleCalendarPullYear"
+                                    type="number"
+                                    min="2000"
+                                    max="2100"
+                                    class="w-20 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1.5 text-xs text-center bg-white dark:bg-gray-800 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                    :data-tooltip="translate('Year')"
+                                >
+                                <button
+                                    type="button"
+                                    @click="syncGoogleCalendarToWorkspace"
+                                    :disabled="isGoogleCalendarSyncing"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white transition-colors disabled:opacity-50"
+                                >{{ isGoogleCalendarSyncing ? '⏳ ' + translate('Syncing...') : '⬇️ ' + translate('Sync now') }}</button>
+                                <button
+                                    v-if="googleCalendarPullWsKey"
+                                    type="button"
+                                    @click="openGcalWorkspace"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-sky-100 dark:bg-sky-900/40 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 transition-colors"
+                                >📂 {{ googleCalendarPullWsKey }}</button>
+                            </div>
+                            <div v-if="googleCalendarSyncMessage" class="mt-1.5 text-xs text-sky-700 dark:text-sky-300">
+                                {{ googleCalendarSyncMessage }}
+                            </div>
+                            <div class="mt-2.5 flex items-center justify-between gap-2">
+                                <span class="text-xs text-gray-700 dark:text-gray-300">{{ translate('Show on other workspaces\' Calendar') }}</span>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input type="checkbox" v-model="isGoogleCalendarOverlayEnabled" class="sr-only peer">
+                                    <div class="toggle-track bg-gray-300 dark:bg-gray-600 dark:border-gray-500 peer-checked:bg-sky-500"></div>
                                 </label>
                             </div>
                         </div>

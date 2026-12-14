@@ -388,15 +388,44 @@
                     </span>
                 </div>
                 <div class="print:hidden flex items-center gap-1.5 ml-auto shrink-0 [&>button]:h-[26px] [&>button]:px-2 [&>button]:rounded-md [&>button]:text-[11px] [&>button]:font-bold [&>button]:flex [&>button]:items-center [&>button]:gap-1 [&>button]:border [&>button]:transition-colors [&>button]:whitespace-nowrap">
-                    <button
-                        v-if="isHeatmapChartOpen && isCalendarViewMode"
-                        type="button"
-                        @click.stop="openHolidayWorkspace"
-                        :class="holidayWorkspaceKey
-                            ? 'bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700 hover:bg-rose-100 dark:hover:bg-rose-900/60'
-                            : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
-                        :data-tooltip="holidayWorkspaceKey ? translate('Open holiday workspace') : translate('Create holiday workspace')"
-                    >🎉 {{ translate('Holidays') }}</button>
+                    <div v-if="isHeatmapChartOpen && isCalendarViewMode" class="relative" @click.stop>
+                        <button
+                            type="button"
+                            @click="isCalendarLayersMenuOpen = !isCalendarLayersMenuOpen"
+                            class="h-[26px] px-2 rounded-md text-[11px] font-bold flex items-center gap-1 border transition-colors whitespace-nowrap"
+                            :class="(isCalendarHolidaysVisible || (googleCalendarPullWsKey && isGoogleCalendarOverlayEnabled))
+                                ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-700 hover:bg-indigo-100 dark:hover:bg-indigo-900/60'
+                                : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
+                            :data-tooltip="translate('Layers')"
+                        >🗂️ {{ translate('Layers') }}</button>
+                        <div v-if="isCalendarLayersMenuOpen" @click="isCalendarLayersMenuOpen = false" class="fixed inset-0 z-40"></div>
+                        <div v-if="isCalendarLayersMenuOpen" class="absolute right-0 mt-1.5 w-56 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-xl p-2 z-50 space-y-1.5 text-xs">
+                            <div class="flex items-center justify-between gap-2 px-1.5 py-1 rounded hover:bg-gray-50 dark:hover:bg-gray-700/60">
+                                <label class="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1 text-gray-700 dark:text-gray-200 font-medium">
+                                    <input type="checkbox" v-model="isCalendarHolidaysVisible" class="w-3.5 h-3.5 text-rose-500 rounded border-gray-300 dark:border-gray-600 cursor-pointer shrink-0">
+                                    <span class="truncate">🎉 {{ translate('Holidays') }}</span>
+                                </label>
+                                <button
+                                    type="button"
+                                    @click="openHolidayWorkspace(); isCalendarLayersMenuOpen = false"
+                                    class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-900/40 dark:text-rose-300 dark:hover:bg-rose-900/60 shrink-0 transition-colors"
+                                    :data-tooltip="holidayWorkspaceKey ? translate('Open holiday workspace') : translate('Create holiday workspace')"
+                                >{{ holidayWorkspaceKey ? '↗' : '➕' }}</button>
+                            </div>
+                            <div v-if="googleCalendarPullWsKey" class="flex items-center justify-between gap-2 px-1.5 py-1 rounded hover:bg-gray-50 dark:hover:bg-gray-700/60">
+                                <label class="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1 text-gray-700 dark:text-gray-200 font-medium">
+                                    <input type="checkbox" v-model="isGoogleCalendarOverlayEnabled" class="w-3.5 h-3.5 text-sky-500 rounded border-gray-300 dark:border-gray-600 cursor-pointer shrink-0">
+                                    <span class="truncate">📆 {{ googleCalendarPullWsKey }}</span>
+                                </label>
+                                <button
+                                    type="button"
+                                    @click="openGcalWorkspace(); isCalendarLayersMenuOpen = false"
+                                    class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-sky-50 text-sky-600 hover:bg-sky-100 dark:bg-sky-900/40 dark:text-sky-300 dark:hover:bg-sky-900/60 shrink-0 transition-colors"
+                                    :data-tooltip="googleCalendarPullWsKey"
+                                >↗</button>
+                            </div>
+                        </div>
+                    </div>
                     <button
                         v-if="isHeatmapChartOpen && isCalendarViewMode && !calendarOnlyMode && hasCalendarFieldCol"
                         type="button"
@@ -498,6 +527,16 @@
                                         ? 'text-violet-600 dark:text-violet-400 print:text-violet-700'
                                         : 'text-rose-500/90 dark:text-rose-400/90 print:text-rose-600')"
                             >{{ badge.shortName }}</span>
+                            <span
+                                v-for="(ev, eIdx) in (cell.inMonth ? (cell.gcalEvents || []).slice(0, 2) : [])"
+                                :key="'gcal-' + eIdx"
+                                class="w-full text-center text-[8px] sm:text-[9px] leading-tight truncate font-medium mt-0.5 text-sky-600 dark:text-sky-400 print:text-sky-700"
+                                :title="`${ev.time ? ev.time + ' ' : ''}${ev.title}`"
+                            >{{ ev.time ? ev.time + ' ' : '' }}{{ ev.title }}</span>
+                            <span
+                                v-if="cell.inMonth && (cell.gcalEvents || []).length > 2"
+                                class="text-[8px] leading-none font-semibold text-sky-500 dark:text-sky-400"
+                            >+{{ cell.gcalEvents.length - 2 }}</span>
                         </div>
                         <div v-if="cell.inMonth && calendarDisplayMode === 'field' && cell.visibleItems.length" class="w-full mt-0.5 leading-none flex flex-col items-end gap-0.5">
                             <template v-if="!calendarExpandedDates.has(cell.dateStr)">
@@ -550,7 +589,7 @@
 </template>
 
 <script>
-import { computed, nextTick, onMounted, unref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, unref, watch } from 'vue'
 import { translate } from '../utils.js'
 
 export default {
@@ -559,6 +598,7 @@ export default {
         ctx: { type: Object, required: true }
     },
     setup(props) {
+        const isCalendarLayersMenuOpen = ref(false)
         const calendarOnlyMode = computed(() => !unref(props.ctx.hasHeatmapData))
         const isCalendarViewMode = computed(() => unref(props.ctx.heatmapViewMode) === 'calendar' || calendarOnlyMode.value)
         const isHeatmapViewMode = computed(() => unref(props.ctx.heatmapViewMode) === 'heatmap' && !calendarOnlyMode.value)
@@ -638,7 +678,7 @@ export default {
                 if (loaded && open) syncChartWhenMounted()
             }
         )
-        return { ...props.ctx, translate, calendarOnlyMode, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
+        return { ...props.ctx, translate, calendarOnlyMode, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
     }
 }
 </script>
