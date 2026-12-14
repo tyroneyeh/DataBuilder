@@ -203,7 +203,7 @@
             :key="'data-' + currentStorageKey + '-' + row.id"
             :ref="(el) => observeRow(el, row.id)"
             class="block sm:table-row-group print:table-row-group mb-4 sm:mb-0 print:mb-0 bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent print:bg-transparent rounded-lg shadow-sm sm:shadow-none print:shadow-none border border-gray-200 dark:border-gray-700 sm:border-none print:border-none relative select-none print:break-inside-avoid">
-            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 print:hover:bg-transparent transition-colors group block sm:table-row print:table-row relative" :data-id="row.id">
+            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 print:hover:bg-transparent transition-colors group block sm:table-row print:table-row relative" :data-id="row.id" @contextmenu="handleRowContextMenu($event, row)">
 
                 <td class="print-nowrap text-nowrap left-0 z-10 print:static bg-gray-100 sm:bg-gray-50 dark:bg-gray-700 dark:sm:bg-gray-800 print:bg-transparent border-b sm:border print:border border-gray-200 sm:border-gray-300 dark:border-gray-700 px-4 sm:px-2 print:px-1.5 py-2 sm:text-center print:text-center text-gray-600 sm:text-gray-500 dark:text-gray-300 font-bold sm:font-medium shadow-none sm:shadow-[2px_0_4px_rgba(0,0,0,0.02)] print:shadow-none cursor-grab sm:active:scale-90 sm:active:bg-gray-200 sm:dark:active:bg-gray-600 sm:active:rounded sm:active:cursor-grabbing transition-all print:cursor-auto select-none [-webkit-touch-callout:none] md:touch-none landscape:touch-none block sm:table-cell print:table-cell rounded-t-lg sm:rounded-none"
                     @pointerdown="startDragging('rows', row.id, $event)">
@@ -1076,6 +1076,7 @@
     <div
         v-if="activeMenuRow"
         @click="closeActionMenu"
+        @contextmenu.prevent="closeActionMenu"
         class="fixed inset-0 z-40 cursor-pointer"
         style="-webkit-tap-highlight-color: transparent"
     ></div>
@@ -1083,6 +1084,12 @@
         v-if="activeMenuRow"
         class="absolute right-1 w-[180px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-xl rounded-md z-[99] flex flex-col overflow-hidden transform origin-top-right [&>button]:px-3 [&>button]:py-3 sm:[&>button]:py-2 [&>button]:text-base sm:[&>button]:text-sm [&>button]:text-left [&>button]:flex [&>button]:items-center [&>button]:transition-colors"
     >
+        <div v-if="selectedBox" class="grid grid-cols-2 gap-1 p-1.5 border-b border-gray-200 dark:border-gray-700 [&>button]:px-2 [&>button]:py-2 sm:[&>button]:py-1.5 [&>button]:rounded [&>button]:text-sm sm:[&>button]:text-xs [&>button]:font-medium [&>button]:flex [&>button]:items-center [&>button]:justify-center [&>button]:gap-1 [&>button]:transition-colors">
+            <button type="button" @click="copySelectedCells(); closeActionMenu()" class="bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50">📋 {{ translate('Copy') }}</button>
+            <button type="button" @click="pasteIntoSelection(); closeActionMenu()" class="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50">📥 {{ translate('Paste') }}</button>
+            <button type="button" @click="cutSelectedCells(); closeActionMenu()" class="bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50">✂️ {{ translate('Cut') }}</button>
+            <button type="button" @click="handleDelete(); closeActionMenu()" class="bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50">🧹 {{ translate('Delete') }}</button>
+        </div>
         <button @click="ExpandNote"
             :class="[
                 activeMenuRow.isExpanded ? 'text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-gray-700' :
@@ -1090,8 +1097,8 @@
             ]"
         >📝 {{ activeMenuRow.note && activeMenuRow.note.trim() !== '' && !activeMenuRow.isExpanded ? translate('Note (*)') : translate('Note') }}</button>
         <button @click="addRow(null, { blankDateTime: true })" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">➕ {{ translate('Add') }}</button>
-        <button @click="copyRow(0)" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">📄 {{ translate('Copy') }}</button>
-        <button v-if="hasDateColumn" @click="copyRow(1)" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">📄 {{ translate('Copy (no date)') }}</button>
+        <button @click="copyRow(0)" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">📄 {{ translate('Copy row') }}</button>
+        <button v-if="hasDateColumn" @click="copyRow(1)" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">📄 {{ translate('Copy row (no date)') }}</button>
         <button v-if="hasDateColumn" @click="openRecurringModal()"
             :class="activeMenuRow.recurring?.frequency ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 font-medium' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'"
         >🔁 {{ translate('Recurring') }}<span v-if="activeMenuRow.recurring?.frequency" class="ml-auto text-xs opacity-80">{{ getRecurringLabel(activeMenuRow.recurring.frequency) }}</span></button>
@@ -1699,14 +1706,6 @@
     >
         <span class="leading-none">🔍</span>
     </button>
-</div>
-<div v-if="!isPrinting && selectionBarVisible && selectedBox && !isAnyModalOpen"
-    class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1.5 bg-white dark:bg-gray-800 rounded-full shadow-xl border border-gray-200 dark:border-gray-700 px-2 py-1.5">
-    <button type="button" @click="copySelectedCells" class="px-3 py-1.5 rounded-full text-sm font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 active:scale-95 transition-transform" :data-tooltip="translate('Copy')">{{ translate('Copy') }}</button>
-    <button type="button" @click="pasteIntoSelection" class="px-3 py-1.5 rounded-full text-sm font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 active:scale-95 transition-transform" :data-tooltip="translate('Paste')">{{ translate('Paste') }}</button>
-    <button type="button" @click="cutSelectedCells" class="px-3 py-1.5 rounded-full text-sm font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 active:scale-95 transition-transform" :data-tooltip="translate('Cut')">{{ translate('Cut') }}</button>
-    <button type="button" @click="handleDelete" class="px-3 py-1.5 rounded-full text-sm font-medium bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400 active:scale-95 transition-transform" :data-tooltip="translate('Delete')">{{ translate('Delete') }}</button>
-    <button type="button" @click="selectionBarVisible = false" class="w-7 h-7 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 active:scale-95 transition-transform" :data-tooltip="translate('Close')">✖</button>
 </div>
 <footer v-if="isInitialDataLoaded && !isPrinting" class="items-center text-center text-sm text-gray-600 dark:text-gray-400 mt-4 mb-4 transition-colors">
     <a href="https://ty-db.pages.dev" class="inline-flex items-center overflow-hidden rounded text-[11px] leading-none font-medium shadow-xs hover:opacity-90 transition-opacity">
@@ -3864,8 +3863,6 @@ export default {
         const startCell = ref(null)
         const endCell = ref(null)
         const isCopied = ref(false)
-        const selectionBarVisible = ref(false)
-        let suppressNextMouseDown = false
         const observedRows = new WeakSet()
         const colWidths = ref({})
         const filterContainer = ref(null)
@@ -8009,6 +8006,39 @@ export default {
             menuStyle.value = {
                 top: `${rect.bottom + window.scrollY}px`,
                 left: `${rect.left + window.scrollX}px`
+            }
+        }
+
+        const handleRowContextMenu = (event, row) => {
+            if (isPrinting.value || !row) return
+            if (event.shiftKey) return
+            if (typeof window.matchMedia === 'function' && !window.matchMedia('(pointer: fine)').matches) return
+            const sel = window.getSelection?.()?.toString?.()
+            if (sel && sel.trim().length > 0) return
+            event.preventDefault()
+            const td = event.target?.closest?.('td[data-row-index][data-col-index]')
+            if (td) {
+                const rIdx = parseInt(td.dataset.rowIndex, 10)
+                const cIdx = parseInt(td.dataset.colIndex, 10)
+                if (!Number.isNaN(rIdx) && !Number.isNaN(cIdx) && !isCellSelected(rIdx, cIdx)) {
+                    isCopied.value = false
+                    startCell.value = { row: rIdx, col: cIdx }
+                    endCell.value = { row: rIdx, col: cIdx }
+                }
+            }
+            activeMenuRow.value = row
+            const menuW = 184
+            const menuH = selectedBox.value ? 420 : 340
+            const openRight = event.clientX + menuW <= window.innerWidth - 8
+            const anchorLeft = openRight
+                ? event.clientX + menuW
+                : Math.max(menuW + 8, event.clientX)
+            const topPos = event.clientY + menuH <= window.innerHeight - 8
+                ? event.clientY
+                : Math.max(8, window.innerHeight - menuH - 8)
+            menuStyle.value = {
+                top: `${topPos + window.scrollY}px`,
+                left: `${anchorLeft + window.scrollX}px`
             }
         }
 
@@ -19586,9 +19616,7 @@ export default {
         }
 
         const handleMouseDown = (rowIndex, colIndex, e) => {
-            if (!suppressNextMouseDown) {
-                selectionBarVisible.value = false
-            }
+            if (e && e.button !== 0) return
             isCopied.value = false
             if (e && e.shiftKey) {
                 e.preventDefault()
@@ -19697,17 +19725,11 @@ export default {
         }
 
         const handleSelectionTouchEnd = () => {
-            const wasActive = touchSelection.active
             clearTouchSelectionTimer()
             touchSelection.active = false
             touchSelection.row = -1
             if (isDragging.value) {
                 isDragging.value = false
-            }
-            if (wasActive) {
-                selectionBarVisible.value = !!selectedBox.value
-                suppressNextMouseDown = true
-                setTimeout(() => { suppressNextMouseDown = false }, 600)
             }
         }
 
@@ -20456,6 +20478,7 @@ export default {
             redo,
             activeMenuRow,
             toggleActionMenu,
+            handleRowContextMenu,
             closeActionMenu,
             onKeyFocus,
             onKeyBlur,
@@ -20905,7 +20928,6 @@ export default {
             cutSelectedCells,
             pasteIntoSelection,
             handleDelete,
-            selectionBarVisible,
             isCopied,
             observeRow,
             calcValue,
