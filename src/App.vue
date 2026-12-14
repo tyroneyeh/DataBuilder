@@ -19387,14 +19387,14 @@ export default {
             }
         }
 
-        const handlePaste = (e, index, startColId) => {
+        const handlePaste = (e, index, startColId, forceSingle = false) => {
             const pasteData = e.clipboardData?.getData('text')
             if (!pasteData) return
 
             const isMultiSelected = selectedBox.value &&
                 (selectedBox.value.minRow !== selectedBox.value.maxRow || selectedBox.value.minCol !== selectedBox.value.maxCol)
 
-            if (!isMultiSelected && !pasteData.includes('\t') && !pasteData.includes('\n')) {
+            if (!forceSingle && !isMultiSelected && !pasteData.includes('\t') && !pasteData.includes('\n')) {
                 return
             }
 
@@ -19795,7 +19795,7 @@ export default {
                 const targetRowIndex = selectedBox.value ? selectedBox.value.minRow : startCell.value.row
                 const targetColIndex = selectedBox.value ? selectedBox.value.minCol : startCell.value.col
                 const targetColId = columns.value[targetColIndex].id
-                handlePaste(mockEvent, targetRowIndex, targetColId)
+                handlePaste(mockEvent, targetRowIndex, targetColId, true)
             } catch (err) {
                 console.error('Paste failed:', err)
             }
