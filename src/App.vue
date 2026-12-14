@@ -104,7 +104,8 @@
     <table :key="currentStorageKey" :style="{ '--mobile-label-w': mobileCardLabelWidth }" class="w-full min-w-full border-collapse relative print:w-full block sm:table print:table" @click="openGlobalMenu">
         <thead class="hidden sm:table-header-group print:table-header-group bg-gray-100 dark:bg-gray-700 print:bg-gray-100 transition-colors">
             <tr class="print:break-inside-avoid">
-                <th class="print-nowrap sticky top-0 left-0 z-20 print:static bg-gray-200 dark:bg-gray-800 print:bg-gray-100 border border-gray-300 dark:border-gray-600 print:px-1.5 print:w-px text-center text-gray-600 dark:text-gray-300 font-semibold shadow-[2px_0_4px_rgba(0,0,0,0.05)] print:shadow-none" :data-tooltip="translate('Total')">#<span v-if="!isPrinting">{{ filteredRows.length }}</span></th>
+                <th class="print-nowrap sticky top-0 left-0 z-20 print:static bg-gray-200 dark:bg-gray-800 print:bg-gray-100 border border-gray-300 dark:border-gray-600 print:px-1.5 print:w-px text-center text-gray-600 dark:text-gray-300 font-semibold shadow-[2px_0_4px_rgba(0,0,0,0.05)] print:shadow-none" :class="columns.length === 0 ? 'w-px px-2' : ''" :data-tooltip="translate('Total')">#<span v-if="!isPrinting">{{ filteredRows.length }}</span></th>
+                <th v-if="columns.length === 0" class="sticky top-0 z-20 print:static border border-gray-300 dark:border-gray-600 text-left font-semibold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-4 py-1.5">{{ translate('Note') }}</th>
                 <th v-for="(col, index) in columns" :key="col.id" :data-col-index="index" class="group pr-8 sticky top-0 z-20 print:static overflow-hidden print:overflow-visible border border-gray-300 dark:border-gray-600 text-left text-nowrap font-semibold cursor-grab transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 print:text-black print:min-w-0 print:bg-gray-100 select-none [-webkit-touch-callout:none] md:touch-none landscape:touch-none active:scale-[0.98] active:bg-gray-200 dark:active:bg-gray-600 active:shadow-inner active:cursor-grabbing"
                     :class="[['number', 'date', 'time', 'multiply', 'multiply3', 'minus', 'add', 'divide', 'category', 'photo', 'attachment', 'checkbox', 'color'].includes(col.type) ? 'max-w-[140px]' : 'min-w-[140px]',
                         editingColId === col.id ? 'cursor-text active:cursor-text' : ''
@@ -193,7 +194,7 @@
 
         <tbody v-if="!isPrinting" key="spacer-top" class="block sm:table-row-group print:hidden">
             <tr>
-                <td :colspan="columns.length + 2" class="p-0 border-none m-0">
+                <td :colspan="Math.max(columns.length, 1) + 2" class="p-0 border-none m-0">
                     <div :style="{ height: paddingTop + 'px' }"></div>
                 </td>
             </tr>
@@ -203,9 +204,13 @@
             :key="'data-' + currentStorageKey + '-' + row.id"
             :ref="(el) => observeRow(el, row.id)"
             class="block sm:table-row-group print:table-row-group mb-4 sm:mb-0 print:mb-0 bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent print:bg-transparent rounded-lg shadow-sm sm:shadow-none print:shadow-none border border-gray-200 dark:border-gray-700 sm:border-none print:border-none relative select-none print:break-inside-avoid">
-            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 print:hover:bg-transparent transition-colors group block sm:table-row print:table-row relative" :data-id="row.id" @contextmenu="handleRowContextMenu($event, row)">
+            <tr v-if="columns.length > 0 || !((isPrinting && row.isExpanded && row.note) || (!isPrinting && row.isExpanded))"
+                class="hover:bg-gray-50 dark:hover:bg-gray-700/50 print:hover:bg-transparent transition-colors group sm:table-row print:table-row relative"
+                :class="columns.length === 0 ? 'flex items-center' : 'block'"
+                :data-id="row.id" @contextmenu="handleRowContextMenu($event, row)">
 
-                <td class="print-nowrap text-nowrap left-0 z-10 print:static bg-gray-100 sm:bg-gray-50 dark:bg-gray-700 dark:sm:bg-gray-800 print:bg-transparent border-b sm:border print:border border-gray-200 sm:border-gray-300 dark:border-gray-700 px-4 sm:px-2 print:px-1.5 py-2 sm:text-center print:text-center text-gray-600 sm:text-gray-500 dark:text-gray-300 font-bold sm:font-medium shadow-none sm:shadow-[2px_0_4px_rgba(0,0,0,0.02)] print:shadow-none cursor-grab sm:active:scale-90 sm:active:bg-gray-200 sm:dark:active:bg-gray-600 sm:active:rounded sm:active:cursor-grabbing transition-all print:cursor-auto select-none [-webkit-touch-callout:none] md:touch-none landscape:touch-none block sm:table-cell print:table-cell rounded-t-lg sm:rounded-none"
+                <td class="print-nowrap text-nowrap left-0 z-10 print:static bg-gray-100 sm:bg-gray-50 dark:bg-gray-700 dark:sm:bg-gray-800 print:bg-transparent border-b sm:border print:border border-gray-200 sm:border-gray-300 dark:border-gray-700 px-4 sm:px-2 print:px-1.5 py-2 sm:text-center print:text-center text-gray-600 sm:text-gray-500 dark:text-gray-300 font-bold sm:font-medium shadow-none sm:shadow-[2px_0_4px_rgba(0,0,0,0.02)] print:shadow-none cursor-grab sm:active:scale-90 sm:active:bg-gray-200 sm:dark:active:bg-gray-600 sm:active:rounded sm:active:cursor-grabbing transition-all print:cursor-auto select-none [-webkit-touch-callout:none] md:touch-none landscape:touch-none sm:table-cell print:table-cell sm:rounded-none"
+                    :class="columns.length === 0 ? 'border-b-0 border-r sm:border-r sm:w-px rounded-l-lg shrink-0' : 'block rounded-t-lg'"
                     @pointerdown="startDragging('rows', row.id, $event)">
 
                     <span v-if="!isPrinting" class="text-gray-400 dark:text-gray-500 mr-2 sm:mr-1 text-xs">⋮</span>
@@ -869,6 +874,14 @@
                     </div>
                 </td>
 
+                <td v-if="columns.length === 0"
+                    @click="!isPrinting && (row.isExpanded = true)"
+                    class="flex-1 min-w-0 sm:table-cell print:table-cell sm:border print:border border-gray-200 sm:border-gray-300 dark:border-gray-700 px-4 py-2 pr-10 sm:pr-4 text-sm text-gray-500 dark:text-gray-400 truncate cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                >
+                    <span v-if="row.note && String(row.note).trim()">{{ String(row.note).split('\n')[0] }}</span>
+                    <span v-else-if="!isPrinting" class="opacity-50">{{ translate('Enter details here...') }}</span>
+                </td>
+
                 <td v-if="!isPrinting" class="absolute sm:relative top-1 sm:top-auto right-1 sm:right-auto sm:border border-gray-300 dark:border-gray-700 text-center bg-transparent sm:bg-white dark:sm:bg-gray-800 transition-colors block sm:table-cell">
                     <div class="flex items-center justify-center space-x-2">
                         <button
@@ -881,10 +894,28 @@
                 </td>
             </tr>
 
-            <tr v-if="(isPrinting && row.isExpanded && row.note) || (!isPrinting && row.isExpanded)" class="block sm:table-row print:table-row bg-blue-50/30 dark:bg-indigo-900/20 print:bg-transparent rounded-b-lg sm:rounded-none">
-                <td class="hidden print:table-cell left-0 z-10 print:static bg-blue-50/80 dark:bg-indigo-900/40 print:bg-transparent border sm:border print:border border-gray-300 dark:border-gray-700"><input type="text" v-model="row.label" @change="onDataEdited('rows')" @click="speakFeedback($event.target.value)" class="w-full min-w-0 text-right truncate bg-transparent outline-none focus:border-blue-500 p-2 text-base print:py-0 print:text-sm text-gray-800 dark:text-white dark:placeholder-gray-500"></td>
-                <td :colspan="columns.length + 1" class="block sm:table-cell print:table-cell border-t sm:border print:border border-gray-200 sm:border-gray-300 dark:border-gray-700 px-4 py-3 sm:py-2 shadow-inner dark:shadow-none">
-                    <div class="flex flex-col" :data-note-editor-scope="'note-' + row.id">
+            <tr v-if="(isPrinting && row.isExpanded && row.note) || (!isPrinting && row.isExpanded)"
+                :data-id="columns.length === 0 ? row.id : undefined"
+                @contextmenu="columns.length === 0 && handleRowContextMenu($event, row)"
+                class="sm:table-row print:table-row bg-blue-50/30 dark:bg-indigo-900/20 print:bg-transparent sm:rounded-none"
+                :class="columns.length === 0 ? 'flex items-stretch rounded-lg relative' : 'block rounded-b-lg'">
+                <td v-if="columns.length === 0"
+                    class="print-nowrap text-nowrap left-0 z-10 print:static bg-gray-100 sm:bg-gray-50 dark:bg-gray-700 dark:sm:bg-gray-800 print:bg-transparent border-r sm:border print:border border-gray-200 sm:border-gray-300 dark:border-gray-700 px-3 sm:px-2 print:px-1.5 py-2 sm:text-center print:text-center text-gray-600 sm:text-gray-500 dark:text-gray-300 font-bold sm:font-medium shadow-none sm:shadow-[2px_0_4px_rgba(0,0,0,0.02)] print:shadow-none cursor-grab sm:active:scale-90 sm:active:bg-gray-200 sm:dark:active:bg-gray-600 sm:active:rounded sm:active:cursor-grabbing transition-all print:cursor-auto select-none [-webkit-touch-callout:none] md:touch-none landscape:touch-none flex items-center justify-center sm:table-cell print:table-cell sm:w-px rounded-l-lg sm:rounded-none shrink-0"
+                    @pointerdown="startDragging('rows', row.id, $event)">
+                    <span v-if="!isPrinting" class="text-gray-400 dark:text-gray-500 mr-2 sm:mr-1 text-xs">⋮</span>
+                    <span v-if="!isPrinting" class="sm:hidden mr-1 text-gray-400 dark:text-gray-500 text-nowrap">#</span>{{ (isPrinting ? 0 : windowStart) + index + 1 }}
+                    <button v-if="!isPrinting && row.recurring?.frequency"
+                        type="button"
+                        @pointerdown.stop
+                        @click.stop="openRecurringModal(row)"
+                        class="ml-1 text-xs text-emerald-600 dark:text-emerald-400 hover:scale-110 transition-transform"
+                        :data-tooltip="getRecurringTooltip(row)">🔁</button>
+                </td>
+                <td v-if="columns.length > 0" class="hidden print:table-cell left-0 z-10 print:static bg-blue-50/80 dark:bg-indigo-900/40 print:bg-transparent border sm:border print:border border-gray-300 dark:border-gray-700"><input type="text" v-model="row.label" @change="onDataEdited('rows')" @click="speakFeedback($event.target.value)" class="w-full min-w-0 text-right truncate bg-transparent outline-none focus:border-blue-500 p-2 text-base print:py-0 print:text-sm text-gray-800 dark:text-white dark:placeholder-gray-500"></td>
+                <td :colspan="columns.length > 0 ? columns.length + 1 : 1"
+                    class="sm:table-cell print:table-cell sm:border print:border border-gray-200 sm:border-gray-300 dark:border-gray-700"
+                    :class="columns.length === 0 ? 'flex-1 min-w-0 px-3 py-2.5 sm:py-2 pr-10 sm:pr-4' : 'block border-t px-4 py-3 sm:py-2 shadow-inner dark:shadow-none'">
+                    <div class="flex flex-col relative" :data-note-editor-scope="'note-' + row.id">
                         <div v-if="isPrinting" class="text-sm text-gray-700 dark:text-gray-200" v-html="renderNoteMarkdown(row.note)"></div>
                         <template v-else>
                             <div
@@ -967,12 +998,20 @@
                         </button>
                     </div>
                 </td>
+                <td v-if="!isPrinting && columns.length === 0" class="absolute sm:relative top-1 sm:top-auto right-1 sm:right-auto sm:border border-gray-300 dark:border-gray-700 text-center bg-transparent sm:bg-white dark:sm:bg-gray-800 transition-colors block sm:table-cell sm:w-px">
+                    <div class="flex items-center justify-center space-x-2">
+                        <button
+                            @click="toggleActionMenu($event, row)"
+                            class="text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 active:bg-indigo-100 dark:active:bg-gray-700 px-3 py-2 rounded transition-colors font-bold leading-none rotate-90 outline-none relative"
+                        >•••</button>
+                    </div>
+                </td>
             </tr>
         </tbody>
 
         <tbody v-if="!isPrinting" key="spacer-bottom" class="block sm:table-row-group print:hidden">
             <tr>
-                <td :colspan="columns.length + 2" style="padding: 0; border: none; margin: 0;">
+                <td :colspan="Math.max(columns.length, 1) + 2" style="padding: 0; border: none; margin: 0;">
                     <div :style="{ height: paddingBottom + 'px' }"></div>
                 </td>
             </tr>
@@ -985,7 +1024,7 @@
                         <span class="text-green-600 dark:text-green-500 font-bold text-2xl sm:text-xl group-hover:scale-125 transition-transform">+</span>
                     </button>
                 </td>
-                <td :colspan="columns.length + 1" class="border-l sm:border-l-0 border-gray-200 sm:border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-0 flex-grow flex items-center sm:table-cell">
+                <td :colspan="Math.max(columns.length, 1) + 1" class="border-l sm:border-l-0 border-gray-200 sm:border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-0 flex-grow flex items-center sm:table-cell">
                     <div class="flex items-center w-full h-full">
                         <button @click="addRow()" class="flex-1 h-full min-h-[50px] sm:min-h-[40px] text-left pl-4 focus:outline-none outline-none">
                             <span v-if="columns.length" class="text-base sm:text-sm text-gray-500 dark:text-gray-400 font-medium hover:text-gray-700 dark:hover:text-gray-200 transition-colors">← {{ translate('Click to add a row') }}</span>
