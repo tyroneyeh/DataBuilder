@@ -138,7 +138,7 @@
             <div class="relative w-full mx-auto pb-2" :class="isPrinting ? 'h-[250px] max-w-[460px]' : 'h-[240px] sm:h-[300px] md:h-[400px]'">
                 <canvas id="expenseChart" class="z-10"></canvas>
             </div>
-            <div class="w-full flex flex-col" :class="isPrinting ? 'overflow-visible h-auto max-h-none' : 'overflow-y-auto ' + (customLegendItems.length > 9 ? 'h-100' : '')">
+            <div class="w-full flex flex-col" :class="isPrinting ? 'overflow-visible h-auto max-h-none' : 'overflow-y-auto pr-3.5 sm:pr-2.5 ' + (customLegendItems.length > 9 ? 'h-100' : '')">
 
                 <div
                     v-for="(item, rank) in customLegendItems"
