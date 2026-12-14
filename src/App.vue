@@ -8602,7 +8602,15 @@ export default {
                         }
                         const [mod] = await Promise.all([
                             import('monaco-editor/editor/editor.api'),
-                            import('monaco-editor/languages/definitions/markdown/register')
+                            import('monaco-editor/features/codicon/register'),
+                            import('monaco-editor/languages/definitions/markdown/register'),
+                            import('monaco-editor/editor/contrib/clipboard/browser/clipboard'),
+                            import('monaco-editor/editor/contrib/contextmenu/browser/contextmenu'),
+                            import('monaco-editor/editor/contrib/wordOperations/browser/wordOperations'),
+                            import('monaco-editor/editor/contrib/linesOperations/browser/linesOperations'),
+                            import('monaco-editor/editor/contrib/find/browser/findController'),
+                            import('monaco-editor/editor/contrib/multicursor/browser/multicursor'),
+                            import('monaco-editor/editor/contrib/links/browser/links')
                         ])
                         const monacoObj = mod?.editor ? mod : (mod?.default?.editor ? mod.default : null)
                         if (!monacoObj?.editor) throw new Error('Monaco ESM failed to initialize')
@@ -8667,10 +8675,10 @@ export default {
                 const target = rows.value.find(r => r.id === row.id)
                 if (target) target.note = noteEditor.getValue()
             })
-            noteEditor.onDidBlurEditorText(() => {
+            noteEditor.onDidBlurEditorWidget(() => {
                 if (isCoarsePointerNow()) return
                 setTimeout(() => {
-                    if (noteEditor?.hasTextFocus() || activeColorPicker.value) return
+                    if (noteEditor?.hasWidgetFocus() || noteEditor?.hasTextFocus() || activeColorPicker.value) return
                     disposeNoteEditor()
                     editingNoteId.value = null
                     noteUseMonaco.value = false
@@ -8703,7 +8711,7 @@ export default {
         })
         const handleNoteOutsidePointerDown = (e) => {
             const t = e.target
-            const inScope = (scope) => !!(t && t.closest && t.closest(`[data-note-editor-scope="${scope}"]`))
+            const inScope = (scope) => !!(t && t.closest && (t.closest(`[data-note-editor-scope="${scope}"]`) || t.closest('.monaco-editor, .context-view, .monaco-menu-container')))
             if (editingNoteId.value != null && !inScope('note-' + editingNoteId.value)) {
                 const closingId = editingNoteId.value
                 const initialVal = editingNoteInitialValue
@@ -8805,10 +8813,10 @@ export default {
             globalNoteEditor.onDidChangeModelContent(() => {
                 globalNotes.value = globalNoteEditor.getValue()
             })
-            globalNoteEditor.onDidBlurEditorText(() => {
+            globalNoteEditor.onDidBlurEditorWidget(() => {
                 if (isCoarsePointerNow()) return
                 setTimeout(() => {
-                    if (globalNoteEditor?.hasTextFocus() || activeColorPicker.value) return
+                    if (globalNoteEditor?.hasWidgetFocus() || globalNoteEditor?.hasTextFocus() || activeColorPicker.value) return
                     disposeGlobalNoteEditor()
                     globalNotesFocused.value = false
                     globalNotesUseMonaco.value = false
@@ -8828,10 +8836,19 @@ export default {
             { action: 'h3', icon: 'H3', label: 'Heading 3' },
             { action: 'ul', icon: '• List', label: 'Bullet list' },
             { action: 'ol', icon: '1. List', label: 'Numbered list' },
+            { action: 'task', icon: '☑', label: 'Task list' },
+            { action: 'quote', icon: '❝', label: 'Quote' },
             { action: 'link', icon: 'Link', label: 'Link' },
             { action: 'table', icon: '⊞', label: 'Table' },
             { action: 'codeblock', icon: '```', label: 'Code block' },
-            { action: 'hr', icon: '―', label: 'Horizontal rule' }
+            { action: 'hr', icon: '―', label: 'Horizontal rule' },
+            { action: 'date', icon: '📅', label: 'Insert date' },
+            { action: 'undo', icon: '↩', label: 'Undo' },
+            { action: 'redo', icon: '↪', label: 'Redo' },
+            { action: 'cut', icon: '✂️', label: 'Cut' },
+            { action: 'copy', icon: '🗐', label: 'Copy' },
+            { action: 'paste', icon: '📋', label: 'Paste' },
+            { action: 'find', icon: '🔍', label: 'Find / Replace' }
         ]
         const applyMdAction = (ed, action, arg) => {
             if (!ed || !window.monaco) return
@@ -8893,6 +8910,54 @@ export default {
                 case 'h3': toggleLinePrefix('### ', /^#{1,6} /); break
                 case 'ul': toggleLinePrefix('- ', /^[-*+] /); break
                 case 'ol': toggleLinePrefix('1. ', /^\d+\. /); break
+                case 'task': toggleLinePrefix('- [ ] ', /^[-*+] \[[ xX]\] /); break
+                case 'quote': toggleLinePrefix('> ', /^> /); break
+                case 'date': {
+                    const today = getDate().todayDate
+                    ed.executeEdits('md', [{ range: sel, text: today, forceMoveMarkers: true }])
+                    break
+                }
+                case 'undo': ed.trigger('md', 'undo', null); break
+                case 'redo': ed.trigger('md', 'redo', null); break
+                case 'cut': {
+                    const range = sel.isEmpty()
+                        ? new M.Range(sel.startLineNumber, 1, sel.startLineNumber, model.getLineMaxColumn(sel.startLineNumber))
+                        : sel
+                    const text = model.getValueInRange(range)
+                    if (navigator.clipboard?.writeText) {
+                        navigator.clipboard.writeText(text).then(() => {
+                            if (!ed.getModel()) return
+                            ed.executeEdits('md', [{ range, text: '', forceMoveMarkers: true }])
+                            ed.focus()
+                        }).catch(() => ed.getAction('editor.action.clipboardCutAction')?.run())
+                    } else {
+                        ed.getAction('editor.action.clipboardCutAction')?.run()
+                    }
+                    break
+                }
+                case 'copy': {
+                    const text = selectedText || model.getLineContent(sel.startLineNumber)
+                    if (navigator.clipboard?.writeText) {
+                        navigator.clipboard.writeText(text).catch(() => ed.getAction('editor.action.clipboardCopyAction')?.run())
+                    } else {
+                        ed.getAction('editor.action.clipboardCopyAction')?.run()
+                    }
+                    break
+                }
+                case 'paste': {
+                    if (navigator.clipboard?.readText) {
+                        navigator.clipboard.readText().then((text) => {
+                            if (!text || !ed.getModel()) return
+                            const curSel = ed.getSelection() || sel
+                            ed.executeEdits('md', [{ range: curSel, text, forceMoveMarkers: true }])
+                            ed.focus()
+                        }).catch(() => ed.getAction('editor.action.clipboardPasteAction')?.run())
+                    } else {
+                        ed.getAction('editor.action.clipboardPasteAction')?.run()
+                    }
+                    break
+                }
+                case 'find': ed.getAction('actions.find')?.run(); break
                 case 'link': {
                     const inner = selectedText || 'link'
                     ed.executeEdits('md', [{ range: sel, text: `[${inner}](url)`, forceMoveMarkers: true }])
@@ -20082,6 +20147,8 @@ export default {
 
             const activeEl = document.activeElement
             const activeTag = activeEl?.tagName
+            if (activeEl?.closest?.('.monaco-editor') || noteEditor?.hasWidgetFocus?.() || globalNoteEditor?.hasWidgetFocus?.()) return
+            if (activeEl?.closest?.('.monaco-editor')) return
 
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
                 const isTableInput = activeEl && tableContainer.value?.contains(activeEl) && activeTag === 'INPUT'
