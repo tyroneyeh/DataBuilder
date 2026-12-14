@@ -1168,11 +1168,15 @@
         v-if="activeMenuRow"
         class="absolute right-1 w-[180px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-xl rounded-md z-[99] flex flex-col overflow-hidden transform origin-top-right [&>button]:px-3 [&>button]:py-3 sm:[&>button]:py-2 [&>button]:text-base sm:[&>button]:text-sm [&>button]:text-left [&>button]:flex [&>button]:items-center [&>button]:transition-colors"
     >
-        <div v-if="selectedBox" class="grid grid-cols-2 gap-1 p-1.5 border-b border-gray-200 dark:border-gray-700 [&>button]:px-2 [&>button]:py-2 sm:[&>button]:py-1.5 [&>button]:rounded [&>button]:text-sm sm:[&>button]:text-xs [&>button]:font-medium [&>button]:flex [&>button]:items-center [&>button]:justify-center [&>button]:gap-1 [&>button]:transition-colors">
-            <button type="button" @click="copySelectedCells(); closeActionMenu()" class="bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50">📋 {{ translate('Copy') }}</button>
-            <button type="button" @click="pasteIntoSelection(); closeActionMenu()" class="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50">📥 {{ translate('Paste') }}</button>
-            <button type="button" @click="cutSelectedCells(); closeActionMenu()" class="bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50">✂️ {{ translate('Cut') }}</button>
-            <button type="button" @click="handleDelete(); closeActionMenu()" class="bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50">🧹 {{ translate('Delete') }}</button>
+        <div v-if="columns.length > 0" class="grid grid-cols-2 gap-1 p-1.5 border-b border-gray-200 dark:border-gray-700 [&>button]:px-2 [&>button]:py-2 sm:[&>button]:py-1.5 [&>button]:rounded [&>button]:text-sm sm:[&>button]:text-xs [&>button]:font-medium [&>button]:flex [&>button]:items-center [&>button]:justify-center [&>button]:gap-1 [&>button]:transition-colors">
+            <button type="button" @click="selectActiveMenuRow()" class="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-300 dark:hover:bg-indigo-900/50">↔️ {{ translate('Select row') }}</button>
+            <button type="button" @click="selectAllTableCells()" class="bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-900/30 dark:text-violet-300 dark:hover:bg-violet-900/50">⊞ {{ translate('Select all') }}</button>
+            <template v-if="selectedBox">
+                <button type="button" @click="copySelectedCells(); closeActionMenu()" class="bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50">📋 {{ translate('Copy') }}</button>
+                <button type="button" @click="pasteIntoSelection(); closeActionMenu()" class="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50">📥 {{ translate('Paste') }}</button>
+                <button type="button" @click="cutSelectedCells(); closeActionMenu()" class="bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50">✂️ {{ translate('Cut') }}</button>
+                <button type="button" @click="handleDelete(); closeActionMenu()" class="bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50">🧹 {{ translate('Delete') }}</button>
+            </template>
         </div>
         <button @click="ExpandNote"
             :class="[
@@ -8268,7 +8272,7 @@ export default {
             }
             activeMenuRow.value = row
             const menuW = 184
-            const menuH = selectedBox.value ? 420 : 340
+            const menuH = selectedBox.value ? 460 : 380
             const openRight = event.clientX + menuW <= window.innerWidth - 8
             const anchorLeft = openRight
                 ? event.clientX + menuW
@@ -19902,6 +19906,13 @@ export default {
             return true
         }
 
+        const selectActiveMenuRow = () => {
+            if (!activeMenuRow.value) return false
+            const rowIdx = filteredRows.value.findIndex(r => r.id === activeMenuRow.value.id)
+            if (rowIdx === -1) return false
+            return selectEntireRows(rowIdx, rowIdx)
+        }
+
         const getCurrentRowId = () => {
             const focusedIdx = getFocusedTableRowIndex()
             if (focusedIdx !== -1) return filteredRows.value[focusedIdx]?.id ?? null
@@ -21446,6 +21457,8 @@ export default {
             toggleActionMenu,
             handleRowContextMenu,
             closeActionMenu,
+            selectActiveMenuRow,
+            selectAllTableCells,
             onKeyFocus,
             onKeyBlur,
             columns,
