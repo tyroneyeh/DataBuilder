@@ -1053,22 +1053,22 @@
     <div class="touch-manipulation grid grid-cols-4 gap-2 h-64">
         <button @click="clearAll" class="touch-manipulation rounded-lg text-xl font-medium transition-colors bg-red-100 text-red-600 active:bg-red-200 dark:bg-red-900/40 dark:text-red-400 dark:active:bg-red-900/60">AC</button>
         <button @click="backspace" class="touch-manipulation rounded-lg text-xl transition-colors bg-gray-300 text-gray-700 active:bg-gray-400 dark:bg-gray-700 dark:text-gray-300 dark:active:bg-gray-600">⌫</button>
-        <button @click="append('%')" class="touch-manipulation rounded-lg text-2xl transition-colors bg-indigo-100 text-indigo-600 active:bg-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-400 dark:active:bg-indigo-900/60">%</button>
-        <button @click="append('/')" class="touch-manipulation rounded-lg text-2xl transition-colors bg-indigo-100 text-indigo-600 active:bg-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-400 dark:active:bg-indigo-900/60">÷</button>
-        <button @click="append('7')" class="touch-manipulation rounded-lg text-2xl shadow-sm transition-colors bg-white text-gray-800 active:bg-gray-100 dark:bg-gray-600 dark:text-gray-100 dark:active:bg-gray-500">7</button>
-        <button @click="append('8')" class="touch-manipulation rounded-lg text-2xl shadow-sm transition-colors bg-white text-gray-800 active:bg-gray-100 dark:bg-gray-600 dark:text-gray-100 dark:active:bg-gray-500">8</button>
-        <button @click="append('9')" class="touch-manipulation rounded-lg text-2xl shadow-sm transition-colors bg-white text-gray-800 active:bg-gray-100 dark:bg-gray-600 dark:text-gray-100 dark:active:bg-gray-500">9</button>
-        <button @click="append('*')" class="touch-manipulation rounded-lg text-2xl transition-colors bg-indigo-100 text-indigo-600 active:bg-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-400 dark:active:bg-indigo-900/60">×</button>
-        <button @click="append('4')" class="touch-manipulation rounded-lg text-2xl shadow-sm transition-colors bg-white text-gray-800 active:bg-gray-100 dark:bg-gray-600 dark:text-gray-100 dark:active:bg-gray-500">4</button>
-        <button @click="append('5')" class="touch-manipulation rounded-lg text-2xl shadow-sm transition-colors bg-white text-gray-800 active:bg-gray-100 dark:bg-gray-600 dark:text-gray-100 dark:active:bg-gray-500">5</button>
-        <button @click="append('6')" class="touch-manipulation rounded-lg text-2xl shadow-sm transition-colors bg-white text-gray-800 active:bg-gray-100 dark:bg-gray-600 dark:text-gray-100 dark:active:bg-gray-500">6</button>
-        <button @click="append('-')" class="touch-manipulation rounded-lg text-2xl transition-colors bg-indigo-100 text-indigo-600 active:bg-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-400 dark:active:bg-indigo-900/60">−</button>
-        <button @click="append('1')" class="touch-manipulation rounded-lg text-2xl shadow-sm transition-colors bg-white text-gray-800 active:bg-gray-100 dark:bg-gray-600 dark:text-gray-100 dark:active:bg-gray-500">1</button>
-        <button @click="append('2')" class="touch-manipulation rounded-lg text-2xl shadow-sm transition-colors bg-white text-gray-800 active:bg-gray-100 dark:bg-gray-600 dark:text-gray-100 dark:active:bg-gray-500">2</button>
-        <button @click="append('3')" class="touch-manipulation rounded-lg text-2xl shadow-sm transition-colors bg-white text-gray-800 active:bg-gray-100 dark:bg-gray-600 dark:text-gray-100 dark:active:bg-gray-500">3</button>
-        <button @click="append('+')" class="touch-manipulation rounded-lg text-2xl transition-colors bg-indigo-100 text-indigo-600 active:bg-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-400 dark:active:bg-indigo-900/60">+</button>
+        <button @click="append('%')" class="calc-key-op">%</button>
+        <button @click="append('/')" class="calc-key-op">÷</button>
+        <button @click="append('7')" class="calc-key">7</button>
+        <button @click="append('8')" class="calc-key">8</button>
+        <button @click="append('9')" class="calc-key">9</button>
+        <button @click="append('*')" class="calc-key-op">×</button>
+        <button @click="append('4')" class="calc-key">4</button>
+        <button @click="append('5')" class="calc-key">5</button>
+        <button @click="append('6')" class="calc-key">6</button>
+        <button @click="append('-')" class="calc-key-op">−</button>
+        <button @click="append('1')" class="calc-key">1</button>
+        <button @click="append('2')" class="calc-key">2</button>
+        <button @click="append('3')" class="calc-key">3</button>
+        <button @click="append('+')" class="calc-key-op">+</button>
         <button @click="append('0')" class="col-span-2 rounded-lg text-2xl shadow-sm transition-colors bg-white text-gray-800 active:bg-gray-100 dark:bg-gray-600 dark:text-gray-100 dark:active:bg-gray-500">0</button>
-        <button @click="append('.')" class="touch-manipulation rounded-lg text-2xl shadow-sm transition-colors bg-white text-gray-800 active:bg-gray-100 dark:bg-gray-600 dark:text-gray-100 dark:active:bg-gray-500">.</button>
+        <button @click="append('.')" class="calc-key">.</button>
         <button @click="doCalc" class="touch-manipulation rounded-lg text-xl font-medium shadow-sm transition-colors bg-green-500 text-white active:bg-green-600 dark:bg-green-600 dark:active:bg-green-700">=</button>
     </div>
 </div>
@@ -1154,7 +1154,7 @@
             </div>
             <label class="relative inline-flex items-center cursor-pointer">
                 <input type="checkbox" v-model="isAutoScanEnabled" class="sr-only peer">
-                <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-indigo-600"></div>
+                <div class="toggle-track bg-gray-300 dark:bg-gray-600 dark:border-gray-600"></div>
             </label>
         </div>
         <div v-show="isScannerOpen" class="relative w-full h-[30vh] rounded-xl overflow-hidden bg-black shadow-inner border border-gray-200 dark:border-gray-700 mt-2">
@@ -1359,7 +1359,7 @@
                 <div v-else-if="col.type === 'photo' && !isPrinting" class="relative">
                     <select
                         v-model="columnFilters[col.id]"
-                        class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner pr-8 cursor-pointer"
+                        class="filter-select"
                     >
                         <option value="">{{ translate('All') }}</option>
                         <option value="has_photo">🖼️ {{ translate('Photo') }}</option>
@@ -1368,7 +1368,7 @@
                     <button
                         v-show="columnFilters[col.id]"
                         @click="clearFilter(col.id)"
-                        class="absolute right-6 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center"
+                        class="filter-clear-btn"
                         :title="translate('Clear filter')"
                     >✖</button>
                 </div>
@@ -1376,7 +1376,7 @@
                 <div v-else-if="col.type === 'attachment' && !isPrinting" class="relative">
                     <select
                         v-model="columnFilters[col.id]"
-                        class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner pr-8 cursor-pointer"
+                        class="filter-select"
                     >
                         <option value="">{{ translate('All') }}</option>
                         <option value="has_file">📎 {{ translate('Attachment') }}</option>
@@ -1385,7 +1385,7 @@
                     <button
                         v-show="columnFilters[col.id]"
                         @click="clearFilter(col.id)"
-                        class="absolute right-6 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center"
+                        class="filter-clear-btn"
                         :title="translate('Clear filter')"
                     >✖</button>
                 </div>
@@ -1393,7 +1393,7 @@
                 <div v-else-if="col.type === 'whiteboard' && !isPrinting" class="relative">
                     <select
                         v-model="columnFilters[col.id]"
-                        class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner pr-8 cursor-pointer"
+                        class="filter-select"
                     >
                         <option value="">{{ translate('All') }}</option>
                         <option value="has_whiteboard">🎨 {{ translate('Whiteboard') }}</option>
@@ -1402,7 +1402,7 @@
                     <button
                         v-show="columnFilters[col.id]"
                         @click="clearFilter(col.id)"
-                        class="absolute right-6 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center"
+                        class="filter-clear-btn"
                         :title="translate('Clear filter')"
                     >✖</button>
                 </div>
@@ -1425,7 +1425,7 @@
                         <button
                             v-show="columnFilters[col.id]"
                             @click="clearFilter(col.id)"
-                            class="absolute right-6 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center shadow-sm"
+                            class="filter-clear-btn shadow-sm"
                             :title="translate('Clear filter')"
                         >✖</button>
                     </div>
@@ -1448,7 +1448,7 @@
                     <button
                         v-show="columnFilters[col.id]"
                         @click="clearFilter(col.id)"
-                        class="absolute right-6 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center"
+                        class="filter-clear-btn"
                         :title="translate('Clear filter')"
                     >✖</button>
                 </div>
@@ -1465,7 +1465,7 @@
                     <button
                         v-show="columnFilters[col.id]"
                         @click="clearFilter(col.id)"
-                        class="absolute right-6 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center"
+                        class="filter-clear-btn"
                         :title="translate('Clear filter')"
                     >✖</button>
                 </div>
@@ -1484,7 +1484,7 @@
                     <button
                         v-show="columnFilters[col.id]"
                         @click="clearFilter(col.id)"
-                        class="absolute right-6 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center shadow-sm"
+                        class="filter-clear-btn shadow-sm"
                         :title="translate('Clear filter')"
                     >✖</button>
                 </div>
@@ -1508,7 +1508,7 @@
                         <button
                             v-show="columnFilters[col.id]"
                             @click="clearFilter(col.id)"
-                            class="absolute right-6 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center shadow-sm"
+                            class="filter-clear-btn shadow-sm"
                             :title="translate('Clear filter')"
                         >✖</button>
                     </div>
@@ -1662,14 +1662,14 @@
 
     <button v-if="googleClientId && isOnline && canAutoSyncCurrentWorkspace"
         @click="checkAndAutoSyncAll(1)"
-        class="w-10 h-10 bg-gray-800 dark:bg-gray-700 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-blue-600 dark:hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all active:scale-90"
+        class="fab-btn"
         :data-tooltip="translate('Sync to sheets')"
     >
         <span class="leading-none">🔄</span>
     </button>
     <button
         @click="addRow()"
-        class="w-10 h-10 bg-gray-800 dark:bg-gray-700 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-blue-600 dark:hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all active:scale-90"
+        class="fab-btn"
         :data-tooltip="translate('Click to add a row')"
     >
         <span class="text-green-600 dark:text-green-500 font-bold text-2xl group-hover:scale-125 transition-transform">+</span>
@@ -1677,7 +1677,7 @@
     <button
         v-show="!isAtTop"
         @click="scrollToPosition('top')"
-        class="w-10 h-10 bg-gray-800 dark:bg-gray-700 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-blue-600 dark:hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all active:scale-90"
+        class="fab-btn"
         :data-tooltip="translate('Scroll to Top')"
     >
         <span class="leading-none">⌅</span>
@@ -1686,7 +1686,7 @@
     <button
         v-show="!isAtBottom"
         @click="scrollToPosition"
-        class="w-10 h-10 bg-gray-800 dark:bg-gray-700 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-blue-600 dark:hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all active:scale-90"
+        class="fab-btn"
         :data-tooltip="translate('Scroll to Bottom')"
     >
         <span class="leading-none rotate-180">⌅</span>
@@ -1694,7 +1694,7 @@
 
     <button
         @click="scrollToFilters"
-        class="w-10 h-10 bg-gray-800 dark:bg-gray-700 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-blue-600 dark:hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all active:scale-90"
+        class="fab-btn"
         :data-tooltip="translate('Go to filters')"
     >
         <span class="leading-none">🔍</span>

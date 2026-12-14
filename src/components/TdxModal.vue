@@ -124,18 +124,18 @@
                 >🅿️ {{ translate('Parking') }}</button>
             </div>
             <div v-if="tdxPicker.mode === 'thsr'" class="flex items-center gap-1.5">
-                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                 <select v-model="tdxPicker.thsrOrigin" class="flex-1 min-w-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
                     <option v-for="s in TDX_THSR_STATIONS" :key="'thsr-o-' + s.id" :value="isTdxZhLocale ? s.zh : s.en">{{ isTdxZhLocale ? s.zh : s.en }}</option>
                 </select>
-                <button type="button" @click="swapTdxStations" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors active:scale-95" :title="translate('Swap')">⇄</button>
+                <button type="button" @click="swapTdxStations" class="tdx-icon-btn hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400" :title="translate('Swap')">⇄</button>
                 <select v-model="tdxPicker.thsrDestination" class="flex-1 min-w-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
                     <option v-for="s in TDX_THSR_STATIONS" :key="'thsr-d-' + s.id" :value="isTdxZhLocale ? s.zh : s.en" :disabled="(isTdxZhLocale ? s.zh : s.en) === tdxPicker.thsrOrigin">{{ isTdxZhLocale ? s.zh : s.en }}</option>
                 </select>
-                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
+                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="tdx-search-btn">🔍</button>
             </div>
             <div v-else-if="tdxPicker.mode === 'tra'" class="flex items-center gap-1.5">
-                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                 <div class="relative flex-1 min-w-0">
                     <input
                         v-model="tdxPicker.traOrigin"
@@ -147,9 +147,9 @@
                         @blur="closeTdxTraDropdown"
                         @keydown.esc.stop="closeTdxTraDropdown"
                         @keydown.enter.prevent="closeTdxTraDropdown(); applyTdxPickerAndSearch()"
-                        class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
+                        class="tdx-input"
                     >
-                    <button v-if="tdxPicker.traOrigin" type="button" @mousedown.prevent @click="tdxPicker.traOrigin = ''; openTdxTraDropdown('origin')" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                    <button v-if="tdxPicker.traOrigin" type="button" @mousedown.prevent @click="tdxPicker.traOrigin = ''; openTdxTraDropdown('origin')" class="tdx-clear-btn">✖</button>
                     <div
                         v-if="tdxTraDropdownField === 'origin'"
                         ref="tdxTraDropdownEl"
@@ -172,7 +172,7 @@
                         </button>
                     </div>
                 </div>
-                <button type="button" @click="swapTdxStations" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors active:scale-95" :title="translate('Swap')">⇄</button>
+                <button type="button" @click="swapTdxStations" class="tdx-icon-btn hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400" :title="translate('Swap')">⇄</button>
                 <div class="relative flex-1 min-w-0">
                     <input
                         v-model="tdxPicker.traDestination"
@@ -184,9 +184,9 @@
                         @blur="closeTdxTraDropdown"
                         @keydown.esc.stop="closeTdxTraDropdown"
                         @keydown.enter.prevent="closeTdxTraDropdown(); applyTdxPickerAndSearch()"
-                        class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
+                        class="tdx-input"
                     >
-                    <button v-if="tdxPicker.traDestination" type="button" @mousedown.prevent @click="tdxPicker.traDestination = ''; openTdxTraDropdown('destination')" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                    <button v-if="tdxPicker.traDestination" type="button" @mousedown.prevent @click="tdxPicker.traDestination = ''; openTdxTraDropdown('destination')" class="tdx-clear-btn">✖</button>
                     <div
                         v-if="tdxTraDropdownField === 'destination'"
                         ref="tdxTraDropdownEl"
@@ -209,25 +209,25 @@
                         </button>
                     </div>
                 </div>
-                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
+                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="tdx-search-btn">🔍</button>
             </div>
             <div v-else-if="tdxPicker.mode === 'mrt'" class="space-y-1.5">
                 <div class="flex items-center gap-1.5">
-                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                     <select v-model="tdxPicker.mrtSystem" class="flex-1 min-w-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
                         <option v-for="m in TDX_MRT_SYSTEMS" :key="'mrt-s-' + m.code" :value="m.code">{{ isTdxZhLocale ? m.zh : m.en }}</option>
                     </select>
-                    <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
+                    <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="tdx-search-btn">🔍</button>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <div class="relative flex-1 min-w-0">
-                        <input v-model="tdxPicker.mrtStation" list="tdx-mrt-station-list" type="text" :placeholder="translate('From')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <button v-if="tdxPicker.mrtStation" type="button" @click="tdxPicker.mrtStation = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                        <input v-model="tdxPicker.mrtStation" list="tdx-mrt-station-list" type="text" :placeholder="translate('From')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
+                        <button v-if="tdxPicker.mrtStation" type="button" @click="tdxPicker.mrtStation = ''" class="tdx-clear-btn">✖</button>
                     </div>
-                    <button type="button" @click="swapTdxStations" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors active:scale-95" :title="translate('Swap')">⇄</button>
+                    <button type="button" @click="swapTdxStations" class="tdx-icon-btn hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400" :title="translate('Swap')">⇄</button>
                     <div class="relative flex-1 min-w-0">
-                        <input v-model="tdxPicker.mrtDestStation" list="tdx-mrt-station-list" type="text" :placeholder="translate('To')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <button v-if="tdxPicker.mrtDestStation" type="button" @click="tdxPicker.mrtDestStation = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                        <input v-model="tdxPicker.mrtDestStation" list="tdx-mrt-station-list" type="text" :placeholder="translate('To')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
+                        <button v-if="tdxPicker.mrtDestStation" type="button" @click="tdxPicker.mrtDestStation = ''" class="tdx-clear-btn">✖</button>
                     </div>
                 </div>
                 <datalist id="tdx-mrt-station-list">
@@ -236,7 +236,7 @@
             </div>
             <div v-else-if="tdxPicker.mode === 'bus'" class="space-y-1.5">
                 <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                     <select v-model="tdxPicker.busCity" class="w-24 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
                         <option v-for="c in TDX_BUS_CITIES" :key="'bus-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
                     </select>
@@ -245,20 +245,20 @@
                         <button v-if="tdxPicker.busRoute" type="button" @click="tdxPicker.busRoute = ''" class="absolute right-0.5 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
                     </div>
                     <div v-if="tdxPicker.busRoute.trim()" class="relative flex-1 min-w-[80px]">
-                        <input v-model="tdxPicker.busStop" list="tdx-bus-stop-list" type="text" :placeholder="translate('Stop (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <button v-if="tdxPicker.busStop" type="button" @click="tdxPicker.busStop = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                        <input v-model="tdxPicker.busStop" list="tdx-bus-stop-list" type="text" :placeholder="translate('Stop (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
+                        <button v-if="tdxPicker.busStop" type="button" @click="tdxPicker.busStop = ''" class="tdx-clear-btn">✖</button>
                     </div>
-                    <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
+                    <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="tdx-search-btn">🔍</button>
                 </div>
                 <div v-if="!tdxPicker.busRoute.trim()" class="flex items-center gap-1.5">
                     <div class="relative flex-1 min-w-0">
-                        <input v-model="tdxPicker.busStop" list="tdx-bus-stop-list" type="text" :placeholder="translate('From')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <button v-if="tdxPicker.busStop" type="button" @click="tdxPicker.busStop = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                        <input v-model="tdxPicker.busStop" list="tdx-bus-stop-list" type="text" :placeholder="translate('From')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
+                        <button v-if="tdxPicker.busStop" type="button" @click="tdxPicker.busStop = ''" class="tdx-clear-btn">✖</button>
                     </div>
-                    <button type="button" @click="swapTdxStations" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors active:scale-95" :title="translate('Swap')">⇄</button>
+                    <button type="button" @click="swapTdxStations" class="tdx-icon-btn hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400" :title="translate('Swap')">⇄</button>
                     <div class="relative flex-1 min-w-0">
-                        <input v-model="tdxPicker.busDestStop" list="tdx-bus-stop-list" type="text" :placeholder="translate('To')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <button v-if="tdxPicker.busDestStop" type="button" @click="tdxPicker.busDestStop = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                        <input v-model="tdxPicker.busDestStop" list="tdx-bus-stop-list" type="text" :placeholder="translate('To')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
+                        <button v-if="tdxPicker.busDestStop" type="button" @click="tdxPicker.busDestStop = ''" class="tdx-clear-btn">✖</button>
                     </div>
                 </div>
                 <datalist id="tdx-bus-stop-list">
@@ -266,39 +266,39 @@
                 </datalist>
             </div>
             <div v-else-if="tdxPicker.mode === 'air'" class="flex items-center gap-1.5">
-                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                 <div class="relative flex-1 min-w-0">
-                    <input v-model="tdxPicker.airAirport" list="tdx-air-airport-list" type="text" :placeholder="translate('From')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <button v-if="tdxPicker.airAirport" type="button" @click="tdxPicker.airAirport = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                    <input v-model="tdxPicker.airAirport" list="tdx-air-airport-list" type="text" :placeholder="translate('From')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
+                    <button v-if="tdxPicker.airAirport" type="button" @click="tdxPicker.airAirport = ''" class="tdx-clear-btn">✖</button>
                 </div>
-                <button type="button" @click="swapTdxStations" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors active:scale-95" :title="translate('Swap')">⇄</button>
+                <button type="button" @click="swapTdxStations" class="tdx-icon-btn hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400" :title="translate('Swap')">⇄</button>
                 <div class="relative flex-1 min-w-0">
-                    <input v-model="tdxPicker.airDest" list="tdx-air-airport-list" type="text" :placeholder="translate('To')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <button v-if="tdxPicker.airDest" type="button" @click="tdxPicker.airDest = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                    <input v-model="tdxPicker.airDest" list="tdx-air-airport-list" type="text" :placeholder="translate('To')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
+                    <button v-if="tdxPicker.airDest" type="button" @click="tdxPicker.airDest = ''" class="tdx-clear-btn">✖</button>
                 </div>
-                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
+                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="tdx-search-btn">🔍</button>
                 <datalist id="tdx-air-airport-list">
                     <option v-for="a in TDX_AIRPORTS" :key="'air-' + a.code" :value="a.code">{{ a.code }} {{ isTdxZhLocale ? a.zh : a.en }}</option>
                 </datalist>
             </div>
             <div v-else-if="tdxPicker.mode === 'ship'" class="flex items-center gap-1.5">
                 <div class="relative flex-1 min-w-0">
-                    <input v-model="tdxPicker.shipOrigin" list="tdx-ship-port-list" type="text" :placeholder="translate('From')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <button v-if="tdxPicker.shipOrigin" type="button" @click="tdxPicker.shipOrigin = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                    <input v-model="tdxPicker.shipOrigin" list="tdx-ship-port-list" type="text" :placeholder="translate('From')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
+                    <button v-if="tdxPicker.shipOrigin" type="button" @click="tdxPicker.shipOrigin = ''" class="tdx-clear-btn">✖</button>
                 </div>
-                <button type="button" @click="swapTdxStations" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 flex items-center justify-center text-xs transition-colors active:scale-95" :title="translate('Swap')">⇄</button>
+                <button type="button" @click="swapTdxStations" class="tdx-icon-btn hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400" :title="translate('Swap')">⇄</button>
                 <div class="relative flex-1 min-w-0">
-                    <input v-model="tdxPicker.shipDest" list="tdx-ship-port-list" type="text" :placeholder="translate('To')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <button v-if="tdxPicker.shipDest" type="button" @click="tdxPicker.shipDest = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                    <input v-model="tdxPicker.shipDest" list="tdx-ship-port-list" type="text" :placeholder="translate('To')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
+                    <button v-if="tdxPicker.shipDest" type="button" @click="tdxPicker.shipDest = ''" class="tdx-clear-btn">✖</button>
                 </div>
-                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
+                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="tdx-search-btn">🔍</button>
                 <datalist id="tdx-ship-port-list">
                     <option v-for="p in tdxShipPorts" :key="'ship-p-' + p.zh" :value="isTdxZhLocale ? p.zh : (p.en || p.zh)"></option>
                 </datalist>
             </div>
             <div v-else-if="tdxPicker.mode === 'parking'" class="space-y-1.5">
                 <div class="flex items-center gap-1.5">
-                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                     <select v-model="tdxPicker.parkingCity" class="w-24 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
                         <option v-for="c in TDX_BUS_CITIES.filter(x => x.code !== 'InterCity')" :key="'park-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
                     </select>
@@ -307,22 +307,22 @@
                         <button type="button" @click="tdxPicker.parkingScope = 'onstreet'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.parkingScope === 'onstreet' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('On-street') }}</button>
                     </div>
                     <div class="relative flex-1 min-w-0">
-                        <input v-model="tdxPicker.parkingKeyword" type="text" :placeholder="translate('Parking lot (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <button v-if="tdxPicker.parkingKeyword" type="button" @click="tdxPicker.parkingKeyword = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                        <input v-model="tdxPicker.parkingKeyword" type="text" :placeholder="translate('Parking lot (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
+                        <button v-if="tdxPicker.parkingKeyword" type="button" @click="tdxPicker.parkingKeyword = ''" class="tdx-clear-btn">✖</button>
                     </div>
-                    <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
+                    <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="tdx-search-btn">🔍</button>
                 </div>
             </div>
             <div v-else class="flex items-center gap-1.5">
-                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="w-7 h-7 shrink-0 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 flex items-center justify-center text-xs transition-colors active:scale-95 disabled:opacity-50" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                 <select v-model="tdxPicker.bikeCity" class="w-28 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
                     <option v-for="c in TDX_BUS_CITIES.filter(x => x.code !== 'InterCity')" :key="'bike-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
                 </select>
                 <div class="relative flex-1 min-w-0">
-                    <input v-model="tdxPicker.bikeKeyword" type="text" :placeholder="translate('Stop (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-6 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <button v-if="tdxPicker.bikeKeyword" type="button" @click="tdxPicker.bikeKeyword = ''" class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                    <input v-model="tdxPicker.bikeKeyword" type="text" :placeholder="translate('Stop (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
+                    <button v-if="tdxPicker.bikeKeyword" type="button" @click="tdxPicker.bikeKeyword = ''" class="tdx-clear-btn">✖</button>
                 </div>
-                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="px-2.5 py-1.5 shrink-0 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors active:scale-95">🔍</button>
+                <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="tdx-search-btn">🔍</button>
             </div>
         </div>
         <div v-if="tdxPicker.mode === 'air' && tdxModal.mode === 'air' && !tdxModal.loading && !tdxModal.error && tdxModal.items.some(i => i.direction === 0) && tdxModal.items.some(i => i.direction === 1)" class="mb-2">

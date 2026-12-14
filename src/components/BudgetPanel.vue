@@ -5,7 +5,7 @@
             class="p-2 flex items-center justify-between cursor-pointer group select-none"
         >
             <h3 class="font-extrabold text-lg flex items-center gap-2 text-gray-800 dark:text-white transition-colors">💰 {{ translate('Budget') }}</h3>
-            <div class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 group-hover:text-indigo-500 group-hover:bg-indigo-50 dark:group-hover:bg-gray-600 transition-all">
+            <div class="panel-chevron">
                 <span class="transform transition-transform duration-300" :class="isBudgetOpen ? 'rotate-180' : 'rotate-0'">▼</span>
             </div>
         </div>

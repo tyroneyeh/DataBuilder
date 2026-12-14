@@ -2,7 +2,7 @@
     <div data-tour="settings" class="w-full bg-white dark:bg-gray-800 p-2 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm transition-colors duration-300">
         <div @click="isSettingsOpen = !isSettingsOpen" class="flex items-center justify-between cursor-pointer group select-none">
             <h3 class="font-extrabold text-lg flex items-center gap-2 text-gray-800 dark:text-white transition-colors">⚙️ {{ translate('Settings') }}</h3>
-            <div class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 group-hover:text-indigo-500 group-hover:bg-indigo-50 dark:group-hover:bg-gray-600 transition-all">
+            <div class="panel-chevron">
                 <span class="transform transition-transform duration-300" :class="isSettingsOpen ? 'rotate-180' : 'rotate-0'">▼</span>
             </div>
         </div>
@@ -154,12 +154,12 @@
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer shrink-0">
                             <input type="checkbox" v-model="isInsertBeforeFutureEnabled" class="sr-only peer">
-                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                            <div class="toggle-track"></div>
                         </label>
                     </div>
                 </div>
 
-                <div data-tour="settings-sync" class="mt-4 p-4 dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
+                <div data-tour="settings-sync" class="settings-card">
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                         {{ translate('Google Client ID (OAuth)') }}
                     </label>
@@ -171,7 +171,7 @@
                                 :placeholder="translate('Google Sheet Import URL')"
                                 class="w-full border border-gray-300 dark:border-gray-600 rounded-lg pl-3 pr-10 py-2 text-sm text-gray-800 dark:text-gray-200 focus:outline-none focus:border-blue-500 transition-colors"
                             >
-                            <button v-if="sheetImportUrl" @click="sheetImportUrl = ''" class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center" :title="translate('Clear')">✖</button>
+                            <button v-if="sheetImportUrl" @click="sheetImportUrl = ''" class="input-clear-btn" :title="translate('Clear')">✖</button>
                         </div>
                         <div class="relative flex-1 min-w-0">
                             <input
@@ -180,7 +180,7 @@
                                 placeholder="e.g., xxxxxxxx.apps.googleusercontent.com"
                                 class="w-full border border-gray-300 dark:border-gray-600 rounded-lg pl-3 pr-10 py-2 text-sm text-gray-800 dark:text-gray-200 focus:outline-none focus:border-blue-500 transition-colors"
                             >
-                            <button v-if="googleClientId" @click="googleClientId = ''" class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center" :title="translate('Clear')">✖</button>
+                            <button v-if="googleClientId" @click="googleClientId = ''" class="input-clear-btn" :title="translate('Clear')">✖</button>
                         </div>
                     </div>
                     <p class="text-xs text-gray-500 mt-1">
@@ -200,7 +200,7 @@
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer shrink-0">
                             <input type="checkbox" :disabled="!sheetImportUrl" v-model="isAutoSyncEnabled" class="sr-only peer">
-                            <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-500 peer-checked:bg-blue-500"></div>
+                            <div class="toggle-track bg-gray-300 dark:bg-gray-600 dark:border-gray-500 peer-checked:bg-blue-500"></div>
                         </label>
                     </div>
                     <div class="flex items-center justify-between pt-3 border-t border-gray-200 dark:border-gray-600 mt-3">
@@ -214,7 +214,7 @@
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer shrink-0">
                             <input type="checkbox" v-model="isSheetSnapshotEnabled" class="sr-only peer">
-                            <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-500 peer-checked:bg-blue-500"></div>
+                            <div class="toggle-track bg-gray-300 dark:bg-gray-600 dark:border-gray-500 peer-checked:bg-blue-500"></div>
                         </label>
                     </div>
                     <div v-if="isAutoSyncEnabled && sheetImportUrl" class="mt-3 pt-3 border-t border-gray-200 dark:border-gray-600">
@@ -245,7 +245,7 @@
                             </div>
                             <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                 <input type="checkbox" :disabled="!googleClientId" v-model="isCalendarPushEnabled" class="sr-only peer">
-                                <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-500 peer-checked:bg-blue-500"></div>
+                                <div class="toggle-track bg-gray-300 dark:bg-gray-600 dark:border-gray-500 peer-checked:bg-blue-500"></div>
                             </label>
                         </div>
                         <div v-if="isCalendarPushEnabled" class="mt-3 pt-3 border-t border-gray-200 dark:border-gray-600">
@@ -272,7 +272,7 @@
                     </div>
                 </div>
 
-                <div class="mt-4 p-4 dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
+                <div class="settings-card">
                     <div class="flex items-center justify-between mb-2">
                         <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300">👁️ {{ translate('Google Vision API') }} {{ translate('Text recognized') }}</h4>
                     </div>
@@ -281,14 +281,14 @@
                         <button
                             v-if="googleVisionKey"
                             @click="googleVisionKey = ''"
-                            class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center"
+                            class="input-clear-btn"
                             :title="translate('Clear')"
                         >✖</button>
                     </div>
                     <p class="text-xs text-gray-500 mt-1">{{ translate('Get your API key from Google Cloud Console.') }} ({{ translate('There are 1000 free uses per month.') }})</p>
                 </div>
 
-                <div class="mt-4 p-4 dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
+                <div class="settings-card">
                     <div class="flex items-center justify-between gap-2 mb-2">
                         <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300">✨ {{ translate('Gemini API Key') }} (AI)</h4>
                         <span v-if="browserAiAvailability === 'available'" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">✅ {{ translate('Chrome Built-in AI') }}</span>
@@ -299,7 +299,7 @@
                         <button
                             v-if="geminiApiKey"
                             @click="geminiApiKey = ''"
-                            class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center"
+                            class="input-clear-btn"
                             :title="translate('Clear')"
                         >✖</button>
                     </div>
@@ -309,7 +309,7 @@
                     </p>
                 </div>
 
-                <div class="mt-4 p-4 dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
+                <div class="settings-card">
                     <div class="flex items-center justify-between gap-2 mb-2">
                         <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300">☁️ {{ translate('Cloudflare Workers AI') }} (AI)</h4>
                     </div>
@@ -319,7 +319,7 @@
                             <button
                                 v-if="cfAccountId"
                                 @click="cfAccountId = ''"
-                                class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center"
+                                class="input-clear-btn"
                                 :title="translate('Clear')"
                             >✖</button>
                         </div>
@@ -328,7 +328,7 @@
                             <button
                                 v-if="cfApiToken"
                                 @click="cfApiToken = ''"
-                                class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center"
+                                class="input-clear-btn"
                                 :title="translate('Clear')"
                             >✖</button>
                         </div>
@@ -347,7 +347,7 @@
                                 v-if="cfAiModel"
                                 type="button"
                                 @click="cfAiModel = ''"
-                                class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center"
+                                class="input-clear-btn"
                                 :title="translate('Clear')"
                             >✖</button>
                         </div>
@@ -368,7 +368,7 @@
                     </p>
                 </div>
 
-                <div class="mt-4 p-4 dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
+                <div class="settings-card">
                     <div class="flex items-center justify-between gap-2 mb-2">
                         <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300">📍 {{ translate('Google Maps API Key') }} ({{ translate('Location') }})</h4>
                     </div>
@@ -377,14 +377,14 @@
                         <button
                             v-if="googleMapsKey"
                             @click="googleMapsKey = ''"
-                            class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center"
+                            class="input-clear-btn"
                             :title="translate('Clear')"
                         >✖</button>
                     </div>
                     <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ translate('Optional: Enable Places API for nearby store names. Defaults to free OpenStreetMap.') }}</p>
                 </div>
 
-                <div class="mt-4 p-4 dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
+                <div class="settings-card">
                     <div class="flex items-center justify-between gap-2 mb-2">
                         <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300">🚄 {{ translate('TDX API Keys') }} ({{ translate('TDX Transit') }})</h4>
                     </div>
@@ -394,7 +394,7 @@
                             <button
                                 v-if="tdxClientId"
                                 @click="tdxClientId = ''"
-                                class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center"
+                                class="input-clear-btn"
                                 :title="translate('Clear')"
                             >✖</button>
                         </div>
@@ -403,7 +403,7 @@
                             <button
                                 v-if="tdxClientSecret"
                                 @click="tdxClientSecret = ''"
-                                class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center"
+                                class="input-clear-btn"
                                 :title="translate('Clear')"
                             >✖</button>
                         </div>
@@ -414,7 +414,7 @@
                     </p>
                 </div>
 
-                <div class="mt-4 p-4 dark:bg-gray-800 rounded-xl shadow-md border border-gray-100 dark:border-gray-700">
+                <div class="settings-card">
                     <div class="text-sm font-extrabold flex items-center gap-2 text-gray-800 dark:text-white transition-colors">
                         <span>🐙 {{ translate('GitHub Gist Sync Settings') }}</span>
                         <button
@@ -493,7 +493,7 @@
                             <span class="text-sm text-gray-700 dark:text-gray-300">{{ translate('Auto-play') }}</span>
                             <label class="relative inline-flex items-center cursor-pointer">
                                 <input type="checkbox" v-model="isVoiceEnabled" class="sr-only peer">
-                                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                <div class="toggle-track"></div>
                             </label>
                         </div>
                     </div>
@@ -571,21 +571,21 @@
                                 </div>
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" v-model="shareSettings.defaultIncludeMonthlyTotal" class="sr-only peer">
-                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                    <div class="toggle-track"></div>
                                 </label>
                             </div>
                             <div class="flex items-center justify-between">
                                 <span class="text-sm text-gray-700 dark:text-gray-300">🗓️ {{ translate('Include recorded days') }}</span>
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" v-model="shareSettings.defaultIncludeRecordedDays" class="sr-only peer">
-                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                    <div class="toggle-track"></div>
                                 </label>
                             </div>
                             <div class="flex items-center justify-between">
                                 <span class="text-sm text-gray-700 dark:text-gray-300">🔗 {{ translate('Include TY-DB link') }}</span>
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" v-model="shareSettings.defaultIncludeLink" class="sr-only peer">
-                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                    <div class="toggle-track"></div>
                                 </label>
                             </div>
                         </div>
@@ -601,7 +601,7 @@
                             <span class="text-sm font-medium text-gray-800 dark:text-gray-200">📊 {{ translate('Summary') }}</span>
                             <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                 <input type="checkbox" v-model="summarySettings.showSummary" class="sr-only peer">
-                                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                <div class="toggle-track"></div>
                             </label>
                         </div>
                         <div class="space-y-3 transition-opacity" :class="summarySettings.showSummary ? '' : 'opacity-45 pointer-events-none'">
@@ -609,28 +609,28 @@
                                 <span class="text-sm text-gray-700 dark:text-gray-300">🎛️ {{ translate('Filter Bar') }}</span>
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" v-model="summarySettings.showFilters" class="sr-only peer">
-                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                    <div class="toggle-track"></div>
                                 </label>
                             </div>
                             <div class="flex items-center justify-between">
                                 <span class="text-sm text-gray-700 dark:text-gray-300">🥧 {{ translate('Pie Chart') }}</span>
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" v-model="summarySettings.showPieChart" class="sr-only peer">
-                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                    <div class="toggle-track"></div>
                                 </label>
                             </div>
                             <div class="flex items-center justify-between">
                                 <span class="text-sm text-gray-700 dark:text-gray-300">📈 {{ translate('Trend') }}</span>
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" v-model="summarySettings.showTrendChart" class="sr-only peer">
-                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                    <div class="toggle-track"></div>
                                 </label>
                             </div>
                             <div class="flex items-center justify-between">
                                 <span class="text-sm text-gray-700 dark:text-gray-300">🔥 {{ translate('Heatmap') }} / {{ translate('Calendar') }}</span>
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" v-model="summarySettings.showHeatmapChart" class="sr-only peer">
-                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                    <div class="toggle-track"></div>
                                 </label>
                             </div>
                         </div>
