@@ -543,10 +543,18 @@
                                 <span
                                     v-for="(it, i) in cell.visibleItems.slice(0, 3)"
                                     :key="i"
-                                    class="w-full text-right text-[9px] sm:text-[10px] font-semibold leading-tight truncate tracking-tight text-gray-600 dark:text-gray-300 print:text-gray-700"
+                                    class="w-full flex items-baseline justify-end gap-1 text-[9px] sm:text-[10px] font-semibold leading-tight tracking-tight text-gray-600 dark:text-gray-300 print:text-gray-700"
                                     :class="{ 'line-through opacity-60': it.done }"
-                                    :title="it.text"
-                                >{{ it.text }}</span>
+                                    :title="it.amount !== null && it.amount !== undefined ? `${it.text}: ${isChartPrivacyMode ? '***' : it.amount.toLocaleString()}` : it.text"
+                                >
+                                    <span class="truncate">{{ it.text }}</span>
+                                    <span v-if="it.amount !== null && it.amount !== undefined"
+                                        class="shrink-0 tabular-nums font-bold"
+                                        :class="calendarMonthData.isDualMode
+                                            ? (it.isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')
+                                            : 'text-indigo-600 dark:text-indigo-300'"
+                                    >{{ isChartPrivacyMode ? '***' : formatNumber(it.amount) }}</span>
+                                </span>
                                 <span
                                     v-if="cell.visibleItems.length > 3"
                                     @click.stop="toggleCalendarItemsExpand(cell.dateStr)"
@@ -558,10 +566,18 @@
                                 <span
                                     v-for="(it, i) in cell.visibleItems"
                                     :key="i"
-                                    class="w-full text-right text-[9px] sm:text-[10px] font-semibold leading-tight truncate tracking-tight text-gray-600 dark:text-gray-300 print:text-gray-700"
+                                    class="w-full flex items-baseline justify-end gap-1 text-[9px] sm:text-[10px] font-semibold leading-tight tracking-tight text-gray-600 dark:text-gray-300 print:text-gray-700"
                                     :class="{ 'line-through opacity-60': it.done }"
-                                    :title="it.text"
-                                >{{ it.text }}</span>
+                                    :title="it.amount !== null && it.amount !== undefined ? `${it.text}: ${isChartPrivacyMode ? '***' : it.amount.toLocaleString()}` : it.text"
+                                >
+                                    <span class="truncate">{{ it.text }}</span>
+                                    <span v-if="it.amount !== null && it.amount !== undefined"
+                                        class="shrink-0 tabular-nums font-bold"
+                                        :class="calendarMonthData.isDualMode
+                                            ? (it.isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')
+                                            : 'text-indigo-600 dark:text-indigo-300'"
+                                    >{{ isChartPrivacyMode ? '***' : formatNumber(it.amount) }}</span>
+                                </span>
                             </div>
                         </div>
                         <template v-else>
@@ -652,11 +668,22 @@
                         </div>
                         <div v-if="calendarDetailCell.items?.length" class="space-y-1">
                             <div v-for="(it, idx) in calendarDetailCell.items" :key="'i-' + idx"
-                                class="px-3 py-1.5 rounded-lg bg-gray-50 dark:bg-gray-700/60 text-xs text-gray-700 dark:text-gray-200 break-words flex items-start gap-1.5"
+                                class="px-3 py-1.5 rounded-lg bg-gray-50 dark:bg-gray-700/60 text-xs text-gray-700 dark:text-gray-200 break-words flex items-start justify-between gap-2"
                                 :class="{ 'line-through opacity-60': it.done }"
                             >
-                                <span v-if="it.done" class="text-emerald-500 shrink-0">✓</span>
-                                <span class="break-words">{{ it.text }}</span>
+                                <div class="flex items-start gap-1.5 min-w-0">
+                                    <span v-if="it.done" class="text-emerald-500 shrink-0">✓</span>
+                                    <span class="break-words">{{ it.text }}</span>
+                                    <span v-if="it.count > 1" class="text-[10px] font-semibold text-gray-400 dark:text-gray-400 shrink-0">×{{ it.count }}</span>
+                                </div>
+                                <span v-if="it.amount !== null && it.amount !== undefined"
+                                    class="shrink-0 font-bold tabular-nums"
+                                    :class="calendarMonthData.isDualMode
+                                        ? (it.isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')
+                                        : 'text-indigo-600 dark:text-indigo-300'"
+                                >
+                                    {{ calendarMonthData.isDualMode ? (it.isIncome ? '+' : '-') : '' }}{{ isChartPrivacyMode ? '***' : (calendarMonthData.isDualMode ? Math.abs(it.amount) : it.amount).toLocaleString() }}
+                                </span>
                             </div>
                         </div>
                     </div>

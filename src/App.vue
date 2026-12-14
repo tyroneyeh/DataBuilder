@@ -16549,9 +16549,21 @@ export default {
                     activeDateSet.add(cleanDateStr)
                     if (fieldColId) {
                         const fieldText = row[fieldColId] != null ? String(row[fieldColId]).trim() : ''
+                        const itemText = fieldText || '—'
                         const rawCheck = checkboxColId ? row[checkboxColId] : false
                         const done = rawCheck === true || ['true', '1', 'yes', 'y', 'on', '✓', '✔'].includes(String(rawCheck).toLowerCase())
-                        ;(dailyItems[cleanDateStr] = dailyItems[cleanDateStr] || []).push({ text: fieldText || '—', done })
+                        const list = (dailyItems[cleanDateStr] = dailyItems[cleanDateStr] || [])
+                        if (!countMode && amountColDef) {
+                            const existing = list.find(it => it.text === itemText && it.isIncome === isIncome && (!checkboxColId || it.done === done))
+                            if (existing) {
+                                existing.amount += amt
+                                existing.count += 1
+                            } else {
+                                list.push({ text: itemText, amount: amt, count: 1, isIncome, done })
+                            }
+                        } else {
+                            list.push({ text: itemText, amount: null, count: 1, isIncome: false, done })
+                        }
                     }
                     if (isDualMode) {
                         if (isIncome) {
@@ -16731,7 +16743,13 @@ export default {
             const header = `${cell.dateStr}${getWeekdayStr(cell.dateStr)}${holidaySuffix}`
             if (!selectedChartDateColId.value) return `${header}${gcalSuffix}`
             const itemsSuffix = calendarDisplayMode.value === 'field' && cell.items?.length
-                ? `\n${cell.items.map(i => `${i.done ? '✓ ' : ''}${i.text}`).join('\n')}`
+                ? `\n${cell.items.map(i => {
+                    const amtPart = i.amount !== null && i.amount !== undefined
+                        ? ` (${isChartPrivacyMode.value ? '***' : i.amount.toLocaleString()})`
+                        : ''
+                    const cntPart = i.count > 1 ? ` ×${i.count}` : ''
+                    return `${i.done ? '✓ ' : ''}${i.text}${cntPart}${amtPart}`
+                }).join('\n')}`
                 : ''
             if (calendarMonthData.value.isDualMode) {
                 if (!cell.hasValue) return `${header}: 0${gcalSuffix}`
