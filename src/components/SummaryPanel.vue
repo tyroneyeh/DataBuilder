@@ -399,7 +399,7 @@
                             :data-tooltip="translate('Layers')"
                         >🗂️ {{ translate('Layers') }}</button>
                         <div v-if="isCalendarLayersMenuOpen" @click="isCalendarLayersMenuOpen = false" class="fixed inset-0 z-40"></div>
-                        <div v-if="isCalendarLayersMenuOpen" class="absolute right-0 mt-1.5 w-56 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-xl p-2 z-50 space-y-1.5 text-xs">
+                        <div v-if="isCalendarLayersMenuOpen" class="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-56 max-w-[calc(100vw-2rem)] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-xl p-2 z-50 space-y-1.5 text-xs">
                             <div class="flex items-center justify-between gap-2 px-1.5 py-1 rounded hover:bg-gray-50 dark:hover:bg-gray-700/60">
                                 <label class="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1 text-gray-700 dark:text-gray-200 font-medium">
                                     <input type="checkbox" v-model="isCalendarHolidaysVisible" class="w-3.5 h-3.5 text-rose-500 rounded border-gray-300 dark:border-gray-600 cursor-pointer shrink-0">
