@@ -7677,13 +7677,13 @@ export default {
                     scope: `${origin}/`,
                     icons: [
                         {
-                            src: `${origin}/web-app-manifest-192x192.png`,
+                            src: `${origin}/images/web-app-manifest-192x192.png`,
                             sizes: '192x192',
                             type: 'image/png',
                             purpose: 'maskable'
                         },
                         {
-                            src: `${origin}/web-app-manifest-512x512.png`,
+                            src: `${origin}/images/web-app-manifest-512x512.png`,
                             sizes: '512x512',
                             type: 'image/png',
                             purpose: 'maskable'

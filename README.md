@@ -8,8 +8,8 @@
 
 **🔗 立即使用 (Use it now)：[https://ty-db.pages.dev](https://ty-db.pages.dev)**
 
-![TY Data Builder - TY資料表](https://ty-db.pages.dev/databuilder-zh-tw.gif)
-![TY Data Builder - TY資料表 (Mobile)](https://ty-db.pages.dev/databuilder-mobile-zh-tw.gif)
+![TY Data Builder - TY資料表](https://ty-db.pages.dev/images/databuilder-zh-tw.gif)
+![TY Data Builder - TY資料表 (Mobile)](https://ty-db.pages.dev/images/databuilder-mobile-zh-tw.gif)
 
 ---
 
@@ -106,8 +106,8 @@
 
 A powerful, ultra-lightweight, and **Serverless** single-page dynamic table and data visualization application. Open it in your browser or install it as an offline-ready PWA! Perfect for temporary data collection, group buying statistics, expense tracking, and rapid invoice generation.
 
-![TY Data Builder](https://ty-db.pages.dev/databuilder.gif)
-![TY Data Builder (Mobile)](https://ty-db.pages.dev/databuilder-mobile.gif)
+![TY Data Builder](https://ty-db.pages.dev/images/databuilder.gif)
+![TY Data Builder (Mobile)](https://ty-db.pages.dev/images/databuilder-mobile.gif)
 
 ## ✨ Key Features
 

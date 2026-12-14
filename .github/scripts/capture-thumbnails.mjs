@@ -5,6 +5,8 @@ import path from 'node:path'
 import { chromium } from 'playwright'
 
 const TARGET_URL = process.env.THUMBNAIL_URL || 'https://ty-db.pages.dev'
+const OUTPUT_DIR = 'images'
+fs.mkdirSync(OUTPUT_DIR, { recursive: true })
 
 const VARIANTS = [
     {
@@ -84,7 +86,7 @@ async function captureVariant(browser, variant) {
             if (!visible) break
             const framePath = await saveFrame()
             if (step === 0) {
-                fs.copyFileSync(framePath, `${variant.prefix}.png`)
+                fs.copyFileSync(framePath, path.join(OUTPUT_DIR, `${variant.prefix}.png`))
             }
             await nextBtn.click()
             await page.waitForTimeout(850)
@@ -122,7 +124,7 @@ async function captureVariant(browser, variant) {
             }
             await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
             const framePath = await saveFrame()
-            fs.copyFileSync(framePath, `${variant.prefix}.png`)
+            fs.copyFileSync(framePath, path.join(OUTPUT_DIR, `${variant.prefix}.png`))
 
             // Frame 2: Collapse Summary to showcase Data Table & Quick Add
             if (await summaryToggle.isVisible().catch(() => false)) {
@@ -171,8 +173,8 @@ async function captureVariant(browser, variant) {
             await saveFrame()
         }
 
-        buildGifFromFrames(framesDir, `${variant.prefix}.gif`)
-        console.log(`✓ Generated ${variant.prefix}.png and ${variant.prefix}.gif (${frameIdx - 1} frames)`)
+        buildGifFromFrames(framesDir, path.join(OUTPUT_DIR, `${variant.prefix}.gif`))
+        console.log(`✓ Generated ${OUTPUT_DIR}/${variant.prefix}.png and ${OUTPUT_DIR}/${variant.prefix}.gif (${frameIdx - 1} frames)`)
     } finally {
         await context.close()
         fs.rmSync(framesDir, { recursive: true, force: true })

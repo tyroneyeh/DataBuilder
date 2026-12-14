@@ -16,9 +16,9 @@ const distDir = path.resolve(__dirname, 'node_modules', '.vite-build')
 const ROOT_STATIC_FILES = new Map([
     ['/App.webmanifest', 'application/manifest+json; charset=utf-8'],
     ['/favicon.ico', 'image/x-icon'],
-    ['/databuilder.png', 'image/png'],
-    ['/web-app-manifest-192x192.png', 'image/png'],
-    ['/web-app-manifest-512x512.png', 'image/png'],
+    ['/images/databuilder.png', 'image/png'],
+    ['/images/web-app-manifest-192x192.png', 'image/png'],
+    ['/images/web-app-manifest-512x512.png', 'image/png'],
     ['/sw.js', 'application/javascript; charset=utf-8'],
     ['/privacy.html', 'text/html; charset=utf-8'],
     ['/terms.html', 'text/html; charset=utf-8'],

@@ -50,5 +50,5 @@ jobs:
         uses: stefanzweifel/git-auto-commit-action@v7
         with:
           commit_message: "chore: update thumbnail [skip ci]"
-          file_pattern: databuilder.png databuilder-mobile.png databuilder-zh-tw.png databuilder-mobile-zh-tw.png databuilder.gif databuilder-mobile.gif databuilder-zh-tw.gif databuilder-mobile-zh-tw.gif
+          file_pattern: images/databuilder.png images/databuilder-mobile.png images/databuilder-zh-tw.png images/databuilder-mobile-zh-tw.png images/databuilder.gif images/databuilder-mobile.gif images/databuilder-zh-tw.gif images/databuilder-mobile-zh-tw.gif
 
