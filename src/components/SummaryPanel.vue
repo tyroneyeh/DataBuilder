@@ -418,13 +418,13 @@
                         :disabled="!cell.inMonth"
                         :style="getCalendarCellStyle(cell)"
                         :title="getCalendarCellTooltip(cell)"
-                        class="p-1 sm:p-1.5 rounded-md border flex flex-col text-left transition-all relative overflow-hidden"
+                        class="p-1 sm:p-1.5 rounded-md border flex flex-col text-left transition-colors relative overflow-hidden"
                         :class="[
                             calendarDisplayMode === 'field' && cell.inMonth && cell.visibleItems.length ? 'justify-start' : 'justify-between',
                             calendarMonthData.isDualMode && calendarMonthData.monthIncome > 0 ? 'min-h-[52px] sm:min-h-[64px]' : 'min-h-[42px] sm:min-h-[50px]',
                             !cell.inMonth
                                 ? 'opacity-25 border-transparent bg-gray-50 dark:bg-gray-900/40 cursor-default'
-                                : (cell.isSelected
+                                : (selectedChartDate === cell.dayKey
                                     ? 'ring-2 ring-indigo-500 border-indigo-500 dark:border-indigo-400 cursor-pointer'
                                     : 'border-gray-100 dark:border-gray-700/80 hover:border-indigo-300 dark:hover:border-indigo-500/70 cursor-pointer active:scale-[0.98]'),
                             cell.inMonth && !cell.hasValue ? 'bg-gray-50/70 dark:bg-gray-900/40 print:bg-gray-50' : ''

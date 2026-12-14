@@ -15507,16 +15507,23 @@ export default {
             scrollHeatmapToLatest(latestDataRatio, layout.needsScroll)
         }
 
-        const setHeatmapViewMode = async (mode) => {
+        const scheduleAfterPaint = (fn) => {
+            requestAnimationFrame(() => {
+                setTimeout(fn, 0)
+            })
+        }
+
+        const setHeatmapViewMode = (mode) => {
             const nextMode = mode === 'calendar' ? 'calendar' : 'heatmap'
             if (heatmapViewMode.value === nextMode) return
             heatmapViewMode.value = nextMode
             localStorage.setItem('ty_heatmap_view_mode', nextMode)
             if (nextMode === 'heatmap') {
-                await nextTick()
-                if (heatmapCanvas.value && hasHeatmapData.value) {
-                    renderHeatmap(heatmapCanvas.value.getContext('2d'))
-                }
+                scheduleAfterPaint(() => {
+                    if (heatmapViewMode.value === 'heatmap' && isHeatmapChartOpen.value && heatmapCanvas.value && hasHeatmapData.value) {
+                        renderHeatmap(heatmapCanvas.value.getContext('2d'))
+                    }
+                })
             }
         }
 
@@ -15908,6 +15915,7 @@ export default {
                     : { isNationalHoliday: false, isMakeupWorkday: false, badges: [] }
                 cells.push({
                     dateStr,
+                    dayKey,
                     day: dD,
                     dow,
                     inMonth,
@@ -15916,7 +15924,6 @@ export default {
                     income,
                     hasValue,
                     isToday: dateStr === todayStr,
-                    isSelected: inMonth && selectedChartDate.value === dayKey,
                     isNationalHoliday: resolvedHoliday.isNationalHoliday,
                     isMakeupWorkday: resolvedHoliday.isMakeupWorkday,
                     holidayBadges: resolvedHoliday.badges,
@@ -16049,7 +16056,8 @@ export default {
                 isPieChartOpen.value = !isPieChartOpen.value
                 isPieChartOpen.value ? localStorage.removeItem('ty_chart_pie_open') : localStorage.setItem('ty_chart_pie_open', '0')
                 if (isPieChartOpen.value) {
-                    nextTick(() => {
+                    scheduleAfterPaint(() => {
+                        if (!isPieChartOpen.value) return
                         if (expenseChart.value) expenseChart.value.resize()
                         else debouncedUpdateChart()
                     })
@@ -16058,7 +16066,8 @@ export default {
                 isTrendChartOpen.value = !isTrendChartOpen.value
                 isTrendChartOpen.value ? localStorage.removeItem('ty_chart_trend_open') : localStorage.setItem('ty_chart_trend_open', '0')
                 if (isTrendChartOpen.value) {
-                    nextTick(() => {
+                    scheduleAfterPaint(() => {
+                        if (!isTrendChartOpen.value) return
                         if (trendChart.value) trendChart.value.resize()
                         else debouncedUpdateChart()
                     })
@@ -16067,8 +16076,8 @@ export default {
                 isHeatmapChartOpen.value = !isHeatmapChartOpen.value
                 isHeatmapChartOpen.value ? localStorage.removeItem('ty_chart_heatmap_open') : localStorage.setItem('ty_chart_heatmap_open', '0')
                 if (isHeatmapChartOpen.value && heatmapViewMode.value === 'heatmap') {
-                    nextTick(() => {
-                        if (heatmapCanvas.value && typeof Chart !== 'undefined') {
+                    scheduleAfterPaint(() => {
+                        if (isHeatmapChartOpen.value && heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && typeof Chart !== 'undefined') {
                             renderHeatmap(heatmapCanvas.value.getContext('2d'))
                         }
                     })
@@ -20338,7 +20347,7 @@ export default {
             heatmapViewMode, heatmapWrapperStyle, isChartOpen, isChartPrivacyMode, isCollapseFutureEnabled, 
             isFilterOpen, isHeatmapChartOpen, isInitialDataLoaded, isNumericType, isPieChartOpen, isPrinting, 
             isSummaryCountMode, isTrendChartOpen, legendBudgetPct, legendRankTextColor, lockedChartMinHeight, 
-            monthFilters, monthHeatClasses, selectedChartCatColId, selectedChartDateColId, 
+            monthFilters, monthHeatClasses, selectedChartCatColId, selectedChartDate, selectedChartDateColId, 
             selectedChartNumColId, setHeatmapViewMode, showTwCalendarHolidays, stepCalendarMonth, summarySettings, timeUnit, 
             holidayWorkspaceKey, openHolidayWorkspace,
             toLocaleString, toggleCalendarDate, toggleCalendarDisplayMode, toggleCalendarItemsExpand, toggleCalendarShowDoneItems, toggleChart, toggleChartPrivacy, toggleChartSection, 
