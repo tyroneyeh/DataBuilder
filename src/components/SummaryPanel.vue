@@ -2,11 +2,50 @@
 <div v-if="isInitialDataLoaded" v-show="summarySettings.showSummary" data-tour="summary" class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-8 print:border-none print:shadow-none">
     <div v-if="!isPrinting"
         @click="toggleChart"
-        class="px-2 text-lg font-bold text-gray-700 dark:text-gray-300 flex justify-between items-center transition-colors select-none"
+        class="px-2 text-lg font-bold text-gray-700 dark:text-gray-300 flex justify-between items-center gap-1 transition-colors select-none"
         :class="canOpenSummary ? 'hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer' : 'opacity-50 cursor-not-allowed'"
     >
-        <span class="flex items-center">📊 {{ translate('Summary') }}</span>
-        <div class="flex items-center gap-1">
+        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+            <span class="flex items-center shrink-0">📊 {{ translate('Summary') }}</span>
+            <div v-if="canOpenSummary"
+                class="flex items-center gap-1 [&>button]:px-2 [&>button]:py-0.5 [&>button]:rounded-full [&>button]:text-xs [&>button]:font-semibold [&>button]:transition-all [&>button]:active:scale-95 [&>button]:flex [&>button]:items-center [&>button]:gap-1"
+                @click.stop
+            >
+                <button v-if="summarySettings.showPieChart && !isSummaryCountMode"
+                    type="button"
+                    @click="openSummarySection('pie')"
+                    :class="isChartOpen && isPieChartOpen
+                        ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300'
+                        : 'bg-gray-100 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'"
+                    :data-tooltip="translate('Pie Chart')"
+                >🥧<span class="hidden sm:inline">{{ translate('Pie Chart') }}</span></button>
+                <button v-if="summarySettings.showTrendChart && !isSummaryCountMode && hasDateColumn"
+                    type="button"
+                    @click="openSummarySection('trend')"
+                    :class="isChartOpen && isTrendChartOpen
+                        ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300'
+                        : 'bg-gray-100 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'"
+                    :data-tooltip="translate('Trend')"
+                >📈<span class="hidden sm:inline">{{ translate('Trend') }}</span></button>
+                <button v-if="summarySettings.showHeatmapChart && hasHeatmapData"
+                    type="button"
+                    @click="openSummarySection('heatmap')"
+                    :class="isChartOpen && isHeatmapChartOpen && isHeatmapViewMode
+                        ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300'
+                        : 'bg-gray-100 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'"
+                    :data-tooltip="translate('Heatmap')"
+                >🔥<span class="hidden sm:inline">{{ translate('Heatmap') }}</span></button>
+                <button v-if="summarySettings.showHeatmapChart && (hasHeatmapData || showTwCalendarHolidays)"
+                    type="button"
+                    @click="openSummarySection('calendar')"
+                    :class="isChartOpen && isHeatmapChartOpen && isCalendarViewMode
+                        ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300'
+                        : 'bg-gray-100 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'"
+                    :data-tooltip="translate('Calendar')"
+                >📅<span class="hidden sm:inline">{{ translate('Calendar') }}</span></button>
+            </div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
             <button v-if="!isPrinting && hasDateColumn && hasFutureDatedRows"
                 type="button"
                 @click.stop="isCollapseFutureEnabled = !isCollapseFutureEnabled"
@@ -558,6 +597,40 @@ export default {
             }
             return { total, count, categories }
         })
+        const openSummarySection = (target) => {
+            if (!unref(props.ctx.canOpenSummary)) return
+            const wasChartOpen = Boolean(unref(props.ctx.isChartOpen))
+            const pieOpen = Boolean(unref(props.ctx.isPieChartOpen))
+            const trendOpen = Boolean(unref(props.ctx.isTrendChartOpen))
+            const heatmapOpen = Boolean(unref(props.ctx.isHeatmapChartOpen))
+
+            const isAlreadySolo = wasChartOpen && (
+                (target === 'pie' && pieOpen && !trendOpen && !heatmapOpen) ||
+                (target === 'trend' && !pieOpen && trendOpen && !heatmapOpen) ||
+                (target === 'heatmap' && !pieOpen && !trendOpen && heatmapOpen && isHeatmapViewMode.value) ||
+                (target === 'calendar' && !pieOpen && !trendOpen && heatmapOpen && isCalendarViewMode.value)
+            )
+            if (isAlreadySolo) {
+                props.ctx.toggleChart()
+                return
+            }
+
+            const wantPie = target === 'pie'
+            const wantTrend = target === 'trend'
+            const wantHeatmap = target === 'heatmap' || target === 'calendar'
+
+            if (wantHeatmap && typeof props.ctx.setHeatmapViewMode === 'function') {
+                props.ctx.setHeatmapViewMode(target === 'calendar' ? 'calendar' : 'heatmap')
+            }
+
+            if (pieOpen !== wantPie) props.ctx.toggleChartSection('pie')
+            if (trendOpen !== wantTrend) props.ctx.toggleChartSection('trend')
+            if (heatmapOpen !== wantHeatmap) props.ctx.toggleChartSection('heatmap')
+
+            if (!wasChartOpen) {
+                props.ctx.toggleChart()
+            }
+        }
         onMounted(syncChartWhenMounted)
         watch(
             () => [unref(props.ctx.isInitialDataLoaded), unref(props.ctx.isChartOpen)],
@@ -565,7 +638,7 @@ export default {
                 if (loaded && open) syncChartWhenMounted()
             }
         )
-        return { ...props.ctx, translate, calendarOnlyMode, isCalendarViewMode, isHeatmapViewMode, pieChartStats, onCalendarTouchStart, onCalendarTouchEnd }
+        return { ...props.ctx, translate, calendarOnlyMode, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
     }
 }
 </script>
