@@ -970,7 +970,7 @@
                             ></div>
                             <div
                                 v-else-if="editingNoteId === row.id && noteUseMonaco"
-                                class="w-full"
+                                :class="noteEditorExpanded ? 'fixed inset-0 z-50 flex flex-col bg-white dark:bg-gray-900 p-3 sm:p-4' : 'w-full'"
                             >
                                 <div class="flex flex-wrap gap-0.5 mb-1" @mousedown.prevent>
                                     <button
@@ -1001,12 +1001,33 @@
                                         title="Switch to plain text editor"
                                         @click="switchNoteToTextarea"
                                     >⇄</button>
+                                    <button
+                                        type="button"
+                                        class="px-1.5 py-0.5 text-xs rounded border transition-colors ml-auto"
+                                        :class="noteEditorPreview ? 'border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-400' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'"
+                                        title="Live preview"
+                                        @click="toggleNoteEditorPreview"
+                                    >👁</button>
+                                    <button
+                                        type="button"
+                                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                                        :title="noteEditorExpanded ? translate('Collapse') : translate('Expand')"
+                                        @click="toggleNoteEditorExpand"
+                                    >{{ noteEditorExpanded ? '⤡' : '⤢' }}</button>
                                 </div>
-                                <div
-                                    :id="'note-editor-' + row.id"
-                                    :style="{ height: noteEditorHeight + 'px' }"
-                                    class="w-full rounded border border-gray-300 dark:border-gray-600 overflow-hidden"
-                                ></div>
+                                <div :class="[noteEditorExpanded ? 'flex-1 min-h-0' : '', noteEditorPreview ? (noteEditorExpanded ? 'grid grid-cols-1 grid-rows-2 md:grid-cols-2 md:grid-rows-1 gap-2' : 'grid grid-cols-1 md:grid-cols-2 gap-2') : 'flex flex-col']">
+                                    <div
+                                        :id="'note-editor-' + row.id"
+                                        :style="noteEditorExpanded ? {} : { height: noteEditorHeight + 'px' }"
+                                        :class="noteEditorExpanded ? 'flex-1 h-full min-h-0 w-full rounded border border-gray-300 dark:border-gray-600 overflow-hidden' : 'w-full rounded border border-gray-300 dark:border-gray-600 overflow-hidden'"
+                                    ></div>
+                                    <div
+                                        v-if="noteEditorPreview"
+                                        :style="noteEditorExpanded ? {} : { minHeight: noteEditorHeight + 'px', maxHeight: '480px' }"
+                                        class="w-full h-full min-h-0 overflow-y-auto rounded border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 p-2 text-base text-gray-700 dark:text-gray-200 break-words"
+                                        v-html="renderNoteMarkdown(row.note)"
+                                    ></div>
+                                </div>
                             </div>
                             <textarea
                                 v-else
@@ -1024,8 +1045,9 @@
                             ></textarea>
                         </template>
                         <button
+                            v-if="!(editingNoteId === row.id && noteUseMonaco)"
                             tabindex="-1"
-                            @click.stop="openNoteTextModal(row)"
+                            @click.stop="expandNoteMarkdown(row)"
                             type="button"
                             class="absolute right-8 print:hidden flex items-center justify-center w-6 h-6 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 dark:hover:text-indigo-300"
                             :data-tooltip="translate('Expand')"
@@ -1033,6 +1055,7 @@
                             <span class="text-xs leading-none">⤢</span>
                         </button>
                         <button
+                            v-if="!(editingNoteId === row.id && noteUseMonaco)"
                             tabindex="-1"
                             @click.stop="scanningTarget = { row, col: {id: 'note'} }"
                             type="button"
@@ -1665,7 +1688,7 @@
             <div v-if="String(globalNotes).trim()" v-html="renderNoteMarkdown(globalNotes)"></div>
             <span v-else class="text-gray-400 dark:text-gray-500">{{ translate('Enter details here...') }}</span>
         </div>
-        <div v-else-if="globalNotesUseMonaco" class="w-full">
+        <div v-else-if="globalNotesUseMonaco" :class="globalNoteEditorExpanded ? 'fixed inset-0 z-50 flex flex-col bg-white dark:bg-gray-900 p-3 sm:p-4' : 'w-full'">
             <div class="flex flex-wrap gap-0.5 mb-1" @mousedown.prevent>
                 <button
                     v-for="b in mdToolbarButtons"
@@ -1695,8 +1718,29 @@
                     title="Switch to plain text editor"
                     @click="switchGlobalNoteToTextarea"
                 >⇄</button>
+                <button
+                    type="button"
+                    class="px-1.5 py-0.5 text-xs rounded border transition-colors ml-auto"
+                    :class="globalNoteEditorPreview ? 'border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-400' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'"
+                    title="Live preview"
+                    @click="toggleGlobalNoteEditorPreview"
+                >👁</button>
+                <button
+                    type="button"
+                    class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                    :title="globalNoteEditorExpanded ? translate('Collapse') : translate('Expand')"
+                    @click="toggleGlobalNoteEditorExpand"
+                >{{ globalNoteEditorExpanded ? '⤡' : '⤢' }}</button>
             </div>
-            <div id="global-note-editor" :style="{ height: globalNoteEditorHeight + 'px' }" class="w-full rounded border border-gray-300 dark:border-gray-600 overflow-hidden"></div>
+            <div :class="[globalNoteEditorExpanded ? 'flex-1 min-h-0' : '', globalNoteEditorPreview ? (globalNoteEditorExpanded ? 'grid grid-cols-1 grid-rows-2 md:grid-cols-2 md:grid-rows-1 gap-2' : 'grid grid-cols-1 md:grid-cols-2 gap-2') : 'flex flex-col']">
+                <div id="global-note-editor" :style="globalNoteEditorExpanded ? {} : { height: globalNoteEditorHeight + 'px' }" :class="globalNoteEditorExpanded ? 'flex-1 h-full min-h-0 w-full rounded border border-gray-300 dark:border-gray-600 overflow-hidden' : 'w-full rounded border border-gray-300 dark:border-gray-600 overflow-hidden'"></div>
+                <div
+                    v-if="globalNoteEditorPreview"
+                    :style="globalNoteEditorExpanded ? {} : { minHeight: globalNoteEditorHeight + 'px', maxHeight: '480px' }"
+                    class="w-full h-full min-h-0 overflow-y-auto rounded border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 p-2 text-base text-gray-700 dark:text-gray-200 break-words"
+                    v-html="renderNoteMarkdown(globalNotes)"
+                ></div>
+            </div>
         </div>
         <textarea
             v-else
@@ -1923,6 +1967,23 @@ import {
 } from './constants.js'
 
 const noteMarkdownIt = new MarkdownIt({ html: true, linkify: true, breaks: true })
+noteMarkdownIt.core.ruler.after('inline', 'task-lists', (state) => {
+    const tokens = state.tokens
+    for (let i = 2; i < tokens.length; i++) {
+        if (tokens[i].type !== 'inline' || tokens[i - 1].type !== 'paragraph_open' || tokens[i - 2].type !== 'list_item_open') continue
+        const children = tokens[i].children
+        if (!children || !children.length || children[0].type !== 'text') continue
+        const m = children[0].content.match(/^\[([ xX])\](?:\s+|$)/)
+        if (!m) continue
+        const checked = m[1].toLowerCase() === 'x'
+        const lineIdx = tokens[i - 2].map ? tokens[i - 2].map[0] : -1
+        children[0].content = children[0].content.slice(m[0].length)
+        const cbToken = new state.Token('html_inline', '', 0)
+        cbToken.content = `<input type="checkbox" class="note-md-task-cb"${checked ? ' checked' : ''}${lineIdx >= 0 ? ` data-task-line="${lineIdx}"` : ''}>`
+        children.unshift(cbToken)
+        tokens[i - 2].attrJoin('class', 'task-list-item')
+    }
+})
 
 let html5QrcodeModulePromise = null
 const loadHtml5Qrcode = () => {
@@ -2970,9 +3031,33 @@ export default {
         }
         const noteEditorHeight = ref(NOTE_EDITOR_MIN_HEIGHT)
         const globalNoteEditorHeight = ref(NOTE_EDITOR_MIN_HEIGHT)
+        const noteEditorExpanded = ref(false)
+        const globalNoteEditorExpanded = ref(false)
+        const noteEditorPreview = ref(false)
+        const globalNoteEditorPreview = ref(false)
         const globalNotes = ref('')
         const globalNotesFocused = ref(false)
+        const toggleNoteTaskLine = (src, lineIdx) => {
+            const str = String(src ?? '')
+            if (!Number.isInteger(lineIdx) || lineIdx < 0) return str
+            const lines = str.split('\n')
+            if (lineIdx >= lines.length) return str
+            lines[lineIdx] = lines[lineIdx].replace(/^(\s*(?:[-*+]|\d+\.)\s+)\[([ xX])\]/, (_, prefix, mark) =>
+                `${prefix}[${mark === ' ' ? 'x' : ' '}]`
+            )
+            return lines.join('\n')
+        }
         const startGlobalNoteEdit = async (event) => {
+            const cb = event?.target?.closest?.('input.note-md-task-cb[data-task-line]')
+            if (cb) {
+                event.stopPropagation()
+                const next = toggleNoteTaskLine(globalNotes.value, Number(cb.getAttribute('data-task-line')))
+                if (next !== globalNotes.value) {
+                    globalNotes.value = next
+                    onDataEdited('rows')
+                }
+                return
+            }
             const displayHeight = event?.currentTarget?.offsetHeight
             globalNoteEditorHeight.value = displayHeight
                 ? clampNoteEditorHeight(displayHeight + 2)
@@ -8344,7 +8429,9 @@ export default {
                         } else if (tag === 'input') {
                             if (name === 'type' && val.toLowerCase() === 'checkbox') {
                                 // allowed
-                            } else if (name === 'checked' || name === 'disabled') {
+                            } else if (name === 'checked' || name === 'disabled' || name === 'class') {
+                                // allowed
+                            } else if (name === 'data-task-line' && /^\d+$/.test(val)) {
                                 // allowed
                             } else {
                                 child.removeAttribute(attr.name)
@@ -8362,7 +8449,7 @@ export default {
                     if (tag === 'input') {
                         if ((child.getAttribute('type') || '').toLowerCase() !== 'checkbox') {
                             child.remove()
-                        } else {
+                        } else if (!child.hasAttribute('data-task-line')) {
                             child.setAttribute('disabled', '')
                         }
                     }
@@ -8660,7 +8747,7 @@ export default {
                 const nextH = allowShrink ? targetH : Math.max(noteEditorHeight.value, targetH)
                 if (nextH !== noteEditorHeight.value) {
                     noteEditorHeight.value = nextH
-                    el.style.height = `${nextH}px`
+                    if (!noteEditorExpanded.value) el.style.height = `${nextH}px`
                     noteEditor?.layout()
                 }
             }
@@ -8669,21 +8756,31 @@ export default {
                 syncNoteHeight(contentHeight, true)
             })
             noteEditor.addCommand(window.monaco.KeyCode.Escape, () => {
+                if (noteEditorExpanded.value) {
+                    toggleNoteEditorExpand()
+                    return
+                }
                 document.activeElement?.blur?.()
             })
             noteEditor.onDidChangeModelContent(() => {
                 const target = rows.value.find(r => r.id === row.id)
                 if (target) target.note = noteEditor.getValue()
             })
+            let noteBlurTimer = null
+            noteEditor.onDidFocusEditorWidget(() => {
+                if (noteBlurTimer) { clearTimeout(noteBlurTimer); noteBlurTimer = null }
+            })
             noteEditor.onDidBlurEditorWidget(() => {
-                if (isCoarsePointerNow()) return
-                setTimeout(() => {
-                    if (noteEditor?.hasWidgetFocus() || noteEditor?.hasTextFocus() || activeColorPicker.value) return
+                if (isCoarsePointerNow() || noteEditorExpanded.value) return
+                if (noteBlurTimer) clearTimeout(noteBlurTimer)
+                noteBlurTimer = setTimeout(() => {
+                    noteBlurTimer = null
+                    if (!noteEditor || noteEditorExpanded.value || noteEditor.hasWidgetFocus() || noteEditor.hasTextFocus() || activeColorPicker.value) return
                     disposeNoteEditor()
                     editingNoteId.value = null
                     noteUseMonaco.value = false
                     onDataEdited()
-                }, 300)
+                }, 3000)
             })
             noteEditor.focus()
         }
@@ -8700,6 +8797,8 @@ export default {
                 editingNoteInitialValue = String(targetRow?.note ?? '')
             } else {
                 editingNoteInitialValue = null
+                noteEditorExpanded.value = false
+                noteEditorPreview.value = false
             }
         })
         watch(globalNotesFocused, (focused) => {
@@ -8707,6 +8806,8 @@ export default {
                 globalNotesInitialValue = String(globalNotes.value ?? '')
             } else {
                 globalNotesInitialValue = null
+                globalNoteEditorExpanded.value = false
+                globalNoteEditorPreview.value = false
             }
         })
         const handleNoteOutsidePointerDown = (e) => {
@@ -8735,6 +8836,16 @@ export default {
             }
         }
         const startNoteEdit = async (row, event) => {
+            const cb = event?.target?.closest?.('input.note-md-task-cb[data-task-line]')
+            if (cb) {
+                event.stopPropagation()
+                const next = toggleNoteTaskLine(row.note, Number(cb.getAttribute('data-task-line')))
+                if (next !== row.note) {
+                    row.note = next
+                    onDataEdited('rows')
+                }
+                return
+            }
             disposeNoteEditor()
             const displayHeight = event?.currentTarget?.offsetHeight
             noteEditorHeight.value = displayHeight
@@ -8799,7 +8910,7 @@ export default {
                 const nextH = allowShrink ? targetH : Math.max(globalNoteEditorHeight.value, targetH)
                 if (nextH !== globalNoteEditorHeight.value) {
                     globalNoteEditorHeight.value = nextH
-                    el.style.height = `${nextH}px`
+                    if (!globalNoteEditorExpanded.value) el.style.height = `${nextH}px`
                     globalNoteEditor?.layout()
                 }
             }
@@ -8808,20 +8919,30 @@ export default {
                 syncGlobalNoteHeight(contentHeight, true)
             })
             globalNoteEditor.addCommand(window.monaco.KeyCode.Escape, () => {
+                if (globalNoteEditorExpanded.value) {
+                    toggleGlobalNoteEditorExpand()
+                    return
+                }
                 document.activeElement?.blur?.()
             })
             globalNoteEditor.onDidChangeModelContent(() => {
                 globalNotes.value = globalNoteEditor.getValue()
             })
+            let globalBlurTimer = null
+            globalNoteEditor.onDidFocusEditorWidget(() => {
+                if (globalBlurTimer) { clearTimeout(globalBlurTimer); globalBlurTimer = null }
+            })
             globalNoteEditor.onDidBlurEditorWidget(() => {
-                if (isCoarsePointerNow()) return
-                setTimeout(() => {
-                    if (globalNoteEditor?.hasWidgetFocus() || globalNoteEditor?.hasTextFocus() || activeColorPicker.value) return
+                if (isCoarsePointerNow() || globalNoteEditorExpanded.value) return
+                if (globalBlurTimer) clearTimeout(globalBlurTimer)
+                globalBlurTimer = setTimeout(() => {
+                    globalBlurTimer = null
+                    if (!globalNoteEditor || globalNoteEditorExpanded.value || globalNoteEditor.hasWidgetFocus() || globalNoteEditor.hasTextFocus() || activeColorPicker.value) return
                     disposeGlobalNoteEditor()
                     globalNotesFocused.value = false
                     globalNotesUseMonaco.value = false
                     onDataEdited()
-                }, 300)
+                }, 3000)
             })
             globalNoteEditor.focus()
         }
@@ -9032,7 +9153,49 @@ export default {
         }
         const mdAction = (action, arg) => applyMdAction(globalNoteEditor, action, arg)
         const mdNoteAction = (action, arg) => applyMdAction(noteEditor, action, arg)
+        const toggleNoteEditorExpand = async () => {
+            noteEditorExpanded.value = !noteEditorExpanded.value
+            await nextTick()
+            const el = editingNoteId.value != null ? document.getElementById(`note-editor-${editingNoteId.value}`) : null
+            if (el) el.style.height = noteEditorExpanded.value ? '' : `${noteEditorHeight.value}px`
+            noteEditor?.layout()
+            noteEditor?.focus()
+        }
+        const expandNoteMarkdown = async (row) => {
+            if (editingNoteId.value === row.id && noteUseMonaco.value) {
+                await toggleNoteEditorExpand()
+                return
+            }
+            await startNoteEdit(row)
+            noteEditorExpanded.value = true
+            await nextTick()
+            const el = document.getElementById(`note-editor-${row.id}`)
+            if (el) el.style.height = ''
+            noteEditor?.layout()
+            noteEditor?.focus()
+        }
+        const toggleGlobalNoteEditorExpand = async () => {
+            globalNoteEditorExpanded.value = !globalNoteEditorExpanded.value
+            await nextTick()
+            const el = document.getElementById('global-note-editor')
+            if (el) el.style.height = globalNoteEditorExpanded.value ? '' : `${globalNoteEditorHeight.value}px`
+            globalNoteEditor?.layout()
+            globalNoteEditor?.focus()
+        }
+        const toggleNoteEditorPreview = async () => {
+            noteEditorPreview.value = !noteEditorPreview.value
+            await nextTick()
+            noteEditor?.layout()
+            noteEditor?.focus()
+        }
+        const toggleGlobalNoteEditorPreview = async () => {
+            globalNoteEditorPreview.value = !globalNoteEditorPreview.value
+            await nextTick()
+            globalNoteEditor?.layout()
+            globalNoteEditor?.focus()
+        }
         const switchNoteToTextarea = async () => {
+            noteEditorExpanded.value = false
             const rowId = editingNoteId.value
             disposeNoteEditor()
             noteUseMonaco.value = false
@@ -9071,6 +9234,7 @@ export default {
             }
         }
         const switchGlobalNoteToTextarea = async () => {
+            globalNoteEditorExpanded.value = false
             disposeGlobalNoteEditor()
             globalNotesUseMonaco.value = false
             globalNotesFocused.value = true
@@ -21737,6 +21901,15 @@ export default {
             activeColorPicker,
             onNoteColorDone,
             onGlobalColorDone,
+            noteEditorExpanded,
+            globalNoteEditorExpanded,
+            expandNoteMarkdown,
+            noteEditorPreview,
+            globalNoteEditorPreview,
+            toggleNoteEditorPreview,
+            toggleGlobalNoteEditorPreview,
+            toggleNoteEditorExpand,
+            toggleGlobalNoteEditorExpand,
             switchNoteToTextarea,
             switchGlobalNoteToTextarea,
             startNoteEdit,
