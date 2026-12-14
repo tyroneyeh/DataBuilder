@@ -484,145 +484,151 @@
                     >{{ wd }}</div>
                 </div>
                 <div class="flex flex-col">
-                    <div v-for="(week, wIdx) in calendarWeeks" :key="wIdx" class="relative">
-                        <div class="grid grid-cols-7">
-                            <button
-                                v-for="cell in week.cells"
-                                :key="cell.dateStr"
-                                type="button"
-                                @click="handleCalendarCellClick(cell)"
-                                :disabled="!cell.inMonth"
-                                :style="getCalendarCellStyle(cell)"
-                                :title="getCalendarCellTooltip(cell)"
-                                class="p-1 sm:p-1.5 rounded-md border flex flex-col text-left transition-colors relative overflow-hidden"
-                                :class="[
-                                    calendarDisplayMode === 'field' && cell.inMonth && cell.visibleItems.length ? 'justify-start' : 'justify-between',
-                                    calendarMonthData.isDualMode && calendarMonthData.monthIncome > 0 ? 'min-h-[52px] sm:min-h-[64px]' : 'min-h-[42px] sm:min-h-[50px]',
-                                    !cell.inMonth
-                                        ? 'opacity-25 border-transparent bg-gray-50 dark:bg-gray-900/40 cursor-default'
-                                        : (selectedChartDate === cell.dayKey
-                                            ? 'ring-2 ring-indigo-500 border-indigo-500 dark:border-indigo-400 cursor-pointer'
-                                            : 'border-gray-100 dark:border-gray-700/80 hover:border-indigo-300 dark:hover:border-indigo-500/70 cursor-pointer active:scale-[0.98]'),
-                                    cell.inMonth && !cell.hasValue ? 'bg-gray-50/70 dark:bg-gray-900/40 print:bg-gray-50' : ''
-                                ]"
-                            >
-                                <div class="w-full flex flex-col items-center">
-                                    <span
-                                        class="text-[11px] sm:text-xs leading-none font-medium inline-flex items-center justify-center"
-                                        :class="cell.isToday
-                                            ? 'bg-indigo-600 text-white rounded-full w-4 h-4 sm:w-5 sm:h-5 text-[10px] sm:text-[11px] font-bold'
-                                            : (!cell.inMonth
-                                                ? 'text-gray-400 dark:text-gray-600'
-                                                : (cell.isNationalHoliday || (cell.dow === 0 && !cell.isMakeupWorkday)
-                                                    ? 'text-rose-500 dark:text-rose-400 print:text-rose-600 font-semibold'
-                                                    : (cell.dow === 6 && !cell.isMakeupWorkday
-                                                        ? 'text-blue-500 dark:text-blue-400 print:text-blue-600 font-semibold'
-                                                        : 'text-gray-600 dark:text-gray-300 print:text-gray-700')))"
-                                    >{{ cell.day }}</span>
-                                    <span
-                                        v-for="(badge, bIdx) in (cell.inMonth ? (cell.holidayBadges || []).slice(0, 2) : [])"
-                                        :key="bIdx"
-                                        class="w-full text-center text-[8px] sm:text-[9px] leading-tight truncate font-medium mt-0.5"
-                                        :class="badge.kind === 'makeup'
-                                            ? 'text-amber-600 dark:text-amber-400 print:text-amber-700'
-                                            : (badge.kind === 'custom'
-                                                ? 'text-violet-600 dark:text-violet-400 print:text-violet-700'
-                                                : 'text-rose-500/90 dark:text-rose-400/90 print:text-rose-600')"
-                                    >{{ badge.shortName }}</span>
-                                    <div v-if="week.spanRows.length"
-                                        class="w-full shrink-0"
-                                        :style="{ height: (week.spanRows.length * 16 + 2) + 'px' }"
-                                    ></div>
-                                    <span
-                                        v-for="(ev, eIdx) in (cell.inMonth ? cell.singleDayGcalEvents.slice(0, 2) : [])"
-                                        :key="'gcal-' + eIdx"
-                                        class="w-full text-center text-[8px] sm:text-[9px] leading-tight truncate font-medium mt-0.5 text-sky-600 dark:text-sky-400 print:text-sky-700"
-                                        :title="`${ev.recurring ? '🔁 ' : ''}${ev.time ? ev.time + ' ' : ''}${ev.title}`"
-                                    >{{ ev.recurring ? '🔁' : '' }}{{ ev.time ? ev.time + ' ' : '' }}{{ ev.title }}</span>
-                                    <span
-                                        v-if="cell.inMonth && cell.singleDayGcalEvents.length > 2"
-                                        class="text-[8px] leading-none font-semibold text-sky-500 dark:text-sky-400"
-                                    >+{{ cell.singleDayGcalEvents.length - 2 }}</span>
-                                </div>
-                                <div v-if="cell.inMonth && calendarDisplayMode === 'field' && cell.visibleItems.length" class="w-full mt-0.5 leading-none flex flex-col items-end gap-0.5">
-                                    <template v-if="!calendarExpandedDates.has(cell.dateStr)">
-                                        <span
-                                            v-for="(it, i) in cell.visibleItems.slice(0, 3)"
-                                            :key="i"
-                                            class="w-full flex items-baseline justify-end gap-1 text-[9px] sm:text-[10px] font-semibold leading-tight tracking-tight text-gray-600 dark:text-gray-300 print:text-gray-700"
-                                            :class="{ 'line-through opacity-60': it.done }"
-                                            :title="it.amount !== null && it.amount !== undefined ? `${it.text}: ${isChartPrivacyMode ? '***' : it.amount.toLocaleString()}` : it.text"
-                                        >
-                                            <span class="truncate">{{ it.text }}</span>
-                                            <span v-if="it.amount !== null && it.amount !== undefined"
-                                                class="shrink-0 tabular-nums font-bold"
-                                                :class="calendarMonthData.isDualMode
-                                                    ? (it.isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')
-                                                    : 'text-indigo-600 dark:text-indigo-300'"
-                                            >{{ isChartPrivacyMode ? '***' : formatNumber(it.amount) }}</span>
-                                        </span>
-                                        <span
-                                            v-if="cell.visibleItems.length > 3"
-                                            @click.stop="toggleCalendarItemsExpand(cell.dateStr)"
-                                            class="text-[9px] sm:text-[10px] font-bold text-indigo-500 dark:text-indigo-400 leading-tight cursor-pointer select-none"
-                                            :title="translate('Show all')"
-                                        >…</span>
-                                    </template>
-                                    <div v-else class="w-full max-h-[72px] overflow-y-auto flex flex-col items-end gap-0.5">
-                                        <span
-                                            v-for="(it, i) in cell.visibleItems"
-                                            :key="i"
-                                            class="w-full flex items-baseline justify-end gap-1 text-[9px] sm:text-[10px] font-semibold leading-tight tracking-tight text-gray-600 dark:text-gray-300 print:text-gray-700"
-                                            :class="{ 'line-through opacity-60': it.done }"
-                                            :title="it.amount !== null && it.amount !== undefined ? `${it.text}: ${isChartPrivacyMode ? '***' : it.amount.toLocaleString()}` : it.text"
-                                        >
-                                            <span class="truncate">{{ it.text }}</span>
-                                            <span v-if="it.amount !== null && it.amount !== undefined"
-                                                class="shrink-0 tabular-nums font-bold"
-                                                :class="calendarMonthData.isDualMode
-                                                    ? (it.isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')
-                                                    : 'text-indigo-600 dark:text-indigo-300'"
-                                            >{{ isChartPrivacyMode ? '***' : formatNumber(it.amount) }}</span>
-                                        </span>
-                                    </div>
-                                </div>
-                                <template v-else>
-                                    <div v-if="cell.inMonth && calendarMonthData.isDualMode && (cell.income > 0 || cell.expense > 0)" class="w-full flex flex-col items-end gap-0.5 mt-0.5 leading-none">
-                                        <span
-                                            v-if="cell.income > 0"
-                                            class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-emerald-600 dark:text-emerald-400 print:text-emerald-700"
-                                        >+{{ isChartPrivacyMode ? '***' : formatNumber(cell.income) }}</span>
-                                        <span
-                                            v-if="cell.expense > 0"
-                                            class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-rose-600 dark:text-rose-400 print:text-rose-700"
-                                        >-{{ isChartPrivacyMode ? '***' : formatNumber(cell.expense) }}</span>
-                                    </div>
-                                    <span
-                                        v-else-if="cell.inMonth && !calendarMonthData.isDualMode && cell.amount !== 0"
-                                        class="w-full text-right text-[10px] sm:text-xs font-bold tabular-nums leading-tight truncate tracking-tight text-indigo-700 dark:text-indigo-300 print:text-indigo-800"
-                                    >{{ isChartPrivacyMode ? '***' : formatNumber(cell.amount) }}</span>
-                                </template>
-                            </button>
-                        </div>
-                        <div v-if="week.spanRows.length"
-                            class="pointer-events-none absolute left-0 right-0 z-10 flex flex-col gap-0.5"
-                            :style="{ top: (24 + week.maxHolidayLines * 12) + 'px' }"
+                    <div
+                        v-for="(week, wIdx) in calendarWeeks"
+                        :key="wIdx"
+                        class="grid grid-cols-7 relative"
+                        :class="calendarMonthData.isDualMode && calendarMonthData.monthIncome > 0 ? 'min-h-[52px] sm:min-h-[64px]' : 'min-h-[42px] sm:min-h-[50px]'"
+                    >
+                        <button
+                            v-for="(cell, cIdx) in week.cells"
+                            :key="'bg-' + cell.dateStr"
+                            type="button"
+                            @click="handleCalendarCellClick(cell)"
+                            :disabled="!cell.inMonth"
+                            :style="[getCalendarCellStyle(cell), { gridColumn: cIdx + 1, gridRow: `1 / ${week.spanRows.length + 3}` }]"
+                            :title="getCalendarCellTooltip(cell)"
+                            class="rounded-md border transition-colors"
+                            :class="[
+                                !cell.inMonth
+                                    ? 'opacity-25 border-transparent bg-gray-50 dark:bg-gray-900/40 cursor-default'
+                                    : (selectedChartDate === cell.dayKey
+                                        ? 'ring-2 ring-indigo-500 border-indigo-500 dark:border-indigo-400 cursor-pointer'
+                                        : 'border-gray-100 dark:border-gray-700/80 hover:border-indigo-300 dark:hover:border-indigo-500/70 cursor-pointer active:scale-[0.98]'),
+                                cell.inMonth && !cell.hasValue ? 'bg-gray-50/70 dark:bg-gray-900/40 print:bg-gray-50' : ''
+                            ]"
+                        ></button>
+
+                        <div
+                            v-for="(cell, cIdx) in week.cells"
+                            :key="'hd-' + cell.dateStr"
+                            :style="{ gridColumn: cIdx + 1, gridRow: 1 }"
+                            class="pointer-events-none z-10 px-1 pt-1 sm:px-1.5 sm:pt-1.5 flex flex-col items-center overflow-hidden"
                         >
-                            <div v-for="(track, tIdx) in week.spanRows" :key="tIdx" class="grid grid-cols-7 h-[14px]">
-                                <button
-                                    v-for="bar in track"
-                                    :key="bar.eventKey + '-' + bar.startCol"
-                                    type="button"
-                                    @click.stop="handleCalendarCellClick(week.cells[bar.startCol])"
-                                    :style="{ gridColumn: `${bar.startCol + 1} / ${bar.endCol + 2}` }"
-                                    class="pointer-events-auto h-full px-1.5 text-[9px] sm:text-[10px] leading-[14px] font-semibold truncate text-left bg-sky-500/90 hover:bg-sky-600 dark:bg-sky-600/90 dark:hover:bg-sky-500 text-white shadow-xs transition-colors"
-                                    :class="[
-                                        bar.continuesLeft ? 'rounded-l-none' : 'rounded-l-md ml-0.5',
-                                        bar.continuesRight ? 'rounded-r-none' : 'rounded-r-md mr-0.5'
-                                    ]"
-                                    :title="`${bar.recurring ? '🔁 ' : ''}${bar.time ? bar.time + ' ' : ''}${bar.title}`"
-                                >{{ bar.recurring ? '🔁 ' : '' }}{{ bar.time ? bar.time + ' ' : '' }}{{ bar.title }}</button>
+                            <span
+                                class="text-[11px] sm:text-xs leading-none font-medium inline-flex items-center justify-center"
+                                :class="cell.isToday
+                                    ? 'bg-indigo-600 text-white rounded-full w-4 h-4 sm:w-5 sm:h-5 text-[10px] sm:text-[11px] font-bold'
+                                    : (!cell.inMonth
+                                        ? 'text-gray-400 dark:text-gray-600'
+                                        : (cell.isNationalHoliday || (cell.dow === 0 && !cell.isMakeupWorkday)
+                                            ? 'text-rose-500 dark:text-rose-400 print:text-rose-600 font-semibold'
+                                            : (cell.dow === 6 && !cell.isMakeupWorkday
+                                                ? 'text-blue-500 dark:text-blue-400 print:text-blue-600 font-semibold'
+                                                : 'text-gray-600 dark:text-gray-300 print:text-gray-700')))"
+                            >{{ cell.day }}</span>
+                            <span
+                                v-for="(badge, bIdx) in (cell.inMonth ? (cell.holidayBadges || []).slice(0, 2) : [])"
+                                :key="bIdx"
+                                class="w-full text-center text-[8px] sm:text-[9px] leading-tight truncate font-medium mt-0.5"
+                                :class="badge.kind === 'makeup'
+                                    ? 'text-amber-600 dark:text-amber-400 print:text-amber-700'
+                                    : (badge.kind === 'custom'
+                                        ? 'text-violet-600 dark:text-violet-400 print:text-violet-700'
+                                        : 'text-rose-500/90 dark:text-rose-400/90 print:text-rose-600')"
+                            >{{ badge.shortName }}</span>
+                        </div>
+
+                        <template v-for="(track, tIdx) in week.spanRows" :key="'tr-' + tIdx">
+                            <button
+                                v-for="bar in track"
+                                :key="bar.eventKey + '-' + bar.startCol"
+                                type="button"
+                                @click.stop="handleCalendarCellClick(week.cells[bar.startCol])"
+                                :style="{ gridColumn: `${bar.startCol + 1} / ${bar.endCol + 2}`, gridRow: tIdx + 2 }"
+                                class="z-10 mt-0.5 px-1.5 text-[9px] sm:text-[10px] leading-tight font-semibold truncate text-left bg-sky-500/90 hover:bg-sky-600 dark:bg-sky-600/90 dark:hover:bg-sky-500 text-white shadow-xs transition-colors"
+                                :class="[
+                                    bar.continuesLeft ? 'rounded-l-none' : 'rounded-l-md ml-0.5',
+                                    bar.continuesRight ? 'rounded-r-none' : 'rounded-r-md mr-0.5'
+                                ]"
+                                :title="`${bar.recurring ? '🔁 ' : ''}${bar.time ? bar.time + ' ' : ''}${bar.title}`"
+                            >{{ bar.recurring ? '🔁 ' : '' }}{{ bar.time ? bar.time + ' ' : '' }}{{ bar.title }}</button>
+                        </template>
+
+                        <div
+                            v-for="(cell, cIdx) in week.cells"
+                            :key="'bd-' + cell.dateStr"
+                            :style="{ gridColumn: cIdx + 1, gridRow: week.spanRows.length + 2 }"
+                            class="pointer-events-none z-10 px-1 pb-1 sm:px-1.5 sm:pb-1.5 flex flex-col overflow-hidden"
+                            :class="calendarDisplayMode === 'field' && cell.inMonth && cell.visibleItems.length ? 'justify-start' : 'justify-end'"
+                        >
+                            <div v-if="cell.inMonth && cell.singleDayGcalEvents.length" class="w-full flex flex-col items-center mb-0.5">
+                                <span
+                                    v-for="(ev, eIdx) in cell.singleDayGcalEvents.slice(0, 2)"
+                                    :key="'gcal-' + eIdx"
+                                    class="w-full text-center text-[8px] sm:text-[9px] leading-tight truncate font-medium mt-0.5 text-sky-600 dark:text-sky-400 print:text-sky-700"
+                                >{{ ev.recurring ? '🔁' : '' }}{{ ev.time ? ev.time + ' ' : '' }}{{ ev.title }}</span>
+                                <span
+                                    v-if="cell.singleDayGcalEvents.length > 2"
+                                    class="text-[8px] leading-none font-semibold text-sky-500 dark:text-sky-400"
+                                >+{{ cell.singleDayGcalEvents.length - 2 }}</span>
                             </div>
+                            <div v-if="cell.inMonth && calendarDisplayMode === 'field' && cell.visibleItems.length" class="w-full mt-0.5 leading-none flex flex-col items-end gap-0.5">
+                                <template v-if="!calendarExpandedDates.has(cell.dateStr)">
+                                    <span
+                                        v-for="(it, i) in cell.visibleItems.slice(0, 3)"
+                                        :key="i"
+                                        class="w-full flex items-baseline justify-end gap-1 text-[9px] sm:text-[10px] font-semibold leading-tight tracking-tight text-gray-600 dark:text-gray-300 print:text-gray-700"
+                                        :class="{ 'line-through opacity-60': it.done }"
+                                    >
+                                        <span class="truncate">{{ it.text }}</span>
+                                        <span v-if="it.amount !== null && it.amount !== undefined"
+                                            class="shrink-0 tabular-nums font-bold"
+                                            :class="calendarMonthData.isDualMode
+                                                ? (it.isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')
+                                                : 'text-indigo-600 dark:text-indigo-300'"
+                                        >{{ isChartPrivacyMode ? '***' : formatNumber(it.amount) }}</span>
+                                    </span>
+                                    <span
+                                        v-if="cell.visibleItems.length > 3"
+                                        @click.stop="toggleCalendarItemsExpand(cell.dateStr)"
+                                        class="pointer-events-auto text-[9px] sm:text-[10px] font-bold text-indigo-500 dark:text-indigo-400 leading-tight cursor-pointer select-none"
+                                        :title="translate('Show all')"
+                                    >…</span>
+                                </template>
+                                <div v-else class="pointer-events-auto w-full max-h-[72px] overflow-y-auto flex flex-col items-end gap-0.5">
+                                    <span
+                                        v-for="(it, i) in cell.visibleItems"
+                                        :key="i"
+                                        class="w-full flex items-baseline justify-end gap-1 text-[9px] sm:text-[10px] font-semibold leading-tight tracking-tight text-gray-600 dark:text-gray-300 print:text-gray-700"
+                                        :class="{ 'line-through opacity-60': it.done }"
+                                    >
+                                        <span class="truncate">{{ it.text }}</span>
+                                        <span v-if="it.amount !== null && it.amount !== undefined"
+                                            class="shrink-0 tabular-nums font-bold"
+                                            :class="calendarMonthData.isDualMode
+                                                ? (it.isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')
+                                                : 'text-indigo-600 dark:text-indigo-300'"
+                                        >{{ isChartPrivacyMode ? '***' : formatNumber(it.amount) }}</span>
+                                    </span>
+                                </div>
+                            </div>
+                            <template v-else>
+                                <div v-if="cell.inMonth && calendarMonthData.isDualMode && (cell.income > 0 || cell.expense > 0)" class="w-full flex flex-col items-end gap-0.5 mt-0.5 leading-none">
+                                    <span
+                                        v-if="cell.income > 0"
+                                        class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-emerald-600 dark:text-emerald-400 print:text-emerald-700"
+                                    >+{{ isChartPrivacyMode ? '***' : formatNumber(cell.income) }}</span>
+                                    <span
+                                        v-if="cell.expense > 0"
+                                        class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-rose-600 dark:text-rose-400 print:text-rose-700"
+                                    >-{{ isChartPrivacyMode ? '***' : formatNumber(cell.expense) }}</span>
+                                </div>
+                                <span
+                                    v-else-if="cell.inMonth && !calendarMonthData.isDualMode && cell.amount !== 0"
+                                    class="w-full text-right text-[10px] sm:text-xs font-bold tabular-nums leading-tight truncate tracking-tight text-indigo-700 dark:text-indigo-300 print:text-indigo-800"
+                                >{{ isChartPrivacyMode ? '***' : formatNumber(cell.amount) }}</span>
+                            </template>
                         </div>
                     </div>
                 </div>
@@ -828,12 +834,11 @@ export default {
                     if (!placed) spanRows.push([bar])
                 }
 
-                const maxHolidayLines = Math.min(2, Math.max(0, ...rawWeek.map(c => c.inMonth ? (c.holidayBadges?.length || 0) : 0)))
                 const weekCells = rawWeek.map(c => ({
                     ...c,
                     singleDayGcalEvents: (c.gcalEvents || []).filter(e => !e.isMultiDay)
                 }))
-                weeks.push({ cells: weekCells, spanRows, maxHolidayLines })
+                weeks.push({ cells: weekCells, spanRows })
             }
             return weeks
         })
