@@ -221,6 +221,12 @@
                         @click.stop="openRecurringModal(row)"
                         class="ml-1 text-xs text-emerald-600 dark:text-emerald-400 hover:scale-110 transition-transform"
                         :data-tooltip="getRecurringTooltip(row)">🔁</button>
+                    <button v-else-if="!isPrinting && row.recurringEventId"
+                        type="button"
+                        @pointerdown.stop
+                        @click.stop="openGcalRecurringScopeModal(row)"
+                        class="ml-1 text-xs text-sky-600 dark:text-sky-400 hover:scale-110 transition-transform"
+                        :data-tooltip="translate('Recurring Google Calendar event')">🔁</button>
                 </td>
 
                 <td v-for="(col, colIndex) in columns" :key="col.id"
@@ -910,6 +916,12 @@
                         @click.stop="openRecurringModal(row)"
                         class="ml-1 text-xs text-emerald-600 dark:text-emerald-400 hover:scale-110 transition-transform"
                         :data-tooltip="getRecurringTooltip(row)">🔁</button>
+                    <button v-else-if="!isPrinting && row.recurringEventId"
+                        type="button"
+                        @pointerdown.stop
+                        @click.stop="openGcalRecurringScopeModal(row)"
+                        class="ml-1 text-xs text-sky-600 dark:text-sky-400 hover:scale-110 transition-transform"
+                        :data-tooltip="translate('Recurring Google Calendar event')">🔁</button>
                 </td>
                 <td v-if="columns.length > 0" class="hidden print:table-cell left-0 z-10 print:static bg-blue-50/80 dark:bg-indigo-900/40 print:bg-transparent border sm:border print:border border-gray-300 dark:border-gray-700"><input type="text" v-model="row.label" @change="onDataEdited('rows')" @click="speakFeedback($event.target.value)" class="w-full min-w-0 text-right truncate bg-transparent outline-none focus:border-blue-500 p-2 text-base print:py-0 print:text-sm text-gray-800 dark:text-white dark:placeholder-gray-500"></td>
                 <td :colspan="columns.length > 0 ? columns.length + 1 : 1"
@@ -1679,6 +1691,39 @@
 <SettingsPanel :ctx="settingsCtx" />
 </div>
 <OnboardingTour :tour="onboardingTour" :steps="onboardingTourSteps" :is-printing="isPrinting" @close="closeOnboardingTour" @prev="prevOnboardingStep" @next="nextOnboardingStep" />
+<div v-if="gcalRecurringScopeModal.isOpen"
+    class="fixed inset-0 bg-black/50 z-[115] flex items-center justify-center p-4"
+    @click.self="gcalRecurringScopeModal.isOpen = false">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-sm p-5">
+        <h3 class="text-base font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+            <span>🔁</span>
+            <span>{{ translate('Recurring Google Calendar event') }}</span>
+        </h3>
+        <div v-if="gcalRecurringScopeModal.title" class="mt-1.5 text-sm font-semibold text-sky-700 dark:text-sky-300 truncate">
+            {{ gcalRecurringScopeModal.title }}
+        </div>
+        <p class="text-xs text-gray-500 dark:text-gray-300 mt-2 leading-relaxed">
+            {{ translate('Choose whether to apply your edits to this occurrence only or all events in this recurring series ({count} local rows).').replace('{count}', String(gcalRecurringScopeModal.count)) }}
+        </p>
+        <div class="mt-4 flex flex-col gap-2">
+            <button
+                type="button"
+                @click="applyGcalRecurringScope('single')"
+                class="w-full px-3 py-2 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white transition-colors"
+            >📌 {{ translate('This event only') }}</button>
+            <button
+                type="button"
+                @click="applyGcalRecurringScope('series')"
+                class="w-full px-3 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
+            >🔁 {{ translate('All events in series') }}</button>
+            <button
+                type="button"
+                @click="gcalRecurringScopeModal.isOpen = false"
+                class="w-full px-3 py-2 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 transition-colors"
+            >{{ translate('Cancel') }}</button>
+        </div>
+    </div>
+</div>
 <ConfirmModal ref="confirmModalRef" :modal="confirmModal" @ok="onConfirmOk" @cancel="onConfirmCancel" />
 <WorkspaceModal ref="workspaceModalRef" :modal="workspaceModal" @submit="submitWorkspaceModal" @close="closeWorkspaceModal" />
 <RecurringModal :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
@@ -10643,7 +10688,7 @@ export default {
             ])
         }
 
-        const addToCalendar = async (eventData, { row = null, silent = false, keepalive = false } = {}) => {
+        const addToCalendar = async (eventData, { row = null, silent = false, keepalive = false, scope = 'single' } = {}) => {
             if (!navigator.onLine) return false
             const isGcalWs = Boolean(googleCalendarPullWsKey.value && currentStorageKey.value === googleCalendarPullWsKey.value)
             const targetCalendarId = row?.calendarId || (isGcalWs && googleCalendarPullId.value) || 'primary'
@@ -10652,7 +10697,10 @@ export default {
                 return false
             }
             const baseUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(targetCalendarId)}/events`
-            const existingEventId = row?.calendarEventId ? String(row.calendarEventId) : ''
+            const isSeriesUpdate = scope === 'series' && Boolean(row?.recurringEventId)
+            const existingEventId = isSeriesUpdate
+                ? String(row.recurringEventId)
+                : (row?.calendarEventId ? String(row.calendarEventId) : '')
             const eventBody = {
                 summary: eventData.title,
                 description: eventData.description
@@ -10660,14 +10708,14 @@ export default {
             if (eventData.location !== undefined) {
                 eventBody.location = eventData.location
             }
-            if (!(existingEventId && row?._gcalMultiDay)) {
+            if (!isSeriesUpdate && !(existingEventId && row?._gcalMultiDay)) {
                 eventBody.start = eventData.apiStart
                 eventBody.end = eventData.apiEnd
             }
             if (!existingEventId && !isGcalWs) {
                 eventBody.colorId = '11'
             }
-            if (eventData.rrule) {
+            if (!isSeriesUpdate && eventData.rrule) {
                 eventBody.recurrence = [eventData.rrule]
             }
 
@@ -10713,7 +10761,7 @@ export default {
                 }
                 const savedEvent = await response.json()
                 if (row) {
-                    if (savedEvent?.id) {
+                    if (!isSeriesUpdate && savedEvent?.id) {
                         row.calendarEventId = savedEvent.id
                         row.calendarId = targetCalendarId
                         if (isGcalWs && eventData.startDateStr) {
@@ -10820,10 +10868,52 @@ export default {
             }, 3000)
         }
 
+        const gcalRecurringScopeModal = ref({ isOpen: false, row: null, title: '', count: 0 })
+
+        const openGcalRecurringScopeModal = (row) => {
+            if (!row || !row.recurringEventId) return
+            const titleCol = columns.value.find(c => c.id === 'gcal_title') || columns.value.find(c => c.type === 'text')
+            const title = (titleCol && row[titleCol.id] ? String(row[titleCol.id]).trim() : '') || workspaceTitle.value
+            const count = rows.value.filter(r => r && r.recurringEventId === row.recurringEventId).length
+            gcalRecurringScopeModal.value = { isOpen: true, row, title, count }
+        }
+
+        const applyGcalRecurringScope = async (scope) => {
+            const row = gcalRecurringScopeModal.value.row
+            gcalRecurringScopeModal.value.isOpen = false
+            if (!row) return
+
+            if (scope === 'series' && row.recurringEventId) {
+                const titleCol = columns.value.find(c => c.id === 'gcal_title') || columns.value.find(c => c.type === 'text')
+                const locCol = columns.value.find(c => c.id === 'gcal_location')
+                const noteCol = columns.value.find(c => c.id === 'gcal_note')
+                let localChanged = false
+                rows.value = rows.value.map(r => {
+                    if (!r || r.recurringEventId !== row.recurringEventId || r.id === row.id) return r
+                    const nextRow = { ...r }
+                    if (titleCol && nextRow[titleCol.id] !== row[titleCol.id]) { nextRow[titleCol.id] = row[titleCol.id]; localChanged = true }
+                    if (locCol && nextRow[locCol.id] !== row[locCol.id]) { nextRow[locCol.id] = row[locCol.id]; localChanged = true }
+                    if (noteCol && nextRow[noteCol.id] !== row[noteCol.id]) { nextRow[noteCol.id] = row[noteCol.id]; localChanged = true }
+                    return nextRow
+                })
+                if (localChanged) onDataEdited('rows')
+            }
+
+            if (isCalendarPushEnabled.value && googleClientId.value.trim() && navigator.onLine) {
+                const eventData = buildCalendarEventFromRow(row)
+                await addToCalendar(eventData, { row, silent: false, scope })
+            }
+        }
+
         const pushRowToCalendar = async (targetRow = null) => {
             const row = targetRow || activeMenuRow.value
             closeActionMenu()
             if (!row) return
+
+            if (row.recurringEventId && isCalendarPushEnabled.value && googleClientId.value.trim() && navigator.onLine) {
+                openGcalRecurringScopeModal(row)
+                return
+            }
 
             const eventData = buildCalendarEventFromRow(row)
 
@@ -16039,7 +16129,8 @@ export default {
                 const location = locCol && row[locCol.id] != null ? String(row[locCol.id]).trim() : ''
                 const calendar = catCol && row[catCol.id] != null ? String(row[catCol.id]).trim() : ''
                 const note = noteCol && row[noteCol.id] != null ? String(row[noteCol.id]).trim() : ''
-                ;(byDate[dateStr] = byDate[dateStr] || []).push({ title, time, location, calendar, note })
+                const recurring = Boolean(row.recurringEventId)
+                ;(byDate[dateStr] = byDate[dateStr] || []).push({ title, time, location, calendar, note, recurring })
             }
             for (const k of Object.keys(byDate)) {
                 byDate[k].sort((a, b) => (a.time || '').localeCompare(b.time || ''))
@@ -16150,6 +16241,7 @@ export default {
                     _gcalKey: `${ev.id || summary}@${dateStr}`,
                     calendarEventId: ev.id || '',
                     calendarId: calId,
+                    recurringEventId: ev.recurringEventId || '',
                     _gcalMultiDay: isMultiDay
                 }
                 if (colMap.date) row[colMap.date] = dateStr
@@ -16291,9 +16383,10 @@ export default {
                                 _gcalKey: entry._gcalKey,
                                 calendarEventId: entry.calendarEventId || prev.calendarEventId || '',
                                 calendarId: entry.calendarId || prev.calendarId || calId,
+                                recurringEventId: entry.recurringEventId || prev.recurringEventId || '',
                                 _gcalMultiDay: Boolean(entry._gcalMultiDay)
                             }
-                            if (prev.calendarEventId !== nextRow.calendarEventId || prev.calendarId !== nextRow.calendarId) {
+                            if (prev.calendarEventId !== nextRow.calendarEventId || prev.calendarId !== nextRow.calendarId || prev.recurringEventId !== nextRow.recurringEventId) {
                                 changed = true
                             }
                             for (const field of [colMap.time, colMap.title, colMap.location, colMap.category, colMap.note]) {
@@ -21070,6 +21163,9 @@ export default {
             saveRecurringSetting,
             setRecurringEndDatePreset,
             pushRowToCalendar,
+            gcalRecurringScopeModal,
+            openGcalRecurringScopeModal,
+            applyGcalRecurringScope,
             canUndo,
             canRedo,
             undo,

@@ -531,8 +531,8 @@
                                 v-for="(ev, eIdx) in (cell.inMonth ? (cell.gcalEvents || []).slice(0, 2) : [])"
                                 :key="'gcal-' + eIdx"
                                 class="w-full text-center text-[8px] sm:text-[9px] leading-tight truncate font-medium mt-0.5 text-sky-600 dark:text-sky-400 print:text-sky-700"
-                                :title="`${ev.time ? ev.time + ' ' : ''}${ev.title}`"
-                            >{{ ev.time ? ev.time + ' ' : '' }}{{ ev.title }}</span>
+                                :title="`${ev.recurring ? '🔁 ' : ''}${ev.time ? ev.time + ' ' : ''}${ev.title}`"
+                            >{{ ev.recurring ? '🔁' : '' }}{{ ev.time ? ev.time + ' ' : '' }}{{ ev.title }}</span>
                             <span
                                 v-if="cell.inMonth && (cell.gcalEvents || []).length > 2"
                                 class="text-[8px] leading-none font-semibold text-sky-500 dark:text-sky-400"
@@ -624,6 +624,7 @@
                             class="px-3 py-2 rounded-lg border bg-sky-50/70 border-sky-200/80 dark:bg-sky-900/25 dark:border-sky-700/60 text-xs space-y-1"
                         >
                             <div class="flex items-start gap-2">
+                                <span v-if="ev.recurring" class="text-sky-500 shrink-0" :title="translate('Recurring Google Calendar event')">🔁</span>
                                 <span v-if="ev.time" class="font-mono font-bold text-sky-700 dark:text-sky-300 shrink-0">{{ ev.time }}</span>
                                 <span class="font-bold text-gray-800 dark:text-gray-100 break-words flex-1">{{ ev.title }}</span>
                             </div>
