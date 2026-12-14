@@ -267,6 +267,7 @@
                             <div class="text-sm font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
                                 <span>📆</span>
                                 <span>{{ translate('Sync from Google Calendar') }}</span>
+                                <span v-if="googleCalendarPullId && !isGoogleCalendarWritable" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">🔒 {{ translate('Read-only') }}</span>
                             </div>
                             <div class="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
                                 {{ translate('Pull events from a Google Calendar into a dedicated workspace. Optionally overlay them on other workspaces\' Calendar view.') }}

@@ -10505,40 +10505,57 @@ export default {
             const normalizedTime = timeCol && row[timeCol.id] ? normalizeTimeString(row[timeCol.id]) : ''
             const timeMatch = normalizedTime.match(/^(\d{2}):(\d{2})$/)
 
-            const labelCol = columns.value.find(c => ['category', 'text'].includes(c.type) && row[c.id] && String(row[c.id]).trim() !== '')
-            const numCol = columns.value.find(c => c.id === selectedChartNumColId.value) || columns.value.find(c => isNumericType(c.type))
-            const numVal = numCol ? getRowNumericValue(row, numCol) : 0
+            const isGcalRow = Boolean(columns.value.some(c => c.id === 'gcal_title') || (googleCalendarPullWsKey.value && currentStorageKey.value === googleCalendarPullWsKey.value))
+            let title = ''
+            let description = ''
+            let location = undefined
 
-            let title = labelCol ? String(row[labelCol.id]).trim() : workspaceTitle.value
-            if (numVal !== 0) {
-                title += ` (${numVal.toLocaleString()})`
-            }
+            if (isGcalRow) {
+                const titleCol = columns.value.find(c => c.id === 'gcal_title') || columns.value.find(c => c.type === 'text')
+                const locCol = columns.value.find(c => c.id === 'gcal_location')
+                const noteCol = columns.value.find(c => c.id === 'gcal_note')
+                title = (titleCol && row[titleCol.id] ? String(row[titleCol.id]).trim() : '') || workspaceTitle.value
+                location = locCol && row[locCol.id] != null ? String(row[locCol.id]).trim() : ''
+                const colNote = noteCol && row[noteCol.id] != null ? String(row[noteCol.id]).trim() : ''
+                const rowNote = row.note ? String(row.note).trim() : ''
+                description = [colNote, rowNote].filter(Boolean).join('\n')
+            } else {
+                const labelCol = columns.value.find(c => ['category', 'text'].includes(c.type) && row[c.id] && String(row[c.id]).trim() !== '')
+                const numCol = columns.value.find(c => c.id === selectedChartNumColId.value) || columns.value.find(c => isNumericType(c.type))
+                const numVal = numCol ? getRowNumericValue(row, numCol) : 0
 
-            const detailLines = []
-            columns.value.forEach(col => {
-                if (['photo', 'password', 'totp'].includes(col.type)) return
-                let val
-                if (isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') {
-                    const calc = getRowNumericValue(row, col)
-                    val = calc ? calc.toLocaleString() : ''
-                } else if (col.type === 'attachment') {
-                    val = getAttachmentNames(row[col.id]).join(', ')
-                } else if (col.type === 'tags') {
-                    val = Array.isArray(row[col.id]) ? row[col.id].join(', ') : ''
-                } else if (col.type === 'checkbox') {
-                    val = row[col.id] ? translate('Checked') : translate('Unchecked')
-                } else {
-                    val = row[col.id] ?? ''
+                title = labelCol ? String(row[labelCol.id]).trim() : workspaceTitle.value
+                if (numVal !== 0) {
+                    title += ` (${numVal.toLocaleString()})`
                 }
-                if (val !== '' && val !== null && val !== undefined) {
-                    detailLines.push(`${col.label}: ${val}`)
+
+                const detailLines = []
+                columns.value.forEach(col => {
+                    if (['photo', 'password', 'totp'].includes(col.type)) return
+                    let val
+                    if (isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') {
+                        const calc = getRowNumericValue(row, col)
+                        val = calc ? calc.toLocaleString() : ''
+                    } else if (col.type === 'attachment') {
+                        val = getAttachmentNames(row[col.id]).join(', ')
+                    } else if (col.type === 'tags') {
+                        val = Array.isArray(row[col.id]) ? row[col.id].join(', ') : ''
+                    } else if (col.type === 'checkbox') {
+                        val = row[col.id] ? translate('Checked') : translate('Unchecked')
+                    } else {
+                        val = row[col.id] ?? ''
+                    }
+                    if (val !== '' && val !== null && val !== undefined) {
+                        detailLines.push(`${col.label}: ${val}`)
+                    }
+                })
+                if (row.note && String(row.note).trim() !== '') {
+                    detailLines.push(`${translate('Note')}: ${row.note.trim()}`)
                 }
-            })
-            if (row.note && String(row.note).trim() !== '') {
-                detailLines.push(`${translate('Note')}: ${row.note.trim()}`)
-            }
-            if (currentStorageKey.value) {
-                detailLines.push(`[${currentStorageKey.value}]`)
+                if (currentStorageKey.value) {
+                    detailLines.push(`[${currentStorageKey.value}]`)
+                }
+                description = detailLines.join('\n')
             }
 
             const rrule = getRecurringRRule(row.recurring?.frequency)
@@ -10558,7 +10575,9 @@ export default {
 
                 return {
                     title,
-                    description: detailLines.join('\n'),
+                    description,
+                    location,
+                    startDateStr,
                     rrule,
                     timeZone,
                     apiStart: { dateTime: startDateTime, timeZone },
@@ -10571,7 +10590,9 @@ export default {
             const endDateStr = formatYmd(nextDayObj.getFullYear(), nextDayObj.getMonth() + 1, nextDayObj.getDate())
             return {
                 title,
-                description: detailLines.join('\n'),
+                description,
+                location,
+                startDateStr,
                 rrule,
                 timeZone,
                 apiStart: { date: startDateStr },
@@ -10611,6 +10632,7 @@ export default {
             return JSON.stringify([
                 eventData.title,
                 eventData.description,
+                eventData.location ?? '',
                 eventData.apiStart,
                 eventData.apiEnd,
                 eventData.rrule || ''
@@ -10619,13 +10641,27 @@ export default {
 
         const addToCalendar = async (eventData, { row = null, silent = false, keepalive = false } = {}) => {
             if (!navigator.onLine) return false
-            const baseUrl = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
+            const isGcalWs = Boolean(googleCalendarPullWsKey.value && currentStorageKey.value === googleCalendarPullWsKey.value)
+            const targetCalendarId = row?.calendarId || (isGcalWs && googleCalendarPullId.value) || 'primary'
+            if (targetCalendarId === googleCalendarPullId.value && !isGoogleCalendarWritable.value) {
+                if (!silent) showConfirm('🔒 ' + translate('This Google Calendar is read-only and cannot be modified.'), 1)
+                return false
+            }
+            const baseUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(targetCalendarId)}/events`
+            const existingEventId = row?.calendarEventId ? String(row.calendarEventId) : ''
             const eventBody = {
                 summary: eventData.title,
-                description: eventData.description,
-                start: eventData.apiStart,
-                end: eventData.apiEnd,
-                colorId: '11'
+                description: eventData.description
+            }
+            if (eventData.location !== undefined) {
+                eventBody.location = eventData.location
+            }
+            if (!(existingEventId && row?._gcalMultiDay)) {
+                eventBody.start = eventData.apiStart
+                eventBody.end = eventData.apiEnd
+            }
+            if (!existingEventId && !isGcalWs) {
+                eventBody.colorId = '11'
             }
             if (eventData.rrule) {
                 eventBody.recurrence = [eventData.rrule]
@@ -10634,7 +10670,6 @@ export default {
             try {
                 if (!silent) isProcessing.value = 1
                 const token = await getValidGoogleToken(!silent)
-                const existingEventId = row?.calendarEventId ? String(row.calendarEventId) : ''
                 let method = existingEventId ? 'PATCH' : 'POST'
                 let url = existingEventId ? `${baseUrl}/${encodeURIComponent(existingEventId)}` : baseUrl
 
@@ -10674,7 +10709,13 @@ export default {
                 }
                 const savedEvent = await response.json()
                 if (row) {
-                    if (savedEvent?.id) row.calendarEventId = savedEvent.id
+                    if (savedEvent?.id) {
+                        row.calendarEventId = savedEvent.id
+                        row.calendarId = targetCalendarId
+                        if (isGcalWs && eventData.startDateStr) {
+                            row._gcalKey = `${savedEvent.id}@${eventData.startDateStr}`
+                        }
+                    }
                     row.calendarSyncHash = buildCalendarEventFingerprint(eventData)
                     debouncedSave()
                 }
@@ -10695,11 +10736,12 @@ export default {
             }
         }
 
-        const deleteCalendarEventById = async (eventId, { keepalive = false } = {}) => {
+        const deleteCalendarEventById = async (eventId, { calendarId = 'primary', keepalive = false } = {}) => {
             if (!eventId || !navigator.onLine || !isCalendarPushEnabled.value || !googleClientId.value.trim()) return false
+            if (calendarId === googleCalendarPullId.value && !isGoogleCalendarWritable.value) return false
             try {
                 const token = await getValidGoogleToken(false)
-                const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`
+                const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`
                 const res = await fetch(url, {
                     method: 'DELETE',
                     keepalive: Boolean(keepalive),
@@ -13546,11 +13588,12 @@ export default {
             if (!idToRemove) return
             const targetRow = rows.value.find(row => row.id === idToRemove)
             const calEventId = targetRow?.calendarEventId
+            const calId = targetRow?.calendarId || 'primary'
             pendingCalendarRowIds.delete(idToRemove)
             rows.value = rows.value.filter(row => row.id !== idToRemove).map(row => toRaw(row))
             onDataEdited()
             if (calEventId && isGoogleCalendarAutoPushEnabled()) {
-                deleteCalendarEventById(calEventId)
+                deleteCalendarEventById(calEventId, { calendarId: calId })
             }
             closeActionMenu()
         }
@@ -15912,15 +15955,18 @@ export default {
 
         const GCAL_PULL_ID_STORAGE = 'ty_gcal_pull_id'
         const GCAL_PULL_NAME_STORAGE = 'ty_gcal_pull_name'
+        const GCAL_PULL_ROLE_STORAGE = 'ty_gcal_pull_role'
         const GCAL_PULL_WS_STORAGE = 'ty_gcal_pull_ws'
         const GCAL_PULL_OVERLAY_STORAGE = 'ty_gcal_pull_overlay'
         const CALENDAR_SHOW_HOLIDAYS_STORAGE = 'ty_calendar_show_holidays'
 
         const googleCalendarPullId = ref(localStorage.getItem(GCAL_PULL_ID_STORAGE) || '')
         const googleCalendarPullName = ref(localStorage.getItem(GCAL_PULL_NAME_STORAGE) || '')
+        const googleCalendarPullRole = ref(localStorage.getItem(GCAL_PULL_ROLE_STORAGE) || '')
         const storedGcalWsKey = ref(localStorage.getItem(GCAL_PULL_WS_STORAGE) || '')
         const isGoogleCalendarOverlayEnabled = ref(localStorage.getItem(GCAL_PULL_OVERLAY_STORAGE) === '1')
         const isCalendarHolidaysVisible = ref(localStorage.getItem(CALENDAR_SHOW_HOLIDAYS_STORAGE) !== '0')
+        const isGoogleCalendarWritable = computed(() => !googleCalendarPullRole.value || ['owner', 'writer'].includes(googleCalendarPullRole.value))
         const googleCalendarList = ref([])
         const googleCalendarPullYear = ref(String(new Date().getFullYear()))
         const isGoogleCalendarListLoading = ref(false)
@@ -15939,10 +15985,14 @@ export default {
             const matched = googleCalendarList.value.find(c => c.id === newId)
             if (matched) {
                 googleCalendarPullName.value = matched.summary || matched.id
+                googleCalendarPullRole.value = matched.accessRole || 'reader'
             }
         })
         watch(googleCalendarPullName, (newName) => {
             syncLocalStorageKey(GCAL_PULL_NAME_STORAGE, newName)
+        })
+        watch(googleCalendarPullRole, (newRole) => {
+            syncLocalStorageKey(GCAL_PULL_ROLE_STORAGE, newRole)
         })
         watch(isGoogleCalendarOverlayEnabled, (enabled) => {
             if (enabled) localStorage.setItem(GCAL_PULL_OVERLAY_STORAGE, '1')
@@ -16056,16 +16106,21 @@ export default {
                     .map(c => ({
                         id: c.id,
                         summary: c.summaryOverride || c.summary || c.id,
-                        primary: Boolean(c.primary)
+                        primary: Boolean(c.primary),
+                        accessRole: c.accessRole || 'reader'
                     }))
                     .sort((a, b) => Number(b.primary) - Number(a.primary))
                 googleCalendarList.value = items
                 if (!googleCalendarPullId.value && items.length > 0) {
                     googleCalendarPullId.value = items[0].id
                     googleCalendarPullName.value = items[0].summary
+                    googleCalendarPullRole.value = items[0].accessRole
                 } else {
                     const matched = items.find(c => c.id === googleCalendarPullId.value)
-                    if (matched) googleCalendarPullName.value = matched.summary
+                    if (matched) {
+                        googleCalendarPullName.value = matched.summary
+                        googleCalendarPullRole.value = matched.accessRole
+                    }
                 }
             } catch (err) {
                 console.error('Fetch Google Calendar list failed:', err)
@@ -16075,7 +16130,7 @@ export default {
             }
         }
 
-        const expandGoogleCalendarEventToRows = (ev, calName, colMap) => {
+        const expandGoogleCalendarEventToRows = (ev, calId, calName, colMap) => {
             if (!ev || ev.status === 'cancelled') return []
             const summary = (ev.summary || '').trim()
             if (!summary) return []
@@ -16083,12 +16138,15 @@ export default {
             const description = (ev.description || '').trim()
             const result = []
 
-            const pushEntry = (dateStr, timeStr) => {
+            const pushEntry = (dateStr, timeStr, isMultiDay = false) => {
                 const row = {
                     id: generateId(),
                     note: '',
                     isExpanded: false,
-                    _gcalKey: `${ev.id || summary}@${dateStr}`
+                    _gcalKey: `${ev.id || summary}@${dateStr}`,
+                    calendarEventId: ev.id || '',
+                    calendarId: calId,
+                    _gcalMultiDay: isMultiDay
                 }
                 if (colMap.date) row[colMap.date] = dateStr
                 if (colMap.time) row[colMap.time] = timeStr
@@ -16103,18 +16161,20 @@ export default {
                 const startDate = new Date(`${ev.start.date}T00:00:00`)
                 const endExclusive = ev.end?.date ? new Date(`${ev.end.date}T00:00:00`) : new Date(startDate.getTime() + 86400000)
                 if (Number.isNaN(startDate.getTime())) return []
+                const daySpan = Math.round((endExclusive.getTime() - startDate.getTime()) / 86400000)
+                const isMultiDay = daySpan > 1
                 const maxDays = 31
                 let count = 0
                 for (let d = new Date(startDate); d < endExclusive && count < maxDays; d.setDate(d.getDate() + 1), count++) {
                     const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-                    pushEntry(dateStr, '')
+                    pushEntry(dateStr, '', isMultiDay)
                 }
             } else if (ev.start?.dateTime) {
                 const startDt = new Date(ev.start.dateTime)
                 if (Number.isNaN(startDt.getTime())) return []
                 const dateStr = `${startDt.getFullYear()}-${String(startDt.getMonth() + 1).padStart(2, '0')}-${String(startDt.getDate()).padStart(2, '0')}`
                 const timeStr = `${String(startDt.getHours()).padStart(2, '0')}:${String(startDt.getMinutes()).padStart(2, '0')}`
-                pushEntry(dateStr, timeStr)
+                pushEntry(dateStr, timeStr, false)
             }
             return result
         }
@@ -16213,7 +16273,7 @@ export default {
                 let addedCount = 0
                 let updatedCount = 0
                 for (const ev of allEvents) {
-                    const expanded = expandGoogleCalendarEventToRows(ev, calName, colMap)
+                    const expanded = expandGoogleCalendarEventToRows(ev, calId, calName, colMap)
                     for (const entry of expanded) {
                         const fallbackKey = colMap.date && colMap.title ? `${entry[colMap.date]}|${entry[colMap.title]}` : ''
                         const existingIdx = byGcalKey.has(entry._gcalKey)
@@ -16222,7 +16282,16 @@ export default {
                         if (existingIdx >= 0) {
                             const prev = currentRows[existingIdx]
                             let changed = false
-                            const nextRow = { ...prev, _gcalKey: entry._gcalKey }
+                            const nextRow = {
+                                ...prev,
+                                _gcalKey: entry._gcalKey,
+                                calendarEventId: entry.calendarEventId || prev.calendarEventId || '',
+                                calendarId: entry.calendarId || prev.calendarId || calId,
+                                _gcalMultiDay: Boolean(entry._gcalMultiDay)
+                            }
+                            if (prev.calendarEventId !== nextRow.calendarEventId || prev.calendarId !== nextRow.calendarId) {
+                                changed = true
+                            }
                             for (const field of [colMap.time, colMap.title, colMap.location, colMap.category, colMap.note]) {
                                 if (field && nextRow[field] !== entry[field]) {
                                     nextRow[field] = entry[field]
@@ -20924,7 +20993,7 @@ export default {
             googleCalendarEnabledWorkspaces, googleCalendarList, googleCalendarPullId, googleCalendarPullName, googleCalendarPullWsKey,
             googleCalendarPullYear, googleCalendarSyncMessage, googleClientId, googleMapsKey, googleSyncEnabledWorkspaces,
             googleVisionKey, hasDateColumn, isAutoSyncEnabled, isCalcType, isCalendarPushEnabled, isDark, isGoogleCalendarListLoading,
-            isGoogleCalendarOverlayEnabled, isGoogleCalendarSyncing, isSheetSnapshotEnabled,
+            isGoogleCalendarOverlayEnabled, isGoogleCalendarSyncing, isGoogleCalendarWritable, isSheetSnapshotEnabled,
             fetchGoogleCalendarList, openGcalWorkspace, syncGoogleCalendarToWorkspace, 
             isInsertBeforeFutureEnabled, isPrinting, isSettingsOpen, isVoiceEnabled, newBarcodeFormat, 
             newColAiPrompt, newColDecimals, newColLabel, newColTargetLang, newColType, numberColumns, 
