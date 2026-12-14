@@ -15769,7 +15769,59 @@ export default {
                 heatmapChartInstance.resize()
                 heatmapChartInstance.update('none')
                 if (shouldAutoScroll) {
-                    scrollHeatmapToLatest(latestDataRatio, layout.needsScroll)
+                    const canvasEl = canvasCtx?.canvas
+            if (canvasEl) {
+                canvasEl.onmousemove = (e) => {
+                    const chart = heatmapChartInstance
+                    const ca = chart?.chartArea
+                    if (!ca) return
+                    const rect = canvasEl.getBoundingClientRect()
+                    const x = e.clientX - rect.left
+                    const y = e.clientY - rect.top
+                    const onXAxis = y <= ca.top && x >= ca.left - 12 && x <= ca.right + 12
+                    const onYAxis = x <= ca.left && y >= ca.top && y <= ca.bottom
+                    const inCells = x >= ca.left && x <= ca.right && y >= ca.top && y <= ca.bottom
+                    canvasEl.style.cursor = (onXAxis || onYAxis || inCells) ? 'pointer' : 'default'
+                }
+                canvasEl.onclick = (e) => {
+                    const chart = heatmapChartInstance
+                    const ca = chart?.chartArea
+                    if (!ca) return
+                    const rect = canvasEl.getBoundingClientRect()
+                    const x = e.clientX - rect.left
+                    const y = e.clientY - rect.top
+                    if (y <= ca.top && x >= ca.left - 12 && x <= ca.right + 12) {
+                        const xScale = chart.scales.x
+                        let targetTs = xScale.getValueForPixel(x)
+                        const ticks = xScale.ticks || []
+                        let nearest = null
+                        let nearestDist = Infinity
+                        for (const tk of ticks) {
+                            const px = xScale.getPixelForValue(tk.value)
+                            const dist = Math.abs(px - x)
+                            if (dist < nearestDist) {
+                                nearestDist = dist
+                                nearest = tk
+                            }
+                        }
+                        if (nearest && nearestDist <= 40) targetTs = nearest.value
+                        const d = new Date(targetTs)
+                        if (!isNaN(d.getTime())) {
+                            const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+                            toggleChartMonthFilter(ym)
+                        }
+                        return
+                    }
+                    if (x <= ca.left && y >= ca.top && y <= ca.bottom) {
+                        const yIdx = Math.round(chart.scales.y.getValueForPixel(y))
+                        if (yIdx >= 0 && yIdx <= 6) {
+                            toggleChartWeekdayFilter(6 - yIdx)
+                        }
+                    }
+                }
+            }
+
+            scrollHeatmapToLatest(latestDataRatio, layout.needsScroll)
                 }
                 return
             }
@@ -15824,49 +15876,12 @@ export default {
                             bottom: 4
                         }
                     },
-                    onHover: (event, elements, chart) => {
-                        const ca = chart.chartArea
-                        const onXAxis = ca && event.y <= ca.top && event.x >= ca.left && event.x <= ca.right
-                        const onYAxis = ca && event.x <= ca.left && event.y >= ca.top && event.y <= ca.bottom
-                        chart.canvas.style.cursor = (elements.length > 0 || onXAxis || onYAxis) ? 'pointer' : 'default'
-                    },
                     onClick: (event, elements, chart) => {
                         if (elements.length > 0) {
                             if (selectedChartDate.value) return selectedChartDate.value = null
                             const dataIndex = elements[0].index
                             const clickedData = chart.data.datasets[0].data[dataIndex]
                             selectedChartDate.value = `${clickedData.date}${getWeekdayStr(clickedData.date)}`
-                            return
-                        }
-                        const ca = chart.chartArea
-                        if (!ca) return
-                        if (event.y <= ca.top && event.x >= ca.left && event.x <= ca.right) {
-                            const xScale = chart.scales.x
-                            let targetTs = xScale.getValueForPixel(event.x)
-                            const ticks = xScale.ticks || []
-                            let nearest = null
-                            let nearestDist = Infinity
-                            for (const tk of ticks) {
-                                const px = xScale.getPixelForValue(tk.value)
-                                const dist = Math.abs(px - event.x)
-                                if (dist < nearestDist) {
-                                    nearestDist = dist
-                                    nearest = tk
-                                }
-                            }
-                            if (nearest && nearestDist <= 36) targetTs = nearest.value
-                            const d = new Date(targetTs)
-                            if (!isNaN(d.getTime())) {
-                                const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-                                toggleChartMonthFilter(ym)
-                            }
-                            return
-                        }
-                        if (event.x <= ca.left && event.y >= ca.top && event.y <= ca.bottom) {
-                            const yIdx = chart.scales.y.getValueForPixel(event.y)
-                            if (Number.isInteger(yIdx) && yIdx >= 0 && yIdx <= 6) {
-                                toggleChartWeekdayFilter(6 - yIdx)
-                            }
                         }
                     },
                     plugins: {
@@ -15905,6 +15920,11 @@ export default {
                                 }
                             },
                             ticks: {
+                                font: (ctx) => {
+                                    const d = new Date(ctx.tick?.value)
+                                    const ym = !isNaN(d.getTime()) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` : ''
+                                    return { size: 11, weight: ym && selectedChartDate.value === ym ? 'bold' : 'normal' }
+                                },
                                 color: (ctx) => {
                                     const d = new Date(ctx.tick?.value)
                                     const ym = !isNaN(d.getTime()) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` : ''
@@ -15925,7 +15945,10 @@ export default {
                                 display: true,
                                 autoSkip: false,
                                 padding: 4,
-                                font: { size: 10 },
+                                font: (ctx) => {
+                                    const dow = 6 - ctx.index
+                                    return { size: 10, weight: selectedChartWeekday.value === dow ? 'bold' : 'normal' }
+                                },
                                 color: (ctx) => {
                                     const dow = 6 - ctx.index
                                     if (selectedChartWeekday.value === dow) {
@@ -15941,6 +15964,58 @@ export default {
                     }
                 }
             })
+
+            const canvasEl = canvasCtx?.canvas
+            if (canvasEl) {
+                canvasEl.onmousemove = (e) => {
+                    const chart = heatmapChartInstance
+                    const ca = chart?.chartArea
+                    if (!ca) return
+                    const rect = canvasEl.getBoundingClientRect()
+                    const x = e.clientX - rect.left
+                    const y = e.clientY - rect.top
+                    const onXAxis = y <= ca.top && x >= ca.left - 12 && x <= ca.right + 12
+                    const onYAxis = x <= ca.left && y >= ca.top && y <= ca.bottom
+                    const inCells = x >= ca.left && x <= ca.right && y >= ca.top && y <= ca.bottom
+                    canvasEl.style.cursor = (onXAxis || onYAxis || inCells) ? 'pointer' : 'default'
+                }
+                canvasEl.onclick = (e) => {
+                    const chart = heatmapChartInstance
+                    const ca = chart?.chartArea
+                    if (!ca) return
+                    const rect = canvasEl.getBoundingClientRect()
+                    const x = e.clientX - rect.left
+                    const y = e.clientY - rect.top
+                    if (y <= ca.top && x >= ca.left - 12 && x <= ca.right + 12) {
+                        const xScale = chart.scales.x
+                        let targetTs = xScale.getValueForPixel(x)
+                        const ticks = xScale.ticks || []
+                        let nearest = null
+                        let nearestDist = Infinity
+                        for (const tk of ticks) {
+                            const px = xScale.getPixelForValue(tk.value)
+                            const dist = Math.abs(px - x)
+                            if (dist < nearestDist) {
+                                nearestDist = dist
+                                nearest = tk
+                            }
+                        }
+                        if (nearest && nearestDist <= 40) targetTs = nearest.value
+                        const d = new Date(targetTs)
+                        if (!isNaN(d.getTime())) {
+                            const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+                            toggleChartMonthFilter(ym)
+                        }
+                        return
+                    }
+                    if (x <= ca.left && y >= ca.top && y <= ca.bottom) {
+                        const yIdx = Math.round(chart.scales.y.getValueForPixel(y))
+                        if (yIdx >= 0 && yIdx <= 6) {
+                            toggleChartWeekdayFilter(6 - yIdx)
+                        }
+                    }
+                }
+            }
 
             scrollHeatmapToLatest(latestDataRatio, layout.needsScroll)
         }
@@ -18594,6 +18669,7 @@ export default {
             })
             selectedChartDate.value = null
             selectedChartWeekday.value = null
+            if (heatmapChartInstance) heatmapChartInstance.update('none')
             if (!isFilterInteractionActive()) {
                 releaseFilterLayoutLock()
             }
