@@ -227,6 +227,9 @@
                         @click.stop="openGcalRecurringScopeModal(row)"
                         class="ml-1 text-xs text-sky-600 dark:text-sky-400 hover:scale-110 transition-transform"
                         :data-tooltip="translate('Recurring Google Calendar event')">🔁</button>
+                    <span v-if="!isPrinting && row._gcalSpan"
+                        class="ml-1 text-[10px] font-bold px-1 py-0.5 rounded bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300 tabular-nums"
+                    >{{ row._gcalSpan }}</span>
                 </td>
 
                 <td v-for="(col, colIndex) in columns" :key="col.id"
@@ -922,6 +925,9 @@
                         @click.stop="openGcalRecurringScopeModal(row)"
                         class="ml-1 text-xs text-sky-600 dark:text-sky-400 hover:scale-110 transition-transform"
                         :data-tooltip="translate('Recurring Google Calendar event')">🔁</button>
+                    <span v-if="!isPrinting && row._gcalSpan"
+                        class="ml-1 text-[10px] font-bold px-1 py-0.5 rounded bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300 tabular-nums"
+                    >{{ row._gcalSpan }}</span>
                 </td>
                 <td v-if="columns.length > 0" class="hidden print:table-cell left-0 z-10 print:static bg-blue-50/80 dark:bg-indigo-900/40 print:bg-transparent border sm:border print:border border-gray-300 dark:border-gray-700"><input type="text" v-model="row.label" @change="onDataEdited('rows')" @click="speakFeedback($event.target.value)" class="w-full min-w-0 text-right truncate bg-transparent outline-none focus:border-blue-500 p-2 text-base print:py-0 print:text-sm text-gray-800 dark:text-white dark:placeholder-gray-500"></td>
                 <td :colspan="columns.length > 0 ? columns.length + 1 : 1"
@@ -16130,7 +16136,8 @@ export default {
                 const calendar = catCol && row[catCol.id] != null ? String(row[catCol.id]).trim() : ''
                 const note = noteCol && row[noteCol.id] != null ? String(row[noteCol.id]).trim() : ''
                 const recurring = Boolean(row.recurringEventId)
-                ;(byDate[dateStr] = byDate[dateStr] || []).push({ title, time, location, calendar, note, recurring })
+                const span = row._gcalSpan || ''
+                ;(byDate[dateStr] = byDate[dateStr] || []).push({ title, time, location, calendar, note, recurring, span })
             }
             for (const k of Object.keys(byDate)) {
                 byDate[k].sort((a, b) => (a.time || '').localeCompare(b.time || ''))
@@ -16233,7 +16240,7 @@ export default {
             const description = (ev.description || '').trim()
             const result = []
 
-            const pushEntry = (dateStr, timeStr, isMultiDay = false) => {
+            const pushEntry = (dateStr, timeStr, isMultiDay = false, spanLabel = '') => {
                 const row = {
                     id: generateId(),
                     note: '',
@@ -16242,7 +16249,8 @@ export default {
                     calendarEventId: ev.id || '',
                     calendarId: calId,
                     recurringEventId: ev.recurringEventId || '',
-                    _gcalMultiDay: isMultiDay
+                    _gcalMultiDay: isMultiDay,
+                    _gcalSpan: spanLabel
                 }
                 if (colMap.date) row[colMap.date] = dateStr
                 if (colMap.time) row[colMap.time] = timeStr
@@ -16257,20 +16265,33 @@ export default {
                 const startDate = new Date(`${ev.start.date}T00:00:00`)
                 const endExclusive = ev.end?.date ? new Date(`${ev.end.date}T00:00:00`) : new Date(startDate.getTime() + 86400000)
                 if (Number.isNaN(startDate.getTime())) return []
-                const daySpan = Math.round((endExclusive.getTime() - startDate.getTime()) / 86400000)
+                const daySpan = Math.min(31, Math.max(1, Math.round((endExclusive.getTime() - startDate.getTime()) / 86400000)))
                 const isMultiDay = daySpan > 1
-                const maxDays = 31
-                let count = 0
-                for (let d = new Date(startDate); d < endExclusive && count < maxDays; d.setDate(d.getDate() + 1), count++) {
+                for (let idx = 0; idx < daySpan; idx++) {
+                    const d = new Date(startDate)
+                    d.setDate(d.getDate() + idx)
                     const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-                    pushEntry(dateStr, '', isMultiDay)
+                    pushEntry(dateStr, '', isMultiDay, isMultiDay ? `${idx + 1}/${daySpan}` : '')
                 }
             } else if (ev.start?.dateTime) {
                 const startDt = new Date(ev.start.dateTime)
                 if (Number.isNaN(startDt.getTime())) return []
-                const dateStr = `${startDt.getFullYear()}-${String(startDt.getMonth() + 1).padStart(2, '0')}-${String(startDt.getDate()).padStart(2, '0')}`
-                const timeStr = `${String(startDt.getHours()).padStart(2, '0')}:${String(startDt.getMinutes()).padStart(2, '0')}`
-                pushEntry(dateStr, timeStr, false)
+                const endDt = ev.end?.dateTime ? new Date(ev.end.dateTime) : null
+                const startDay = new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate())
+                let endDay = startDay
+                if (endDt && !Number.isNaN(endDt.getTime()) && endDt.getTime() > startDt.getTime()) {
+                    const effectiveEnd = new Date(endDt.getTime() - 1)
+                    endDay = new Date(effectiveEnd.getFullYear(), effectiveEnd.getMonth(), effectiveEnd.getDate())
+                }
+                const daySpan = Math.min(31, Math.max(1, Math.round((endDay.getTime() - startDay.getTime()) / 86400000) + 1))
+                const isMultiDay = daySpan > 1
+                const startTimeStr = `${String(startDt.getHours()).padStart(2, '0')}:${String(startDt.getMinutes()).padStart(2, '0')}`
+                for (let idx = 0; idx < daySpan; idx++) {
+                    const d = new Date(startDay)
+                    d.setDate(d.getDate() + idx)
+                    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+                    pushEntry(dateStr, idx === 0 ? startTimeStr : '', isMultiDay, isMultiDay ? `${idx + 1}/${daySpan}` : '')
+                }
             }
             return result
         }
@@ -16384,9 +16405,10 @@ export default {
                                 calendarEventId: entry.calendarEventId || prev.calendarEventId || '',
                                 calendarId: entry.calendarId || prev.calendarId || calId,
                                 recurringEventId: entry.recurringEventId || prev.recurringEventId || '',
-                                _gcalMultiDay: Boolean(entry._gcalMultiDay)
+                                _gcalMultiDay: Boolean(entry._gcalMultiDay),
+                                _gcalSpan: entry._gcalSpan || ''
                             }
-                            if (prev.calendarEventId !== nextRow.calendarEventId || prev.calendarId !== nextRow.calendarId || prev.recurringEventId !== nextRow.recurringEventId) {
+                            if (prev.calendarEventId !== nextRow.calendarEventId || prev.calendarId !== nextRow.calendarId || prev.recurringEventId !== nextRow.recurringEventId || prev._gcalSpan !== nextRow._gcalSpan) {
                                 changed = true
                             }
                             for (const field of [colMap.time, colMap.title, colMap.location, colMap.category, colMap.note]) {
@@ -16738,7 +16760,7 @@ export default {
             ).filter(Boolean)
             const holidaySuffix = holidayParts.length ? ` [${holidayParts.join(' / ')}]` : ''
             const gcalSuffix = cell.gcalEvents?.length
-                ? `\n${cell.gcalEvents.map(ev => `📅 ${ev.time ? ev.time + ' ' : ''}${ev.title}`).join('\n')}`
+                ? `\n${cell.gcalEvents.map(ev => `📅 ${ev.recurring ? '🔁 ' : ''}${ev.span ? `[${ev.span}] ` : ''}${ev.time ? ev.time + ' ' : ''}${ev.title}`).join('\n')}`
                 : ''
             const header = `${cell.dateStr}${getWeekdayStr(cell.dateStr)}${holidaySuffix}`
             if (!selectedChartDateColId.value) return `${header}${gcalSuffix}`
