@@ -11,7 +11,7 @@
                 class="flex items-center gap-1 [&>button]:px-2 [&>button]:py-0.5 [&>button]:rounded-full [&>button]:text-xs [&>button]:font-semibold [&>button]:transition-all [&>button]:active:scale-95 [&>button]:flex [&>button]:items-center [&>button]:gap-1"
                 @click.stop
             >
-                <button v-if="summarySettings.showPieChart && !isSummaryCountMode"
+                <button v-if="summarySettings.showPieChart && hasNumericSummary"
                     type="button"
                     @click="openSummarySection('pie')"
                     :class="isChartOpen && isPieChartOpen
@@ -19,7 +19,7 @@
                         : 'bg-gray-100 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'"
                     :data-tooltip="translate('Pie Chart')"
                 >🥧<span class="hidden sm:inline">{{ translate('Pie Chart') }}</span></button>
-                <button v-if="summarySettings.showTrendChart && !isSummaryCountMode && hasDateColumn"
+                <button v-if="summarySettings.showTrendChart && hasNumericSummary && hasDateColumn"
                     type="button"
                     @click="openSummarySection('trend')"
                     :class="isChartOpen && isTrendChartOpen
@@ -35,7 +35,7 @@
                         : 'bg-gray-100 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'"
                     :data-tooltip="translate('Heatmap')"
                 >🔥<span class="hidden sm:inline">{{ translate('Heatmap') }}</span></button>
-                <button v-if="summarySettings.showHeatmapChart && (hasHeatmapData || showTwCalendarHolidays)"
+                <button v-if="summarySettings.showHeatmapChart"
                     type="button"
                     @click="openSummarySection('calendar')"
                     :class="isChartOpen && isHeatmapChartOpen && isCalendarViewMode
@@ -67,7 +67,7 @@
     </div>
     <div ref="chartContainer" v-show="canOpenSummary && isChartOpen" class="w-full mt-2 mb-2"
         :style="!isPrinting && lockedChartMinHeight ? { minHeight: lockedChartMinHeight + 'px' } : undefined">
-        <div v-if="!isPrinting && (hasDateColumn || summarySettings.showFilters)" class="w-full flex flex-col mx-auto bg-gray-50 dark:bg-gray-700/30 p-2 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5">
+        <div v-if="!isPrinting && (hasDateColumn || (summarySettings.showFilters && hasNumericSummary))" class="w-full flex flex-col mx-auto bg-gray-50 dark:bg-gray-700/30 p-2 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5">
             <div v-if="!isPrinting"
                 @click="summarySettings.showFilters && toggleChartSection('filter')"
                 class="flex items-center justify-end select-none"
@@ -129,7 +129,7 @@
                 </div>
             </div>
         </div>
-        <div v-show="summarySettings.showPieChart && !isSummaryCountMode" class="w-full bg-white dark:bg-gray-800 print:bg-transparent rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm p-2 mt-2 print:p-0 print:shadow-none print:border-none print:break-inside-avoid">
+        <div v-show="summarySettings.showPieChart && hasNumericSummary" class="w-full bg-white dark:bg-gray-800 print:bg-transparent rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm p-2 mt-2 print:p-0 print:shadow-none print:border-none print:break-inside-avoid">
             <div v-if="!isPrinting"
                 @click="toggleChartSection('pie')"
                 class="flex items-center justify-between cursor-pointer select-none"
@@ -249,7 +249,7 @@
         </div>
         </div>
         
-        <div v-show="summarySettings.showTrendChart && !isSummaryCountMode && hasDateColumn && (!isPrinting || (selectedChartDateColId && hasTrendData))" class="w-full bg-white dark:bg-gray-800 p-2 print:shadow-none print:border-none rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm mt-2 print:break-inside-avoid">
+        <div v-show="summarySettings.showTrendChart && hasNumericSummary && hasDateColumn && (!isPrinting || (selectedChartDateColId && hasTrendData))" class="w-full bg-white dark:bg-gray-800 p-2 print:shadow-none print:border-none rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm mt-2 print:break-inside-avoid">
             <div @click="toggleChartSection('trend')"
                 class="flex items-center justify-between cursor-pointer select-none"
                 :class="isTrendChartOpen ? 'mb-3 print:mb-2' : ''">
@@ -313,7 +313,7 @@
                 </div>
             </div>
         </div>
-        <div v-show="summarySettings.showHeatmapChart && (hasHeatmapData || showTwCalendarHolidays)" class="bg-white dark:bg-gray-800 print:bg-transparent mx-0 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
+        <div v-show="summarySettings.showHeatmapChart" class="bg-white dark:bg-gray-800 print:bg-transparent mx-0 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
             <div @click="toggleChartSection('heatmap')"
                 class="relative flex flex-wrap items-center justify-between gap-2 pr-10 cursor-pointer select-none"
                 :class="isHeatmapChartOpen ? 'mb-2' : ''">
@@ -559,7 +559,7 @@ export default {
         ctx: { type: Object, required: true }
     },
     setup(props) {
-        const calendarOnlyMode = computed(() => !unref(props.ctx.hasHeatmapData) && Boolean(unref(props.ctx.showTwCalendarHolidays)))
+        const calendarOnlyMode = computed(() => !unref(props.ctx.hasHeatmapData))
         const isCalendarViewMode = computed(() => unref(props.ctx.heatmapViewMode) === 'calendar' || calendarOnlyMode.value)
         const isHeatmapViewMode = computed(() => unref(props.ctx.heatmapViewMode) === 'heatmap' && !calendarOnlyMode.value)
         const syncChartWhenMounted = () => {

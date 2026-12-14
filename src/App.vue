@@ -14167,7 +14167,7 @@ export default {
             return rows.value.some(row => dateCols.some(col => row[col.id]))
         })
 
-        const canOpenSummary = computed(() => hasNumericSummary.value || isSummaryCountMode.value)
+        const canOpenSummary = computed(() => hasNumericSummary.value || isSummaryCountMode.value || summarySettings.showHeatmapChart)
 
         const toggleChart = () => {
             if (!canOpenSummary.value) return
@@ -16246,7 +16246,7 @@ export default {
                     }
                 }
             }
-            if (isSummaryCountMode.value) {
+            if (!hasNumericSummary.value) {
                 const dateCols = columns.value.filter(c => c.type === 'date')
                 if (!dateCols.some(c => c.id === selectedChartDateColId.value)) {
                     selectedChartDateColId.value = dateCols[0]?.id || ''
@@ -16259,8 +16259,9 @@ export default {
                     trendChart.value.destroy()
                     trendChart.value = null
                 }
+                customLegendItems.value = []
                 hasTrendData.value = false
-                hasHeatmapData.value = Boolean(selectedChartDateColId.value)
+                hasHeatmapData.value = Boolean(isSummaryCountMode.value && selectedChartDateColId.value)
                 if (!hasHeatmapData.value) return
                 await ensureChartJs(getDateFnsLocaleSlug(currentLanguage.value))
                 await nextTick()
@@ -20366,7 +20367,7 @@ export default {
             activeChartViewIndex, calendarDisplayMode, calendarExpandedDates, calendarMonthData, calendarShowDoneItems, calendarWeekdayHeaders, canOpenSummary, chartBalance, 
             chartViewMode, chartViewModes, columns, customLegendItems, debouncedUpdateChart, formatNumber, 
             getCalendarCellStyle, getCalendarCellTooltip, hasBudgetCategories, hasCalendarCheckboxCol, hasCalendarFieldCol, hasDateColumn, 
-            hasFutureDatedRows, hasHeatmapData, hasIncomeCategories, hasTrendData, heatmapRecordedDays, 
+            hasFutureDatedRows, hasHeatmapData, hasIncomeCategories, hasNumericSummary, hasTrendData, heatmapRecordedDays, 
             heatmapViewMode, heatmapWrapperStyle, isChartOpen, isChartPrivacyMode, isCollapseFutureEnabled, 
             isFilterOpen, isHeatmapChartOpen, isInitialDataLoaded, isNumericType, isPieChartOpen, isPrinting, 
             isSummaryCountMode, isTrendChartOpen, legendBudgetPct, legendRankTextColor, lockedChartMinHeight, 
