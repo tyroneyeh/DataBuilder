@@ -488,7 +488,7 @@
                         v-for="cell in calendarMonthData.cells"
                         :key="cell.dateStr"
                         type="button"
-                        @click="toggleCalendarDate(cell)"
+                        @click="handleCalendarCellClick(cell)"
                         :disabled="!cell.inMonth"
                         :style="getCalendarCellStyle(cell)"
                         :title="getCalendarCellTooltip(cell)"
@@ -585,6 +585,102 @@
             </div>
         </div>
     </div>
+    <Teleport to="body">
+        <div v-if="calendarDetailCell"
+            @click.self="calendarDetailCell = null"
+            class="fixed inset-0 z-[120] bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-4 print:hidden"
+        >
+            <div class="w-full max-w-md max-h-[82vh] bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden">
+                <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-700">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-base font-bold text-gray-800 dark:text-gray-100 tabular-nums">{{ calendarDetailCell.dayKey }}</span>
+                        <span v-if="calendarDetailCell.isToday" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">{{ translate('Today') }}</span>
+                    </div>
+                    <button
+                        type="button"
+                        @click="calendarDetailCell = null"
+                        class="w-7 h-7 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                    >✖</button>
+                </div>
+                <div class="p-4 overflow-y-auto space-y-3 text-sm">
+                    <div v-if="calendarDetailCell.holidayBadges?.length" class="space-y-1.5">
+                        <div class="text-xs font-bold text-gray-400 dark:text-gray-500">🎉 {{ translate('Holidays') }}</div>
+                        <div v-for="(badge, idx) in calendarDetailCell.holidayBadges" :key="'h-' + idx"
+                            class="px-3 py-2 rounded-lg border text-xs"
+                            :class="badge.kind === 'makeup'
+                                ? 'bg-amber-50/80 border-amber-200 text-amber-800 dark:bg-amber-900/30 dark:border-amber-700/60 dark:text-amber-200'
+                                : (badge.kind === 'custom'
+                                    ? 'bg-violet-50/80 border-violet-200 text-violet-800 dark:bg-violet-900/30 dark:border-violet-700/60 dark:text-violet-200'
+                                    : 'bg-rose-50/80 border-rose-200 text-rose-800 dark:bg-rose-900/30 dark:border-rose-700/60 dark:text-rose-200')"
+                        >
+                            <div class="font-bold break-words">{{ badge.name }}</div>
+                            <div v-if="badge.description && badge.description !== badge.name" class="mt-0.5 opacity-85 break-words">{{ badge.description }}</div>
+                        </div>
+                    </div>
+
+                    <div v-if="calendarDetailCell.gcalEvents?.length" class="space-y-1.5">
+                        <div class="text-xs font-bold text-gray-400 dark:text-gray-500">📆 {{ googleCalendarPullWsKey || translate('Google Calendar') }}</div>
+                        <div v-for="(ev, idx) in calendarDetailCell.gcalEvents" :key="'g-' + idx"
+                            class="px-3 py-2 rounded-lg border bg-sky-50/70 border-sky-200/80 dark:bg-sky-900/25 dark:border-sky-700/60 text-xs space-y-1"
+                        >
+                            <div class="flex items-start gap-2">
+                                <span v-if="ev.time" class="font-mono font-bold text-sky-700 dark:text-sky-300 shrink-0">{{ ev.time }}</span>
+                                <span class="font-bold text-gray-800 dark:text-gray-100 break-words flex-1">{{ ev.title }}</span>
+                            </div>
+                            <div v-if="ev.location" class="text-gray-600 dark:text-gray-300 break-words">📍 {{ ev.location }}</div>
+                            <div v-if="ev.note" class="text-gray-500 dark:text-gray-400 whitespace-pre-wrap break-words">{{ ev.note }}</div>
+                        </div>
+                    </div>
+
+                    <div v-if="calendarDetailCell.hasValue || calendarDetailCell.items?.length" class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-gray-400 dark:text-gray-500">📋 {{ translate('Summary') }}</span>
+                            <div class="flex items-center gap-1.5 text-xs font-bold tabular-nums">
+                                <template v-if="calendarMonthData.isDualMode">
+                                    <span v-if="calendarDetailCell.income > 0" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                                        +{{ isChartPrivacyMode ? '***' : calendarDetailCell.income.toLocaleString() }}
+                                    </span>
+                                    <span v-if="calendarDetailCell.expense > 0" class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300">
+                                        -{{ isChartPrivacyMode ? '***' : calendarDetailCell.expense.toLocaleString() }}
+                                    </span>
+                                </template>
+                                <span v-else-if="calendarDetailCell.amount !== 0" class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                                    {{ isChartPrivacyMode ? '***' : calendarDetailCell.amount.toLocaleString() }}
+                                </span>
+                            </div>
+                        </div>
+                        <div v-if="calendarDetailCell.items?.length" class="space-y-1">
+                            <div v-for="(it, idx) in calendarDetailCell.items" :key="'i-' + idx"
+                                class="px-3 py-1.5 rounded-lg bg-gray-50 dark:bg-gray-700/60 text-xs text-gray-700 dark:text-gray-200 break-words flex items-start gap-1.5"
+                                :class="{ 'line-through opacity-60': it.done }"
+                            >
+                                <span v-if="it.done" class="text-emerald-500 shrink-0">✓</span>
+                                <span class="break-words">{{ it.text }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center justify-end gap-2 px-4 py-2.5 border-t border-gray-100 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/30">
+                    <button
+                        v-if="selectedChartDateColId"
+                        type="button"
+                        @click="toggleCalendarDate(calendarDetailCell); calendarDetailCell = null"
+                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+                        :class="selectedChartDate === calendarDetailCell.dayKey
+                            ? 'bg-indigo-100 text-indigo-700 hover:bg-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-300'
+                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200'"
+                    >
+                        {{ selectedChartDate === calendarDetailCell.dayKey ? '✖ ' + translate('Clear filter') : '🔍 ' + translate('Filter') }}
+                    </button>
+                    <button
+                        type="button"
+                        @click="calendarDetailCell = null"
+                        class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
+                    >{{ translate('Close') }}</button>
+                </div>
+            </div>
+        </div>
+    </Teleport>
 </div>
 </template>
 
@@ -599,6 +695,24 @@ export default {
     },
     setup(props) {
         const isCalendarLayersMenuOpen = ref(false)
+        const calendarDetailCell = ref(null)
+        const handleCalendarCellClick = (cell) => {
+            if (!cell || !cell.inMonth) return
+            const wasSelected = unref(props.ctx.selectedChartDate) === cell.dayKey
+            const hasDateCol = Boolean(unref(props.ctx.selectedChartDateColId))
+            const hasDetail = Boolean(
+                (cell.holidayBadges && cell.holidayBadges.length) ||
+                (cell.gcalEvents && cell.gcalEvents.length) ||
+                (cell.items && cell.items.length) ||
+                cell.hasValue
+            )
+            if (hasDateCol) {
+                props.ctx.toggleCalendarDate(cell)
+            }
+            if (hasDetail && (!wasSelected || !hasDateCol)) {
+                calendarDetailCell.value = cell
+            }
+        }
         const calendarOnlyMode = computed(() => !unref(props.ctx.hasHeatmapData))
         const isCalendarViewMode = computed(() => unref(props.ctx.heatmapViewMode) === 'calendar' || calendarOnlyMode.value)
         const isHeatmapViewMode = computed(() => unref(props.ctx.heatmapViewMode) === 'heatmap' && !calendarOnlyMode.value)
@@ -678,7 +792,7 @@ export default {
                 if (loaded && open) syncChartWhenMounted()
             }
         )
-        return { ...props.ctx, translate, calendarOnlyMode, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
+        return { ...props.ctx, translate, calendarDetailCell, calendarOnlyMode, handleCalendarCellClick, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
     }
 }
 </script>

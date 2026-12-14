@@ -7502,6 +7502,37 @@ export default {
         watch(filteredRows, () => {
             const total = filteredRows.value.length
 
+            if (pendingRestoreScroll !== null) {
+                const saved = pendingRestoreScroll
+                pendingRestoreScroll = null
+                const clampedEnd = Math.min(total, Math.max(saved.windowEnd, Math.min(50, total)))
+                const clampedStart = Math.max(0, Math.min(saved.windowStart, Math.max(0, clampedEnd - 1)))
+                windowStart.value = clampedStart
+                windowEnd.value = clampedEnd
+                paddingTop.value = clampedStart > 0 ? saved.paddingTop : 0
+                paddingBottom.value = clampedEnd < total ? saved.paddingBottom : 0
+
+                if (isChartOpen.value) {
+                    debouncedUpdateChart.cancel()
+                    debouncedUpdateChart()
+                }
+
+                nextTick(() => {
+                    if (!tableContainer.value) return
+                    const applyScroll = () => {
+                        if (!tableContainer.value) return
+                        tableContainer.value.scrollTop = saved.wasAtBottom
+                            ? tableContainer.value.scrollHeight
+                            : saved.scrollTop
+                        handleTableScroll({ target: tableContainer.value }, true)
+                    }
+                    applyScroll()
+                    requestAnimationFrame(applyScroll)
+                    restoreFilterAnchor()
+                })
+                return
+            }
+
             if (windowStart.value >= total || total === 0 || (total > 0 && windowEnd.value <= windowStart.value)) {
                 windowStart.value = 0
                 windowEnd.value = Math.min(50, total)
@@ -7609,11 +7640,41 @@ export default {
             return hasTextFilter || hasDateFilter || hasChartDateFilter || hasLegendFilter
         })
 
-        watch(isAnyFilterActive, (active) => {
-            if (!active && !isFilterInteractionActive()) {
+        let savedPreFilterScroll = null
+        let pendingRestoreScroll = null
+
+        watch(currentStorageKey, () => {
+            savedPreFilterScroll = null
+            pendingRestoreScroll = null
+        })
+
+        watch(isAnyFilterActive, (active, wasActive) => {
+            if (active && !wasActive) {
+                if (tableContainer.value) {
+                    const el = tableContainer.value
+                    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight)
+                    savedPreFilterScroll = {
+                        scrollTop: el.scrollTop,
+                        wasAtBottom: maxScroll > 0 && el.scrollTop >= maxScroll - 24,
+                        windowStart: windowStart.value,
+                        windowEnd: windowEnd.value,
+                        paddingTop: paddingTop.value,
+                        paddingBottom: paddingBottom.value
+                    }
+                }
+                pendingRestoreScroll = null
+            } else if (!active && wasActive) {
+                if (savedPreFilterScroll !== null) {
+                    pendingRestoreScroll = savedPreFilterScroll
+                    savedPreFilterScroll = null
+                }
+                if (!isFilterInteractionActive()) {
+                    releaseFilterLayoutLock()
+                }
+            } else if (!active && !isFilterInteractionActive()) {
                 releaseFilterLayoutLock()
             }
-        })
+        }, { flush: 'pre' })
 
         const displayLastSync = computed(() => {
             const raw = lastSyncDate.value
@@ -15911,6 +15972,7 @@ export default {
             const titleCol = cols.find(c => c.id === 'gcal_title') || cols.find(c => c.type === 'text')
             const locCol = cols.find(c => c.id === 'gcal_location')
             const catCol = cols.find(c => c.id === 'gcal_category') || cols.find(c => c.type === 'category')
+            const noteCol = cols.find(c => c.id === 'gcal_note')
             const byDate = {}
             for (const row of wsRows) {
                 const rawDate = row?.[dateCol.id]
@@ -15922,7 +15984,8 @@ export default {
                 const time = timeCol && row[timeCol.id] != null ? String(row[timeCol.id]).trim() : ''
                 const location = locCol && row[locCol.id] != null ? String(row[locCol.id]).trim() : ''
                 const calendar = catCol && row[catCol.id] != null ? String(row[catCol.id]).trim() : ''
-                ;(byDate[dateStr] = byDate[dateStr] || []).push({ title, time, location, calendar })
+                const note = noteCol && row[noteCol.id] != null ? String(row[noteCol.id]).trim() : ''
+                ;(byDate[dateStr] = byDate[dateStr] || []).push({ title, time, location, calendar, note })
             }
             for (const k of Object.keys(byDate)) {
                 byDate[k].sort((a, b) => (a.time || '').localeCompare(b.time || ''))
