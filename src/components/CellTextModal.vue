@@ -10,11 +10,14 @@
                 <span v-if="modal.colTypeLabel" class="ml-1.5 text-xs font-normal text-gray-400 dark:text-gray-500 shrink-0">({{ modal.colTypeLabel }})</span>
             </h3>
             <div class="flex items-center gap-1.5 shrink-0">
-                <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300 cursor-pointer select-none"
-                    :title="translate('Read down this column automatically')">
-                    <input type="checkbox" :checked="autoRead" @change="$emit('toggleAutoRead')" class="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
-                    {{ translate('Auto ↓') }}
-                </label>
+                <button
+                    v-if="modal.value"
+                    type="button"
+                    @mousedown.prevent
+                    @click="$emit('speak')"
+                    class="px-2 py-1 text-xs rounded-md transition-colors"
+                    :class="speaking ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/60' : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50'"
+                >{{ speaking ? '⏹️ ' + translate('Stop') : '🔊 ' + translate('Speak') }}</button>
                 <button
                     v-if="modal.value"
                     type="button"
@@ -80,16 +83,12 @@
             >
         </div>
         <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 mt-4">
-            <div class="flex items-center gap-3 justify-self-start">
-                <template v-if="modal.value">
-                    <button
-                        type="button"
-                        @mousedown.prevent
-                        @click="$emit('speak')"
-                        class="px-2 py-1 text-xs rounded-md transition-colors"
-                        :class="speaking ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/60' : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50'"
-                    >{{ speaking ? '⏹️ ' + translate('Stop') : '🔊 ' + translate('Speak') }}</button>
-                </template>
+            <div class="flex items-center gap-2 justify-self-start">
+                <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300 cursor-pointer select-none whitespace-nowrap"
+                    :title="translate('Read down this column automatically')">
+                    <input type="checkbox" :checked="autoRead" @change="$emit('toggleAutoRead')" class="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                    {{ translate('Auto ↓') }}
+                </label>
                 <span class="text-xs text-gray-400 dark:text-gray-500 font-mono">{{ modal.value.length }}</span>
             </div>
             <div class="flex items-center gap-1 justify-self-center">
