@@ -2944,6 +2944,17 @@ export default {
         const isSettingsOpen = ref(false)
         const timeUnit = ref('month')
         const selectedChartDate = ref(null)
+        const selectedChartWeekday = ref(null)
+        const toggleChartMonthFilter = (ym) => {
+            if (!ym || !selectedChartDateColId.value) return
+            selectedChartDate.value = selectedChartDate.value === ym ? null : ym
+            if (heatmapChartInstance) heatmapChartInstance.update('none')
+        }
+        const toggleChartWeekdayFilter = (dow) => {
+            if (!Number.isInteger(dow) || dow < 0 || dow > 6 || !selectedChartDateColId.value) return
+            selectedChartWeekday.value = selectedChartWeekday.value === dow ? null : dow
+            if (heatmapChartInstance) heatmapChartInstance.update('none')
+        }
         const NOTE_EDITOR_MIN_HEIGHT = 42
         const NOTE_EDITOR_MAX_HEIGHT = 480
         const clampNoteEditorHeight = (h) => Math.min(NOTE_EDITOR_MAX_HEIGHT, Math.max(NOTE_EDITOR_MIN_HEIGHT, Math.ceil(Number(h) || NOTE_EDITOR_MIN_HEIGHT)))
@@ -7249,7 +7260,7 @@ export default {
         const chartBaseRows = computed(() => {
             let result = coreFilteredRows.value
             const hasExplicitDateFilter = Boolean(
-                (selectedChartDate.value && selectedChartDateColId.value) ||
+                ((selectedChartDate.value || selectedChartWeekday.value !== null) && selectedChartDateColId.value) ||
                 Object.values(dateRangeFilters.value).some(r => r && (r.start !== '' || r.end !== ''))
             )
             if (isCollapseFutureEnabled.value && !hasExplicitDateFilter) {
@@ -7267,6 +7278,14 @@ export default {
                     if (chartDate.length === 4) return getDateGroupKey(rowDate, 'year') === chartDate
                     if (chartDate.length === 7) return getDateGroupKey(rowDate, 'month') === chartDate
                     return getDateGroupKey(rowDate, 'day') === chartDate
+                })
+            }
+
+            if (selectedChartWeekday.value !== null && selectedChartDateColId.value) {
+                const targetDow = selectedChartWeekday.value
+                result = result.filter(row => {
+                    const d = parseLocalDate(row[selectedChartDateColId.value])
+                    return d ? d.getDay() === targetDow : false
                 })
             }
 
@@ -7753,7 +7772,7 @@ export default {
         const isAnyFilterActive = computed(() => {
             const hasTextFilter = Object.values(columnFilters.value).some(val => val && String(val).trim() !== '')
             const hasDateFilter = Object.values(dateRangeFilters.value).some(range => range.start !== '' || range.end !== '')
-            const hasChartDateFilter = selectedChartDate.value !== null && Boolean(selectedChartDateColId.value)
+            const hasChartDateFilter = (selectedChartDate.value !== null || selectedChartWeekday.value !== null) && Boolean(selectedChartDateColId.value)
             const hasLegendFilter = hiddenCategoryNames.value.length > 0
             return hasTextFilter || hasDateFilter || hasChartDateFilter || hasLegendFilter
         })
@@ -7993,6 +8012,7 @@ export default {
                     appliedFilters.value = {}
                     dateRangeFilters.value = {}
                     selectedChartDate.value = null
+                    selectedChartWeekday.value = null
                     hiddenCategoryNames.value = []
                     await db.set(newKey, {
                         title: newKey,
@@ -15361,6 +15381,7 @@ export default {
                                 const clickedLabel = chart.data.labels[elements[0].index]
                                 if (selectedChartDate.value === clickedLabel) {
                                     selectedChartDate.value = null
+                    selectedChartWeekday.value = null
                                 } else {
                                     selectedChartDate.value = clickedLabel
                                     if (clickedLabel.length === 4) {
@@ -15583,7 +15604,7 @@ export default {
 
         const computeHeatmapLayout = (weekCount) => {
             const safeWeeks = Math.max(1, weekCount)
-            const paddingX = 12
+            const paddingX = 36
             const headerAndPaddingY = 26
             const desktopPitch = 20
             const compactPitch = 14
@@ -15742,7 +15763,6 @@ export default {
                 heatmapChartInstance.options.scales.x.min = xMin
                 heatmapChartInstance.options.scales.x.max = xMax
                 heatmapChartInstance.options.scales.x.adapters.date.locale = safeLocale
-                heatmapChartInstance.options.scales.x.ticks.color = textColor
                 heatmapChartInstance.options.scales.y.labels = yLabels
                 heatmapChartInstance.resize()
                 heatmapChartInstance.update('none')
@@ -15762,10 +15782,25 @@ export default {
                     datasets: [{
                         data: dataMatrix,
                         backgroundColor: (context) => {
-                            const value = Math.abs(context.dataset.data[context.dataIndex]?.v || 0)
-                            if (value === 0) return (isDark.value && !isPrinting.value) ? 'rgba(31, 41, 55, 1)' : 'rgba(235, 237, 240, 1)'
+                            const item = context.dataset.data[context.dataIndex]
+                            const value = Math.abs(item?.v || 0)
+                            let dimmed = false
+                            if (item?.date) {
+                                if (selectedChartWeekday.value !== null) {
+                                    const d = parseLocalDate(item.date)
+                                    if (!d || d.getDay() !== selectedChartWeekday.value) dimmed = true
+                                }
+                                if (selectedChartDate.value && selectedChartDate.value.length === 7 && !item.date.startsWith(selectedChartDate.value)) {
+                                    dimmed = true
+                                }
+                            }
+                            if (value === 0) {
+                                const emptyAlpha = dimmed ? 0.35 : 1
+                                return (isDark.value && !isPrinting.value) ? `rgba(31, 41, 55, ${emptyAlpha})` : `rgba(235, 237, 240, ${emptyAlpha})`
+                            }
                             const maxVal = currentMaxValue || 1
-                            const alpha = 0.2 + (value / maxVal) * 0.8
+                            const baseAlpha = 0.2 + (value / maxVal) * 0.8
+                            const alpha = dimmed ? baseAlpha * 0.22 : baseAlpha
                             return chartViewMode.value === 'income'
                                 ? `rgba(16, 185, 129, ${alpha})`
                                 : `rgba(99, 102, 241, ${alpha})`
@@ -15787,12 +15822,49 @@ export default {
                             bottom: 4
                         }
                     },
+                    onHover: (event, elements, chart) => {
+                        const ca = chart.chartArea
+                        const onXAxis = ca && event.y <= ca.top && event.x >= ca.left && event.x <= ca.right
+                        const onYAxis = ca && event.x <= ca.left && event.y >= ca.top && event.y <= ca.bottom
+                        chart.canvas.style.cursor = (elements.length > 0 || onXAxis || onYAxis) ? 'pointer' : 'default'
+                    },
                     onClick: (event, elements, chart) => {
                         if (elements.length > 0) {
                             if (selectedChartDate.value) return selectedChartDate.value = null
                             const dataIndex = elements[0].index
                             const clickedData = chart.data.datasets[0].data[dataIndex]
                             selectedChartDate.value = `${clickedData.date}${getWeekdayStr(clickedData.date)}`
+                            return
+                        }
+                        const ca = chart.chartArea
+                        if (!ca) return
+                        if (event.y <= ca.top && event.x >= ca.left && event.x <= ca.right) {
+                            const xScale = chart.scales.x
+                            let targetTs = xScale.getValueForPixel(event.x)
+                            const ticks = xScale.ticks || []
+                            let nearest = null
+                            let nearestDist = Infinity
+                            for (const tk of ticks) {
+                                const px = xScale.getPixelForValue(tk.value)
+                                const dist = Math.abs(px - event.x)
+                                if (dist < nearestDist) {
+                                    nearestDist = dist
+                                    nearest = tk
+                                }
+                            }
+                            if (nearest && nearestDist <= 36) targetTs = nearest.value
+                            const d = new Date(targetTs)
+                            if (!isNaN(d.getTime())) {
+                                const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+                                toggleChartMonthFilter(ym)
+                            }
+                            return
+                        }
+                        if (event.x <= ca.left && event.y >= ca.top && event.y <= ca.bottom) {
+                            const yIdx = chart.scales.y.getValueForPixel(event.y)
+                            if (Number.isInteger(yIdx) && yIdx >= 0 && yIdx <= 6) {
+                                toggleChartWeekdayFilter(6 - yIdx)
+                            }
                         }
                     },
                     plugins: {
@@ -15831,7 +15903,14 @@ export default {
                                 }
                             },
                             ticks: {
-                                color: textColor
+                                color: (ctx) => {
+                                    const d = new Date(ctx.tick?.value)
+                                    const ym = !isNaN(d.getTime()) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` : ''
+                                    if (ym && selectedChartDate.value === ym) {
+                                        return (isDark.value && !isPrinting.value) ? '#818cf8' : '#4f46e5'
+                                    }
+                                    return (isDark.value && !isPrinting.value) ? '#9ca3af' : '#6b7280'
+                                }
                             },
                             grid: { display: false },
                             border: { display: false }
@@ -15841,7 +15920,17 @@ export default {
                             offset: true,
                             labels: yLabels,
                             ticks: {
-                                display: false
+                                display: true,
+                                autoSkip: false,
+                                padding: 4,
+                                font: { size: 10 },
+                                color: (ctx) => {
+                                    const dow = 6 - ctx.index
+                                    if (selectedChartWeekday.value === dow) {
+                                        return (isDark.value && !isPrinting.value) ? '#818cf8' : '#4f46e5'
+                                    }
+                                    return (isDark.value && !isPrinting.value) ? '#9ca3af' : '#6b7280'
+                                }
                             },
                             grid: { display: false },
                             border: { display: false },
@@ -18502,6 +18591,7 @@ export default {
                 dateRangeOpenState.value[key] = false
             })
             selectedChartDate.value = null
+            selectedChartWeekday.value = null
             if (!isFilterInteractionActive()) {
                 releaseFilterLayoutLock()
             }
@@ -21161,7 +21251,7 @@ export default {
             heatmapViewMode, heatmapWrapperStyle, isChartOpen, isChartPrivacyMode, isCollapseFutureEnabled, 
             isFilterOpen, isHeatmapChartOpen, isInitialDataLoaded, isNumericType, isPieChartOpen, isPrinting, 
             isSummaryCountMode, isTrendChartOpen, legendBudgetPct, legendRankTextColor, lockedChartMinHeight, 
-            monthFilters, monthHeatClasses, selectedChartCatColId, selectedChartDate, selectedChartDateColId, 
+            monthFilters, monthHeatClasses, selectedChartCatColId, selectedChartDate, selectedChartDateColId, selectedChartWeekday, toggleChartMonthFilter, toggleChartWeekdayFilter, 
             selectedChartNumColId, setHeatmapViewMode, showTwCalendarHolidays, stepCalendarMonth, summarySettings, timeUnit, 
             holidayWorkspaceKey, openHolidayWorkspace,
             googleCalendarPullWsKey, isCalendarHolidaysVisible, isGoogleCalendarOverlayEnabled, openGcalWorkspace,
@@ -21510,6 +21600,9 @@ export default {
             enterInput,
             saveInput,
             selectedChartDate,
+            selectedChartWeekday,
+            toggleChartMonthFilter,
+            toggleChartWeekdayFilter,
             globalNotes,
             isScannerOpen,
             openScanner,

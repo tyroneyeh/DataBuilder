@@ -336,9 +336,20 @@
                         class="print:hidden w-7 h-7 flex items-center justify-center rounded-md bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-200 text-xs font-bold transition-colors active:scale-95"
                         aria-label="Previous month"
                     >◀</button>
-                    <span class="text-sm font-bold text-gray-700 dark:text-gray-200 tabular-nums min-w-[72px] text-center">
+                    <button
+                        type="button"
+                        @click.stop="toggleChartMonthFilter(calendarMonthData.monthLabel)"
+                        class="text-sm font-bold tabular-nums min-w-[72px] text-center px-2 py-0.5 rounded-md transition-colors"
+                        :class="[
+                            selectedChartDate === calendarMonthData.monthLabel
+                                ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200 ring-1 ring-indigo-300 dark:ring-indigo-700'
+                                : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700',
+                            selectedChartDateColId ? 'cursor-pointer' : 'cursor-default'
+                        ]"
+                        :title="selectedChartDateColId ? translate('Filter') : ''"
+                    >
                         {{ calendarMonthData.monthLabel }}
-                    </span>
+                    </button>
                     <button
                         type="button"
                         @click.stop="stepCalendarMonth(1)"
@@ -476,12 +487,24 @@
                 @touchstart.passive="onCalendarTouchStart"
                 @touchend="onCalendarTouchEnd">
                 <div class="grid grid-cols-7 mb-1">
-                    <div
+                    <button
                         v-for="(wd, idx) in calendarWeekdayHeaders"
                         :key="idx"
-                        class="text-center text-[11px] sm:text-xs font-semibold py-1"
-                        :class="idx === 0 ? 'text-rose-500/80 dark:text-rose-400/80' : (idx === 6 ? 'text-blue-500/80 dark:text-blue-400/80' : 'text-gray-400 dark:text-gray-500')"
-                    >{{ wd }}</div>
+                        type="button"
+                        @click.stop="toggleChartWeekdayFilter(idx)"
+                        class="text-center text-[11px] sm:text-xs font-semibold py-1 rounded-md transition-colors"
+                        :class="[
+                            selectedChartWeekday === idx
+                                ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200 ring-1 ring-indigo-300 dark:ring-indigo-700'
+                                : (idx === 0
+                                    ? 'text-rose-500/80 dark:text-rose-400/80 hover:bg-rose-50 dark:hover:bg-rose-900/20'
+                                    : (idx === 6
+                                        ? 'text-blue-500/80 dark:text-blue-400/80 hover:bg-blue-50 dark:hover:bg-blue-900/20'
+                                        : 'text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700/60')),
+                            selectedChartDateColId ? 'cursor-pointer' : 'cursor-default'
+                        ]"
+                        :title="selectedChartDateColId ? translate('Filter') : ''"
+                    >{{ wd }}</button>
                 </div>
                 <div class="flex flex-col">
                     <div
