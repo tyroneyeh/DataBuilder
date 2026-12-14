@@ -289,7 +289,7 @@
                         {{ formatColNumber(col, getRowNumericValue(row, col)) }}
                     </div>
                     <div v-else-if="col.type === 'translate'"
-                        class="relative flex-1 min-w-0 sm:w-full print:w-full rounded bg-indigo-50/50 dark:bg-indigo-900/30 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
+                        class="relative flex-1 min-w-0 sm:w-full sm:min-h-[32px] print:w-full rounded bg-indigo-50/50 dark:bg-indigo-900/30 print:bg-transparent min-h-[40px] flex items-center justify-end sm:justify-start print:justify-start">
                         <span v-if="isPrinting" class="w-full text-right sm:text-left text-gray-800 text-sm whitespace-pre-wrap print:!text-center">
                             {{ row[col.id] || '' }}
                         </span>
@@ -302,11 +302,11 @@
                                     type="text"
                                     :data-tooltip="row[col.id] || ''"
                                     :placeholder="translatePendingGesture[`${row.id}-${col.id}`] ? translate('Click to translate') : '...'"
-                                    class="w-full min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-indigo-700 dark:text-indigo-300 dark:placeholder-indigo-400/60 placeholder-indigo-400/70 truncate transition-[padding] duration-150"
+                                    class="w-full sm:w-auto sm:absolute sm:inset-y-0 sm:left-0 min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-indigo-700 dark:text-indigo-300 dark:placeholder-indigo-400/60 placeholder-indigo-400/70 truncate transition-[right] duration-150"
                                     :class="[
                                         canTranslateCells && row[col.sourceCol]
-                                            ? ((translatePendingGesture[`${row.id}-${col.id}`] || !row[col.id]) ? 'pr-7 sm:group-hover/cell:pr-14 sm:focus:pr-14' : 'pr-7 sm:pr-2 sm:group-hover/cell:pr-14 sm:focus:pr-14')
-                                            : 'sm:group-hover/cell:pr-7 sm:focus:pr-7'
+                                            ? ((translatePendingGesture[`${row.id}-${col.id}`] || !row[col.id]) ? 'pr-7 sm:pr-2 sm:right-7 sm:group-hover/cell:right-14 sm:focus:right-14' : 'pr-7 sm:pr-2 sm:right-0 sm:group-hover/cell:right-14 sm:focus:right-14')
+                                            : 'sm:right-0 sm:group-hover/cell:right-7 sm:focus:right-7'
                                     ]"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @input="onTranslateCellInput(row, col)"
@@ -335,7 +335,7 @@
                         </template>
                     </div>
                     <div v-else-if="col.type === 'ai'"
-                        class="relative flex-1 min-w-0 sm:w-full print:w-full rounded bg-purple-50/50 dark:bg-purple-900/30 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
+                        class="relative flex-1 min-w-0 sm:w-full sm:min-h-[32px] print:w-full rounded bg-purple-50/50 dark:bg-purple-900/30 print:bg-transparent min-h-[40px] flex items-center justify-end sm:justify-start print:justify-start">
                         <span v-if="isPrinting" class="w-full text-right sm:text-left text-gray-800 text-sm whitespace-pre-wrap print:!text-center">
                             {{ row[col.id] || '' }}
                         </span>
@@ -348,11 +348,11 @@
                                     type="text"
                                     :data-tooltip="row[col.id] || col.aiPrompt || ''"
                                     :placeholder="translatePendingGesture[`${row.id}-${col.id}`] ? translate('Click to run AI') : '...'"
-                                    class="w-full min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-purple-700 dark:text-purple-300 dark:placeholder-purple-400/60 placeholder-purple-400/70 truncate transition-[padding] duration-150"
+                                    class="w-full sm:w-auto sm:absolute sm:inset-y-0 sm:left-0 min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-purple-700 dark:text-purple-300 dark:placeholder-purple-400/60 placeholder-purple-400/70 truncate transition-[right] duration-150"
                                     :class="[
                                         row[col.sourceCol]
-                                            ? ((translatePendingGesture[`${row.id}-${col.id}`] || !row[col.id] || /^=AI\(/i.test(String(row[col.id]))) ? 'pr-7 sm:group-hover/cell:pr-14 sm:focus:pr-14' : 'pr-7 sm:pr-2 sm:group-hover/cell:pr-14 sm:focus:pr-14')
-                                            : 'sm:group-hover/cell:pr-7 sm:focus:pr-7'
+                                            ? ((translatePendingGesture[`${row.id}-${col.id}`] || !row[col.id] || /^=AI\(/i.test(String(row[col.id]))) ? 'pr-7 sm:pr-2 sm:right-7 sm:group-hover/cell:right-14 sm:focus:right-14' : 'pr-7 sm:pr-2 sm:right-0 sm:group-hover/cell:right-14 sm:focus:right-14')
+                                            : 'sm:right-0 sm:group-hover/cell:right-7 sm:focus:right-7'
                                     ]"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @input="onTranslateCellInput(row, col)"
@@ -418,7 +418,7 @@
                         >
                     </div>
                     <div v-else-if="col.type === 'location'"
-                        class="relative flex-1 min-w-0 sm:w-full print:w-full rounded bg-rose-50/40 dark:bg-rose-900/20 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
+                        class="relative flex-1 min-w-0 sm:w-full sm:min-h-[32px] print:w-full rounded bg-rose-50/40 dark:bg-rose-900/20 print:bg-transparent min-h-[40px] flex items-center justify-end sm:justify-start print:justify-start">
                         <span v-if="isPrinting" class="w-full text-right sm:text-left text-gray-800 text-sm whitespace-pre-wrap print:!text-center">
                             {{ row[col.id] || '' }}
                         </span>
@@ -431,10 +431,10 @@
                                     type="text"
                                     :data-tooltip="row[col.id] || ''"
                                     :placeholder="translate('Location') + '...'"
-                                    class="w-full min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-rose-700 dark:text-rose-300 dark:placeholder-rose-400/50 placeholder-rose-400/60 truncate transition-[padding] duration-150"
+                                    class="w-full sm:w-auto sm:absolute sm:inset-y-0 sm:left-0 min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-rose-700 dark:text-rose-300 dark:placeholder-rose-400/50 placeholder-rose-400/60 truncate transition-[right] duration-150"
                                     :class="getSafeMapUrl(row[col.id])
-                                        ? 'pr-12 sm:pr-2 sm:group-hover/cell:pr-12 sm:focus:pr-12'
-                                        : (row[col.id] ? 'pr-7 sm:pr-2 sm:group-hover/cell:pr-7 sm:focus:pr-7' : 'pr-7')"
+                                        ? 'pr-12 sm:pr-2 sm:right-0 sm:group-hover/cell:right-12 sm:focus:right-12'
+                                        : (row[col.id] ? 'pr-7 sm:pr-2 sm:right-0 sm:group-hover/cell:right-7 sm:focus:right-7' : 'pr-7 sm:pr-2 sm:right-7')"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @focus="openGlobalMenu($event, row, col)"
                                     @click.stop="enterInput(row, col, $event)"
@@ -462,7 +462,7 @@
                         </template>
                     </div>
                     <div v-else-if="col.type === 'weather'"
-                        class="relative flex-1 min-w-0 sm:w-full print:w-full rounded bg-sky-50/50 dark:bg-sky-900/20 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
+                        class="relative flex-1 min-w-0 sm:w-full sm:min-h-[32px] print:w-full rounded bg-sky-50/50 dark:bg-sky-900/20 print:bg-transparent min-h-[40px] flex items-center justify-end sm:justify-start print:justify-start">
                         <span v-if="isPrinting" class="w-full text-right sm:text-left text-gray-800 text-sm whitespace-pre-wrap print:!text-center">
                             {{ row[col.id] || '' }}
                         </span>
@@ -475,8 +475,8 @@
                                     type="text"
                                     :data-tooltip="weatherCellTooltips[`${row.id}-${col.id}`] || row[col.id] || ''"
                                     :placeholder="translate('Weather') + '...'"
-                                    class="w-full min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-sky-700 dark:text-sky-300 dark:placeholder-sky-400/50 placeholder-sky-400/60 truncate transition-[padding] duration-150"
-                                    :class="row[col.id] ? 'pr-7 sm:pr-2 sm:group-hover/cell:pr-7 sm:focus:pr-7' : 'pr-7'"
+                                    class="w-full sm:w-auto sm:absolute sm:inset-y-0 sm:left-0 min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-sky-700 dark:text-sky-300 dark:placeholder-sky-400/50 placeholder-sky-400/60 truncate transition-[right] duration-150"
+                                    :class="row[col.id] ? 'pr-7 sm:pr-2 sm:right-0 sm:group-hover/cell:right-7 sm:focus:right-7' : 'pr-7 sm:pr-2 sm:right-7'"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @focus="openGlobalMenu($event, row, col)"
                                     @click.stop="enterInput(row, col, $event)"
@@ -798,7 +798,7 @@
                         </span>
 
                         <template v-else>
-                            <div class="relative w-full min-w-0 flex items-center justify-end sm:justify-start print:!text-center"
+                            <div class="relative w-full min-w-0 sm:min-h-[28px] flex items-center justify-end sm:justify-start print:!text-center"
                                 :class="{ 'gap-1': (col.type === 'date' && row[col.id]) || col.type === 'totp' }">
                                 <span v-if="col.type === 'date' && row[col.id]"
                                     class="pl-2 shrink-0 flex items-center pointer-events-none select-none">
@@ -818,19 +818,21 @@
                                     :spellcheck="['password', 'url', 'email', 'totp'].includes(col.type) ? false : undefined"
                                     :data-tooltip="['password', 'totp'].includes(col.type) ? '' : (col.type === 'date' && row[col.id] ? `${row[col.id]}${getWeekdayStr(row[col.id])}${getRelativeDateStr(row[col.id], row) ? ' · ' + getRelativeDateStr(row[col.id], row) : ''}` : row[col.id])"
                                     :placeholder="col.type === 'number' ? '0' : (col.type === 'totp' ? 'otpauth:// or base32 secret' : (col.type === 'url' ? 'https://...' : (col.type === 'email' ? 'name@example.com' : (col.type === 'tel' ? '0912-345-678' : '...'))))"
-                                    class="peer relative z-10 w-full text-right bg-transparent focus:border-blue-500 outline-none px-1 py-2 sm:py-0 text-base print:py-0 print:text-sm transition-[padding] duration-150"
+                                    class="peer relative z-10 w-full text-right bg-transparent focus:border-blue-500 outline-none px-1 py-2 sm:py-0 text-base print:py-0 print:text-sm transition-[right] duration-150"
                                     :class="{
                                         'text-gray-700 dark:text-gray-300 cursor-pointer': ['date', 'time'].includes(col.type),
                                         'text-blue-700 dark:text-blue-400 font-medium': col.type === 'category',
                                         'text-indigo-600 dark:text-indigo-400 underline decoration-indigo-300 dark:decoration-indigo-700': col.type === 'url' && row[col.id],
                                         'border-gray-300 dark:border-gray-600 transition-colors text-transparent focus:text-gray-800 dark:focus:text-white caret-blue-500': !isKeyboardOpen && col.type === 'number',
                                         'min-w-0 sm:text-left print:text-left truncate text-gray-800 dark:text-white dark:placeholder-gray-500': isKeyboardOpen || col.type !== 'number',
-                                        'sm:group-hover/cell:pr-11 sm:focus:pr-11': col.type === 'password' || (isCellTextExpandable(col.type) && !['url', 'tel', 'email'].includes(col.type)),
-                                        'sm:group-hover/cell:pr-6 sm:focus:pr-6': col.type === 'category',
-                                        'sm:group-hover/cell:pr-[4.5rem] sm:focus:pr-[4.5rem]': col.type === 'url',
-                                        'sm:group-hover/cell:pr-12 sm:focus:pr-12': ['tel', 'email'].includes(col.type),
-                                        'flex-1': col.type === 'totp',
-                                        'pr-6': (col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id]))
+                                        'sm:absolute sm:inset-y-0 sm:left-0 sm:w-auto': !['date', 'time', 'number', 'totp'].includes(col.type),
+                                        'sm:right-0': !['date', 'time', 'number', 'totp'].includes(col.type) && !((col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id]))),
+                                        'pr-6 sm:pr-1 sm:right-6': (col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id])),
+                                        'sm:group-hover/cell:right-11 sm:focus:right-11': col.type === 'password' || (isCellTextExpandable(col.type) && !['url', 'tel', 'email'].includes(col.type)),
+                                        'sm:group-hover/cell:right-6 sm:focus:right-6': col.type === 'category',
+                                        'sm:group-hover/cell:right-[4.5rem] sm:focus:right-[4.5rem]': col.type === 'url',
+                                        'sm:group-hover/cell:right-12 sm:focus:right-12': ['tel', 'email'].includes(col.type),
+                                        'flex-1': col.type === 'totp'
                                     }"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @input="formatNumberInput(row, col)"
