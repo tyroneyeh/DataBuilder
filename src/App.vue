@@ -97,7 +97,7 @@
 
 <div v-if="isInitialDataLoaded && !isPrinting"
     @click="toggleTable"
-    class="mt-2 px-2 text-lg font-bold text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 flex justify-between items-center transition-colors select-none cursor-pointer"
+    class="px-2 text-lg font-bold text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 flex justify-between items-center transition-colors select-none cursor-pointer"
     :class="isTableOpen ? 'rounded-b-none border-b-0 shadow-none' : 'mb-2'"
 >
     <div class="flex items-center gap-2 min-w-0">
