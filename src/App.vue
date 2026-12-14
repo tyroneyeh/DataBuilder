@@ -91,15 +91,31 @@
 
 </div>
 
-<SummaryPanel :ctx="summaryCtx" />
-
 <h3 v-if="isPrinting" class="font-bold text-center">{{ currentStorageKey }}</h3>
 
-<div v-if="isInitialDataLoaded" ref="tableContainer"
+<SummaryPanel :ctx="summaryCtx" />
+
+<div v-if="isInitialDataLoaded && !isPrinting"
+    @click="toggleTable"
+    class="mt-2 px-2 text-lg font-bold text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 flex justify-between items-center transition-colors select-none cursor-pointer"
+    :class="isTableOpen ? 'rounded-b-none border-b-0 shadow-none' : 'mb-2'"
+>
+    <div class="flex items-center gap-2 min-w-0">
+        <span class="flex items-center shrink-0">📋 {{ translate('Data') }}</span>
+        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+            {{ isAnyFilterActive ? `${filteredRows.length} / ${rows.length}` : filteredRows.length }} {{ translate('Items') }}
+        </span>
+    </div>
+    <div class="panel-chevron">
+        <span class="transform transition-transform duration-300" :class="isTableOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+    </div>
+</div>
+
+<div v-if="isInitialDataLoaded && (!isPrinting || isTableOpen)" v-show="isTableOpen" ref="tableContainer"
         data-tour="table"
         @scroll="handleTableScroll"
         :style="!isPrinting && lockedTableMinHeight ? { minHeight: lockedTableMinHeight + 'px' } : undefined"
-        class="[overflow-anchor:none] mb-2 border-none sm:border border-gray-300 dark:border-gray-700 sm:rounded shadow-none sm:shadow-sm bg-gray-50 dark:bg-gray-800/50 sm:bg-transparent dark:sm:bg-transparent transition-colors duration-300 max-h-[80vh] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden overflow-y-auto overflow-x-hidden sm:overflow-x-auto print:overflow-visible print:block print:h-auto print:max-h-none"
+        class="[overflow-anchor:none] mb-2 border-none sm:border border-gray-300 dark:border-gray-700 sm:rounded-b shadow-none sm:shadow-sm bg-gray-50 dark:bg-gray-800/50 sm:bg-transparent dark:sm:bg-transparent transition-colors duration-300 max-h-[80vh] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden overflow-y-auto overflow-x-hidden sm:overflow-x-auto print:overflow-visible print:block print:h-auto print:max-h-none"
     >
     <table :key="currentStorageKey" :style="{ '--mobile-label-w': mobileCardLabelWidth }" class="w-full min-w-full border-collapse relative print:w-full block sm:table print:table" @click="openGlobalMenu">
         <thead class="hidden sm:table-header-group print:table-header-group bg-gray-100 dark:bg-gray-700 print:bg-gray-100 transition-colors">
@@ -2600,6 +2616,20 @@ export default {
         const fileInput = ref(null)
 
         const isChartOpen = ref(localStorage.getItem('ty_chart_open'))
+        const isTableOpen = ref(localStorage.getItem('ty_table_open') !== '0')
+        const toggleTable = () => {
+            isTableOpen.value = !isTableOpen.value
+            if (isTableOpen.value) {
+                localStorage.removeItem('ty_table_open')
+                nextTick(() => {
+                    if (tableContainer.value) {
+                        handleTableScroll({ target: tableContainer.value }, true)
+                    }
+                })
+            } else {
+                localStorage.setItem('ty_table_open', '0')
+            }
+        }
         const isInitialDataLoaded = ref(false)
         const isFilterOpen = ref(localStorage.getItem('ty_filter_open') !== '0')
         const isPieChartOpen = ref(localStorage.getItem('ty_chart_pie_open') !== '0')
@@ -21339,6 +21369,8 @@ export default {
             isSummaryCountMode,
             hasHeatmapData,
             isChartOpen,
+            isTableOpen,
+            toggleTable,
             isInitialDataLoaded,
             isFilterOpen,
             isPieChartOpen,
