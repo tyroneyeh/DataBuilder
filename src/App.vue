@@ -115,7 +115,7 @@
         data-tour="table"
         @scroll="handleTableScroll"
         :style="!isPrinting && lockedTableMinHeight ? { minHeight: lockedTableMinHeight + 'px' } : undefined"
-        class="[overflow-anchor:none] mb-2 border-none sm:border border-gray-300 dark:border-gray-700 sm:rounded-b shadow-none sm:shadow-sm bg-gray-50 dark:bg-gray-800/50 sm:bg-transparent dark:sm:bg-transparent transition-colors duration-300 max-h-[80vh] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden overflow-y-auto overflow-x-hidden sm:overflow-x-auto print:overflow-visible print:block print:h-auto print:max-h-none"
+        class="[overflow-anchor:none] mb-2 print:mb-0 border-none sm:border border-gray-300 dark:border-gray-700 sm:rounded-b shadow-none sm:shadow-sm bg-gray-50 dark:bg-gray-800/50 sm:bg-transparent dark:sm:bg-transparent transition-colors duration-300 max-h-[80vh] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden overflow-y-auto overflow-x-hidden sm:overflow-x-auto print:overflow-visible print:block print:h-auto print:max-h-none"
     >
     <table :key="currentStorageKey" :style="{ '--mobile-label-w': mobileCardLabelWidth }" class="w-full min-w-full border-collapse relative print:w-full block sm:table print:table" @click="openGlobalMenu">
         <thead class="hidden sm:table-header-group print:table-header-group bg-gray-100 dark:bg-gray-700 print:bg-gray-100 transition-colors">
@@ -1113,9 +1113,10 @@
     </Teleport>
 </div>
 <div
+    v-if="!isPrinting"
     v-show="isKeyboardOpen"
     :style="menuStyle"
-    class="sm:w-[40%] left-1/2 -translate-x-1/2 absolute w-full p-2 pb-4 shadow-[0_-4px_10px_rgba(0,0,0,0.1)] transition-transform duration-300 bg-gray-200 dark:bg-gray-800 dark:shadow-[0_-4px_10px_rgba(0,0,0,0.5)] z-10"
+    class="print:hidden sm:w-[40%] left-1/2 -translate-x-1/2 absolute w-full p-2 pb-4 shadow-[0_-4px_10px_rgba(0,0,0,0.1)] transition-transform duration-300 bg-gray-200 dark:bg-gray-800 dark:shadow-[0_-4px_10px_rgba(0,0,0,0.5)] z-10"
 >
     <div class="touch-manipulation grid grid-cols-4 gap-2 h-64">
         <button @click="clearAll" class="touch-manipulation rounded-lg text-xl font-medium transition-colors bg-red-100 text-red-600 active:bg-red-200 dark:bg-red-900/40 dark:text-red-400 dark:active:bg-red-900/60">AC</button>
@@ -1139,7 +1140,7 @@
         <button @click="doCalc" class="touch-manipulation rounded-lg text-xl font-medium shadow-sm transition-colors bg-green-500 text-white active:bg-green-600 dark:bg-green-600 dark:active:bg-green-700">=</button>
     </div>
 </div>
-<div class="absolute" :style="menuStyle">
+<div v-if="!isPrinting && activeMenuRow" class="absolute print:hidden" :style="menuStyle">
     <div
         v-if="activeMenuRow"
         @click="closeActionMenu"
@@ -1278,7 +1279,7 @@
     </div>
 </div>
 
-<div v-if="isInitialDataLoaded" ref="filterContainer" :style="{ '--mobile-label-w': mobileCardLabelWidth }" @scroll="handleFilterScroll" @focusin="onFilterFocusIn" @focusout="onFilterFocusOut" class="font-semibold text-gray-700 dark:text-gray-200 print:hidden mt-4 sm:mt-0 bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent rounded-lg border border-gray-200 dark:border-gray-700 sm:border-none shadow-sm sm:shadow-none p-2 sm:p-0 flex flex-col w-full overflow-x-auto">
+<div v-if="isInitialDataLoaded && !isPrinting" ref="filterContainer" :style="{ '--mobile-label-w': mobileCardLabelWidth }" @scroll="handleFilterScroll" @focusin="onFilterFocusIn" @focusout="onFilterFocusOut" class="font-semibold text-gray-700 dark:text-gray-200 print:hidden mt-4 sm:mt-0 bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent rounded-lg border border-gray-200 dark:border-gray-700 sm:border-none shadow-sm sm:shadow-none p-2 sm:p-0 flex flex-col w-full overflow-x-auto">
     <div class="flex flex-col items-center sm:flex-row w-full print:flex-row">
 
         <div class="px-2 sm:px-0 py-1.5 bg-gray-100 sm:bg-gray-200 dark:bg-gray-700 dark:sm:bg-gray-800 border-b sm:border-t-2 border-gray-200 sm:border-gray-300 dark:border-gray-600 flex items-center justify-between sm:block sm:text-center shadow-[2px_0_4px_rgba(0,0,0,0.05)] rounded-t-lg sm:rounded-none shrink-0 w-full sm:w-[var(--col-width)]"
@@ -1833,7 +1834,7 @@
         </div>
     </div>
 </footer>
-<div class="fixed pointer-events-none z-[100] transition-opacity duration-200"
+<div v-if="!isPrinting" class="fixed pointer-events-none z-[100] transition-opacity duration-200 print:hidden"
  :style="{
      left: '0px',
      top: '0px',

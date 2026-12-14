@@ -1,5 +1,5 @@
 <template>
-<div v-if="isInitialDataLoaded" v-show="summarySettings.showSummary" data-tour="summary" class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-8 print:border-none print:shadow-none">
+<div v-if="isInitialDataLoaded" v-show="summarySettings.showSummary" data-tour="summary" :class="!isChartOpen ? 'print:hidden' : ''" class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-2 print:border-none print:shadow-none">
     <div v-if="!isPrinting"
         @click="toggleChart"
         class="px-2 text-lg font-bold text-gray-700 dark:text-gray-300 flex justify-between items-center gap-1 transition-colors select-none"
