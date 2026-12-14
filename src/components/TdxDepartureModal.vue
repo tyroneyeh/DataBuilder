@@ -1,105 +1,93 @@
 <template>
-<div v-if="modal.isOpen"
-    class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
-    @click.self="$emit('close')">
-    <div
-        v-if="standbyActive"
-        class="fixed -inset-1 z-[70] bg-black text-white flex flex-col cursor-pointer select-none touch-pan-y"
-        :style="{ transform: `translate(${standbyJitter.x}px, ${standbyJitter.y}px)` }"
-        @click="onStandbyTap"
-        @wheel="onStandbyWheel"
-        @touchstart.passive="onStandbyTouchStart"
-        @touchmove="onStandbyTouchMove"
-    >
-        <div class="flex items-center justify-between px-5 pt-4">
-            <div class="text-4xl sm:text-5xl font-mono font-bold tabular-nums tracking-tight portrait:hidden">{{ nowClock }}</div>
-            <div class="ml-auto flex items-center gap-2">
-                <button
-                    type="button"
-                    @click.stop="standbyLocked = !standbyLocked"
-                    class="w-9 h-9 rounded-full flex items-center justify-center text-sm transition-colors"
-                    :class="standbyLocked ? 'text-amber-400 hover:bg-white/10' : 'text-gray-400 hover:text-white hover:bg-white/10'"
-                    :data-tooltip="standbyLocked ? translate('Unlock standby') : translate('Lock standby')"
-                >{{ standbyLocked ? '🔒' : '🔓' }}</button>
-                <button
-                    type="button"
-                    @click.stop="$emit('close')"
-                    class="w-9 h-9 rounded-full flex items-center justify-center text-sm text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
-                >✕</button>
-            </div>
-        </div>
-        <div class="flex-1 flex flex-col items-center justify-center gap-4 px-6 min-h-0">
-            <template v-if="standbyFocus">
-                <div class="flex items-center justify-center gap-2 text-sm flex-wrap px-2">
-                    <span class="text-gray-300 break-words text-center leading-snug">{{ modal.title || modal.query }}</span>
-                    <span v-if="standbyFocus.type" class="text-gray-400 shrink-0">{{ standbyFocus.type }}</span>
-                    <span v-if="standbyFocus.trainNo" class="font-mono text-gray-400 shrink-0">#{{ standbyFocus.trainNo }}</span>
-                    <span v-if="standbyFocus.delayMinutes > 0" class="text-amber-400 font-mono shrink-0">+{{ standbyFocus.delayMinutes }}m</span>
-                </div>
-                <div class="text-7xl sm:text-8xl font-mono font-bold tabular-nums text-red-600 leading-none">{{ standbyCountdown(standbyFocus) || standbyFocus.departure }}</div>
-                <div class="text-2xl sm:text-3xl font-mono tabular-nums text-gray-300">
-                    {{ standbyFocus.departure }}<template v-if="standbyFocus.arrival"> → {{ standbyFocus.arrival }}</template>
-                </div>
-            </template>
-            <div v-else class="text-2xl text-gray-500">{{ translate('No upcoming departures found.') }}</div>
-            <div ref="standbyListEl" class="w-full max-w-md flex flex-col gap-1 overflow-y-auto overscroll-contain min-h-0 max-h-[45vh]">
-                <div
-                    v-for="(s, i) in standbyItems"
-                    :key="'standby-' + i"
-                    class="flex items-baseline justify-between gap-3 px-3 py-1.5 rounded-lg"
-                    :class="i === standbyFocusIdx ? 'bg-red-500/15' : ''"
-                >
-                    <span class="font-mono font-bold tabular-nums" :class="i === standbyFocusIdx ? 'text-2xl text-red-500' : 'text-lg text-gray-300'">{{ s.departure }}</span>
-                    <span class="flex-1 text-xs text-gray-500 truncate text-right">{{ s.note || s.stopName || '' }}</span>
-                    <span class="font-mono tabular-nums text-xs" :class="i === standbyFocusIdx ? 'text-red-400' : 'text-gray-500'">{{ standbyCountdown(s) }}</span>
-                </div>
-            </div>
+<Transition
+    enter-active-class="transition duration-200 ease-out"
+    enter-from-class="opacity-0"
+    enter-to-class="opacity-100"
+    leave-active-class="transition duration-150 ease-in"
+    leave-from-class="opacity-100"
+    leave-to-class="opacity-0"
+>
+<div
+    v-if="modal.isOpen"
+    class="fixed -inset-1 z-[70] bg-black text-white flex flex-col select-none touch-pan-y"
+    :class="standbyLocked ? 'cursor-default' : 'cursor-pointer'"
+    :style="{ transform: `translate(${standbyJitter.x}px, ${standbyJitter.y}px)` }"
+    @click="onStandbyTap"
+    @wheel="onStandbyWheel"
+    @touchstart.passive="onStandbyTouchStart"
+    @touchmove="onStandbyTouchMove"
+>
+    <div class="flex items-center justify-between px-5 pt-4">
+        <div class="text-4xl sm:text-5xl font-mono font-bold tabular-nums tracking-tight portrait:hidden">{{ nowClock }}</div>
+        <div class="ml-auto flex items-center gap-1.5" @click.stop>
+            <button
+                v-if="!standbyLocked"
+                type="button"
+                :disabled="modal.loading"
+                @click="$emit('refresh')"
+                class="w-9 h-9 rounded-full flex items-center justify-center text-sm text-gray-400 hover:text-white hover:bg-white/10 disabled:opacity-50 transition-colors"
+                :title="translate('Refresh')"
+                :data-tooltip="translate('Refresh')"
+            ><span :class="modal.loading ? 'inline-block animate-spin' : ''">🔄</span></button>
+            <button
+                type="button"
+                @click="standbyLocked = !standbyLocked"
+                class="w-9 h-9 rounded-full flex items-center justify-center text-sm transition-colors"
+                :class="standbyLocked ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30' : 'text-gray-400 hover:text-white hover:bg-white/10'"
+                :title="standbyLocked ? translate('Unlock standby') : translate('Lock standby')"
+                :data-tooltip="standbyLocked ? translate('Unlock standby') : translate('Lock standby')"
+            >{{ standbyLocked ? '🔒' : '🔓' }}</button>
+            <button
+                type="button"
+                @click="$emit('close')"
+                class="w-9 h-9 rounded-full flex items-center justify-center text-sm text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+                :title="translate('Close')"
+            >✕</button>
         </div>
     </div>
-    <div
-        v-else
-        class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm p-6 relative cursor-pointer"
-        @click="standbyMode = true"
-    >
-        <button
-            type="button"
-            @click.stop="$emit('close')"
-            class="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center text-sm text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-        >✕</button>
-        <div v-if="modal.loading" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
-            <span class="inline-block animate-spin mr-1.5">⏳</span>{{ translate('Loading...') }}
+    <div class="flex-1 flex flex-col items-center justify-center gap-4 px-6 min-h-0">
+        <div v-if="modal.loading && !standbyFocus" class="text-lg text-gray-400">
+            <span class="inline-block animate-spin mr-2">⏳</span>{{ translate('Loading...') }}
         </div>
-        <div v-else-if="modal.error" class="p-3 rounded-lg bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 break-words">
+        <div v-else-if="modal.error && !standbyFocus" class="max-w-md p-4 rounded-xl bg-rose-950/60 border border-rose-800/70 text-sm text-rose-300 break-words text-center">
             {{ modal.error }}
         </div>
-        <div v-else-if="!modal.item" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
-            {{ translate('No upcoming departures found.') }}
-        </div>
-        <template v-else>
-            <div class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 break-words leading-snug mb-1">{{ modal.title || modal.query }}</div>
-            <div class="flex items-baseline justify-center gap-2">
-                <span class="text-6xl font-mono font-bold tabular-nums text-gray-900 dark:text-white leading-none">{{ modal.item.departure }}</span>
-                <span v-if="modal.item.arrival" class="text-2xl font-mono tabular-nums text-gray-400 dark:text-gray-500">→ {{ modal.item.arrival }}</span>
+        <template v-else-if="standbyFocus">
+            <div class="flex items-center justify-center gap-2 text-sm flex-wrap px-2">
+                <span class="text-gray-300 break-words text-center leading-snug">{{ modal.title || modal.query }}</span>
+                <span v-if="standbyFocus.type" class="text-gray-400 shrink-0">{{ standbyFocus.type }}</span>
+                <span v-if="standbyFocus.trainNo" class="font-mono text-gray-400 shrink-0">#{{ standbyFocus.trainNo }}</span>
+                <span v-if="standbyFocus.delayMinutes > 0" class="text-amber-400 font-mono shrink-0">+{{ standbyFocus.delayMinutes }}m</span>
             </div>
-            <div class="mt-4 flex justify-center">
-                <span
-                    v-if="getCountdown(modal.item.departure, modal.item.delayMinutes)"
-                    class="inline-block text-3xl font-mono tabular-nums font-bold px-4 py-1.5 rounded-2xl bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300"
-                >⏳ {{ getCountdown(modal.item.departure, modal.item.delayMinutes) }}</span>
+            <div class="text-7xl sm:text-8xl font-mono font-bold tabular-nums text-red-600 leading-none">{{ standbyCountdown(standbyFocus) || standbyFocus.departure }}</div>
+            <div class="text-2xl sm:text-3xl font-mono tabular-nums text-gray-300">
+                {{ standbyFocus.departure }}<template v-if="standbyFocus.arrival"> → {{ standbyFocus.arrival }}</template>
             </div>
-            <div v-if="modal.item.fare > 0" class="mt-1 text-xs font-mono font-bold tabular-nums text-amber-700 dark:text-amber-300">${{ Number(modal.item.fare).toLocaleString() }}</div>
-            <div v-if="modal.item.note || modal.item.stopName || modal.item.type || modal.item.trainNo || modal.item.delayMinutes > 0" class="mt-3 flex items-center justify-center gap-1.5 flex-wrap">
-                <span v-if="modal.item.note || modal.item.stopName" class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ modal.item.stopName || modal.item.note }}</span>
-                <span v-if="modal.item.type" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 shrink-0">{{ modal.item.type }}</span>
-                <span v-if="modal.item.trainNo" class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 shrink-0">#{{ modal.item.trainNo }}</span>
-                <span
-                    v-if="modal.item.delayMinutes > 0"
-                    class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 shrink-0"
-                >+{{ modal.item.delayMinutes }}m</span>
+            <div v-if="modal.error" class="text-xs text-rose-400 bg-rose-950/50 border border-rose-800/50 px-3 py-1 rounded-full">
+                {{ modal.error }}
             </div>
         </template>
+        <div v-else class="text-2xl text-gray-500">{{ translate('No upcoming departures found.') }}</div>
+        <div v-if="standbyItems.length" ref="standbyListEl" @click.stop class="w-full max-w-md flex flex-col gap-1 overflow-y-auto overscroll-contain min-h-0 max-h-[45vh]">
+            <div
+                v-for="(s, i) in standbyItems"
+                :key="'standby-' + i"
+                @click="selectStandbyItem(s)"
+                class="flex items-baseline justify-between gap-3 px-3 py-1.5 rounded-lg transition-colors"
+                :class="[
+                    i === standbyFocusIdx ? 'bg-red-500/15' : (standbyLocked ? '' : 'hover:bg-white/5'),
+                    standbyLocked ? 'cursor-default' : 'cursor-pointer'
+                ]"
+            >
+                <span class="font-mono font-bold tabular-nums" :class="i === standbyFocusIdx ? 'text-2xl text-red-500' : 'text-lg text-gray-300'">{{ s.departure }}</span>
+                <span class="flex-1 text-xs text-gray-500 truncate text-right">{{ s.note || s.stopName || '' }}</span>
+                <span v-if="s.delayMinutes > 0" class="font-mono tabular-nums text-xs text-amber-400 shrink-0">+{{ s.delayMinutes }}m</span>
+                <span class="font-mono tabular-nums text-xs" :class="i === standbyFocusIdx ? 'text-red-400' : 'text-gray-500'">{{ standbyCountdown(s) }}</span>
+            </div>
+        </div>
     </div>
 </div>
+</Transition>
 </template>
 
 <script>
@@ -113,10 +101,10 @@ export default {
         nowTick: { type: Number, default: 0 },
         getCountdown: { type: Function, required: true }
     },
-    emits: ['close'],
-    setup(props) {
-        const standbyMode = ref(false)
+    emits: ['close', 'refresh'],
+    setup(props, { emit }) {
         const standbyLocked = ref(false)
+        const selectedStandbyKey = ref('')
         const standbyNow = ref(Date.now())
         const standbyJitter = ref({ x: 0, y: 0 })
         const standbyListEl = ref(null)
@@ -125,9 +113,7 @@ export default {
         let standbyTimer = null
         let wakeLockSentinel = null
 
-        const standbyActive = computed(() =>
-            standbyMode.value && Boolean(props.modal.isOpen)
-        )
+        const standbyActive = computed(() => Boolean(props.modal.isOpen))
 
         const formatStandbyClock = (ms) => {
             const d = new Date(ms)
@@ -179,8 +165,19 @@ export default {
             return list.slice(0, 30)
         })
 
+        const standbyItemKey = (item) => `${item?.departure || ''}|${item?.trainNo || ''}|${item?.type || ''}|${item?.note || item?.stopName || ''}`
+
+        const selectStandbyItem = (item) => {
+            if (standbyLocked.value || !item) return
+            selectedStandbyKey.value = standbyItemKey(item)
+        }
+
         const standbyFocus = computed(() => {
             if (!standbyItems.value.length) return props.modal.item || null
+            if (selectedStandbyKey.value) {
+                const picked = standbyItems.value.find(item => standbyItemKey(item) === selectedStandbyKey.value)
+                if (picked) return picked
+            }
             const now = standbyNow.value
             return standbyItems.value.find(item => departureTs(item) >= now) || standbyItems.value[standbyItems.value.length - 1]
         })
@@ -194,7 +191,7 @@ export default {
         }
 
         const onStandbyTap = () => {
-            if (!standbyLocked.value) standbyMode.value = false
+            if (!standbyLocked.value) emit('close')
         }
 
         let standbyLastTouchY = null
@@ -257,6 +254,7 @@ export default {
                 standbyNow.value = Date.now()
                 nowClock.value = formatStandbyClock(standbyNow.value)
                 standbyLocked.value = false
+                selectedStandbyKey.value = ''
                 startStandbyTimer()
                 requestStandbyWakeLock()
             } else {
@@ -264,12 +262,9 @@ export default {
                 try { await wakeLockSentinel?.release() } catch {}
                 wakeLockSentinel = null
             }
-        })
+        }, { immediate: true })
 
-        watch(() => props.modal.isOpen, (open) => {
-            if (open) standbyMode.value = false
-        })
-        document.addEventListener('visibilitychange', () => {
+        const onVisibilityChange = () => {
             if (!standbyActive.value) return
             if (document.visibilityState === 'visible') {
                 standbyNow.value = Date.now()
@@ -279,13 +274,15 @@ export default {
             } else {
                 stopStandbyTimer()
             }
-        })
+        }
+        document.addEventListener('visibilitychange', onVisibilityChange)
         onUnmounted(() => {
+            document.removeEventListener('visibilitychange', onVisibilityChange)
             stopStandbyTimer()
             try { wakeLockSentinel?.release() } catch {}
         })
 
-        return { translate, standbyActive, standbyMode, standbyLocked, onStandbyTap, onStandbyWheel, onStandbyTouchStart, onStandbyTouchMove, standbyListEl, nowClock, standbyJitter, standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown }
+        return { translate, standbyLocked, selectStandbyItem, onStandbyTap, onStandbyWheel, onStandbyTouchStart, onStandbyTouchMove, standbyListEl, nowClock, standbyJitter, standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown }
     }
 }
 </script>

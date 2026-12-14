@@ -1757,7 +1757,7 @@
 />
 
 <TdxModal :ctx="tdxCtx" />
-<TdxDepartureModal :modal="tdxBigDeparture" :now-tick="tdxNowTick" :get-countdown="(d, delay) => getTdxCountdownText(d, tdxBigDeparture.date, delay)" @close="tdxBigDeparture.isOpen = false" />
+<TdxDepartureModal :modal="tdxBigDeparture" :now-tick="tdxNowTick" :get-countdown="(d, delay) => getTdxCountdownText(d, tdxBigDeparture.date, delay)" @close="tdxBigDeparture.isOpen = false" @refresh="refreshTdxBigDeparture" />
 <MoodPicker :modal="moodPicker" @select="selectMood" @close="closeMoodPicker" />
 <PhotoViewer :viewer="photoViewer" :row-index="photoViewerRowIndex" :total-rows="filteredRows.length" :can-step="canStepPhotoViewer" :can-navigate="canNavigatePhotoViewer" @overlay-click="onPhotoViewerClick" @touch-start="onPhotoViewerTouchStart" @touch-end="onPhotoViewerTouchEnd" @step="stepPhotoViewer" @navigate="navigatePhotoViewer" @clear-all="clearAllPhotosInViewer" @delete-photo="deletePhotoInViewer" />
 <AttachmentViewer :viewer="attachmentViewer" :files="attachmentViewerFiles" :file="attachmentViewerFile" @close="closeAttachmentViewer" @step="stepAttachmentViewer" @download="downloadAttachment" @delete="deleteAttachmentInViewer" />
@@ -5359,6 +5359,8 @@ export default {
 
         const tdxBigDeparture = reactive({
             isOpen: false,
+            rowId: null,
+            colId: '',
             loading: false,
             error: '',
             query: '',
@@ -5380,6 +5382,8 @@ export default {
             const query = String(row?.[col.id] || '').trim()
             if (!query) return
             tdxBigDeparture.isOpen = true
+            tdxBigDeparture.rowId = row.id
+            tdxBigDeparture.colId = col.id
             tdxBigDeparture.loading = true
             tdxBigDeparture.error = ''
             tdxBigDeparture.query = query
@@ -5411,6 +5415,29 @@ export default {
             tdxBigDeparture.date = cached?.date || ''
             tdxBigDeparture.list = list
             tdxBigDeparture.item = getTdxNextDepartureItem(list, cached?.date)
+            tdxBigDeparture.loading = false
+        }
+
+        const refreshTdxBigDeparture = async () => {
+            if (!tdxBigDeparture.isOpen || tdxBigDeparture.loading) return
+            const row = rows.value.find(r => r.id === tdxBigDeparture.rowId)
+            const col = columns.value.find(c => c.id === tdxBigDeparture.colId)
+            if (!row || !col) return
+            tdxBigDeparture.loading = true
+            tdxBigDeparture.error = ''
+            const result = await fetchTdxTimetable(row, col, true)
+            if (!tdxBigDeparture.isOpen) return
+            if (result?.error) {
+                tdxBigDeparture.error = result.error
+                tdxBigDeparture.loading = false
+                return
+            }
+            const list = result?.items?.length ? result.items : (result?.scheduleItems?.length ? result.scheduleItems : [])
+            tdxBigDeparture.mode = result?.mode || tdxBigDeparture.mode
+            tdxBigDeparture.title = result?.title || tdxBigDeparture.title
+            tdxBigDeparture.date = result?.date || tdxBigDeparture.date
+            tdxBigDeparture.list = list
+            tdxBigDeparture.item = getTdxNextDepartureItem(list, tdxBigDeparture.date)
             tdxBigDeparture.loading = false
         }
 
@@ -21557,6 +21584,7 @@ export default {
             tdxNowTick,
             tdxBigDeparture,
             openTdxBigDeparture,
+            refreshTdxBigDeparture,
             tdxModal,
             tdxMapOpen,
             tdxMapFullscreen,
