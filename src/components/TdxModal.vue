@@ -81,53 +81,45 @@
             </span>
         </div>
         <div class="mb-3 p-2.5 rounded-lg bg-gray-50 dark:bg-gray-700/40 border border-gray-200 dark:border-gray-700 space-y-2">
-            <div class="grid grid-cols-4 gap-0.5 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-lg">
+            <div class="grid grid-cols-4 gap-0.5 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-lg *:py-1 *:px-0.5 *:text-[11px] sm:*:text-xs *:font-bold *:rounded-md *:transition-all *:truncate">
                 <button
                     type="button"
                     @click="setTdxPickerMode('thsr')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
                     :class="tdxPicker.mode === 'thsr' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
                 >🚅 {{ translate('THSR') }}</button>
                 <button
                     type="button"
                     @click="setTdxPickerMode('tra')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
                     :class="tdxPicker.mode === 'tra' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
                 >🚆 {{ translate('TRA') }}</button>
                 <button
                     type="button"
                     @click="setTdxPickerMode('mrt')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
                     :class="tdxPicker.mode === 'mrt' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
                 >🚇 {{ translate('MRT') }}</button>
                 <button
                     type="button"
                     @click="setTdxPickerMode('bus')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
                     :class="tdxPicker.mode === 'bus' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
                 >🚌 {{ translate('Bus') }}</button>
                 <button
                     type="button"
                     @click="setTdxPickerMode('air')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
                     :class="tdxPicker.mode === 'air' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
                 >✈️ {{ translate('Flight') }}</button>
                 <button
                     type="button"
                     @click="setTdxPickerMode('ship')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
                     :class="tdxPicker.mode === 'ship' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
                 >⛴️ {{ translate('Ferry') }}</button>
                 <button
                     type="button"
                     @click="setTdxPickerMode('bike')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
                     :class="tdxPicker.mode === 'bike' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
                 >🚲 {{ translate('YouBike') }}</button>
                 <button
                     type="button"
                     @click="setTdxPickerMode('parking')"
-                    class="py-1 px-0.5 text-[11px] sm:text-xs font-bold rounded-md transition-all truncate"
                     :class="tdxPicker.mode === 'parking' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
                 >🅿️ {{ translate('Parking') }}</button>
             </div>
@@ -334,53 +326,47 @@
             </div>
         </div>
         <div v-if="tdxPicker.mode === 'air' && tdxModal.mode === 'air' && !tdxModal.loading && !tdxModal.error && tdxModal.items.some(i => i.direction === 0) && tdxModal.items.some(i => i.direction === 1)" class="mb-2">
-            <div class="grid grid-cols-2 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-lg">
-                <button type="button" @click="tdxAirDirection = 0" class="py-1 px-2 text-xs font-bold rounded-md transition-all" :class="tdxAirDirection === 0 ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'">🛫 {{ translate('Departure') }}</button>
-                <button type="button" @click="tdxAirDirection = 1" class="py-1 px-2 text-xs font-bold rounded-md transition-all" :class="tdxAirDirection === 1 ? 'bg-white dark:bg-gray-600 text-emerald-600 dark:text-emerald-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'">🛬 {{ translate('Arrival') }}</button>
+            <div class="grid grid-cols-2 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-lg *:py-1 *:px-2 *:text-xs *:font-bold *:rounded-md *:transition-all">
+                <button type="button" @click="tdxAirDirection = 0" :class="tdxAirDirection === 0 ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'">🛫 {{ translate('Departure') }}</button>
+                <button type="button" @click="tdxAirDirection = 1" :class="tdxAirDirection === 1 ? 'bg-white dark:bg-gray-600 text-emerald-600 dark:text-emerald-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'">🛬 {{ translate('Arrival') }}</button>
             </div>
         </div>
         <div v-if="tdxPicker.mode === 'mrt' && tdxModal.mode === 'mrt' && !tdxModal.loading && !tdxModal.error && (tdxModal.items.length || tdxModal.scheduleItems.length) && !tdxModal.items.some(i => i.kind === 'station')" class="mb-2">
-            <div class="grid grid-cols-2 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-lg">
+            <div class="grid grid-cols-2 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-lg *:py-1 *:px-2 *:text-xs *:font-bold *:rounded-md *:transition-all">
                 <button
                     type="button"
                     @click="tdxMrtTab = 'live'"
-                    class="py-1 px-2 text-xs font-bold rounded-md transition-all"
                     :class="tdxMrtTab === 'live' ? 'bg-white dark:bg-gray-600 text-emerald-600 dark:text-emerald-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
                 >📡 {{ translate('Live') }}</button>
                 <button
                     type="button"
                     @click="tdxMrtTab = 'schedule'"
-                    class="py-1 px-2 text-xs font-bold rounded-md transition-all"
                     :class="tdxMrtTab === 'schedule' ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
                 >🕒 {{ translate('Timetable') }}</button>
             </div>
         </div>
         <div v-if="tdxPicker.mode === 'bus' && tdxModal.mode === 'bus' && !tdxModal.loading && !tdxModal.error && (tdxModal.items.length || tdxModal.scheduleItems.length) && !tdxModal.items.some(i => i.kind === 'route')" class="space-y-1.5 mb-2">
-            <div class="grid grid-cols-2 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-lg">
+            <div class="grid grid-cols-2 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-lg *:py-1 *:px-2 *:text-xs *:font-bold *:rounded-md *:transition-all">
                 <button
                     type="button"
                     @click="tdxBusTab = 'live'"
-                    class="py-1 px-2 text-xs font-bold rounded-md transition-all"
                     :class="tdxBusTab === 'live' ? 'bg-white dark:bg-gray-600 text-emerald-600 dark:text-emerald-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
                 >📡 {{ translate('Live') }}</button>
                 <button
                     type="button"
                     @click="tdxBusTab = 'schedule'"
-                    class="py-1 px-2 text-xs font-bold rounded-md transition-all"
                     :class="tdxBusTab === 'schedule' ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
                 >🕒 {{ translate('Timetable') }}</button>
             </div>
-            <div class="grid grid-cols-2 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-lg">
+            <div class="grid grid-cols-2 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-lg *:py-1 *:px-2 *:text-xs *:font-bold *:rounded-md *:transition-all *:truncate">
                 <button
                     type="button"
                     @click="tdxBusDirection = 0"
-                    class="py-1 px-2 text-xs font-bold rounded-md transition-all truncate"
                     :class="tdxBusDirection === 0 ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
                 >{{ tdxModal.outboundLabel || translate('Outbound') }}</button>
                 <button
                     type="button"
                     @click="tdxBusDirection = 1"
-                    class="py-1 px-2 text-xs font-bold rounded-md transition-all truncate"
                     :class="tdxBusDirection === 1 ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
                 >{{ tdxModal.inboundLabel || translate('Inbound') }}</button>
             </div>

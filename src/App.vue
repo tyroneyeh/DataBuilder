@@ -1081,23 +1081,24 @@
     ></div>
     <div
         v-if="activeMenuRow"
-        class="absolute right-1 w-[180px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-xl rounded-md z-[99] flex flex-col overflow-hidden transform origin-top-right"
+        class="absolute right-1 w-[180px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-xl rounded-md z-[99] flex flex-col overflow-hidden transform origin-top-right [&>button]:px-3 [&>button]:py-3 sm:[&>button]:py-2 [&>button]:text-base sm:[&>button]:text-sm [&>button]:text-left [&>button]:flex [&>button]:items-center [&>button]:transition-colors"
     >
         <button @click="ExpandNote"
             :class="[
                 activeMenuRow.isExpanded ? 'text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-gray-700' :
                 activeMenuRow.note && activeMenuRow.note.trim() !== '' ? 'text-white bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 shadow-sm' : 'text-blue-500 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-gray-700'
             ]"
-            class="px-3 py-3 sm:py-2 text-base sm:text-sm text-left flex items-center transition-colors">📝 {{ activeMenuRow.note && activeMenuRow.note.trim() !== '' && !activeMenuRow.isExpanded ? translate('Note (*)') : translate('Note') }}</button>
-        <button @click="addRow(null, { blankDateTime: true })" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center transition-colors">➕ {{ translate('Add') }}</button><button @click="copyRow(0)" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center transition-colors">📄 {{ translate('Copy') }}</button>
-        <button v-if="hasDateColumn" @click="copyRow(1)" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center transition-colors">📄 {{ translate('Copy (no date)') }}</button>
+        >📝 {{ activeMenuRow.note && activeMenuRow.note.trim() !== '' && !activeMenuRow.isExpanded ? translate('Note (*)') : translate('Note') }}</button>
+        <button @click="addRow(null, { blankDateTime: true })" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">➕ {{ translate('Add') }}</button>
+        <button @click="copyRow(0)" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">📄 {{ translate('Copy') }}</button>
+        <button v-if="hasDateColumn" @click="copyRow(1)" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">📄 {{ translate('Copy (no date)') }}</button>
         <button v-if="hasDateColumn" @click="openRecurringModal()"
             :class="activeMenuRow.recurring?.frequency ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 font-medium' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'"
-            class="px-3 py-3 sm:py-2 text-base sm:text-sm text-left flex items-center transition-colors">🔁 {{ translate('Recurring') }}<span v-if="activeMenuRow.recurring?.frequency" class="ml-auto text-xs opacity-80">{{ getRecurringLabel(activeMenuRow.recurring.frequency) }}</span></button>
-        <button v-if="hasDateColumn" @click="pushRowToCalendar()" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center transition-colors">📅 {{ translate('Add to Calendar') }}</button>
-        <button @click="shareRow" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 text-left flex items-center transition-colors font-medium">🔗 {{ translate('Share') }}</button>
+        >🔁 {{ translate('Recurring') }}<span v-if="activeMenuRow.recurring?.frequency" class="ml-auto text-xs opacity-80">{{ getRecurringLabel(activeMenuRow.recurring.frequency) }}</span></button>
+        <button v-if="hasDateColumn" @click="pushRowToCalendar()" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">📅 {{ translate('Add to Calendar') }}</button>
+        <button @click="shareRow" class="text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 font-medium">🔗 {{ translate('Share') }}</button>
         <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-        <button @click="removeRow()" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-gray-700 text-left flex items-center transition-colors">✖ {{ translate('Delete') }}</button>
+        <button @click="removeRow()" class="text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-gray-700">✖ {{ translate('Delete') }}</button>
     </div>
 </div>
 <div v-if="scanningTarget" class="fixed bottom-0 left-0 z-50 w-full bg-white dark:bg-gray-900 rounded-t-2xl shadow-[0_-10px_40px_rgba(0,0,0,0.1)] dark:shadow-[0_-10px_40px_rgba(0,0,0,0.5)] overflow-hidden border-t border-gray-200 dark:border-gray-800 transition-colors duration-300">
@@ -1130,14 +1131,14 @@
                 </div>
             </button>
 
-            <div class="flex flex-col gap-3 mt-3">
+            <div class="flex flex-col gap-3 mt-3 *:py-3.5 *:rounded-xl *:font-bold *:active:scale-95 *:transition-all *:flex *:items-center *:justify-center *:gap-2 *:focus:outline-none">
                 <button
                     @click="triggerQRFileUpload"
-                    class="flex-1 bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200 py-3.5 rounded-xl font-bold shadow-sm hover:bg-gray-200 dark:hover:bg-gray-600 active:scale-95 transition-all flex items-center justify-center gap-2 focus:outline-none"
+                    class="flex-1 bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-200 dark:hover:bg-gray-600"
                 >🖼️</button>
                 <button
                     @click="openScanner"
-                    class="flex-[2] bg-indigo-600 text-white py-3.5 rounded-xl font-bold shadow-md hover:bg-indigo-700 hover:shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 focus:outline-none"
+                    class="flex-[2] bg-indigo-600 text-white shadow-md hover:bg-indigo-700 hover:shadow-lg"
                 >🚀</button>
             </div>
         </div>

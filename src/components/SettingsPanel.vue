@@ -76,26 +76,26 @@
                             </select>
                         </span>
                     </div>
-                    <div v-else-if="newColType === 'translate'" class="flex items-center gap-2 bg-indigo-50 dark:bg-indigo-900/30 px-2 py-1.5 rounded-md border border-indigo-200 dark:border-indigo-800 flex-[1.5] min-w-0">
-                        <select v-model="translateSourceCol" class="flex-1 min-w-0 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-gray-700 dark:text-white text-base">
+                    <div v-else-if="newColType === 'translate'" class="flex items-center gap-2 bg-indigo-50 dark:bg-indigo-900/30 px-2 py-1.5 rounded-md border border-indigo-200 dark:border-indigo-800 flex-[1.5] min-w-0 [&>select]:flex-1 [&>select]:min-w-0 [&>select]:border [&>select]:border-gray-300 dark:[&>select]:border-gray-600 [&>select]:px-2 [&>select]:py-1 [&>select]:rounded-md [&>select]:focus:outline-none [&>select]:focus:ring-2 [&>select]:focus:ring-indigo-500 [&>select]:bg-white dark:[&>select]:bg-gray-700 dark:[&>select]:text-white [&>select]:text-base">
+                        <select v-model="translateSourceCol">
                             <option value="" disabled>{{ translate('Source Column') }}</option>
                             <option v-for="c in translatableColumns" :key="'T'+c.id" :value="c.id">{{ c.label }}</option>
                         </select>
                         <span class="text-gray-500 dark:text-gray-400 font-bold shrink-0">→</span>
-                        <select v-model="newColTargetLang" class="flex-1 min-w-0 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-gray-700 dark:text-white text-base">
+                        <select v-model="newColTargetLang">
                             <option v-for="lang in translateTargetLangOptions" :key="lang.value" :value="lang.value">{{ lang.label }}</option>
                         </select>
                     </div>
-                    <div v-else-if="newColType === 'exchange'" class="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-amber-50 dark:bg-amber-900/30 px-2 py-1.5 rounded-md border border-amber-200 dark:border-amber-800 flex-[2] min-w-0">
-                        <select v-model="exchangeSourceCol" class="flex-1 min-w-[90px] border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white dark:bg-gray-700 dark:text-white text-base">
+                    <div v-else-if="newColType === 'exchange'" class="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-amber-50 dark:bg-amber-900/30 px-2 py-1.5 rounded-md border border-amber-200 dark:border-amber-800 flex-[2] min-w-0 [&>select]:border [&>select]:border-gray-300 dark:[&>select]:border-gray-600 [&>select]:px-2 [&>select]:py-1 [&>select]:rounded-md [&>select]:focus:outline-none [&>select]:focus:ring-2 [&>select]:focus:ring-amber-500 [&>select]:bg-white dark:[&>select]:bg-gray-700 dark:[&>select]:text-white [&>select]:text-base">
+                        <select v-model="exchangeSourceCol" class="flex-1 min-w-[90px]">
                             <option value="" disabled>{{ translate('Source Column') }}</option>
                             <option v-for="c in exchangeSourceColumns" :key="'X'+c.id" :value="c.id">{{ c.label }}</option>
                         </select>
-                        <select v-model="exchangeFromCurrency" class="w-24 shrink-0 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white dark:bg-gray-700 dark:text-white text-base">
+                        <select v-model="exchangeFromCurrency" class="w-24 shrink-0">
                             <option v-for="cur in currencyOptions" :key="'F'+cur.code" :value="cur.code">{{ cur.code }}</option>
                         </select>
                         <span class="text-gray-500 dark:text-gray-400 font-bold shrink-0">→</span>
-                        <select v-model="exchangeToCurrency" class="w-24 shrink-0 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white dark:bg-gray-700 dark:text-white text-base">
+                        <select v-model="exchangeToCurrency" class="w-24 shrink-0">
                             <option v-for="cur in exchangeToCurrencyOptions" :key="'To'+cur.code" :value="cur.code">{{ cur.code }}</option>
                         </select>
                         <input v-model="exchangeCustomRate" type="number" step="any" min="0" :placeholder="translate('Auto rate')" class="w-24 shrink-0 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 text-sm">

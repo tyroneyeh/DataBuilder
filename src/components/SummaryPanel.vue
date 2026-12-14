@@ -337,12 +337,11 @@
                         {{ translate('{count} days').replace('{count}', calendarMonthData.recordedDays) }}
                     </span>
                 </div>
-                <div class="print:hidden flex items-center gap-1.5 ml-auto shrink-0">
+                <div class="print:hidden flex items-center gap-1.5 ml-auto shrink-0 [&>button]:h-[26px] [&>button]:px-2 [&>button]:rounded-md [&>button]:text-[11px] [&>button]:font-bold [&>button]:flex [&>button]:items-center [&>button]:gap-1 [&>button]:border [&>button]:transition-colors [&>button]:whitespace-nowrap">
                     <button
                         v-if="isHeatmapChartOpen && isCalendarViewMode"
                         type="button"
                         @click.stop="openHolidayWorkspace"
-                        class="h-[26px] px-2 rounded-md text-[11px] font-bold flex items-center gap-1 border transition-colors whitespace-nowrap"
                         :class="holidayWorkspaceKey
                             ? 'bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700 hover:bg-rose-100 dark:hover:bg-rose-900/60'
                             : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
@@ -352,7 +351,6 @@
                         v-if="isHeatmapChartOpen && isCalendarViewMode && !calendarOnlyMode && hasCalendarFieldCol"
                         type="button"
                         @click.stop="toggleCalendarDisplayMode"
-                        class="h-[26px] px-2 rounded-md text-[11px] font-bold flex items-center gap-1 border transition-colors whitespace-nowrap"
                         :class="calendarDisplayMode === 'field'
                             ? 'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-300 dark:border-indigo-700'
                             : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
@@ -362,17 +360,15 @@
                         v-if="isHeatmapChartOpen && isCalendarViewMode && !calendarOnlyMode && calendarDisplayMode === 'field' && hasCalendarCheckboxCol"
                         type="button"
                         @click.stop="toggleCalendarShowDoneItems"
-                        class="h-[26px] px-2 rounded-md text-[11px] font-bold flex items-center gap-1 border transition-colors whitespace-nowrap"
                         :class="calendarShowDoneItems
                             ? 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-700'
                             : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
                         :data-tooltip="calendarShowDoneItems ? translate('Hide completed') : translate('Show completed')"
                     >{{ calendarShowDoneItems ? '✅ ' + translate('Done') : '🚫 ' + translate('Done') }}</button>
-                    <div v-show="isHeatmapChartOpen && !calendarOnlyMode" class="inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none">
+                    <div v-show="isHeatmapChartOpen && !calendarOnlyMode" class="inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none *:px-2.5 *:py-1 *:text-xs *:font-bold *:rounded-md *:transition-all *:whitespace-nowrap *:flex *:items-center *:gap-1">
                         <button
                             type="button"
                             @click.stop="setHeatmapViewMode('heatmap')"
-                            class="px-2.5 py-1 text-xs font-bold rounded-md transition-all whitespace-nowrap flex items-center gap-1"
                             :class="isHeatmapViewMode
                                 ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
                                 : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
@@ -380,7 +376,6 @@
                         <button
                             type="button"
                             @click.stop="setHeatmapViewMode('calendar')"
-                            class="px-2.5 py-1 text-xs font-bold rounded-md transition-all whitespace-nowrap flex items-center gap-1"
                             :class="isCalendarViewMode
                                 ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
                                 : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
