@@ -2616,18 +2616,15 @@ export default {
         const fileInput = ref(null)
 
         const isChartOpen = ref(localStorage.getItem('ty_chart_open'))
-        const isTableOpen = ref(localStorage.getItem('ty_table_open') !== '0')
+        const isTableOpen = ref(true)
         const toggleTable = () => {
             isTableOpen.value = !isTableOpen.value
             if (isTableOpen.value) {
-                localStorage.removeItem('ty_table_open')
                 nextTick(() => {
                     if (tableContainer.value) {
                         handleTableScroll({ target: tableContainer.value }, true)
                     }
                 })
-            } else {
-                localStorage.setItem('ty_table_open', '0')
             }
         }
         const isInitialDataLoaded = ref(false)
