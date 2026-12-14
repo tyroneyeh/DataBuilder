@@ -7134,7 +7134,11 @@ export default {
 
         const chartBaseRows = computed(() => {
             let result = coreFilteredRows.value
-            if (isCollapseFutureEnabled.value) {
+            const hasExplicitDateFilter = Boolean(
+                (selectedChartDate.value && selectedChartDateColId.value) ||
+                Object.values(dateRangeFilters.value).some(r => r && (r.start !== '' || r.end !== ''))
+            )
+            if (isCollapseFutureEnabled.value && !hasExplicitDateFilter) {
                 result = result.filter(row => !isRowFutureDated(row))
             }
             const chartDate = selectedChartDate.value
