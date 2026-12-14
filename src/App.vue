@@ -227,9 +227,6 @@
                         @click.stop="openGcalRecurringScopeModal(row)"
                         class="ml-1 text-xs text-sky-600 dark:text-sky-400 hover:scale-110 transition-transform"
                         :data-tooltip="translate('Recurring Google Calendar event')">🔁</button>
-                    <span v-if="!isPrinting && row._gcalSpan"
-                        class="ml-1 text-[10px] font-bold px-1 py-0.5 rounded bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300 tabular-nums"
-                    >{{ row._gcalSpan }}</span>
                 </td>
 
                 <td v-for="(col, colIndex) in columns" :key="col.id"
@@ -925,9 +922,6 @@
                         @click.stop="openGcalRecurringScopeModal(row)"
                         class="ml-1 text-xs text-sky-600 dark:text-sky-400 hover:scale-110 transition-transform"
                         :data-tooltip="translate('Recurring Google Calendar event')">🔁</button>
-                    <span v-if="!isPrinting && row._gcalSpan"
-                        class="ml-1 text-[10px] font-bold px-1 py-0.5 rounded bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300 tabular-nums"
-                    >{{ row._gcalSpan }}</span>
                 </td>
                 <td v-if="columns.length > 0" class="hidden print:table-cell left-0 z-10 print:static bg-blue-50/80 dark:bg-indigo-900/40 print:bg-transparent border sm:border print:border border-gray-300 dark:border-gray-700"><input type="text" v-model="row.label" @change="onDataEdited('rows')" @click="speakFeedback($event.target.value)" class="w-full min-w-0 text-right truncate bg-transparent outline-none focus:border-blue-500 p-2 text-base print:py-0 print:text-sm text-gray-800 dark:text-white dark:placeholder-gray-500"></td>
                 <td :colspan="columns.length > 0 ? columns.length + 1 : 1"
@@ -16136,8 +16130,9 @@ export default {
                 const calendar = catCol && row[catCol.id] != null ? String(row[catCol.id]).trim() : ''
                 const note = noteCol && row[noteCol.id] != null ? String(row[noteCol.id]).trim() : ''
                 const recurring = Boolean(row.recurringEventId)
-                const span = row._gcalSpan || ''
-                ;(byDate[dateStr] = byDate[dateStr] || []).push({ title, time, location, calendar, note, recurring, span })
+                const isMultiDay = Boolean(row._gcalMultiDay)
+                const eventKey = row.calendarEventId || `${title}::${calendar}`
+                ;(byDate[dateStr] = byDate[dateStr] || []).push({ title, time, location, calendar, note, recurring, isMultiDay, eventKey })
             }
             for (const k of Object.keys(byDate)) {
                 byDate[k].sort((a, b) => (a.time || '').localeCompare(b.time || ''))
@@ -16760,7 +16755,7 @@ export default {
             ).filter(Boolean)
             const holidaySuffix = holidayParts.length ? ` [${holidayParts.join(' / ')}]` : ''
             const gcalSuffix = cell.gcalEvents?.length
-                ? `\n${cell.gcalEvents.map(ev => `📅 ${ev.recurring ? '🔁 ' : ''}${ev.span ? `[${ev.span}] ` : ''}${ev.time ? ev.time + ' ' : ''}${ev.title}`).join('\n')}`
+                ? `\n${cell.gcalEvents.map(ev => `📅 ${ev.recurring ? '🔁 ' : ''}${ev.time ? ev.time + ' ' : ''}${ev.title}`).join('\n')}`
                 : ''
             const header = `${cell.dateStr}${getWeekdayStr(cell.dateStr)}${holidaySuffix}`
             if (!selectedChartDateColId.value) return `${header}${gcalSuffix}`
