@@ -95,8 +95,19 @@
                 @click="toggleChartSection('pie')"
                 class="flex items-center justify-between cursor-pointer select-none"
             >
-                <span class="flex items-center gap-2 min-w-0">
+                <span class="flex items-center gap-2 min-w-0 flex-wrap">
                     <span class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1.5 shrink-0">🥧 {{ translate('Pie Chart') }}</span>
+                    <span v-if="pieChartStats" @click.stop
+                        class="text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
+                        :title="isChartPrivacyMode ? '***' : pieChartStats.total.toLocaleString()"
+                    >
+                        {{ translate('Total') }} {{ isChartPrivacyMode ? '***' : (formatNumber(pieChartStats.total) || '0') }}
+                    </span>
+                    <span v-if="pieChartStats" @click.stop
+                        class="text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300"
+                    >
+                        {{ pieChartStats.count }} {{ translate('Items') }} · {{ pieChartStats.categories }} {{ translate('Category') }}
+                    </span>
                     <span v-if="chartBalance" @click.stop
                         class="text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap"
                         :class="chartBalance.net > 0
@@ -533,6 +544,20 @@ export default {
             if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return
             props.ctx.stepCalendarMonth(dx < 0 ? 1 : -1)
         }
+        const pieChartStats = computed(() => {
+            const items = unref(props.ctx.customLegendItems) || []
+            if (!items.length) return null
+            let total = 0
+            let count = 0
+            let categories = 0
+            for (const item of items) {
+                if (item.hidden) continue
+                total += Number(item.value) || 0
+                count += Number(item.count) || 0
+                categories++
+            }
+            return { total, count, categories }
+        })
         onMounted(syncChartWhenMounted)
         watch(
             () => [unref(props.ctx.isInitialDataLoaded), unref(props.ctx.isChartOpen)],
@@ -540,7 +565,7 @@ export default {
                 if (loaded && open) syncChartWhenMounted()
             }
         )
-        return { ...props.ctx, translate, calendarOnlyMode, isCalendarViewMode, isHeatmapViewMode, onCalendarTouchStart, onCalendarTouchEnd }
+        return { ...props.ctx, translate, calendarOnlyMode, isCalendarViewMode, isHeatmapViewMode, pieChartStats, onCalendarTouchStart, onCalendarTouchEnd }
     }
 }
 </script>
