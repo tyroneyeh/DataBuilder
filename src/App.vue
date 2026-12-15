@@ -1445,7 +1445,7 @@
             </span>
             <button type="button" @click="triggerQRFileUpload" class="shrink-0 px-2 py-1 rounded-lg bg-white dark:bg-gray-800 border border-indigo-200 dark:border-indigo-700 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-800/60 transition-colors" :title="translate('Scan from image')">🖼️</button>
         </div>
-        <div v-show="isScannerOpen" class="relative w-full h-[30vh] rounded-xl overflow-hidden bg-black shadow-inner border border-gray-200 dark:border-gray-700 mt-2">
+        <div v-show="isScannerOpen" class="relative w-full rounded-xl overflow-hidden bg-black shadow-inner border border-gray-200 dark:border-gray-700 mt-2" :class="scanningTarget?.mode === 'qrImport' ? 'h-[50vh]' : 'h-[30vh]'">
             <div class="absolute top-1/2 left-0 w-full transform -translate-y-1/2">
                 <div id="reader" class="w-full"></div>
             </div>
@@ -13253,26 +13253,29 @@ export default {
 
             const is1D = selectedScanMode.value.startsWith('1D_')
             const idPlate = selectedScanMode.value === 'OCR_PLATE'
+            const isQrImport = scanningTarget.value?.mode === 'qrImport'
 
             const config = {
-                fps: 30,
-                qrbox: (viewfinderWidth, viewfinderHeight) => {
-                    const maxHeight = Math.min(window.innerHeight * 0.24, viewfinderHeight * 0.8)
-                    let boxWidth = Math.min(viewfinderWidth * 0.85, 400)
-                    let boxHeight = boxWidth
-                    if (is1D) {
-                        boxHeight = Math.min(viewfinderHeight * 0.4, 150)
-                    } else if (idPlate) {
-                        boxWidth = viewfinderWidth
-                    } else {
-                        boxHeight = Math.min(boxHeight, maxHeight)
+                fps: isQrImport ? 15 : 30,
+                ...(isQrImport ? {} : {
+                    qrbox: (viewfinderWidth, viewfinderHeight) => {
+                        const maxHeight = Math.min(window.innerHeight * 0.24, viewfinderHeight * 0.8)
+                        let boxWidth = Math.min(viewfinderWidth * 0.85, 400)
+                        let boxHeight = boxWidth
+                        if (is1D) {
+                            boxHeight = Math.min(viewfinderHeight * 0.4, 150)
+                        } else if (idPlate) {
+                            boxWidth = viewfinderWidth
+                        } else {
+                            boxHeight = Math.min(boxHeight, maxHeight)
+                        }
+                        return { width: boxWidth, height: boxHeight }
                     }
-                    return { width: boxWidth, height: boxHeight }
-                },
+                }),
                 videoConstraints: {
                     facingMode: "environment",
-                    width: { ideal: 1280 },
-                    height: { ideal: 720 },
+                    width: { ideal: isQrImport ? 1920 : 1280 },
+                    height: { ideal: isQrImport ? 1080 : 720 },
                     advanced: [{ focusMode: "continuous" }]
                 },
                 experimentalFeatures: {
@@ -14252,8 +14255,8 @@ export default {
                     }
                 }
 
-                const QR_MAX_SINGLE_LEN = 1200
-                const QR_CHUNK_SIZE = 1000
+                const QR_MAX_SINGLE_LEN = 500
+                const QR_CHUNK_SIZE = 450
                 const payload = { workspace: currentStorageKey.value, columns: toRaw(columns.value), rows: toRaw(rows.value), note: globalNotes.value, budgets: toRaw(categoryBudgets.value) }
                 const strippedColIds = new Set([...photoCols, ...columns.value.filter(c => c.type === 'attachment')].map(c => c.id))
                 if (strippedColIds.size > 0) {
@@ -14284,7 +14287,7 @@ export default {
                 const defaultPeriods = normalizeShareTotalPeriods(shareSettings.defaultTotalPeriods)
                 const monthlySummary = buildMonthlyTotalSummary(null, null, null, defaultPeriods)
                 const recordedDaysSummary = buildRecordedDaysSummary()
-                const qrDataUrl = await QRCode.toDataURL(link, { width: 250, margin: 2, color: { dark: '#3730A3', light: '#FFFFFF' } })
+                const qrDataUrl = await QRCode.toDataURL(link, { width: 360, margin: 2, errorCorrectionLevel: 'L', color: { dark: '#3730A3', light: '#FFFFFF' } })
                 shareModal.value = {
                     isOpen: true,
                     qrUrl: qrDataUrl,
@@ -14322,7 +14325,7 @@ export default {
             try {
                 const QRCode = await loadQRCode()
                 const nextLink = chunks[nextIdx]
-                const nextQrUrl = await QRCode.toDataURL(nextLink, { width: 250, margin: 2, color: { dark: '#3730A3', light: '#FFFFFF' } })
+                const nextQrUrl = await QRCode.toDataURL(nextLink, { width: 360, margin: 2, errorCorrectionLevel: 'L', color: { dark: '#3730A3', light: '#FFFFFF' } })
                 shareModal.value.chunkIndex = nextIdx
                 shareModal.value.link = nextLink
                 shareModal.value.qrUrl = nextQrUrl
