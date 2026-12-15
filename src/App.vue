@@ -9121,6 +9121,7 @@ export default {
                             syncAllTranslateColumns,
                             syncMaxRowId,
                             syncRowUpdatedAtSnapshots,
+                            updatedAt,
                             windowEnd,
                             windowStart,
                             workspaceTitle,
@@ -9913,9 +9914,11 @@ export default {
                             sheetImportUrl,
                             showConfirm,
                             stampModifiedRowsUpdatedAt,
+                            tempKey,
                             translatePendingGesture,
                             translatingCells,
                             translatorCache,
+                            updatedAt,
                         })
                         return _aiTranslateMod
                     })
@@ -11297,6 +11300,7 @@ export default {
                             syncMaxRowId,
                             syncRowUpdatedAtSnapshots,
                             tableContainer,
+                            tempKey,
                             verifyUserWithBiometrics,
                             windowEnd,
                             windowStart,

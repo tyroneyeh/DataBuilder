@@ -78,6 +78,7 @@ export function createGoogleSyncModule(ctx) {
         syncAllTranslateColumns,
         syncMaxRowId,
         syncRowUpdatedAtSnapshots,
+        updatedAt,
         windowEnd,
         windowStart,
         workspaceTitle,

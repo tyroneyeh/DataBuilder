@@ -49,6 +49,7 @@ export function createImportExportModule(ctx) {
         syncMaxRowId,
         syncRowUpdatedAtSnapshots,
         tableContainer,
+        tempKey,
         verifyUserWithBiometrics,
         windowEnd,
         windowStart,

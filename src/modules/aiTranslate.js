@@ -46,9 +46,11 @@ export function createAiTranslateModule(ctx) {
         sheetImportUrl,
         showConfirm,
         stampModifiedRowsUpdatedAt,
+        tempKey,
         translatePendingGesture,
         translatingCells,
         translatorCache,
+        updatedAt,
     } = ctx
 
     const activeColumnAiRuns = new Set()
