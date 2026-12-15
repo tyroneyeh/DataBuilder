@@ -1615,6 +1615,23 @@ export function createChartsModule(ctx) {
         if (heatmapChartInstance) heatmapChartInstance.update('none')
     }
 
+    const hasHeatmapInstance = () => Boolean(heatmapChartInstance)
+
+    const resizeHeatmap = () => {
+        if (heatmapChartInstance) heatmapChartInstance.resize()
+    }
+
+    const destroyHeatmap = () => {
+        if (heatmapChartInstance) {
+            heatmapChartInstance.destroy()
+            heatmapChartInstance = null
+        }
+    }
+
+    const clearLegendClickTimer = () => {
+        clearTimeout(legendClickTimer)
+    }
+
     const cleanupHeatmapTooltip = () => {
         if (handleHeatmapTooltipScroll) {
             window.removeEventListener('scroll', handleHeatmapTooltipScroll, { capture: true })
@@ -1628,6 +1645,10 @@ export function createChartsModule(ctx) {
         precomputeChartLayoutState,
         updateChart,
         updateHeatmapNone,
+        hasHeatmapInstance,
+        resizeHeatmap,
+        destroyHeatmap,
+        clearLegendClickTimer,
         cleanupHeatmapTooltip,
     }
 }

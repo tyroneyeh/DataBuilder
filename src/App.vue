@@ -13295,7 +13295,7 @@ export default {
             }
             if (expenseChart.value) expenseChart.value.update('none')
             if (trendChart.value) trendChart.value.update('none')
-            if (heatmapChartInstance) heatmapChartInstance.update('none')
+            _chartsMod?.updateHeatmapNone()
         }
 
 
@@ -13609,9 +13609,9 @@ export default {
             setTimeout(() => {
                 if (expenseChart.value) expenseChart.value.resize()
                 if (trendChart.value) trendChart.value.resize()
-                if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasHeatmapData.value) {
+                if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && _chartsMod?.hasHeatmapInstance() && hasHeatmapData.value) {
                     renderHeatmap(heatmapCanvas.value.getContext('2d'))
-                    heatmapChartInstance.resize()
+                    _chartsMod?.resizeHeatmap()
                 }
 
                 requestAnimationFrame(() => {
@@ -13626,9 +13626,9 @@ export default {
                         nextTick(() => {
                             if (expenseChart.value) expenseChart.value.resize()
                             if (trendChart.value) trendChart.value.resize()
-                            if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasHeatmapData.value) {
+                            if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && _chartsMod?.hasHeatmapInstance() && hasHeatmapData.value) {
                                 renderHeatmap(heatmapCanvas.value.getContext('2d'))
-                                heatmapChartInstance.resize()
+                                _chartsMod?.resizeHeatmap()
                             }
                         })
                     }, 800)
@@ -14668,7 +14668,7 @@ export default {
             })
             selectedChartDate.value = null
             selectedChartWeekday.value = null
-            if (heatmapChartInstance) heatmapChartInstance.update('none')
+            _chartsMod?.updateHeatmapNone()
             if (!isFilterInteractionActive()) {
                 releaseFilterLayoutLock()
             }
@@ -16942,7 +16942,7 @@ export default {
             setTimeout(() => {
                 if (expenseChart.value) expenseChart.value.resize()
                 if (trendChart.value) trendChart.value.resize()
-                if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasHeatmapData.value) {
+                if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && _chartsMod?.hasHeatmapInstance() && hasHeatmapData.value) {
                     renderHeatmap(heatmapCanvas.value.getContext('2d'))
                 }
             }, 10)
@@ -16952,7 +16952,7 @@ export default {
             isPrinting.value = false
             if (isDark.value) document.documentElement.classList.add('dark')
             nextTick(() => {
-                if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && heatmapChartInstance && hasHeatmapData.value) {
+                if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && _chartsMod?.hasHeatmapInstance() && hasHeatmapData.value) {
                     renderHeatmap(heatmapCanvas.value.getContext('2d'))
                 }
             })
@@ -17279,10 +17279,7 @@ export default {
                 cancelAnimationFrame(scrollRAF)
                 scrollRAF = null
             }
-            if (heatmapChartInstance) {
-                heatmapChartInstance.destroy()
-                heatmapChartInstance = null
-            }
+            _chartsMod?.destroyHeatmap()
             if (expenseChart.value) {
                 expenseChart.value.destroy()
                 expenseChart.value = null
@@ -17306,7 +17303,7 @@ export default {
             clearTimeout(filterClickTimer)
             clearTimeout(scrollHideTimer)
             clearTimeout(scanCooldownTimer)
-            clearTimeout(legendClickTimer)
+            _chartsMod?.clearLegendClickTimer()
             clearTimeout(touchSelection?.timer)
             rowTranslateTimers.forEach(t => clearTimeout(t))
             rowTranslateTimers.clear()

@@ -1,8 +1,9 @@
 const VERSION_CHECK_TIMEOUT_MS = 2500
 const CACHE_PREFIX = 'ty-data-builder-'
-const CACHE_NAME = `${CACHE_PREFIX}v3`
+const CACHE_NAME = `${CACHE_PREFIX}v4`
 const APP_SHELL_URL = new URL('./', self.location.href).href
 const APP_SHELL_PATH = new URL('./', self.location.href).pathname
+let lastStaleReloadAt = 0
 
 const ALLOWED_CACHE_ORIGINS = new Set([
     self.location.origin,
@@ -33,6 +34,26 @@ function isScriptPath(requestOrUrl) {
     }
 }
 
+function isStylePath(requestOrUrl) {
+    try {
+        const raw = typeof requestOrUrl === 'string' ? requestOrUrl : requestOrUrl?.url
+        const pathname = new URL(raw, self.location.href).pathname
+        return pathname.endsWith('.css')
+    } catch {
+        return false
+    }
+}
+
+function isEntryScriptPath(requestOrUrl) {
+    try {
+        const raw = typeof requestOrUrl === 'string' ? requestOrUrl : requestOrUrl?.url
+        const pathname = new URL(raw, self.location.href).pathname
+        return /\/assets\/index-[^/]+\.js$/.test(pathname)
+    } catch {
+        return false
+    }
+}
+
 function isInvalidAssetResponse(requestOrUrl, response) {
     if (!response) return true
     if (isScriptPath(requestOrUrl)) {
@@ -40,8 +61,35 @@ function isInvalidAssetResponse(requestOrUrl, response) {
         if (!ct.includes('javascript') && !ct.includes('ecmascript')) {
             return true
         }
+    } else if (isStylePath(requestOrUrl)) {
+        const ct = (response.headers.get('content-type') || '').toLowerCase()
+        if (!ct.includes('text/css')) {
+            return true
+        }
     }
     return false
+}
+
+async function precacheShellAssets(htmlResponse) {
+    try {
+        const html = await htmlResponse.clone().text()
+        const urls = new Set()
+        const attrRe = /(?:src|href)=["'](\.?\/assets\/[^"']+\.(?:js|mjs|css))["']/g
+        let match
+        while ((match = attrRe.exec(html)) !== null) {
+            urls.add(new URL(match[1], APP_SHELL_URL).href)
+        }
+        if (!urls.size) return
+        const cache = await caches.open(CACHE_NAME)
+        await Promise.allSettled(
+            Array.from(urls).map(async (assetUrl) => {
+                const existing = await cache.match(assetUrl)
+                if (existing && !isInvalidAssetResponse(assetUrl, existing)) return
+                const res = await fetch(assetUrl, { credentials: 'same-origin' })
+                await putInCache(assetUrl, res)
+            })
+        )
+    } catch {}
 }
 
 async function putInCache(key, response) {
@@ -85,6 +133,26 @@ function isImmutableAsset(url) {
     )
 }
 
+async function recoverStaleShell(forceReload = false) {
+    try {
+        const cache = await caches.open(CACHE_NAME)
+        await cache.delete(APP_SHELL_URL)
+    } catch {}
+    await notifyClientsNewVersion()
+    if (!forceReload) return
+    const now = Date.now()
+    if (now - lastStaleReloadAt < 10000) return
+    lastStaleReloadAt = now
+    try {
+        const clients = await self.clients.matchAll({ type: 'window' })
+        for (const client of clients) {
+            if (typeof client.navigate === 'function') {
+                client.navigate(client.url).catch(() => {})
+            }
+        }
+    } catch {}
+}
+
 async function cacheFirstAsset(request) {
     const cache = await caches.open(CACHE_NAME)
     const cached = await cache.match(request)
@@ -97,8 +165,8 @@ async function cacheFirstAsset(request) {
 
     try {
         const response = await fetch(request)
-        if (isInvalidAssetResponse(request, response)) {
-            notifyClientsNewVersion()
+        if (!response.ok || isInvalidAssetResponse(request, response)) {
+            recoverStaleShell(isEntryScriptPath(request))
             return new Response('', { status: 404, statusText: 'Not Found' })
         }
         await putInCache(request, response.clone())
@@ -142,6 +210,7 @@ async function networkFirstNavigation() {
                 })
                 : response.clone()
             await putInCache(APP_SHELL_URL, responseToCache.clone())
+            precacheShellAssets(responseToCache.clone())
             return responseToCache
         }
     } catch {}
@@ -153,7 +222,8 @@ self.addEventListener('install', (event) => {
     event.waitUntil((async () => {
         try {
             const res = await fetch(new Request(APP_SHELL_URL, { cache: 'no-cache', credentials: 'same-origin' }))
-            await putInCache(APP_SHELL_URL, res)
+            await putInCache(APP_SHELL_URL, res.clone())
+            await precacheShellAssets(res)
         } catch {}
     })())
 })
