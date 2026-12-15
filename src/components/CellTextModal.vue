@@ -45,7 +45,7 @@
         <div v-if="modal.colType === 'answer' && modal.answerStyle === 'boolean'" class="grid grid-cols-2 gap-3 my-1">
             <button
                 type="button"
-                @click="modal.value = modal.value === 'O' ? '' : 'O'"
+                @click="$emit('selectAnswer', modal.value === 'O' ? '' : 'O')"
                 class="py-4 px-3 rounded-xl border-2 text-lg font-extrabold flex flex-col items-center justify-center gap-1 transition-all active:scale-95"
                 :class="modal.value === 'O'
                     ? (answerEval?.isGraded
@@ -60,7 +60,7 @@
             </button>
             <button
                 type="button"
-                @click="modal.value = modal.value === 'X' ? '' : 'X'"
+                @click="$emit('selectAnswer', modal.value === 'X' ? '' : 'X')"
                 class="py-4 px-3 rounded-xl border-2 text-lg font-extrabold flex flex-col items-center justify-center gap-1 transition-all active:scale-95"
                 :class="modal.value === 'X'
                     ? (answerEval?.isGraded
@@ -79,7 +79,7 @@
                 v-for="opt in modal.answerOptions"
                 :key="opt.value"
                 type="button"
-                @click="modal.value = opt.value"
+                @click="$emit('selectAnswer', opt.value)"
                 class="w-full text-left px-3 py-2.5 rounded-lg border-2 text-sm font-medium flex items-center justify-between gap-2 transition-all active:scale-[0.99]"
                 :class="String(modal.value || '').trim().toLowerCase() === opt.value.toLowerCase()
                     ? (answerEval?.isGraded
@@ -207,7 +207,7 @@ export default {
         typingRate: { type: Number, default: 1 },
         speechProgress: { type: Object, default: () => ({ text: '', charIndex: -1, isSelection: false }) }
     },
-    emits: ['save', 'close', 'navigate', 'speak', 'copy', 'viewPhoto', 'unlockPassword', 'toggleAutoRead'],
+    emits: ['save', 'close', 'navigate', 'speak', 'copy', 'viewPhoto', 'unlockPassword', 'toggleAutoRead', 'selectAnswer'],
     setup(props, { expose }) {
         const inputRef = ref(null)
         const formatHints = BARCODE_FORMAT_HINTS

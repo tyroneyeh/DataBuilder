@@ -2029,7 +2029,7 @@
 <WorkspaceModal v-if="workspaceModal.isOpen" ref="workspaceModalRef" :modal="workspaceModal" @submit="submitWorkspaceModal" @close="closeWorkspaceModal" />
 <RecurringModal v-if="recurringModal.isOpen" :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
 <AiPromptModal v-if="aiPromptModal.isOpen" ref="aiPromptModalRef" :modal="aiPromptModal" :source-columns="aiSourceColumns" :can-rerun="canAutoBatchRunAi" @save="saveAiPromptModal" @close="closeAiPromptModal" />
-<CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :answer-eval="cellTextModalAnswerEval" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
+<CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :answer-eval="cellTextModalAnswerEval" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" @select-answer="selectCellTextModalAnswer" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
 <LocationPickerModal v-if="locationPickerModal.isOpen" :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" />
 <WhiteboardModal
     v-if="whiteboardModal.isOpen"
@@ -2764,6 +2764,7 @@ export default {
         const cellTextModalRef = ref(null)
         const isCellTextSpeaking = ref(false)
         let activeCellUtterance = null
+        let cellSpeakTimer = null
         const cellTextModal = ref({
             isOpen: false,
             rowId: null,
@@ -2807,6 +2808,20 @@ export default {
             return getAnswerEval(row, col, cellTextModal.value.value)
         })
         const cellTextSpeechProgress = reactive({ text: '', charIndex: -1, isSelection: false })
+        const stopCellTextSpeaking = () => {
+            if (cellSpeakTimer) {
+                clearTimeout(cellSpeakTimer)
+                cellSpeakTimer = null
+            }
+            activeCellUtterance = null
+            if ('speechSynthesis' in globalThis && (isCellTextSpeaking.value || window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+                window.speechSynthesis.cancel()
+            }
+            isCellTextSpeaking.value = false
+            cellTextSpeechProgress.text = ''
+            cellTextSpeechProgress.charIndex = -1
+            cellTextSpeechProgress.isSelection = false
+        }
         const openCellTextModal = async (row, col) => {
             if (!row || !col || (col.id !== 'note' && !isCellTextExpandable(col.type))) return
             const val = String(row[col.id] ?? '')
@@ -2815,13 +2830,7 @@ export default {
                     ? columns.value.find(c => c.id === col.answerKeyColId)
                     : columns.value.find(c => c.id !== col.id && c.id !== col.answerOptionsColId && ['text', 'category'].includes(c.type)))
                 : (col.sourceCol ? columns.value.find(c => c.id === col.sourceCol) : null)
-            if (isCellTextSpeaking.value && 'speechSynthesis' in globalThis) {
-                window.speechSynthesis.cancel()
-            }
-            isCellTextSpeaking.value = false
-            cellTextSpeechProgress.text = ''
-            cellTextSpeechProgress.charIndex = -1
-            cellTextSpeechProgress.isSelection = false
+            stopCellTextSpeaking()
             cellTextModal.value = {
                 isOpen: true,
                 rowId: row.id,
@@ -2852,13 +2861,7 @@ export default {
             openCellTextModal(row, { id: 'note', label: translate('Note'), type: 'note' })
         }
         const closeCellTextModal = () => {
-            if (isCellTextSpeaking.value && 'speechSynthesis' in globalThis) {
-                window.speechSynthesis.cancel()
-            }
-            isCellTextSpeaking.value = false
-            cellTextSpeechProgress.text = ''
-            cellTextSpeechProgress.charIndex = -1
-            cellTextSpeechProgress.isSelection = false
+            stopCellTextSpeaking()
             stopColumnReadAloud()
             cellTextModal.value.isOpen = false
             cellTextModal.value.rowId = null
@@ -2867,8 +2870,7 @@ export default {
         const speakCellTextModal = () => {
             if (!('speechSynthesis' in globalThis)) return
             if (isCellTextSpeaking.value) {
-                window.speechSynthesis.cancel()
-                isCellTextSpeaking.value = false
+                stopCellTextSpeaking()
                 return
             }
             const isAnswer = cellTextModal.value.colType === 'answer'
@@ -2881,7 +2883,8 @@ export default {
                 isSelection = true
             }
             if (!text) return
-            window.speechSynthesis.cancel()
+            unlockIosAudio()
+            stopCellTextSpeaking()
             const utterance = new SpeechSynthesisUtterance(text)
             cellTextSpeechProgress.text = text
             cellTextSpeechProgress.charIndex = -1
@@ -2919,7 +2922,11 @@ export default {
             }
             activeCellUtterance = utterance
             isCellTextSpeaking.value = true
-            setTimeout(() => window.speechSynthesis.speak(utterance), 50)
+            cellSpeakTimer = setTimeout(() => {
+                cellSpeakTimer = null
+                if (activeCellUtterance !== utterance) return
+                window.speechSynthesis.speak(utterance)
+            }, 50)
         }
         const copyCellTextModal = () => {
             const text = cellTextModal.value.value
@@ -13107,33 +13114,46 @@ export default {
                 if (!audioCtx) {
                     audioCtx = new (window.AudioContext || window.webkitAudioContext)()
                 }
-                unlockIosAudio(audioCtx)
-                const now = audioCtx.currentTime
-                const osc = audioCtx.createOscillator()
-                const gain = audioCtx.createGain()
-                if (isCorrect) {
-                    osc.type = 'sine'
-                    osc.frequency.setValueAtTime(523.25, now)
-                    osc.frequency.setValueAtTime(659.25, now + 0.08)
-                    osc.frequency.setValueAtTime(783.99, now + 0.16)
-                    gain.gain.setValueAtTime(0.001, now)
-                    gain.gain.linearRampToValueAtTime(0.18, now + 0.015)
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32)
-                    osc.connect(gain)
-                    gain.connect(audioCtx.destination)
-                    osc.start(now)
-                    osc.stop(now + 0.34)
+                const scheduleTone = () => {
+                    try {
+                        const now = audioCtx.currentTime
+                        const osc = audioCtx.createOscillator()
+                        const gain = audioCtx.createGain()
+                        if (isCorrect) {
+                            osc.type = 'sine'
+                            osc.frequency.setValueAtTime(523.25, now)
+                            osc.frequency.setValueAtTime(659.25, now + 0.08)
+                            osc.frequency.setValueAtTime(783.99, now + 0.16)
+                            gain.gain.setValueAtTime(0.001, now)
+                            gain.gain.linearRampToValueAtTime(0.18, now + 0.015)
+                            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32)
+                            osc.connect(gain)
+                            gain.connect(audioCtx.destination)
+                            osc.start(now)
+                            osc.stop(now + 0.34)
+                        } else {
+                            osc.type = 'triangle'
+                            osc.frequency.setValueAtTime(220, now)
+                            osc.frequency.setValueAtTime(165, now + 0.11)
+                            gain.gain.setValueAtTime(0.001, now)
+                            gain.gain.linearRampToValueAtTime(0.18, now + 0.015)
+                            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28)
+                            osc.connect(gain)
+                            gain.connect(audioCtx.destination)
+                            osc.start(now)
+                            osc.stop(now + 0.30)
+                        }
+                    } catch {}
+                }
+                const resumePromise = unlockIosAudio(audioCtx)
+                if (audioCtx.state === 'running') {
+                    scheduleTone()
+                } else if (resumePromise && typeof resumePromise.then === 'function') {
+                    resumePromise.then(() => {
+                        if (audioCtx.state === 'running') scheduleTone()
+                    })
                 } else {
-                    osc.type = 'triangle'
-                    osc.frequency.setValueAtTime(220, now)
-                    osc.frequency.setValueAtTime(165, now + 0.11)
-                    gain.gain.setValueAtTime(0.001, now)
-                    gain.gain.linearRampToValueAtTime(0.18, now + 0.015)
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28)
-                    osc.connect(gain)
-                    gain.connect(audioCtx.destination)
-                    osc.start(now)
-                    osc.stop(now + 0.30)
+                    scheduleTone()
                 }
             } catch {}
         }
@@ -14749,9 +14769,10 @@ export default {
                 audio.setAttribute('playsinline', '')
                 audio.play().then(() => { iosAudioUnlocked = true }).catch(() => {})
             }
-            if (ctx && ctx.state === 'suspended') {
-                ctx.resume()
+            if (ctx && ctx.state !== 'running') {
+                return ctx.resume().catch(() => {})
             }
+            return Promise.resolve()
         }
 
         const speakFeedback = (text, isError = false, force = false, queue = false) => {
@@ -14791,14 +14812,11 @@ export default {
                 clearTimeout(columnReadAloud.timer)
                 columnReadAloud.timer = null
             }
-            window.speechSynthesis?.cancel()
+            stopCellTextSpeaking()
         }
 
         const speakCellTextModalForced = () => {
-            if (isCellTextSpeaking.value) {
-                window.speechSynthesis.cancel()
-                isCellTextSpeaking.value = false
-            }
+            stopCellTextSpeaking()
             speakCellTextModal()
         }
 
@@ -14843,6 +14861,40 @@ export default {
             }
         }
 
+        const scheduleAnswerAutoAdvance = (rowId) => {
+            if (!columnReadAloud.active) return
+            if (columnReadAloud.timer) clearTimeout(columnReadAloud.timer)
+            columnReadAloud.timer = setTimeout(async () => {
+                columnReadAloud.timer = null
+                if (!columnReadAloud.active || !cellTextModal.value.isOpen || cellTextModal.value.rowId !== rowId) return
+                if (canNavigateCellTextModal(1)) {
+                    await navigateCellTextModal(1)
+                } else {
+                    commitCellTextModal()
+                }
+            }, 600)
+        }
+
+        const selectCellTextModalAnswer = (nextVal) => {
+            if (!cellTextModal.value.isOpen || cellTextModal.value.colType !== 'answer') return
+            stopCellTextSpeaking()
+            if (columnReadAloud.timer) {
+                clearTimeout(columnReadAloud.timer)
+                columnReadAloud.timer = null
+            }
+            const prevVal = cellTextModal.value.value
+            cellTextModal.value.value = nextVal
+            if (nextVal === prevVal) return
+            const ev = cellTextModalAnswerEval.value
+            if (!ev?.isGraded) return
+            if (ev.status === 'correct') {
+                playAnswerSound(true)
+                scheduleAnswerAutoAdvance(cellTextModal.value.rowId)
+            } else if (ev.status === 'wrong') {
+                playAnswerSound(false)
+            }
+        }
+
         watch(
             () => ({
                 open: cellTextModal.value.isOpen,
@@ -14851,24 +14903,12 @@ export default {
                 status: cellTextModalAnswerEval.value?.isGraded ? cellTextModalAnswerEval.value.status : ''
             }),
             (cur, prev) => {
-                if (!cur.open || cur.colType !== 'answer') return
+                if (!cur.open || cur.colType !== 'answer' || cellTextModal.value.answerStyle !== 'text') return
                 if (cur.rowId !== prev?.rowId) return
                 if (cur.status === 'correct' && prev?.status !== 'correct') {
+                    stopCellTextSpeaking()
                     playAnswerSound(true)
-                    if (columnReadAloud.active) {
-                        if (columnReadAloud.timer) clearTimeout(columnReadAloud.timer)
-                        columnReadAloud.timer = setTimeout(async () => {
-                            columnReadAloud.timer = null
-                            if (!columnReadAloud.active || !cellTextModal.value.isOpen || cellTextModal.value.rowId !== cur.rowId) return
-                            if (canNavigateCellTextModal(1)) {
-                                await navigateCellTextModal(1)
-                            } else {
-                                commitCellTextModal()
-                            }
-                        }, 600)
-                    }
-                } else if (cur.status === 'wrong' && prev?.status !== 'wrong' && cellTextModal.value.answerStyle !== 'text') {
-                    playAnswerSound(false)
+                    scheduleAnswerAutoAdvance(cur.rowId)
                 }
             }
         )
@@ -16792,6 +16832,7 @@ export default {
             openNoteTextModal,
             closeCellTextModal,
             speakCellTextModal,
+            selectCellTextModalAnswer,
             copyCellTextModal,
             onCellPasswordClick,
             handleCellClick,
