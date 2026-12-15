@@ -892,7 +892,7 @@
                             </div>
                             <select v-else-if="col.answerInputStyle === 'choice'"
                                 v-model="row[col.id]"
-                                @change="onDataEdited('rows')"
+                                @change="onAnswerCellChange(row, col)"
                                 @click.stop
                                 class="flex-1 min-w-0 w-full sm:w-0 bg-transparent outline-none px-1 py-1.5 sm:py-0 text-sm text-gray-800 dark:text-white cursor-pointer truncate"
                             >
@@ -908,7 +908,8 @@
                                 :placeholder="translate('Enter answer...')"
                                 class="flex-1 min-w-0 w-full sm:w-0 text-right sm:text-left bg-transparent outline-none px-1 py-2 sm:py-0 text-base text-gray-800 dark:text-white dark:placeholder-gray-500"
                                 @paste="handlePaste($event, windowStart + index, col.id)"
-                                @input="onDataEdited('rows')"
+                                @input="onAnswerTextInput(row, col)"
+                                @change="onAnswerTextCommit(row, col)"
                                 @click.stop="handleCellClick(row, col, $event)"
                                 @focus="onCellFocus($event, row, col)"
                                 @keydown="focusNextInput($event, row.id, col.id)"
@@ -2579,6 +2580,30 @@ export default {
             const nextVal = (col.answerInputStyle === 'boolean' && String(row[col.id] ?? '').trim().toUpperCase() === val) ? '' : val
             row[col.id] = nextVal
             onDataEdited('rows')
+            const ev = getAnswerEval(row, col)
+            if (ev.isGraded && (ev.status === 'correct' || ev.status === 'wrong')) {
+                playAnswerSound(ev.status === 'correct')
+            }
+        }
+        const onAnswerCellChange = (row, col) => {
+            onDataEdited('rows')
+            const ev = getAnswerEval(row, col)
+            if (ev.isGraded && (ev.status === 'correct' || ev.status === 'wrong')) {
+                playAnswerSound(ev.status === 'correct')
+            }
+        }
+        const onAnswerTextInput = (row, col) => {
+            onDataEdited('rows')
+            const ev = getAnswerEval(row, col)
+            if (ev.isGraded && ev.status === 'correct') {
+                playAnswerSound(true)
+            }
+        }
+        const onAnswerTextCommit = (row, col) => {
+            const ev = getAnswerEval(row, col)
+            if (ev.isGraded && ev.status === 'wrong') {
+                playAnswerSound(false)
+            }
         }
         const getAnswerEval = (row, col, overrideGiven = undefined) => {
             const isGraded = (col.answerGradingMode || 'instant') === 'instant' || Boolean(answerExamRevealed.value[col.id])
@@ -13077,6 +13102,41 @@ export default {
             osc.start(now)
             osc.stop(now + 0.19)
         }
+        const playAnswerSound = (isCorrect) => {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)()
+                }
+                unlockIosAudio(audioCtx)
+                const now = audioCtx.currentTime
+                const osc = audioCtx.createOscillator()
+                const gain = audioCtx.createGain()
+                if (isCorrect) {
+                    osc.type = 'sine'
+                    osc.frequency.setValueAtTime(523.25, now)
+                    osc.frequency.setValueAtTime(659.25, now + 0.08)
+                    osc.frequency.setValueAtTime(783.99, now + 0.16)
+                    gain.gain.setValueAtTime(0.001, now)
+                    gain.gain.linearRampToValueAtTime(0.18, now + 0.015)
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32)
+                    osc.connect(gain)
+                    gain.connect(audioCtx.destination)
+                    osc.start(now)
+                    osc.stop(now + 0.34)
+                } else {
+                    osc.type = 'triangle'
+                    osc.frequency.setValueAtTime(220, now)
+                    osc.frequency.setValueAtTime(165, now + 0.11)
+                    gain.gain.setValueAtTime(0.001, now)
+                    gain.gain.linearRampToValueAtTime(0.18, now + 0.015)
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28)
+                    osc.connect(gain)
+                    gain.connect(audioCtx.destination)
+                    osc.start(now)
+                    osc.stop(now + 0.30)
+                }
+            } catch {}
+        }
 
         const getFormatsToSupport = (Html5QrcodeSupportedFormats) => {
             switch (selectedScanMode.value) {
@@ -14791,19 +14851,24 @@ export default {
                 status: cellTextModalAnswerEval.value?.isGraded ? cellTextModalAnswerEval.value.status : ''
             }),
             (cur, prev) => {
-                if (!columnReadAloud.active || !cur.open || cur.colType !== 'answer') return
+                if (!cur.open || cur.colType !== 'answer') return
                 if (cur.rowId !== prev?.rowId) return
                 if (cur.status === 'correct' && prev?.status !== 'correct') {
-                    if (columnReadAloud.timer) clearTimeout(columnReadAloud.timer)
-                    columnReadAloud.timer = setTimeout(async () => {
-                        columnReadAloud.timer = null
-                        if (!columnReadAloud.active || !cellTextModal.value.isOpen || cellTextModal.value.rowId !== cur.rowId) return
-                        if (canNavigateCellTextModal(1)) {
-                            await navigateCellTextModal(1)
-                        } else {
-                            commitCellTextModal()
-                        }
-                    }, 600)
+                    playAnswerSound(true)
+                    if (columnReadAloud.active) {
+                        if (columnReadAloud.timer) clearTimeout(columnReadAloud.timer)
+                        columnReadAloud.timer = setTimeout(async () => {
+                            columnReadAloud.timer = null
+                            if (!columnReadAloud.active || !cellTextModal.value.isOpen || cellTextModal.value.rowId !== cur.rowId) return
+                            if (canNavigateCellTextModal(1)) {
+                                await navigateCellTextModal(1)
+                            } else {
+                                commitCellTextModal()
+                            }
+                        }, 600)
+                    }
+                } else if (cur.status === 'wrong' && prev?.status !== 'wrong' && cellTextModal.value.answerStyle !== 'text') {
+                    playAnswerSound(false)
                 }
             }
         )
@@ -16677,6 +16742,9 @@ export default {
             normalizeAnswerBoolean,
             getAnswerChoiceOptions,
             selectAnswerOption,
+            onAnswerCellChange,
+            onAnswerTextInput,
+            onAnswerTextCommit,
             getAnswerEval,
             getAnswerColumnStats,
             toggleAnswerExamReveal,
