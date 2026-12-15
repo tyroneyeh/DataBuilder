@@ -1,6 +1,6 @@
 const VERSION_CHECK_TIMEOUT_MS = 2500
 const CACHE_PREFIX = 'ty-data-builder-'
-const CACHE_NAME = `${CACHE_PREFIX}v4`
+const CACHE_NAME = `${CACHE_PREFIX}v5`
 const APP_SHELL_URL = new URL('./', self.location.href).href
 const APP_SHELL_PATH = new URL('./', self.location.href).pathname
 let lastStaleReloadAt = 0
@@ -225,6 +225,7 @@ self.addEventListener('install', (event) => {
             await putInCache(APP_SHELL_URL, res.clone())
             await precacheShellAssets(res)
         } catch {}
+        await self.skipWaiting()
     })())
 })
 
@@ -240,12 +241,19 @@ self.addEventListener('message', (event) => {
 self.addEventListener('activate', (event) => {
     event.waitUntil((async () => {
         const cacheNames = await caches.keys()
-        await Promise.all(
-            cacheNames
-                .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
-                .map((name) => caches.delete(name))
-        )
+        const oldCaches = cacheNames.filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+        await Promise.all(oldCaches.map((name) => caches.delete(name)))
         await self.clients.claim()
+        if (oldCaches.length > 0) {
+            try {
+                const clients = await self.clients.matchAll({ type: 'window' })
+                for (const client of clients) {
+                    if (typeof client.navigate === 'function') {
+                        client.navigate(client.url).catch(() => {})
+                    }
+                }
+            } catch {}
+        }
     })())
 })
 
