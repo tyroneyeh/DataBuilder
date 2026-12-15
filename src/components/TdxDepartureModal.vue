@@ -75,8 +75,9 @@
                 @click="selectStandbyItem(s)"
                 class="flex items-baseline justify-between gap-3 px-3 py-1.5 rounded-lg transition-colors"
                 :class="[
-                    i === standbyFocusIdx ? 'bg-red-500/15' : (standbyLocked ? '' : 'hover:bg-white/5'),
-                    standbyLocked ? 'cursor-default' : 'cursor-pointer'
+                    i === standbyFocusIdx ? 'bg-red-500/15' : (standbyLocked || isDeparted(s) ? '' : 'hover:bg-white/5'),
+                    standbyLocked || isDeparted(s) ? 'cursor-default' : 'cursor-pointer',
+                    isDeparted(s) ? 'opacity-40' : ''
                 ]"
             >
                 <span class="font-mono font-bold tabular-nums" :class="i === standbyFocusIdx ? 'text-2xl text-red-500' : 'text-lg text-gray-300'">{{ s.departure }}</span>
@@ -167,18 +168,23 @@ export default {
 
         const standbyItemKey = (item) => `${item?.departure || ''}|${item?.trainNo || ''}|${item?.type || ''}|${item?.note || item?.stopName || ''}`
 
+        const isDeparted = (item) => {
+            const ts = departureTs(item)
+            return ts != null && ts < standbyNow.value
+        }
+
         const selectStandbyItem = (item) => {
-            if (standbyLocked.value || !item) return
+            if (standbyLocked.value || !item || isDeparted(item)) return
             selectedStandbyKey.value = standbyItemKey(item)
         }
 
         const standbyFocus = computed(() => {
             if (!standbyItems.value.length) return props.modal.item || null
+            const now = standbyNow.value
             if (selectedStandbyKey.value) {
                 const picked = standbyItems.value.find(item => standbyItemKey(item) === selectedStandbyKey.value)
-                if (picked) return picked
+                if (picked && departureTs(picked) >= now) return picked
             }
-            const now = standbyNow.value
             return standbyItems.value.find(item => departureTs(item) >= now) || standbyItems.value[standbyItems.value.length - 1]
         })
 
@@ -233,10 +239,24 @@ export default {
         const standbyTick = () => {
             standbyNow.value = Date.now()
             nowClock.value = formatStandbyClock(standbyNow.value)
+            if (selectedStandbyKey.value) {
+                const picked = standbyItems.value.find(item => standbyItemKey(item) === selectedStandbyKey.value)
+                if (!picked || isDeparted(picked)) selectedStandbyKey.value = ''
+            }
             standbyJitter.value = { x: Math.floor(Math.random() * 5) - 2, y: Math.floor(Math.random() * 5) - 2 }
             const d = new Date()
-            standbyTimer = setTimeout(standbyTick, 60000 - ((d.getSeconds() % 60) * 1000 + d.getMilliseconds()) + 250)
+            standbyTimer = setTimeout(standbyTick, Math.max(1000, 60000 - ((d.getSeconds() % 60) * 1000 + d.getMilliseconds()) + 250))
         }
+
+        watch(() => props.nowTick, () => {
+            if (!standbyActive.value) return
+            standbyNow.value = Date.now()
+            nowClock.value = formatStandbyClock(standbyNow.value)
+            if (selectedStandbyKey.value) {
+                const picked = standbyItems.value.find(item => standbyItemKey(item) === selectedStandbyKey.value)
+                if (!picked || isDeparted(picked)) selectedStandbyKey.value = ''
+            }
+        })
 
         const startStandbyTimer = () => {
             if (standbyTimer) return
@@ -282,7 +302,7 @@ export default {
             try { wakeLockSentinel?.release() } catch {}
         })
 
-        return { translate, standbyLocked, selectStandbyItem, onStandbyTap, onStandbyWheel, onStandbyTouchStart, onStandbyTouchMove, standbyListEl, nowClock, standbyJitter, standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown }
+        return { translate, standbyLocked, isDeparted, selectStandbyItem, onStandbyTap, onStandbyWheel, onStandbyTouchStart, onStandbyTouchMove, standbyListEl, nowClock, standbyJitter, standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown }
     }
 }
 </script>
