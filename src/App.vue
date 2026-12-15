@@ -15129,6 +15129,7 @@ export default {
                 const modalOpen = confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen || cellTextModal.value.isOpen || locationPickerModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen
                 const filterInput = !modalOpen ? filterContainer.value?.querySelector('input[enterkeyhint="search"]') : null
                 if (filterInput) {
+                    if (filterContainer.value?.contains(document.activeElement)) return
                     e.preventDefault()
                     filterInput.focus()
                     filterInput.select?.()
