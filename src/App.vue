@@ -2867,15 +2867,16 @@ export default {
             cellTextModal.value.rowId = null
             cellTextModal.value.colId = ''
         }
-        const speakCellTextModal = () => {
+        const speakCellTextModal = (overrideText = null) => {
             if (!('speechSynthesis' in globalThis)) return
-            if (isCellTextSpeaking.value) {
+            const hasOverride = typeof overrideText === 'string' && overrideText.trim().length > 0
+            if (!hasOverride && isCellTextSpeaking.value) {
                 stopCellTextSpeaking()
                 return
             }
             const isAnswer = cellTextModal.value.colType === 'answer'
-            const fullText = String(isAnswer ? (cellTextModal.value.sourceValue || '') : (cellTextModal.value.value || ''))
-            const el = isAnswer ? null : cellTextModalRef.value?.input
+            const fullText = hasOverride ? overrideText : String(isAnswer ? (cellTextModal.value.sourceValue || '') : (cellTextModal.value.value || ''))
+            const el = (hasOverride || isAnswer) ? null : cellTextModalRef.value?.input
             let text = fullText.trim()
             let isSelection = false
             if (el && typeof el.selectionStart === 'number' && el.selectionStart !== el.selectionEnd) {
@@ -14815,9 +14816,9 @@ export default {
             stopCellTextSpeaking()
         }
 
-        const speakCellTextModalForced = () => {
+        const speakCellTextModalForced = (overrideText = null) => {
             stopCellTextSpeaking()
-            speakCellTextModal()
+            speakCellTextModal(overrideText)
         }
 
         const waitForCellSpeechEnd = () => new Promise(resolve => {
@@ -14861,9 +14862,16 @@ export default {
             }
         }
 
-        const scheduleAnswerAutoAdvance = (rowId) => {
+        const scheduleAnswerAutoAdvance = async (rowId, waitForSpeech = false) => {
             if (!columnReadAloud.active) return
-            if (columnReadAloud.timer) clearTimeout(columnReadAloud.timer)
+            if (columnReadAloud.timer) {
+                clearTimeout(columnReadAloud.timer)
+                columnReadAloud.timer = null
+            }
+            if (waitForSpeech) {
+                await waitForCellSpeechEnd()
+                if (!columnReadAloud.active || !cellTextModal.value.isOpen || cellTextModal.value.rowId !== rowId) return
+            }
             columnReadAloud.timer = setTimeout(async () => {
                 columnReadAloud.timer = null
                 if (!columnReadAloud.active || !cellTextModal.value.isOpen || cellTextModal.value.rowId !== rowId) return
@@ -14872,7 +14880,7 @@ export default {
                 } else {
                     commitCellTextModal()
                 }
-            }, 600)
+            }, waitForSpeech ? 350 : 600)
         }
 
         const selectCellTextModalAnswer = (nextVal) => {
@@ -14885,11 +14893,27 @@ export default {
             const prevVal = cellTextModal.value.value
             cellTextModal.value.value = nextVal
             if (nextVal === prevVal) return
+            let spokenAnswer = false
+            if (columnReadAloud.active && String(nextVal || '').trim()) {
+                let answerSpeech = ''
+                if (cellTextModal.value.answerStyle === 'boolean') {
+                    answerSpeech = nextVal === 'O' ? translate('True') : (nextVal === 'X' ? translate('False') : String(nextVal))
+                } else if (cellTextModal.value.answerStyle === 'choice') {
+                    const opt = cellTextModal.value.answerOptions?.find(o => o.value.toLowerCase() === String(nextVal).trim().toLowerCase())
+                    answerSpeech = opt?.label || String(nextVal)
+                } else {
+                    answerSpeech = String(nextVal)
+                }
+                if (answerSpeech.trim()) {
+                    speakCellTextModalForced(answerSpeech.trim())
+                    spokenAnswer = true
+                }
+            }
             const ev = cellTextModalAnswerEval.value
             if (!ev?.isGraded) return
             if (ev.status === 'correct') {
                 playAnswerSound(true)
-                scheduleAnswerAutoAdvance(cellTextModal.value.rowId)
+                scheduleAnswerAutoAdvance(cellTextModal.value.rowId, spokenAnswer)
             } else if (ev.status === 'wrong') {
                 playAnswerSound(false)
             }
@@ -14908,7 +14932,10 @@ export default {
                 if (cur.status === 'correct' && prev?.status !== 'correct') {
                     stopCellTextSpeaking()
                     playAnswerSound(true)
-                    scheduleAnswerAutoAdvance(cur.rowId)
+                    const ans = String(cellTextModal.value.value || '').trim()
+                    const spoken = Boolean(columnReadAloud.active && ans)
+                    if (spoken) speakCellTextModalForced(ans)
+                    scheduleAnswerAutoAdvance(cur.rowId, spoken)
                 }
             }
         )
