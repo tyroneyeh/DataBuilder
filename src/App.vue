@@ -2846,8 +2846,9 @@ export default {
                 isCellTextSpeaking.value = false
                 return
             }
-            const fullText = String(cellTextModal.value.value || '')
-            const el = cellTextModalRef.value?.input
+            const isAnswer = cellTextModal.value.colType === 'answer'
+            const fullText = String(isAnswer ? (cellTextModal.value.sourceValue || '') : (cellTextModal.value.value || ''))
+            const el = isAnswer ? null : cellTextModalRef.value?.input
             let text = fullText.trim()
             let isSelection = false
             if (el && typeof el.selectionStart === 'number' && el.selectionStart !== el.selectionEnd) {
@@ -14777,8 +14778,35 @@ export default {
             if (!window.speechSynthesis || !cellTextModal.value.isOpen) return
             columnReadAloud.active = true
             speakCellTextModalForced()
-            scheduleColumnReadTick()
+            if (cellTextModal.value.colType !== 'answer') {
+                scheduleColumnReadTick()
+            }
         }
+
+        watch(
+            () => ({
+                open: cellTextModal.value.isOpen,
+                rowId: cellTextModal.value.rowId,
+                colType: cellTextModal.value.colType,
+                status: cellTextModalAnswerEval.value?.isGraded ? cellTextModalAnswerEval.value.status : ''
+            }),
+            (cur, prev) => {
+                if (!columnReadAloud.active || !cur.open || cur.colType !== 'answer') return
+                if (cur.rowId !== prev?.rowId) return
+                if (cur.status === 'correct' && prev?.status !== 'correct') {
+                    if (columnReadAloud.timer) clearTimeout(columnReadAloud.timer)
+                    columnReadAloud.timer = setTimeout(async () => {
+                        columnReadAloud.timer = null
+                        if (!columnReadAloud.active || !cellTextModal.value.isOpen || cellTextModal.value.rowId !== cur.rowId) return
+                        if (canNavigateCellTextModal(1)) {
+                            await navigateCellTextModal(1)
+                        } else {
+                            commitCellTextModal()
+                        }
+                    }, 600)
+                }
+            }
+        )
 
         const onToggleColumnReadAloud = () => toggleColumnReadAloud()
 

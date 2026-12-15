@@ -11,7 +11,7 @@
             </h3>
             <div class="flex items-center gap-1.5 shrink-0">
                 <button
-                    v-if="modal.value"
+                    v-if="modal.colType === 'answer' ? modal.sourceValue : modal.value"
                     type="button"
                     @mousedown.prevent
                     @click="$emit('speak')"
@@ -148,7 +148,7 @@
         <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 mt-4">
             <div class="flex items-center gap-2 justify-self-start">
                 <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300 cursor-pointer select-none whitespace-nowrap"
-                    :title="translate('Read down this column automatically')">
+                    :title="modal.colType === 'answer' ? translate('Auto-advance after correct answer') : translate('Read down this column automatically')">
                     <input type="checkbox" :checked="autoRead" @change="$emit('toggleAutoRead')" class="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
                     {{ translate('Auto ↓') }}
                 </label>
@@ -270,7 +270,7 @@ export default {
             boundarySamples.length = 0
             const text = String(props.modal.value || '')
             const reduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-            if (props.modal.colType === 'password' || !text || reduceMotion || props.speechProgress?.isSelection) return
+            if (props.modal.colType === 'password' || props.modal.colType === 'answer' || !text || reduceMotion || props.speechProgress?.isSelection) return
             speechSync.value = false
             typing.value = true
             typedLength.value = 0
