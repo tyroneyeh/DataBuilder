@@ -14,7 +14,7 @@
                 type="button"
                 @click="modal.frequency = opt.value"
                 :class="[
-                    opt.value === '' ? 'col-span-2' : '',
+                    opt.value === '' || opt.value === 'custom' ? 'col-span-2' : '',
                     modal.frequency === opt.value
                         ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
                         : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'
@@ -23,10 +23,39 @@
             >{{ opt.label }}</button>
         </div>
         <div v-if="modal.frequency" class="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700 space-y-2.5">
+            <div v-if="modal.frequency === 'custom'" class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                <label class="shrink-0">{{ translate('Interval (days)') }}</label>
+                <input
+                    type="number"
+                    min="1"
+                    max="3650"
+                    step="1"
+                    v-model.number="modal.intervalDays"
+                    class="w-24 border border-gray-300 dark:border-gray-600 px-2.5 py-1 rounded-md text-sm bg-white dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{ translate('days') }}</span>
+            </div>
             <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none">
                 <input type="checkbox" v-model="modal.skipWeekends" class="w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer">
                 <span>{{ translate('Skip weekends (Sat/Sun)') }}</span>
             </label>
+            <div class="space-y-1">
+                <label class="block text-sm text-gray-700 dark:text-gray-300">{{ translate('End date') }}</label>
+                <div class="flex items-center gap-1.5">
+                    <input
+                        type="date"
+                        v-model="modal.stopDate"
+                        class="flex-1 min-w-0 border border-gray-300 dark:border-gray-600 px-2.5 py-1.5 rounded-md text-sm bg-white dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                    <button
+                        v-if="modal.stopDate"
+                        type="button"
+                        @click="modal.stopDate = ''"
+                        class="px-2 py-1.5 text-xs rounded-md border border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                        :title="translate('Clear')"
+                    >✕</button>
+                </div>
+            </div>
             <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none">
                 <input type="checkbox" v-model="modal.useEndDate" class="w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer">
                 <span>{{ translate('Generate up to date') }}</span>

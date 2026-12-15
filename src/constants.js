@@ -86,7 +86,8 @@ export const recurringOptions = computed(() => [
     { value: 'monthly', label: translate('Monthly') },
     { value: 'quarterly', label: translate('Quarterly') },
     { value: 'halfyear', label: translate('Half-Yearly') },
-    { value: 'yearly', label: translate('Yearly') }
+    { value: 'yearly', label: translate('Yearly') },
+    { value: 'custom', label: translate('Custom days') }
 ])
 
 export const SHARE_TOTAL_PERIOD_ORDER = ['day', 'week', 'month', 'year']

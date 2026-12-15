@@ -1212,7 +1212,7 @@
         <button v-if="hasDateColumn" @click="copyRow(1)" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">📄 {{ translate('Copy row (no date)') }}</button>
         <button v-if="hasDateColumn" @click="openRecurringModal()"
             :class="activeMenuRow.recurring?.frequency ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 font-medium' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'"
-        >🔁 {{ translate('Recurring') }}<span v-if="activeMenuRow.recurring?.frequency" class="ml-auto text-xs opacity-80">{{ getRecurringLabel(activeMenuRow.recurring.frequency) }}</span></button>
+        >🔁 {{ translate('Recurring') }}<span v-if="activeMenuRow.recurring?.frequency" class="ml-auto text-xs opacity-80">{{ getRecurringLabel(activeMenuRow.recurring.frequency, activeMenuRow.recurring.intervalDays) }}</span></button>
         <button v-if="hasDateColumn" @click="pushRowToCalendar()" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">📅 {{ translate('Add to Calendar') }}</button>
         <button @click="shareRow" class="text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 font-medium">🔗 {{ translate('Share') }}</button>
         <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
@@ -2150,7 +2150,9 @@ export default {
             isOpen: false,
             rowId: null,
             frequency: '',
+            intervalDays: 2,
             skipWeekends: false,
+            stopDate: '',
             useEndDate: false,
             endDate: ''
         })
@@ -10856,16 +10858,29 @@ export default {
             return synced
         }
 
-        const getRecurringRRule = (frequency) => {
-            switch (frequency) {
-                case 'daily': return 'RRULE:FREQ=DAILY'
-                case 'weekly': return 'RRULE:FREQ=WEEKLY'
-                case 'monthly': return 'RRULE:FREQ=MONTHLY'
-                case 'quarterly': return 'RRULE:FREQ=MONTHLY;INTERVAL=3'
-                case 'halfyear': return 'RRULE:FREQ=MONTHLY;INTERVAL=6'
-                case 'yearly': return 'RRULE:FREQ=YEARLY'
+        const getRecurringRRule = (recurringOrFreq) => {
+            const freq = typeof recurringOrFreq === 'object' ? recurringOrFreq?.frequency : recurringOrFreq
+            const intervalDays = typeof recurringOrFreq === 'object' ? Math.max(1, Math.floor(Number(recurringOrFreq?.intervalDays) || 1)) : 1
+            const untilDate = typeof recurringOrFreq === 'object' ? (recurringOrFreq?.stopDate || recurringOrFreq?.endDate || '') : ''
+            let rule = ''
+            switch (freq) {
+                case 'daily': rule = 'RRULE:FREQ=DAILY'; break
+                case 'weekly': rule = 'RRULE:FREQ=WEEKLY'; break
+                case 'monthly': rule = 'RRULE:FREQ=MONTHLY'; break
+                case 'quarterly': rule = 'RRULE:FREQ=MONTHLY;INTERVAL=3'; break
+                case 'halfyear': rule = 'RRULE:FREQ=MONTHLY;INTERVAL=6'; break
+                case 'yearly': rule = 'RRULE:FREQ=YEARLY'; break
+                case 'custom': rule = `RRULE:FREQ=DAILY;INTERVAL=${intervalDays}`; break
                 default: return ''
             }
+            const parsedUntil = parseYmd(untilDate)
+            if (parsedUntil) {
+                const y = String(parsedUntil.year).padStart(4, '0')
+                const m = String(parsedUntil.month).padStart(2, '0')
+                const d = String(parsedUntil.day).padStart(2, '0')
+                rule += `;UNTIL=${y}${m}${d}T235959Z`
+            }
+            return rule
         }
 
         const buildCalendarEventFromRow = (row) => {
@@ -10931,7 +10946,7 @@ export default {
                 description = detailLines.join('\n')
             }
 
-            const rrule = getRecurringRRule(row.recurring?.frequency)
+            const rrule = getRecurringRRule(row.recurring)
             const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
             if (timeMatch) {
@@ -13740,7 +13755,11 @@ export default {
             }
         }
 
-        const getRecurringLabel = (frequency) => {
+        const getRecurringLabel = (frequency, intervalDays = null) => {
+            if (frequency === 'custom') {
+                const days = Math.max(1, Math.floor(Number(intervalDays) || 1))
+                return translate('Every {days} days', { days })
+            }
             const opt = recurringOptions.value.find(o => o.value === frequency)
             return opt ? opt.label : ''
         }
@@ -13781,6 +13800,11 @@ export default {
 
             if (frequency === 'daily') {
                 const d = adjustWeekend(new Date(year, month - 1, day + 1))
+                return formatYmd(d.getFullYear(), d.getMonth() + 1, d.getDate())
+            }
+            if (frequency === 'custom') {
+                const days = Math.max(1, Math.floor(Number(options?.intervalDays) || 1))
+                const d = adjustWeekend(new Date(year, month - 1, day + days))
                 return formatYmd(d.getFullYear(), d.getMonth() + 1, d.getDate())
             }
             if (frequency === 'weekly') {
@@ -13832,15 +13856,19 @@ export default {
 
         const getRecurringTooltip = (row) => {
             if (!row?.recurring?.frequency) return ''
-            const parts = [getRecurringLabel(row.recurring.frequency)]
+            const parts = [getRecurringLabel(row.recurring.frequency, row.recurring.intervalDays)]
             if (row.recurring.skipWeekends) parts.push(translate('Skip weekends (Sat/Sun)'))
+            if (row.recurring.stopDate) parts.push(`${translate('End date')}: ${row.recurring.stopDate}`)
             const dateCol = getPrimaryDateColumn()
             const nextDate = dateCol
-                ? getNextRecurringDate(row[dateCol.id], row.recurring.frequency, row.recurring.anchorDay, { skipWeekends: row.recurring.skipWeekends })
+                ? getNextRecurringDate(row[dateCol.id], row.recurring.frequency, row.recurring.anchorDay, {
+                    skipWeekends: row.recurring.skipWeekends,
+                    intervalDays: row.recurring.intervalDays
+                })
                 : null
             if (row.recurring.endDate) {
                 parts.push(`${translate('Generate up to date')}: ${row.recurring.endDate}`)
-            } else if (nextDate) {
+            } else if (nextDate && (!row.recurring.stopDate || nextDate <= row.recurring.stopDate)) {
                 parts.push(`${translate('Next auto-add')}: ${nextDate}`)
             }
             return parts.join(' · ')
@@ -13853,9 +13881,13 @@ export default {
             if (!row || !dateCol) return ''
             const baseDate = parseYmd(row[dateCol.id]) ? row[dateCol.id] : getDate().todayDate
             const anchorDay = parseYmd(baseDate)?.day
-            return getNextRecurringDate(baseDate, recurringModal.value.frequency, anchorDay, {
-                skipWeekends: recurringModal.value.skipWeekends
+            const next = getNextRecurringDate(baseDate, recurringModal.value.frequency, anchorDay, {
+                skipWeekends: recurringModal.value.skipWeekends,
+                intervalDays: recurringModal.value.intervalDays
             }) || ''
+            const stopDate = parseYmd(recurringModal.value.stopDate) ? recurringModal.value.stopDate : ''
+            if (stopDate && next && next > stopDate) return ''
+            return next
         })
 
         const openRecurringModal = (targetRow = null) => {
@@ -13868,7 +13900,9 @@ export default {
                 isOpen: true,
                 rowId: row.id,
                 frequency: row.recurring?.frequency || '',
+                intervalDays: Math.max(1, Math.floor(Number(row.recurring?.intervalDays) || 2)),
                 skipWeekends: Boolean(row.recurring?.skipWeekends),
+                stopDate: row.recurring?.stopDate || '',
                 useEndDate: Boolean(row.recurring?.endDate),
                 endDate: row.recurring?.endDate || getEndOfMonthYmd(baseDate)
             }
@@ -13909,9 +13943,12 @@ export default {
 
             for (const sourceRow of recurringSources) {
                 const freq = sourceRow.recurring?.frequency
+                const intervalDays = freq === 'custom' ? Math.max(1, Math.floor(Number(sourceRow.recurring?.intervalDays) || 1)) : null
                 const skipWeekends = Boolean(sourceRow.recurring?.skipWeekends)
+                const stopDate = parseYmd(sourceRow.recurring?.stopDate) ? sourceRow.recurring.stopDate : ''
                 const endDate = parseYmd(sourceRow.recurring?.endDate) ? sourceRow.recurring.endDate : ''
-                const limitDate = endDate || todayDate
+                const rawLimit = endDate || todayDate
+                const limitDate = (stopDate && stopDate < rawLimit) ? stopDate : rawLimit
                 const baseDateStr = sourceRow[dateCol.id]
                 const parsedBase = parseYmd(baseDateStr)
                 if (!freq || !parsedBase) continue
@@ -13922,7 +13959,7 @@ export default {
                 let iterations = 0
 
                 while (iterations < MAX_CATCHUP_PER_ROW) {
-                    const nextDate = getNextRecurringDate(cursorDate, freq, anchorDay, { skipWeekends })
+                    const nextDate = getNextRecurringDate(cursorDate, freq, anchorDay, { skipWeekends, intervalDays })
                     if (!nextDate || nextDate > limitDate) break
 
                     const candidate = structuredClone(toRaw(latestRow))
@@ -13950,7 +13987,9 @@ export default {
                     latestRow.recurring = {
                         frequency: freq,
                         anchorDay,
+                        ...(intervalDays ? { intervalDays } : {}),
                         ...(skipWeekends ? { skipWeekends: true } : {}),
+                        ...(stopDate ? { stopDate } : {}),
                         ...(endDate ? { endDate } : {})
                     }
                     changed = true
@@ -13974,7 +14013,9 @@ export default {
         const saveRecurringSetting = () => {
             const row = rows.value.find(r => r.id === recurringModal.value.rowId)
             const freq = recurringModal.value.frequency
+            const intervalDays = freq === 'custom' ? Math.max(1, Math.min(3650, Math.floor(Number(recurringModal.value.intervalDays) || 1))) : null
             const skipWeekends = Boolean(recurringModal.value.skipWeekends)
+            const stopDate = parseYmd(recurringModal.value.stopDate) ? recurringModal.value.stopDate : ''
             const useEndDate = Boolean(recurringModal.value.useEndDate)
             const endDate = useEndDate && parseYmd(recurringModal.value.endDate) ? recurringModal.value.endDate : ''
             closeRecurringModal()
@@ -13994,7 +14035,9 @@ export default {
             row.recurring = {
                 frequency: freq,
                 anchorDay,
+                ...(intervalDays ? { intervalDays } : {}),
                 ...(skipWeekends ? { skipWeekends: true } : {}),
+                ...(stopDate ? { stopDate } : {}),
                 ...(endDate ? { endDate } : {})
             }
             onDataEdited('rows')
