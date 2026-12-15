@@ -96,7 +96,66 @@
 
 <h3 v-if="isPrinting" class="font-bold text-center">{{ currentStorageKey }}</h3>
 
-<SummaryPanel :ctx="summaryCtx" />
+<SummaryPanel v-if="hasOpenedSummary" :ctx="summaryCtx" />
+<div v-else-if="isInitialDataLoaded && !isPrinting" v-show="summarySettings.showSummary" data-tour="summary" class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:hidden">
+    <div
+        @click="hasOpenedSummary = true; toggleChart()"
+        class="px-2 text-lg font-bold text-gray-700 dark:text-gray-300 flex justify-between items-center gap-1 transition-colors select-none"
+        :class="canOpenSummary ? 'hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer' : 'opacity-50 cursor-not-allowed'"
+    >
+        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+            <span class="flex items-center shrink-0">📊 {{ translate('Summary') }}</span>
+            <div v-if="canOpenSummary"
+                class="flex items-center gap-1 [&>button]:px-2 [&>button]:py-0.5 [&>button]:rounded-full [&>button]:text-xs [&>button]:font-semibold [&>button]:transition-all [&>button]:active:scale-95 [&>button]:flex [&>button]:items-center [&>button]:gap-1"
+                @click.stop
+            >
+                <button v-if="summarySettings.showPieChart && hasNumericSummary"
+                    type="button"
+                    @click="openSummaryQuick('pie')"
+                    class="bg-gray-100 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
+                    :data-tooltip="translate('Pie Chart')"
+                >🥧<span class="hidden sm:inline">{{ translate('Pie Chart') }}</span></button>
+                <button v-if="summarySettings.showTrendChart && hasNumericSummary && hasDateColumn"
+                    type="button"
+                    @click="openSummaryQuick('trend')"
+                    class="bg-gray-100 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
+                    :data-tooltip="translate('Trend')"
+                >📈<span class="hidden sm:inline">{{ translate('Trend') }}</span></button>
+                <button v-if="summarySettings.showHeatmapChart && hasHeatmapData"
+                    type="button"
+                    @click="openSummaryQuick('heatmap')"
+                    class="bg-gray-100 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
+                    :data-tooltip="translate('Heatmap')"
+                >🔥<span class="hidden sm:inline">{{ translate('Heatmap') }}</span></button>
+                <button v-if="summarySettings.showHeatmapChart"
+                    type="button"
+                    @click="openSummaryQuick('calendar')"
+                    class="bg-gray-100 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
+                    :data-tooltip="translate('Calendar')"
+                >📅<span class="hidden sm:inline">{{ translate('Calendar') }}</span></button>
+            </div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+            <button v-if="hasDateColumn && hasFutureDatedRows"
+                type="button"
+                @click.stop="isCollapseFutureEnabled = !isCollapseFutureEnabled"
+                class="w-8 h-8 flex items-center justify-center rounded-full transition-all text-base"
+                :class="isCollapseFutureEnabled ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600'"
+                :data-tooltip="isCollapseFutureEnabled ? translate('Show future dates') : translate('Hide future dates')"
+            >{{ isCollapseFutureEnabled ? '📵' : '📅' }}</button>
+            <button
+                type="button"
+                @click.stop="toggleChartPrivacy"
+                class="w-8 h-8 flex items-center justify-center rounded-full transition-all text-base"
+                :class="isChartPrivacyMode ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600'"
+                :data-tooltip="isChartPrivacyMode ? translate('Show chart amounts') : translate('Hide chart amounts')"
+            >{{ isChartPrivacyMode ? '🙈' : '👁️' }}</button>
+            <div class="panel-chevron">
+                <span class="transform transition-transform duration-300 rotate-0">▼</span>
+            </div>
+        </div>
+    </div>
+</div>
 
 <div v-if="isInitialDataLoaded && !isPrinting"
     @click="toggleTable"
@@ -1770,9 +1829,27 @@
 </div>
 
 <div v-if="isInitialDataLoaded && !isPrinting" class="flex flex-col p-2 gap-2 mt-4 print:hidden">
-<BudgetPanel :ctx="budgetCtx" />
-<FeaturesPanel :ctx="featuresCtx" />
-<SettingsPanel :ctx="settingsCtx" />
+<BudgetPanel v-if="hasOpenedBudget" :ctx="budgetCtx" />
+<div v-else class="w-full bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm transition-colors duration-300">
+    <div @click="hasOpenedBudget = true; toggleBudget()" class="p-2 flex items-center justify-between cursor-pointer group select-none">
+        <h3 class="font-extrabold text-lg flex items-center gap-2 text-gray-800 dark:text-white transition-colors">💰 {{ translate('Budget') }}</h3>
+        <div class="panel-chevron"><span class="transform transition-transform duration-300 rotate-0">▼</span></div>
+    </div>
+</div>
+<FeaturesPanel v-if="hasOpenedFeatures" :ctx="featuresCtx" />
+<div v-else data-tour="settings" class="w-full bg-white dark:bg-gray-800 p-2 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm transition-colors duration-300">
+    <div @click="hasOpenedFeatures = true; isFeaturesOpen = true; outputToScreen = ''" class="flex items-center justify-between cursor-pointer group select-none">
+        <h3 class="font-extrabold text-lg flex items-center gap-2 text-gray-800 dark:text-white transition-colors">🛠️ {{ translate('Features') }}</h3>
+        <div class="panel-chevron"><span class="transform transition-transform duration-300 rotate-0">▼</span></div>
+    </div>
+</div>
+<SettingsPanel v-if="hasOpenedSettings" :ctx="settingsCtx" />
+<div v-else data-tour="settings" class="w-full bg-white dark:bg-gray-800 p-2 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm transition-colors duration-300">
+    <div @click="hasOpenedSettings = true; isSettingsOpen = true" class="flex items-center justify-between cursor-pointer group select-none">
+        <h3 class="font-extrabold text-lg flex items-center gap-2 text-gray-800 dark:text-white transition-colors">⚙️ {{ translate('Settings') }}</h3>
+        <div class="panel-chevron"><span class="transform transition-transform duration-300 rotate-0">▼</span></div>
+    </div>
+</div>
 </div>
 <OnboardingTour v-if="onboardingTour.isOpen" :tour="onboardingTour" :steps="onboardingTourSteps" :is-printing="isPrinting" @close="closeOnboardingTour" @prev="prevOnboardingStep" @next="nextOnboardingStep" />
 <div v-if="gcalRecurringScopeModal.isOpen"
@@ -2720,6 +2797,22 @@ export default {
         const fileInput = ref(null)
 
         const isChartOpen = ref(localStorage.getItem('ty_chart_open'))
+        const hasOpenedSummary = ref(Boolean(isChartOpen.value))
+        const hasOpenedBudget = ref(false)
+        const hasOpenedFeatures = ref(false)
+        const hasOpenedSettings = ref(false)
+        const openSummaryQuick = (target) => {
+            if (!canOpenSummary.value) return
+            hasOpenedSummary.value = true
+            const wantPie = target === 'pie'
+            const wantTrend = target === 'trend'
+            const wantHeatmap = target === 'heatmap' || target === 'calendar'
+            if (wantHeatmap) setHeatmapViewMode(target === 'calendar' ? 'calendar' : 'heatmap')
+            if (Boolean(isPieChartOpen.value) !== wantPie) toggleChartSection('pie')
+            if (Boolean(isTrendChartOpen.value) !== wantTrend) toggleChartSection('trend')
+            if (Boolean(isHeatmapChartOpen.value) !== wantHeatmap) toggleChartSection('heatmap')
+            if (!isChartOpen.value) toggleChart()
+        }
         const isTableOpen = ref(true)
         const toggleTable = () => {
             isTableOpen.value = !isTableOpen.value
@@ -21630,6 +21723,11 @@ export default {
             document.body.style.overflow = ''
         })
 
+        watch(isChartOpen, (v) => { if (v) hasOpenedSummary.value = true })
+        watch(isBudgetOpen, (v) => { if (v) hasOpenedBudget.value = true })
+        watch(isFeaturesOpen, (v) => { if (v) hasOpenedFeatures.value = true })
+        watch(isSettingsOpen, (v) => { if (v) hasOpenedSettings.value = true })
+
         const summaryCtx = {
             activeChartViewIndex, calendarDisplayMode, calendarExpandedDates, calendarMonthData, calendarShowDoneItems, calendarWeekdayHeaders, canOpenSummary, chartBalance, 
             chartViewMode, chartViewModes, columns, customLegendItems, debouncedUpdateChart, formatNumber, 
@@ -21886,6 +21984,11 @@ export default {
             isSummaryCountMode,
             hasHeatmapData,
             isChartOpen,
+            hasOpenedSummary,
+            hasOpenedBudget,
+            hasOpenedFeatures,
+            hasOpenedSettings,
+            openSummaryQuick,
             isTableOpen,
             toggleTable,
             isInitialDataLoaded,

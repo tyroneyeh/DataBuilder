@@ -6,7 +6,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
-import { viteSingleFile } from 'vite-plugin-singlefile'
 import { fetchTwStockQuotes } from './functions/api/tw-stock.js'
 import { chromeAiCommitPlugin } from './scripts/dev-commit-helper.js';
 
@@ -490,11 +489,6 @@ export default defineConfig(({ command }) => ({
         splitLocalesPlugin(),
         vue(),
         tailwindcss(),
-        viteSingleFile({
-            removeViteModuleLoader: true,
-            useRecommendedBuildConfig: false,
-            inlinePattern: ['assets/index-*.css'],
-        }),
         serveRootStaticAssets(),
         copySingleFileAndSyncCsp(),
         chromeAiCommitPlugin(__dirname),
