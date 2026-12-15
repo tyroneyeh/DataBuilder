@@ -15,4 +15,13 @@ window.addEventListener('vite:preloadError', () => {
 })
 
 loadLocale(currentLanguage.value)
-createApp(App).mount('#app')
+const app = createApp(App)
+app.config.errorHandler = (err, _vm, info) => {
+    try {
+        if (Array.isArray(globalThis.__tyBootErrors) && globalThis.__tyBootErrors.length < 8) {
+            globalThis.__tyBootErrors.push(`Vue(${info}): ${err?.message || err}`)
+        }
+    } catch {}
+    console.error(err)
+}
+app.mount('#app')
