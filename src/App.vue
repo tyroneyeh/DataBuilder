@@ -3605,9 +3605,6 @@ export default {
         const tdxMapError = ref('')
         const tdxMapData = ref(null)
         const tdxMapContainer = ref(null)
-        let tdxLeafletMap = null
-        let leafletLoadPromise = null
-        const tdxShapeCache = new Map()
         const tdxGoogleMapsUrl = computed(() => {
             const markers = tdxMapData.value?.markers || []
             const orig = markers.find(m => m.kind === 'origin') || markers[0]
@@ -4818,793 +4815,6 @@ export default {
             return `${icon} ${target.departure}${delaySuffix}${countdownSuffix}`
         }
 
-        const fetchTdxTimetable = async (row, col, force = false, overrideCtx = null) => {
-            const query = String(row?.[col.id] || '').trim()
-            if (!query) {
-                return { error: translate('Please enter a route first (e.g. THSR Taipei→Zuoying, TRA Taipei→Hsinchu, Bus Taipei 307).') }
-            }
-            await ensureTdxCacheLoaded()
-            const { date, time } = getTdxRowContext(row, overrideCtx)
-            const lang = currentLanguage.value || 'en'
-            const cacheKey = `${query}|${date}|${time}|${lang}`
-            if (!force) {
-                const cached = findCachedTdxResult(row, col, false, overrideCtx)
-                if (cached) return cached
-            }
-            const clientId = tdxClientId.value.trim()
-            const clientSecret = tdxClientSecret.value.trim()
-            const fareCacheKey = `${query}|${lang}`
-            let cachedFareEntry = null
-            const existingFare = tdxFareCache.value?.[fareCacheKey]
-            if (existingFare && Array.isArray(existingFare.fares) && existingFare.fares.length && existingFare.cachedAt && (Date.now() - existingFare.cachedAt) < 90 * 86400 * 1000) {
-                cachedFareEntry = existingFare
-            }
-            const cellKey = `${row.id}-${col.id}`
-            tdxLoadingCells.value = { ...tdxLoadingCells.value, [cellKey]: true }
-            try {
-                const apiBase = globalThis.location?.protocol === 'file:'
-                    ? 'https://ty-db.pages.dev/api/tdx'
-                    : './api/tdx'
-                const reqBody = { clientId, clientSecret, query, date, time, lang }
-                const inferredMode = inferTdxModeFromQuery(query)
-                if (inferredMode === 'bus' || inferredMode === 'mrt') {
-                    reqBody.isHoliday = await resolveIsOfficeHoliday(date)
-                }
-                if (cachedFareEntry) reqBody.skipFare = true
-                if (tdxPicker.value.userLat != null && tdxPicker.value.userLng != null) {
-                    reqBody.lat = tdxPicker.value.userLat
-                    reqBody.lng = tdxPicker.value.userLng
-                }
-                const res = await fetch(apiBase, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(reqBody)
-                })
-                const data = await res.json().catch(() => ({}))
-                if (!res.ok || data?.error) {
-                    return { error: data?.error || `HTTP ${res.status}`, date, baseTime: time }
-                }
-                if (Array.isArray(data.fares) && data.fares.length) {
-                    const map = {
-                        ...tdxFareCache.value,
-                        [fareCacheKey]: {
-                            fares: data.fares,
-                            travelMinutes: data.travelMinutes ?? null,
-                            cachedAt: Date.now()
-                        }
-                    }
-                    const keys = Object.keys(map)
-                    if (keys.length > 200) {
-                        keys.sort((a, b) => (map[a]?.cachedAt || 0) - (map[b]?.cachedAt || 0))
-                            .slice(0, keys.length - 200)
-                            .forEach(k => delete map[k])
-                    }
-                    tdxFareCache.value = map
-                    writeTdxCacheDb('fares', map)
-                } else if (cachedFareEntry) {
-                    data.fares = cachedFareEntry.fares
-                    if (data.travelMinutes == null && cachedFareEntry.travelMinutes != null) {
-                        data.travelMinutes = cachedFareEntry.travelMinutes
-                    }
-                }
-                return saveTdxCache(cacheKey, data)
-            } catch (err) {
-                const fallback = findCachedTdxResult(row, col, true)
-                if (fallback) return fallback
-                return { error: err?.message || 'TDX request failed', date, baseTime: time }
-            } finally {
-                const next = { ...tdxLoadingCells.value }
-                delete next[cellKey]
-                tdxLoadingCells.value = next
-            }
-        }
-
-        const ensureTdxTraStations = async () => {}
-
-        const tdxMrtStationsPending = new Map()
-        const ensureTdxMrtStations = async (sys = tdxPicker.value.mrtSystem) => {
-            await ensureTdxCacheLoaded()
-            const code = String(sys || '').trim().toUpperCase()
-            if (!code || tdxMrtStationsMap.value[code]?.length) return
-            if (tdxMrtStationsPending.has(code)) return tdxMrtStationsPending.get(code)
-            const clientId = tdxClientId.value.trim()
-            const clientSecret = tdxClientSecret.value.trim()
-            if (!clientId || !clientSecret) return
-            const p = (async () => {
-                try {
-                    const apiBase = globalThis.location?.protocol === 'file:'
-                        ? 'https://ty-db.pages.dev/api/tdx'
-                        : './api/tdx'
-                    const res = await fetch(apiBase, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ clientId, clientSecret, action: 'mrt-stations', system: code, lang: currentLanguage.value || 'en' })
-                    })
-                    const data = await res.json().catch(() => null)
-                    if (res.ok && Array.isArray(data?.stations) && data.stations.length) {
-                        tdxMrtStationsMap.value = { ...tdxMrtStationsMap.value, [code]: data.stations }
-                        writeTdxCacheDb('mrt_stations', tdxMrtStationsMap.value)
-                    }
-                } catch {}
-            })().finally(() => tdxMrtStationsPending.delete(code))
-            tdxMrtStationsPending.set(code, p)
-            return p
-        }
-
-        const tdxBusStopsPending = new Map()
-        const ensureTdxBusStops = async (city = tdxPicker.value.busCity) => {
-            await ensureTdxCacheLoaded()
-            const code = String(city || '').trim()
-            if (!code || tdxBusStopsMap.value[code]?.length) return
-            if (tdxBusStopsPending.has(code)) return tdxBusStopsPending.get(code)
-            const clientId = tdxClientId.value.trim()
-            const clientSecret = tdxClientSecret.value.trim()
-            if (!clientId || !clientSecret) return
-            const p = (async () => {
-                try {
-                    const apiBase = globalThis.location?.protocol === 'file:'
-                        ? 'https://ty-db.pages.dev/api/tdx'
-                        : './api/tdx'
-                    const res = await fetch(apiBase, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ clientId, clientSecret, action: 'bus-stops', city: code, lang: currentLanguage.value || 'en' })
-                    })
-                    const data = await res.json().catch(() => null)
-                    if (res.ok && Array.isArray(data?.stops) && data.stops.length) {
-                        tdxBusStopsMap.value = { ...tdxBusStopsMap.value, [code]: data.stops }
-                        writeTdxCacheDb('bus_stops', tdxBusStopsMap.value)
-                    }
-                } catch {}
-            })().finally(() => tdxBusStopsPending.delete(code))
-            tdxBusStopsPending.set(code, p)
-            return p
-        }
-
-        let tdxShipPortsPromise = null
-        const ensureTdxShipPorts = async () => {
-            await ensureTdxCacheLoaded()
-            if (tdxShipPorts.value.length) return
-            if (tdxShipPortsPromise) return tdxShipPortsPromise
-            const clientId = tdxClientId.value.trim()
-            const clientSecret = tdxClientSecret.value.trim()
-            if (!clientId || !clientSecret) return
-            tdxShipPortsPromise = (async () => {
-                try {
-                    const apiBase = globalThis.location?.protocol === 'file:'
-                        ? 'https://ty-db.pages.dev/api/tdx'
-                        : './api/tdx'
-                    const res = await fetch(apiBase, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ clientId, clientSecret, action: 'ship-ports', lang: currentLanguage.value || 'en' })
-                    })
-                    const data = await res.json().catch(() => null)
-                    if (res.ok && Array.isArray(data?.ports) && data.ports.length) {
-                        tdxShipPorts.value = data.ports
-                        writeTdxCacheDb('ship_ports', data.ports)
-                    }
-                } catch {}
-            })().finally(() => { tdxShipPortsPromise = null })
-            return tdxShipPortsPromise
-        }
-
-        const setTdxPickerMode = (mode) => {
-            tdxPicker.value.mode = mode
-            if (mode === 'thsr') {
-                const zh = isTdxZhLocale.value
-                const validNames = new Set(TDX_THSR_STATIONS.map(s => zh ? s.zh : s.en))
-                if (!validNames.has(tdxPicker.value.thsrOrigin)) tdxPicker.value.thsrOrigin = zh ? '臺北' : 'Taipei'
-                if (!validNames.has(tdxPicker.value.thsrDestination)) tdxPicker.value.thsrDestination = zh ? '左營' : 'Zuoying'
-            }
-        }
-
-        const findNearestItemByCoords = (list, lat, lng) => {
-            let best = null
-            let bestDist = Infinity
-            for (const item of list) {
-                if (!Number.isFinite(item?.lat) || !Number.isFinite(item?.lng)) continue
-                const dLat = (item.lat - lat)
-                const dLng = (item.lng - lng) * Math.cos(lat * Math.PI / 180)
-                const distSq = dLat * dLat + dLng * dLng
-                if (distSq < bestDist) {
-                    bestDist = distSq
-                    best = item
-                }
-            }
-            return best
-        }
-
-        const locateNearestTdxOrigin = async () => {
-            if (tdxLocating.value) return
-            if (!navigator.geolocation) {
-                tdxModal.value.error = translate('Unable to get current location.')
-                return
-            }
-            tdxLocating.value = true
-            try {
-                const pos = await new Promise((resolve, reject) => {
-                    navigator.geolocation.getCurrentPosition(resolve, reject, {
-                        enableHighAccuracy: true,
-                        timeout: 10000,
-                        maximumAge: 60000
-                    })
-                })
-                const lat = pos.coords.latitude
-                const lng = pos.coords.longitude
-                const zh = isTdxZhLocale.value
-                if (tdxPicker.value.mode === 'thsr') {
-                    const nearest = findNearestItemByCoords(TDX_THSR_STATIONS, lat, lng)
-                    if (nearest) {
-                        const name = zh ? nearest.zh : nearest.en
-                        tdxPicker.value.thsrOrigin = name
-                        if (tdxPicker.value.thsrDestination === name) {
-                            const fallback = nearest.id === '1070' ? TDX_THSR_STATIONS[1] : TDX_THSR_STATIONS[TDX_THSR_STATIONS.length - 1]
-                            tdxPicker.value.thsrDestination = zh ? fallback.zh : fallback.en
-                        }
-                    }
-                } else if (tdxPicker.value.mode === 'tra') {
-                    const nearest = findNearestItemByCoords(tdxTraStations.value, lat, lng)
-                    if (nearest) {
-                        tdxPicker.value.traOrigin = zh ? nearest.zh : (nearest.en || nearest.zh)
-                    }
-                } else if (tdxPicker.value.mode === 'mrt') {
-                    tdxPicker.value.userLat = lat
-                    tdxPicker.value.userLng = lng
-                    const nearest = findNearestItemByCoords(TDX_MRT_SYSTEMS, lat, lng)
-                    if (nearest) {
-                        tdxPicker.value.mrtSystem = nearest.code
-                    }
-                    const clientId = tdxClientId.value.trim()
-                    const clientSecret = tdxClientSecret.value.trim()
-                    {
-                        const sysObj = TDX_MRT_SYSTEMS.find(m => m.code === tdxPicker.value.mrtSystem)
-                        const sysText = sysObj ? (zh ? sysObj.zh : sysObj.code) : tdxPicker.value.mrtSystem
-                        const apiBase = globalThis.location?.protocol === 'file:'
-                            ? 'https://ty-db.pages.dev/api/tdx'
-                            : './api/tdx'
-                        const res = await fetch(apiBase, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                clientId,
-                                clientSecret,
-                                query: `${zh ? '捷運' : 'MRT'} ${sysText}`,
-                                lat,
-                                lng,
-                                lang: currentLanguage.value || 'en'
-                            })
-                        })
-                        const data = await res.json().catch(() => null)
-                        const nearestSt = res.ok && Array.isArray(data?.items) ? data.items[0] : null
-                        if (nearestSt?.stationName) {
-                            tdxPicker.value.mrtStation = nearestSt.stationName
-                        }
-                    }
-                } else if (tdxPicker.value.mode === 'mrt') {
-                const prev = tdxPicker.value.mrtStation
-                tdxPicker.value.mrtStation = tdxPicker.value.mrtDestStation
-                tdxPicker.value.mrtDestStation = prev
-            } else if (tdxPicker.value.mode === 'bus') {
-                    tdxPicker.value.userLat = lat
-                    tdxPicker.value.userLng = lng
-                    const nearest = findNearestItemByCoords(TDX_BUS_CITIES, lat, lng)
-                    if (nearest) {
-                        tdxPicker.value.busCity = nearest.code
-                    }
-                    const clientId = tdxClientId.value.trim()
-                    const clientSecret = tdxClientSecret.value.trim()
-                    if (tdxPicker.value.busCity) {
-                        const apiBase = globalThis.location?.protocol === 'file:'
-                            ? 'https://ty-db.pages.dev/api/tdx'
-                            : './api/tdx'
-                        const res = await fetch(apiBase, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                clientId,
-                                clientSecret,
-                                action: 'nearest-bus-stop',
-                                city: tdxPicker.value.busCity,
-                                lat,
-                                lng,
-                                lang: currentLanguage.value || 'en'
-                            })
-                        })
-                        const data = await res.json().catch(() => null)
-                        if (res.ok && data?.stopName) {
-                            tdxPicker.value.busStop = data.stopName
-                        }
-                    }
-                } else if (tdxPicker.value.mode === 'air') {
-                    const nearest = findNearestItemByCoords(TDX_AIRPORTS, lat, lng)
-                    if (nearest) {
-                        tdxPicker.value.airAirport = nearest.code
-                    }
-                } else if (tdxPicker.value.mode === 'parking') {
-                    tdxPicker.value.userLat = lat
-                    tdxPicker.value.userLng = lng
-                    const nearest = findNearestItemByCoords(TDX_BUS_CITIES, lat, lng)
-                    if (nearest) {
-                        tdxPicker.value.parkingCity = nearest.code
-                    }
-                    const clientId = tdxClientId.value.trim()
-                    const clientSecret = tdxClientSecret.value.trim()
-                    {
-                        const cityObj = TDX_BUS_CITIES.find(c => c.code === tdxPicker.value.parkingCity)
-                        const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : tdxPicker.value.parkingCity
-                        const prefix = tdxPicker.value.parkingScope === 'onstreet'
-                            ? (zh ? '路邊停車' : 'OnStreet')
-                            : (zh ? '停車' : 'Parking')
-                        const apiBase = globalThis.location?.protocol === 'file:'
-                            ? 'https://ty-db.pages.dev/api/tdx'
-                            : './api/tdx'
-                        const res = await fetch(apiBase, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                clientId,
-                                clientSecret,
-                                query: `${prefix} ${cityText}`,
-                                lat,
-                                lng,
-                                lang: currentLanguage.value || 'en'
-                            })
-                        })
-                        const data = await res.json().catch(() => null)
-                        const nearestLot = res.ok && Array.isArray(data?.items) ? data.items[0] : null
-                        if (nearestLot?.name) {
-                            tdxPicker.value.parkingKeyword = nearestLot.name
-                        }
-                    }
-                } else if (tdxPicker.value.mode === 'bike') {
-                    tdxPicker.value.userLat = lat
-                    tdxPicker.value.userLng = lng
-                    const nearest = findNearestItemByCoords(TDX_BUS_CITIES, lat, lng)
-                    if (nearest) {
-                        tdxPicker.value.bikeCity = nearest.code
-                    }
-                    const clientId = tdxClientId.value.trim()
-                    const clientSecret = tdxClientSecret.value.trim()
-                    {
-                        const cityObj = TDX_BUS_CITIES.find(c => c.code === tdxPicker.value.bikeCity)
-                        const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : tdxPicker.value.bikeCity
-                        const apiBase = globalThis.location?.protocol === 'file:'
-                            ? 'https://ty-db.pages.dev/api/tdx'
-                            : './api/tdx'
-                        const res = await fetch(apiBase, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                clientId,
-                                clientSecret,
-                                query: `YouBike ${cityText}`,
-                                lat,
-                                lng,
-                                lang: currentLanguage.value || 'en'
-                            })
-                        })
-                        const data = await res.json().catch(() => null)
-                        const nearestBike = res.ok && Array.isArray(data?.items) ? data.items[0] : null
-                        if (nearestBike?.name) {
-                            tdxPicker.value.bikeKeyword = nearestBike.name
-                        }
-                    }
-                }
-            } catch (err) {
-                tdxModal.value.error = err?.message || translate('Unable to get current location.')
-            } finally {
-                tdxLocating.value = false
-            }
-        }
-
-        const swapTdxStations = () => {
-            if (tdxPicker.value.mode === 'thsr') {
-                const prev = tdxPicker.value.thsrOrigin
-                tdxPicker.value.thsrOrigin = tdxPicker.value.thsrDestination
-                tdxPicker.value.thsrDestination = prev
-            } else if (tdxPicker.value.mode === 'tra') {
-                const prev = tdxPicker.value.traOrigin
-                tdxPicker.value.traOrigin = tdxPicker.value.traDestination
-                tdxPicker.value.traDestination = prev
-            } else if (tdxPicker.value.mode === 'mrt') {
-                const prev = tdxPicker.value.mrtStation
-                tdxPicker.value.mrtStation = tdxPicker.value.mrtDestStation
-                tdxPicker.value.mrtDestStation = prev
-            } else if (tdxPicker.value.mode === 'bus') {
-                const prev = tdxPicker.value.busStop
-                tdxPicker.value.busStop = tdxPicker.value.busDestStop
-                tdxPicker.value.busDestStop = prev
-            } else if (tdxPicker.value.mode === 'air') {
-                const prev = tdxPicker.value.airAirport
-                tdxPicker.value.airAirport = tdxPicker.value.airDest
-                tdxPicker.value.airDest = prev
-            } else if (tdxPicker.value.mode === 'ship') {
-                const prev = tdxPicker.value.shipOrigin
-                tdxPicker.value.shipOrigin = tdxPicker.value.shipDest
-                tdxPicker.value.shipDest = prev
-            }
-        }
-
-        const syncTdxPickerFromQuery = (rawQuery, { deferTraStations = false } = {}) => {
-            const q = String(rawQuery || '').trim()
-            const zh = isTdxZhLocale.value
-            const matchThsr = (name) => {
-                const clean = String(name || '').trim().replace(/台/g, '臺').replace(/站$/u, '')
-                const lower = clean.toLowerCase()
-                const found = TDX_THSR_STATIONS.find(s => s.zh === clean || s.en.toLowerCase() === lower || s.id === clean)
-                return found ? (zh ? found.zh : found.en) : ''
-            }
-            const matchBusCity = (token) => {
-                const clean = String(token || '').trim().replace(/台/g, '臺')
-                const lower = clean.toLowerCase()
-                const exact = TDX_BUS_CITIES.find(c =>
-                    c.code.toLowerCase() === lower ||
-                    c.en.toLowerCase() === lower ||
-                    c.zh === clean
-                )
-                if (exact) return exact.code
-                const stripped = clean.replace(/[市縣]$/u, '')
-                const fuzzy = TDX_BUS_CITIES.find(c => c.zh.replace(/[市縣]$/u, '') === stripped)
-                return fuzzy ? fuzzy.code : ''
-            }
-            if (!q) {
-                tdxPicker.value = {
-                    mode: 'thsr',
-                    thsrOrigin: zh ? '臺北' : 'Taipei',
-                    thsrDestination: zh ? '左營' : 'Zuoying',
-                    traOrigin: '',
-                    traDestination: '',
-                    mrtSystem: 'TRTC',
-                    mrtStation: '',
-                    busCity: 'Taipei',
-                    busRoute: '',
-                    busStop: '',
-                    busDestStop: '',
-                    airAirport: 'TPE',
-                    airDest: '',
-                    shipOrigin: '',
-                    shipDest: '',
-                    parkingCity: 'Taipei',
-                    parkingScope: 'offstreet',
-                    parkingKeyword: '',
-                    bikeCity: 'Taipei',
-                    bikeKeyword: '',
-                    userLat: null,
-                    userLng: null
-                }
-                return
-            }
-            const bikeM = q.match(/^(?:youbike|ubike|bike|單車|单车|腳踏車|脚踏车|自行車|自行车)\s+(.+)$/i)
-            if (bikeM) {
-                const tokens = bikeM[1].trim().split(/\s+/).filter(Boolean)
-                const cityCode = matchBusCity(tokens[0])
-                tdxPicker.value.mode = 'bike'
-                if (cityCode) {
-                    tdxPicker.value.bikeCity = cityCode
-                    tdxPicker.value.bikeKeyword = tokens.slice(1).join(' ')
-                } else {
-                    tdxPicker.value.bikeKeyword = tokens.join(' ')
-                }
-                return
-            }
-            const parkingM = q.match(/^(?:路邊停車|路边停车|onstreet|on-street|停車|停车场|停車場|停车|車位|车位|parking)\s+(.+)$/i)
-            if (parkingM) {
-                const isOnStreet = /^(?:路邊|路边|onstreet|on-street)/i.test(q)
-                const tokens = parkingM[1].trim().split(/\s+/).filter(Boolean)
-                const cityCode = matchBusCity(tokens[0])
-                tdxPicker.value.mode = 'parking'
-                tdxPicker.value.parkingScope = isOnStreet ? 'onstreet' : 'offstreet'
-                if (cityCode && cityCode !== 'InterCity') {
-                    tdxPicker.value.parkingCity = cityCode
-                    tdxPicker.value.parkingKeyword = tokens.slice(1).join(' ')
-                } else {
-                    tdxPicker.value.parkingKeyword = tokens.join(' ')
-                }
-                return
-            }
-            const airM = q.match(/^(?:航空|飛機|飞机|航班|機場|机场|air|flight)\s+(.+)$/i)
-            if (airM) {
-                const airBody = airM[1].trim()
-                const matchAirport = (raw) => {
-                    const clean = String(raw || '').trim().replace(/台/g, '臺')
-                    const lower = clean.toLowerCase()
-                    const found = TDX_AIRPORTS.find(a =>
-                        a.code.toLowerCase() === lower || a.zh === clean || a.en.toLowerCase() === lower
-                    )
-                    return found ? found.code : clean
-                }
-                tdxPicker.value.mode = 'air'
-                if (/(?:→|->)/.test(airBody)) {
-                    const od = airBody.split(/\s*(?:→|->)\s*/)
-                    tdxPicker.value.airAirport = matchAirport(od[0])
-                    tdxPicker.value.airDest = matchAirport(od[1])
-                } else {
-                    const tokens = airBody.split(/\s+/).filter(Boolean)
-                    tdxPicker.value.airAirport = matchAirport(tokens[0])
-                    tdxPicker.value.airDest = tokens.slice(1).join(' ')
-                }
-                return
-            }
-            const shipM = q.match(/^(?:渡輪|渡轮|船班|航運|航运|ferry|ship)(?:\s+(.*))?$/i)
-            if (shipM) {
-                const shipBody = String(shipM[1] || '').trim()
-                tdxPicker.value.mode = 'ship'
-                if (/(?:→|->)/.test(shipBody)) {
-                    const od = shipBody.split(/\s*(?:→|->)\s*/)
-                    tdxPicker.value.shipOrigin = String(od[0] || '').trim()
-                    tdxPicker.value.shipDest = String(od[1] || '').trim()
-                } else {
-                    tdxPicker.value.shipOrigin = shipBody
-                    tdxPicker.value.shipDest = ''
-                }
-                return
-            }
-            const thsrM = q.match(/^(?:高鐵|高铁|台灣高鐵|臺灣高鐵|台湾高铁|thsr|hsr)\s+(.+)$/i)
-            if (thsrM) {
-                const parts = thsrM[1].trim().split(/\s*(?:→|->|到|至|-|—|~|～|\s+)\s*/).filter(Boolean)
-                tdxPicker.value.mode = 'thsr'
-                tdxPicker.value.thsrOrigin = matchThsr(parts[0]) || (zh ? '臺北' : 'Taipei')
-                tdxPicker.value.thsrDestination = matchThsr(parts[1]) || (zh ? '左營' : 'Zuoying')
-                return
-            }
-            const traM = q.match(/^(?:台鐵|臺鐵|火車|台铁|火车|tra)\s+(.+)$/i)
-            if (traM) {
-                const parts = traM[1].trim().split(/\s*(?:→|->|到|至|-|—|~|～|\s+)\s*/).filter(Boolean)
-                tdxPicker.value.mode = 'tra'
-                tdxPicker.value.traOrigin = parts[0] || ''
-                tdxPicker.value.traDestination = parts[1] || ''
-                return
-            }
-            const mrtM = q.match(/^(?:捷運|捷运|輕軌|轻轨|mrt|metro)\s+(.+)$/i)
-            if (mrtM) {
-                const tokens = mrtM[1].trim().split(/\s+/).filter(Boolean)
-                const rawSys = String(tokens[0] || '').trim().replace(/台/g, '臺')
-                const lowerSys = rawSys.toLowerCase()
-                const matchedSys = TDX_MRT_SYSTEMS.find(m =>
-                    m.code.toLowerCase() === lowerSys ||
-                    m.zh === rawSys ||
-                    m.en.toLowerCase() === lowerSys ||
-                    (m.code === 'TRTC' && ['北捷', '臺北'].includes(rawSys)) ||
-                    (m.code === 'NTMC' && ['新北', '淡海輕軌', '安坑輕軌', '環狀線'].includes(rawSys)) ||
-                    (m.code === 'TYMC' && ['桃捷', '機捷', '桃園'].includes(rawSys)) ||
-                    (m.code === 'TMRT' && ['中捷', '臺中'].includes(rawSys)) ||
-                    (m.code === 'KRTC' && ['高捷', '高雄'].includes(rawSys)) ||
-                    (m.code === 'KLRT' && ['高雄輕軌', '輕軌'].includes(rawSys))
-                )
-                tdxPicker.value.mode = 'mrt'
-                let mrtRest = ''
-                if (matchedSys) {
-                    tdxPicker.value.mrtSystem = matchedSys.code
-                    mrtRest = mrtM[1].trim().slice(tokens[0].length).trim()
-                } else {
-                    mrtRest = mrtM[1].trim()
-                }
-                if (/(?:→|->)/.test(mrtRest)) {
-                    const od = mrtRest.split(/\s*(?:→|->)\s*/)
-                    tdxPicker.value.mrtStation = String(od[0] || '').trim()
-                    tdxPicker.value.mrtDestStation = String(od[1] || '').trim()
-                } else {
-                    tdxPicker.value.mrtStation = mrtRest
-                    tdxPicker.value.mrtDestStation = ''
-                }
-                return
-            }
-            const busM = q.match(/^(?:公車|公车|公交|客運|客运|bus)\s+(.+)$/i)
-            const busBody = busM ? busM[1].trim() : q
-            const busTokens = busBody.split(/\s+/).filter(Boolean)
-            if (busTokens.length >= 2 || (busM && busTokens.length === 1)) {
-                const cityCode = matchBusCity(busTokens[0])
-                if (cityCode) {
-                    const restAfterCity = busBody.slice(busTokens[0].length).trim()
-                    tdxPicker.value.mode = 'bus'
-                    tdxPicker.value.busCity = cityCode
-                    if (/(?:→|->)/.test(restAfterCity)) {
-                        const od = restAfterCity.split(/\s*(?:→|->)\s*/)
-                        tdxPicker.value.busRoute = ''
-                        tdxPicker.value.busStop = String(od[0] || '').trim()
-                        tdxPicker.value.busDestStop = String(od[1] || '').trim()
-                    } else {
-                        tdxPicker.value.busRoute = busTokens[1] || ''
-                        tdxPicker.value.busStop = busTokens.slice(2).join(' ')
-                        tdxPicker.value.busDestStop = ''
-                    }
-                    return
-                }
-            }
-            const odParts = q.split(/\s*(?:→|->|到|至|-|—|~|～)\s*/).filter(Boolean)
-            if (odParts.length === 2 && matchThsr(odParts[0]) && matchThsr(odParts[1])) {
-                tdxPicker.value.mode = 'thsr'
-                tdxPicker.value.thsrOrigin = matchThsr(odParts[0])
-                tdxPicker.value.thsrDestination = matchThsr(odParts[1])
-            }
-        }
-
-        const buildTdxQueryFromPicker = () => {
-            const p = tdxPicker.value
-            const zh = isTdxZhLocale.value
-            if (p.mode === 'thsr') {
-                if (!p.thsrOrigin || !p.thsrDestination) return ''
-                return `${zh ? '高鐵' : 'THSR'} ${p.thsrOrigin}→${p.thsrDestination}`
-            }
-            if (p.mode === 'tra') {
-                const o = String(p.traOrigin || '').trim()
-                const d = String(p.traDestination || '').trim()
-                if (!o || !d) return ''
-                return `${zh ? '台鐵' : 'TRA'} ${o}→${d}`
-            }
-            if (p.mode === 'bike') {
-                const cityObj = TDX_BUS_CITIES.find(c => c.code === p.bikeCity)
-                const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : p.bikeCity
-                const kw = String(p.bikeKeyword || '').trim()
-                return `YouBike ${cityText}${kw ? ' ' + kw : ''}`
-            }
-            if (p.mode === 'parking') {
-                const cityObj = TDX_BUS_CITIES.find(c => c.code === p.parkingCity)
-                const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : p.parkingCity
-                const kw = String(p.parkingKeyword || '').trim()
-                const prefix = p.parkingScope === 'onstreet'
-                    ? (zh ? '路邊停車' : 'OnStreet')
-                    : (zh ? '停車' : 'Parking')
-                return `${prefix} ${cityText}${kw ? ' ' + kw : ''}`
-            }
-            if (p.mode === 'air') {
-                const orig = String(p.airAirport || '').trim() || 'TPE'
-                const dest = String(p.airDest || '').trim()
-                const isDestAirport = /^[a-z]{3}$/i.test(dest) || TDX_AIRPORTS.some(a => a.zh === dest.replace(/台/g, '臺') || a.en.toLowerCase() === dest.toLowerCase())
-                if (dest) {
-                    return `${zh ? '航空' : 'Flight'} ${orig}${isDestAirport ? `→${dest}` : ` ${dest}`}`
-                }
-                return `${zh ? '航空' : 'Flight'} ${orig}`
-            }
-            if (p.mode === 'ship') {
-                const orig = String(p.shipOrigin || '').trim()
-                const dest = String(p.shipDest || '').trim()
-                if (orig && dest) return `${zh ? '渡輪' : 'Ferry'} ${orig}→${dest}`
-                if (orig) return `${zh ? '渡輪' : 'Ferry'} ${orig}`
-                if (dest) return `${zh ? '渡輪' : 'Ferry'} →${dest}`
-                return `${zh ? '渡輪' : 'Ferry'}`
-            }
-            if (p.mode === 'mrt') {
-                const sysObj = TDX_MRT_SYSTEMS.find(m => m.code === p.mrtSystem)
-                const sysText = sysObj ? (zh ? sysObj.zh : sysObj.code) : p.mrtSystem
-                const st = String(p.mrtStation || '').trim()
-                const dst = String(p.mrtDestStation || '').trim()
-                if (st && dst) return `${zh ? '捷運' : 'MRT'} ${sysText} ${st}→${dst}`
-                if (st) return `${zh ? '捷運' : 'MRT'} ${sysText} ${st}`
-                if (dst) return `${zh ? '捷運' : 'MRT'} ${sysText} ${dst}`
-                return `${zh ? '捷運' : 'MRT'} ${sysText}`
-            }
-            const route = String(p.busRoute || '').trim()
-            const cityObj = TDX_BUS_CITIES.find(c => c.code === p.busCity)
-            const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : p.busCity
-            const stop = String(p.busStop || '').trim()
-            const destStop = String(p.busDestStop || '').trim()
-            if (!route && (stop || destStop)) {
-                return `${zh ? '公車' : 'Bus'} ${cityText} ${stop}→${destStop}`
-            }
-            return `${zh ? '公車' : 'Bus'} ${cityText}${route ? ' ' + route + (stop ? ' ' + stop : '') : ''}`
-        }
-
-        const fillTdxOptionalKeyword = (mode, name, extra = '') => {
-            const text = String(name || '').trim()
-            if (!text) return
-            if (mode === 'bike') {
-                tdxPicker.value.bikeKeyword = text
-            } else if (mode === 'parking') {
-                tdxPicker.value.parkingKeyword = text
-            } else if (mode === 'mrt-station') {
-                tdxPicker.value.mrtStation = text
-            } else if (mode === 'bus-route') {
-                tdxPicker.value.busRoute = text
-                if (extra) tdxPicker.value.busStop = String(extra).trim()
-                tdxPicker.value.busDestStop = ''
-            } else if (mode === 'ship-route') {
-                tdxPicker.value.shipOrigin = text
-                tdxPicker.value.shipDest = String(extra || '').trim()
-            } else if (mode === 'bus') {
-                tdxPicker.value.busStop = text
-            }
-            const row = rows.value.find(r => r.id === tdxModal.value.rowId)
-            const col = columns.value.find(c => c.id === tdxModal.value.colId)
-            const nextQuery = buildTdxQueryFromPicker()
-            if (row && col && nextQuery && row[col.id] !== nextQuery) {
-                row[col.id] = nextQuery
-                tdxModal.value.query = nextQuery
-                onDataEdited('rows')
-            }
-        }
-
-        const applyTdxPickerAndSearch = async () => {
-            const row = rows.value.find(r => r.id === tdxModal.value.rowId)
-            const col = columns.value.find(c => c.id === tdxModal.value.colId)
-            if (!row || !col) return
-            const nextQuery = buildTdxQueryFromPicker()
-            if (!nextQuery) return
-            tdxEditMode.value = false
-            if (row[col.id] !== nextQuery) {
-                row[col.id] = nextQuery
-                onDataEdited('rows')
-            }
-            const overrideCtx = { date: tdxModal.value.date, time: tdxModal.value.baseTime }
-            const isLiveAvail = isTdxLiveAvailabilityMode(tdxPicker.value.mode)
-            const cached = isLiveAvail ? null : findCachedTdxResult(row, col, false, overrideCtx)
-            const isStaticMode = ['thsr', 'tra', 'ship'].includes(tdxPicker.value.mode)
-            const maxAgeMs = isStaticMode ? 6 * 3600 * 1000 : 60 * 1000
-            const isFresh = Boolean(!isLiveAvail && cached && (cached.isCustom || (cached.cachedAt && (Date.now() - cached.cachedAt) < maxAgeMs)))
-            await openTdxTimetableModal(row, col, !isFresh, overrideCtx)
-        }
-
-        const openTdxTimetableModal = async (row, col, force = false, overrideCtx = null) => {
-            const query = String(row?.[col.id] || '').trim()
-            tdxEditMode.value = false
-            syncTdxPickerFromQuery(query, { deferTraStations: Boolean(query) })
-            const { date, time } = getTdxRowContext(row, overrideCtx)
-            tdxModal.value = {
-                isOpen: true,
-                rowId: row.id,
-                colId: col.id,
-                query,
-                mode: tdxPicker.value.mode || 'thsr',
-                title: query || translate('TDX Transit'),
-                date,
-                baseTime: time,
-                cachedAt: null,
-                isCustom: false,
-                fares: [],
-                travelMinutes: null,
-                items: [],
-                scheduleItems: [],
-                loading: Boolean(query),
-                error: ''
-            }
-            if (!query) return
-            await refreshTdxSubtableCache(col)
-            const result = await fetchTdxTimetable(row, col, force, overrideCtx)
-            if (!tdxModal.value.isOpen || tdxModal.value.rowId !== row.id || tdxModal.value.colId !== col.id) return
-            if (result?.error) {
-                tdxModal.value = {
-                    ...tdxModal.value,
-                    loading: false,
-                    error: result.error
-                }
-                return
-            }
-            tdxModal.value = {
-                ...tdxModal.value,
-                mode: result.mode || 'thsr',
-                title: result.title || query,
-                outboundLabel: result.outboundLabel || '',
-                inboundLabel: result.inboundLabel || '',
-                date: result.date || date,
-                baseTime: result.baseTime || time,
-                cachedAt: result.cachedAt || null,
-                isCustom: Boolean(result.isCustom),
-                fares: Array.isArray(result.fares) ? result.fares : [],
-                travelMinutes: Number(result.travelMinutes) > 0 ? Number(result.travelMinutes) : null,
-                items: Array.isArray(result.items) ? result.items : [],
-                scheduleItems: Array.isArray(result.scheduleItems) ? result.scheduleItems : [],
-                loading: false,
-                error: ''
-            }
-            if (result.mode === 'air') {
-                const items = tdxModal.value.items
-                tdxAirDirection.value = items.some(i => i.direction === 0) ? 0 : (items.some(i => i.direction === 1) ? 1 : 0)
-            } else if (result.mode === 'mrt') {
-                const items = tdxModal.value.items
-                const sched = tdxModal.value.scheduleItems
-                tdxMrtTab.value = items.length ? 'live' : (sched.length ? 'schedule' : 'live')
-            } else if (result.mode === 'bus') {
-                const items = tdxModal.value.items
-                const sched = tdxModal.value.scheduleItems
-                tdxBusTab.value = items.length ? 'live' : (sched.length ? 'schedule' : 'live')
-                const src = items.length ? items : sched
-                const hasOut = src.some(i => i.direction === 0)
-                const hasIn = src.some(i => i.direction === 1)
-                tdxBusDirection.value = hasOut ? 0 : (hasIn ? 1 : 0)
-            }
-        }
-
         const tdxBigDeparture = reactive({
             isOpen: false,
             rowId: null,
@@ -5626,253 +4836,112 @@ export default {
             return list.find(item => getTdxCountdownText(item?.departure, date, item?.delayMinutes)) || list[0]
         }
 
-        const openTdxBigDeparture = async (row, col) => {
-            const query = String(row?.[col.id] || '').trim()
-            if (!query) return
-            tdxBigDeparture.isOpen = true
-            tdxBigDeparture.rowId = row.id
-            tdxBigDeparture.colId = col.id
-            tdxBigDeparture.loading = true
-            tdxBigDeparture.error = ''
-            tdxBigDeparture.query = query
-            tdxBigDeparture.title = ''
-            tdxBigDeparture.mode = ''
-            tdxBigDeparture.date = ''
-            tdxBigDeparture.item = null
-            tdxBigDeparture.list = []
-            let cached = findCachedTdxResult(row, col, false)
-            if (!cached) {
-                const result = await fetchTdxTimetable(row, col, false)
-                if (!tdxBigDeparture.isOpen) return
-                if (result?.error) {
-                    tdxBigDeparture.loading = false
-                    tdxBigDeparture.error = result.error
-                    return
-                }
-                cached = result
+        let _tdxMod = null
+        let _tdxModPromise = null
+        const ensureTdxModule = () => {
+            if (_tdxMod) return Promise.resolve(_tdxMod)
+            if (!_tdxModPromise) {
+                _tdxModPromise = import('./modules/tdx.js')
+                    .then(({ createTdxModule }) => {
+                        _tdxMod = createTdxModule({
+                            TDX_AIRPORTS,
+                            TDX_BUS_CITIES,
+                            TDX_MRT_SYSTEMS,
+                            TDX_THSR_STATIONS,
+                            buildDefaultTdxSubtableColumns,
+                            calcTdxDuration,
+                            columns,
+                            currentStorageKey,
+                            db,
+                            ensureTdxCacheLoaded,
+                            findCachedTdxResult,
+                            getDate,
+                            getTdxCountdownText,
+                            getTdxNextDepartureItem,
+                            getTdxRowContext,
+                            getTdxSubtableKey,
+                            inferTdxModeFromQuery,
+                            isTdxLiveAvailabilityMode,
+                            isTdxZhLocale,
+                            onDataEdited,
+                            parseTdxSubtableRows,
+                            refreshTdxSubtableCache,
+                            resolveIsOfficeHoliday,
+                            resolveTdxSubtableCols,
+                            rows,
+                            saveTdxCache,
+                            savedKeysList,
+                            selectWorkspaceKey,
+                            tdxActiveSubtableKey,
+                            tdxAirDirection,
+                            tdxBigDeparture,
+                            tdxBusDirection,
+                            tdxBusStopsMap,
+                            tdxBusTab,
+                            tdxClientId,
+                            tdxClientSecret,
+                            tdxEditDraft,
+                            tdxEditMode,
+                            tdxFareCache,
+                            tdxLoadingCells,
+                            tdxLocating,
+                            tdxMapContainer,
+                            tdxMapData,
+                            tdxMapError,
+                            tdxMapFullscreen,
+                            tdxMapLoading,
+                            tdxMapOpen,
+                            tdxModal,
+                            tdxMrtStationsMap,
+                            tdxMrtTab,
+                            tdxPicker,
+                            tdxShipPorts,
+                            tdxSubtableCache,
+                            tdxTraDropdownField,
+                            tdxTraStations,
+                            writeTdxCacheDb,
+                        })
+                        return _tdxMod
+                    })
+                    .catch((err) => {
+                        _tdxModPromise = null
+                        throw err
+                    })
             }
-            const mode = cached?.mode || ''
-            if (mode === 'bike' || mode === 'parking') {
-                tdxBigDeparture.isOpen = false
-                openTdxTimetableModal(row, col)
-                return
-            }
-            const list = cached?.items?.length ? cached.items : (cached?.scheduleItems?.length ? cached.scheduleItems : [])
-            tdxBigDeparture.mode = mode
-            tdxBigDeparture.title = cached?.title || query
-            tdxBigDeparture.date = cached?.date || ''
-            tdxBigDeparture.list = list
-            tdxBigDeparture.item = getTdxNextDepartureItem(list, cached?.date)
-            tdxBigDeparture.loading = false
+            return _tdxModPromise
         }
 
-        const refreshTdxBigDeparture = async () => {
-            if (!tdxBigDeparture.isOpen || tdxBigDeparture.loading) return
-            const row = rows.value.find(r => r.id === tdxBigDeparture.rowId)
-            const col = columns.value.find(c => c.id === tdxBigDeparture.colId)
-            if (!row || !col) return
-            tdxBigDeparture.loading = true
-            tdxBigDeparture.error = ''
-            const result = await fetchTdxTimetable(row, col, true)
-            if (!tdxBigDeparture.isOpen) return
-            if (result?.error) {
-                tdxBigDeparture.error = result.error
-                tdxBigDeparture.loading = false
-                return
-            }
-            const list = result?.items?.length ? result.items : (result?.scheduleItems?.length ? result.scheduleItems : [])
-            tdxBigDeparture.mode = result?.mode || tdxBigDeparture.mode
-            tdxBigDeparture.title = result?.title || tdxBigDeparture.title
-            tdxBigDeparture.date = result?.date || tdxBigDeparture.date
-            tdxBigDeparture.list = list
-            tdxBigDeparture.item = getTdxNextDepartureItem(list, tdxBigDeparture.date)
-            tdxBigDeparture.loading = false
-        }
+        const callTdx = (fnName) => (...args) =>
+            _tdxMod ? _tdxMod[fnName](...args) : ensureTdxModule().then(m => m[fnName](...args))
+
+        const setTdxPickerMode = callTdx('setTdxPickerMode')
+        const locateNearestTdxOrigin = callTdx('locateNearestTdxOrigin')
+        const swapTdxStations = callTdx('swapTdxStations')
+        const fillTdxOptionalKeyword = callTdx('fillTdxOptionalKeyword')
+        const applyTdxPickerAndSearch = callTdx('applyTdxPickerAndSearch')
+        const openTdxTimetableModal = callTdx('openTdxTimetableModal')
+        const openTdxBigDeparture = callTdx('openTdxBigDeparture')
+        const refreshTdxBigDeparture = callTdx('refreshTdxBigDeparture')
+        const refreshTdxModal = callTdx('refreshTdxModal')
+        const onTdxDateTimeChange = callTdx('onTdxDateTimeChange')
+        const startTdxEditMode = callTdx('startTdxEditMode')
+        const addTdxEditRow = callTdx('addTdxEditRow')
+        const removeTdxEditRow = callTdx('removeTdxEditRow')
+        const cancelTdxEditMode = callTdx('cancelTdxEditMode')
+        const saveTdxEditMode = callTdx('saveTdxEditMode')
+        const resetTdxCustomTimetable = callTdx('resetTdxCustomTimetable')
+        const openTdxSubtableWorkspace = callTdx('openTdxSubtableWorkspace')
+        const toggleTdxRouteMap = callTdx('toggleTdxRouteMap')
+        const toggleTdxMapFullscreen = callTdx('toggleTdxMapFullscreen')
+        const exportTdxRouteKml = callTdx('exportTdxRouteKml')
+        const openTdxBooking = callTdx('openTdxBooking')
+        const closeTdxModal = callTdx('closeTdxModal')
+        const applyTdxDeparture = callTdx('applyTdxDeparture')
 
         watch(tdxNowTick, () => {
             if (!tdxBigDeparture.isOpen || !tdxBigDeparture.list.length) return
             tdxBigDeparture.item = getTdxNextDepartureItem(tdxBigDeparture.list, tdxBigDeparture.date)
         })
-
-        const refreshTdxModal = async (force = true) => {
-            const row = rows.value.find(r => r.id === tdxModal.value.rowId)
-            const col = columns.value.find(c => c.id === tdxModal.value.colId)
-            if (!row || !col) return
-            await openTdxTimetableModal(row, col, force, { date: tdxModal.value.date, time: tdxModal.value.baseTime })
-        }
-
-        const onTdxDateTimeChange = async () => {
-            const { todayDate } = getDate()
-            if (tdxModal.value.date && tdxModal.value.date < todayDate) {
-                tdxModal.value.date = todayDate
-            }
-            if (tdxEditMode.value || !tdxModal.value.query) return
-            await refreshTdxModal(false)
-        }
-
-        const startTdxEditMode = () => {
-            const isBus = tdxModal.value.mode === 'bus'
-            const isMrt = tdxModal.value.mode === 'mrt'
-            const src = (isBus || isMrt)
-                ? (tdxModal.value.scheduleItems || []).filter(i => i.kind === 'timetable' || /^\d{1,2}:\d{2}/.test(i.departure || ''))
-                : (tdxModal.value.items || [])
-            const defaultType = isBus
-                ? translate('Bus')
-                : (isMrt ? translate('MRT') : (tdxModal.value.mode === 'tra' ? translate('TRA') : (tdxModal.value.mode === 'thsr' ? translate('THSR') : translate('Custom'))))
-            tdxEditDraft.value = src.length
-                ? src.map(item => ({
-                    departure: String(item.departure || '').slice(0, 5),
-                    arrival: String(item.arrival || '').slice(0, 5),
-                    type: String(item.type || defaultType),
-                    trainNo: String(item.trainNo || ''),
-                    note: String(item.note || item.stopName || ''),
-                    direction: item.direction ?? (isBus ? tdxBusDirection.value : undefined)
-                }))
-                : [{
-                    departure: tdxModal.value.baseTime || getDate().currentTime,
-                    arrival: '',
-                    type: defaultType,
-                    trainNo: '',
-                    note: '',
-                    direction: isBus ? tdxBusDirection.value : undefined
-                }]
-            tdxEditMode.value = true
-        }
-
-        const addTdxEditRow = () => {
-            const isBus = tdxModal.value.mode === 'bus'
-            const last = tdxEditDraft.value[tdxEditDraft.value.length - 1]
-            tdxEditDraft.value.push({
-                departure: last?.departure || tdxModal.value.baseTime || getDate().currentTime,
-                arrival: '',
-                type: last?.type || (isBus ? translate('Bus') : translate('Custom')),
-                trainNo: '',
-                note: '',
-                direction: isBus ? tdxBusDirection.value : undefined
-            })
-        }
-
-        const removeTdxEditRow = (idx) => {
-            tdxEditDraft.value.splice(idx, 1)
-        }
-
-        const cancelTdxEditMode = () => {
-            tdxEditMode.value = false
-        }
-
-        const saveTdxEditMode = async () => {
-            const query = String(tdxModal.value.query || '').trim()
-            const col = columns.value.find(c => c.id === tdxModal.value.colId)
-            const wsKey = getTdxSubtableKey(col)
-            if (!query || !wsKey || wsKey === currentStorageKey.value) {
-                tdxEditMode.value = false
-                return
-            }
-            const isBus = tdxModal.value.mode === 'bus'
-            const isMrt = tdxModal.value.mode === 'mrt'
-            const usesSchedule = isBus || isMrt
-            const cleaned = tdxEditDraft.value
-                .map(item => {
-                    const departure = String(item.departure || '').trim().slice(0, 5)
-                    const arrival = String(item.arrival || '').trim().slice(0, 5)
-                    const note = String(item.note || '').trim()
-                    const entry = {
-                        departure,
-                        arrival,
-                        duration: calcTdxDuration(departure, arrival),
-                        type: String(item.type || '').trim() || translate('Custom'),
-                        trainNo: String(item.trainNo || '').trim(),
-                        note
-                    }
-                    if (usesSchedule) {
-                        entry.kind = 'timetable'
-                        entry.stopName = note
-                        if (isBus && (item.direction === 0 || item.direction === 1)) entry.direction = item.direction
-                    }
-                    return entry
-                })
-                .filter(item => item.departure)
-                .sort((a, b) => a.departure.localeCompare(b.departure))
-
-            const updatedAt = Date.now()
-            const existing = await db.get(wsKey)
-            const wsCols = (existing && Array.isArray(existing.columns) && existing.columns.length >= 2)
-                ? existing.columns
-                : buildDefaultTdxSubtableColumns()
-            const { routeId, depId, arrId, typeId, trainNoId, noteId } = resolveTdxSubtableCols(wsCols)
-            const keptRows = Array.isArray(existing?.rows)
-                ? existing.rows.filter(r => String(r?.[routeId] || '').trim() !== query)
-                : []
-            const newRows = cleaned.map((item, idx) => ({
-                id: `tdx_${updatedAt}_${idx}`,
-                [routeId]: query,
-                [depId]: item.departure,
-                [arrId]: item.arrival,
-                [typeId]: item.type,
-                [trainNoId]: item.trainNo,
-                [noteId]: item.note,
-                updatedAt
-            }))
-            const nextWsData = {
-                title: wsKey,
-                colCount: wsCols.length,
-                columns: wsCols,
-                rows: [...keptRows, ...newRows],
-                note: existing?.note || '',
-                budgets: existing?.budgets || {},
-                isBlank: false,
-                updatedAt
-            }
-            await db.set(wsKey, nextWsData)
-            if (!savedKeysList.value.includes(wsKey)) {
-                savedKeysList.value = [...savedKeysList.value, wsKey]
-                localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
-            }
-            tdxSubtableCache.value = {
-                ...tdxSubtableCache.value,
-                [wsKey]: parseTdxSubtableRows(nextWsData)
-            }
-
-            tdxModal.value = {
-                ...tdxModal.value,
-                isCustom: cleaned.length > 0,
-                cachedAt: updatedAt,
-                error: '',
-                items: usesSchedule ? tdxModal.value.items : cleaned,
-                scheduleItems: usesSchedule ? cleaned : tdxModal.value.scheduleItems
-            }
-            if (isBus) tdxBusTab.value = 'schedule'
-            if (isMrt) tdxMrtTab.value = 'schedule'
-            tdxEditMode.value = false
-        }
-
-        const resetTdxCustomTimetable = async () => {
-            const query = String(tdxModal.value.query || '').trim()
-            const col = columns.value.find(c => c.id === tdxModal.value.colId)
-            const wsKey = getTdxSubtableKey(col)
-            if (query && wsKey && wsKey !== currentStorageKey.value) {
-                const existing = await db.get(wsKey)
-                if (existing && Array.isArray(existing.rows)) {
-                    const { routeId } = resolveTdxSubtableCols(existing.columns)
-                    const nextRows = existing.rows.filter(r => String(r?.[routeId] || '').trim() !== query)
-                    const nextWsData = { ...existing, rows: nextRows, updatedAt: Date.now() }
-                    await db.set(wsKey, nextWsData)
-                    tdxSubtableCache.value = {
-                        ...tdxSubtableCache.value,
-                        [wsKey]: parseTdxSubtableRows(nextWsData)
-                    }
-                }
-            }
-            tdxEditMode.value = false
-            await refreshTdxModal(true)
-        }
-
-        const openTdxSubtableWorkspace = () => {
-            const wsKey = tdxActiveSubtableKey.value
-            if (!wsKey || wsKey === currentStorageKey.value) return
-            closeTdxModal()
-            selectWorkspaceKey(wsKey)
-        }
 
         watch(
             () => `${currentStorageKey.value}::${columns.value.filter(c => c?.type === 'tdx').map(c => c.label || c.name || '').join('|')}`,
@@ -5880,248 +4949,25 @@ export default {
             { immediate: true }
         )
 
-        const destroyTdxMap = () => {
-            if (tdxLeafletMap) {
-                try { tdxLeafletMap.remove() } catch {}
-                tdxLeafletMap = null
-            }
-        }
-
-        const ensureLeafletLoaded = () => {
-            if (leafletLoadPromise) return leafletLoadPromise
-            leafletLoadPromise = Promise.all([
-                import('leaflet'),
-                import('leaflet/dist/leaflet.css?inline')
-            ]).then(([mod, cssMod]) => {
-                if (!document.querySelector('style[data-leaflet-css]') && cssMod?.default) {
-                    const style = document.createElement('style')
-                    style.setAttribute('data-leaflet-css', '1')
-                    style.textContent = cssMod.default
-                    document.head.appendChild(style)
-                }
-                return mod?.default || mod
-            }).catch((err) => {
-                leafletLoadPromise = null
-                throw err
-            })
-            return leafletLoadPromise
-        }
-
-        const drawTdxLeafletLayers = async (L, shapeData) => {
-            if (!shapeData) return
-            const hasGeo = (shapeData.polylines?.length || 0) > 0 || (shapeData.markers?.length || 0) > 0
-            if (!hasGeo) {
-                destroyTdxMap()
-                tdxMapError.value = translate('No data')
-                return
-            }
-            await nextTick()
-            const el = tdxMapContainer.value
-            if (!el) return
-            destroyTdxMap()
-            const map = L.map(el, { zoomControl: true, attributionControl: false })
-            tdxLeafletMap = map
-            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 18
-            }).addTo(map)
-            const isBusDirMode = shapeData.mode === 'bus' && (shapeData.polylines || []).some(pl => pl.direction === 0 || pl.direction === 1)
-            const activeDir = tdxBusDirection.value
-            const activeBounds = []
-            const allBounds = []
-            for (const pl of (shapeData.polylines || [])) {
-                if (!Array.isArray(pl.coords) || pl.coords.length < 2) continue
-                const isDimmed = isBusDirMode && (pl.direction === 0 || pl.direction === 1) && pl.direction !== activeDir
-                const line = L.polyline(pl.coords, {
-                    color: pl.color || '#0284c7',
-                    weight: isDimmed ? 2.5 : 4,
-                    opacity: isDimmed ? 0.28 : 0.92,
-                    dashArray: isDimmed ? '4 6' : (pl.dashed ? '6 6' : null)
-                }).addTo(map)
-                if (pl.label) line.bindTooltip(pl.label, { sticky: true })
-                pl.coords.forEach(pt => {
-                    allBounds.push(pt)
-                    if (!isDimmed) activeBounds.push(pt)
-                })
-            }
-            for (const mk of (shapeData.markers || [])) {
-                if (!Number.isFinite(mk.lat) || !Number.isFinite(mk.lng)) continue
-                const fill = mk.kind === 'destination' ? '#e11d48' : '#10b981'
-                const marker = L.circleMarker([mk.lat, mk.lng], {
-                    radius: 7,
-                    color: '#ffffff',
-                    weight: 2,
-                    fillColor: fill,
-                    fillOpacity: 1
-                }).addTo(map)
-                if (mk.label) {
-                    marker.bindTooltip(mk.label, { permanent: true, direction: 'top', offset: [0, -6] })
-                }
-                allBounds.push([mk.lat, mk.lng])
-                activeBounds.push([mk.lat, mk.lng])
-            }
-            const bounds = activeBounds.length >= 2 ? activeBounds : allBounds
-            if (bounds.length >= 2) {
-                map.fitBounds(bounds, { padding: [26, 26], maxZoom: 15 })
-            } else if (bounds.length === 1) {
-                map.setView(bounds[0], 14)
-            }
-        }
-
-        let tdxMapRenderSeq = 0
-        const renderTdxRouteMap = async () => {
-            const query = String(tdxModal.value.query || '').trim()
-            if (!tdxMapOpen.value || !query) return
-            const seq = ++tdxMapRenderSeq
-            const clientId = tdxClientId.value.trim()
-            const clientSecret = tdxClientSecret.value.trim()
-            tdxMapLoading.value = true
-            tdxMapError.value = ''
-            try {
-                const lang = currentLanguage.value || 'en'
-                const cacheKey = `${query}|${lang}`
-                let shapeData = tdxShapeCache.get(cacheKey)
-                const apiBase = globalThis.location?.protocol === 'file:'
-                    ? 'https://ty-db.pages.dev/api/tdx'
-                    : './api/tdx'
-                const [L, fetched] = await Promise.all([
-                    ensureLeafletLoaded(),
-                    shapeData
-                        ? Promise.resolve(shapeData)
-                        : fetch(apiBase, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ clientId, clientSecret, action: 'route-shape', query, lang })
-                        }).then(async (r) => {
-                            const j = await r.json().catch(() => ({}))
-                            if (!r.ok || j?.error) throw new Error(j?.error || `HTTP ${r.status}`)
-                            return j
-                        })
-                ])
-                if (seq !== tdxMapRenderSeq || !tdxMapOpen.value || tdxModal.value.query !== query) return
-                shapeData = fetched
-                tdxShapeCache.set(cacheKey, shapeData)
-                tdxMapData.value = shapeData
-                await drawTdxLeafletLayers(L, shapeData)
-            } catch (err) {
-                if (seq === tdxMapRenderSeq) {
-                    tdxMapError.value = err?.message || 'Map failed to load'
-                }
-            } finally {
-                if (seq === tdxMapRenderSeq) {
-                    tdxMapLoading.value = false
-                }
-            }
-        }
-
         watch(
             () => [tdxModal.value.query, tdxModal.value.mode],
             ([nextQuery, nextMode]) => {
                 if (!tdxMapOpen.value) return
                 const q = String(nextQuery || '').trim()
                 if (['thsr', 'tra', 'mrt', 'bus', 'air', 'ship'].includes(nextMode) && q) {
-                    renderTdxRouteMap()
+                    ensureTdxModule().then(m => m.renderTdxRouteMap())
                 } else {
                     tdxMapFullscreen.value = false
                     tdxMapOpen.value = false
-                    destroyTdxMap()
+                    _tdxMod?.destroyTdxMap()
                 }
             }
         )
 
         watch(tdxBusDirection, () => {
             if (!tdxMapOpen.value || tdxModal.value.mode !== 'bus' || !tdxMapData.value) return
-            ensureLeafletLoaded()
-                .then(L => drawTdxLeafletLayers(L, tdxMapData.value))
-                .catch(() => {})
+            ensureTdxModule().then(m => m.redrawBusDirectionMap())
         })
-
-        const toggleTdxRouteMap = () => {
-            if (tdxMapOpen.value) {
-                tdxMapFullscreen.value = false
-                tdxMapOpen.value = false
-                destroyTdxMap()
-            } else {
-                tdxMapOpen.value = true
-                renderTdxRouteMap()
-            }
-        }
-
-        const toggleTdxMapFullscreen = async () => {
-            tdxMapFullscreen.value = !tdxMapFullscreen.value
-            await nextTick()
-            if (tdxLeafletMap) {
-                tdxLeafletMap.invalidateSize()
-                const pts = []
-                for (const pl of (tdxMapData.value?.polylines || [])) {
-                    if (Array.isArray(pl.coords)) pl.coords.forEach(pt => pts.push(pt))
-                }
-                for (const mk of (tdxMapData.value?.markers || [])) {
-                    if (Number.isFinite(mk.lat) && Number.isFinite(mk.lng)) pts.push([mk.lat, mk.lng])
-                }
-                if (pts.length >= 2) {
-                    tdxLeafletMap.fitBounds(pts, { padding: [36, 36], maxZoom: 15 })
-                }
-            }
-        }
-
-        const exportTdxRouteKml = () => {
-            const data = tdxMapData.value
-            if (!data) return
-            const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-            const placemarks = []
-            for (const mk of (data.markers || [])) {
-                placemarks.push(
-                    `<Placemark><name>${esc(mk.label || mk.kind)}</name><Point><coordinates>${mk.lng},${mk.lat},0</coordinates></Point></Placemark>`
-                )
-            }
-            for (const pl of (data.polylines || [])) {
-                if (!Array.isArray(pl.coords) || pl.coords.length < 2) continue
-                const coordsStr = pl.coords.map(([la, lo]) => `${lo},${la},0`).join(' ')
-                placemarks.push(
-                    `<Placemark><name>${esc(pl.label || data.title)}</name><LineString><tessellate>1</tessellate><coordinates>${coordsStr}</coordinates></LineString></Placemark>`
-                )
-            }
-            const kml = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n<name>${esc(data.title || 'TDX Route')}</name>\n${placemarks.join('\n')}\n</Document>\n</kml>`
-            const blob = new Blob([kml], { type: 'application/vnd.google-earth.kml+xml;charset=utf-8' })
-            const url = URL.createObjectURL(blob)
-            const a = document.createElement('a')
-            a.href = url
-            a.download = `${String(data.title || 'tdx-route').replace(/[^\w\u4e00-\u9fff-]+/g, '_')}.kml`
-            document.body.appendChild(a)
-            a.click()
-            a.remove()
-            setTimeout(() => URL.revokeObjectURL(url), 1000)
-        }
-
-        const openTdxBooking = (item = null) => {
-            const mode = item ? tdxModal.value.mode : (tdxPicker.value.mode || tdxModal.value.mode)
-            const date = String(tdxModal.value.date || getDate().todayDate || '').trim()
-            const trainNo = String(item?.trainNo || '').trim()
-            let url = ''
-            if (mode === 'thsr') {
-                if (trainNo) {
-                    try { navigator.clipboard?.writeText?.(trainNo).catch(() => {}) } catch {}
-                }
-                url = 'https://irs.thsrc.com.tw/IMINT/'
-            } else if (mode === 'tra') {
-                if (trainNo) {
-                    try { navigator.clipboard?.writeText?.(trainNo).catch(() => {}) } catch {}
-                    url = 'https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip123/query'
-                } else {
-                    url = 'https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip121/query'
-                }
-            } else if (mode === 'air') {
-                const odM = String(item?.note || '').match(/\b([A-Z]{3})→([A-Z]{3})\b/)
-                const orig = (odM?.[1] || String(tdxPicker.value.airAirport || '').trim()).toUpperCase()
-                const dest = (odM?.[2] || (/^[a-z]{3}$/i.test(String(tdxPicker.value.airDest || '').trim()) ? String(tdxPicker.value.airDest).trim() : '')).toUpperCase()
-                const qParts = ['Flights']
-                if (orig) qParts.push(`from ${orig}`)
-                if (dest) qParts.push(`to ${dest}`)
-                if (date) qParts.push(`on ${date}`)
-                url = `https://www.google.com/travel/flights?q=${encodeURIComponent(qParts.join(' '))}`
-            }
-            if (url) window.open(url, '_blank', 'noopener,noreferrer')
-        }
 
         const whiteboardModal = ref({
             isOpen: false,
@@ -6160,29 +5006,6 @@ export default {
                 onDataEdited('rows')
             }
             whiteboardModal.value.isOpen = false
-        }
-
-        const closeTdxModal = () => {
-            tdxTraDropdownField.value = ''
-            tdxEditMode.value = false
-            tdxMapFullscreen.value = false
-            tdxMapOpen.value = false
-            tdxMapData.value = null
-            tdxMapError.value = ''
-            destroyTdxMap()
-            tdxModal.value.isOpen = false
-        }
-
-        const applyTdxDeparture = (item) => {
-            const row = rows.value.find(r => r.id === tdxModal.value.rowId)
-            if (row && item?.departure && /^\d{1,2}:\d{2}/.test(item.departure)) {
-                const timeCol = columns.value.find(c => c.type === 'time')
-                if (timeCol) {
-                    row[timeCol.id] = item.departure.slice(0, 5)
-                    onDataEdited('rows')
-                }
-            }
-            closeTdxModal()
         }
 
         const calcDistanceMeters = (lat1, lng1, lat2, lng2) => {
