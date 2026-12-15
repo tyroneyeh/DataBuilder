@@ -14,6 +14,5 @@ window.addEventListener('vite:preloadError', () => {
     } catch {}
 })
 
-loadLocale(currentLanguage.value).finally(() => {
-    createApp(App).mount('#app')
-})
+loadLocale(currentLanguage.value)
+createApp(App).mount('#app')

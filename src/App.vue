@@ -1774,7 +1774,7 @@
 <FeaturesPanel :ctx="featuresCtx" />
 <SettingsPanel :ctx="settingsCtx" />
 </div>
-<OnboardingTour :tour="onboardingTour" :steps="onboardingTourSteps" :is-printing="isPrinting" @close="closeOnboardingTour" @prev="prevOnboardingStep" @next="nextOnboardingStep" />
+<OnboardingTour v-if="onboardingTour.isOpen" :tour="onboardingTour" :steps="onboardingTourSteps" :is-printing="isPrinting" @close="closeOnboardingTour" @prev="prevOnboardingStep" @next="nextOnboardingStep" />
 <div v-if="gcalRecurringScopeModal.isOpen"
     class="fixed inset-0 bg-black/50 z-[115] flex items-center justify-center p-4"
     @click.self="gcalRecurringScopeModal.isOpen = false">
@@ -1808,12 +1808,12 @@
         </div>
     </div>
 </div>
-<ConfirmModal ref="confirmModalRef" :modal="confirmModal" @ok="onConfirmOk" @cancel="onConfirmCancel" />
-<WorkspaceModal ref="workspaceModalRef" :modal="workspaceModal" @submit="submitWorkspaceModal" @close="closeWorkspaceModal" />
-<RecurringModal :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
-<AiPromptModal ref="aiPromptModalRef" :modal="aiPromptModal" :source-columns="aiSourceColumns" :can-rerun="canAutoBatchRunAi" @save="saveAiPromptModal" @close="closeAiPromptModal" />
-<CellTextModal ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
-<LocationPickerModal :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" />
+<ConfirmModal v-if="confirmModal.isOpen" ref="confirmModalRef" :modal="confirmModal" @ok="onConfirmOk" @cancel="onConfirmCancel" />
+<WorkspaceModal v-if="workspaceModal.isOpen" ref="workspaceModalRef" :modal="workspaceModal" @submit="submitWorkspaceModal" @close="closeWorkspaceModal" />
+<RecurringModal v-if="recurringModal.isOpen" :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
+<AiPromptModal v-if="aiPromptModal.isOpen" ref="aiPromptModalRef" :modal="aiPromptModal" :source-columns="aiSourceColumns" :can-rerun="canAutoBatchRunAi" @save="saveAiPromptModal" @close="closeAiPromptModal" />
+<CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
+<LocationPickerModal v-if="locationPickerModal.isOpen" :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" />
 <WhiteboardModal
     v-if="whiteboardModal.isOpen"
     :model-value="whiteboardModal.value"
@@ -1823,12 +1823,12 @@
     @close="closeWhiteboardModal"
 />
 
-<TdxModal :ctx="tdxCtx" />
-<TdxDepartureModal :modal="tdxBigDeparture" :now-tick="tdxNowTick" :get-countdown="(d, delay) => getTdxCountdownText(d, tdxBigDeparture.date, delay)" @close="tdxBigDeparture.isOpen = false" @refresh="refreshTdxBigDeparture" />
-<MoodPicker :modal="moodPicker" @select="selectMood" @close="closeMoodPicker" />
-<PhotoViewer :viewer="photoViewer" :row-index="photoViewerRowIndex" :total-rows="filteredRows.length" :can-step="canStepPhotoViewer" :can-navigate="canNavigatePhotoViewer" @overlay-click="onPhotoViewerClick" @touch-start="onPhotoViewerTouchStart" @touch-end="onPhotoViewerTouchEnd" @step="stepPhotoViewer" @navigate="navigatePhotoViewer" @clear-all="clearAllPhotosInViewer" @delete-photo="deletePhotoInViewer" />
-<AttachmentViewer :viewer="attachmentViewer" :files="attachmentViewerFiles" :file="attachmentViewerFile" @close="closeAttachmentViewer" @step="stepAttachmentViewer" @download="downloadAttachment" @delete="deleteAttachmentInViewer" />
-<AttachmentListModal :list="attachmentList" :files="attachmentListFiles" @close="closeAttachmentList" @preview="previewAttachmentFromList" @delete="deleteAttachmentFromList" @upload="onAttachmentListUpload" @clear-all="clearAllAttachments" />
+<TdxModal v-if="tdxModal.isOpen" :ctx="tdxCtx" />
+<TdxDepartureModal v-if="tdxBigDeparture.isOpen" :modal="tdxBigDeparture" :now-tick="tdxNowTick" :get-countdown="(d, delay) => getTdxCountdownText(d, tdxBigDeparture.date, delay)" @close="tdxBigDeparture.isOpen = false" @refresh="refreshTdxBigDeparture" />
+<MoodPicker v-if="moodPicker.isOpen" :modal="moodPicker" @select="selectMood" @close="closeMoodPicker" />
+<PhotoViewer v-if="photoViewer.isOpen" :viewer="photoViewer" :row-index="photoViewerRowIndex" :total-rows="filteredRows.length" :can-step="canStepPhotoViewer" :can-navigate="canNavigatePhotoViewer" @overlay-click="onPhotoViewerClick" @touch-start="onPhotoViewerTouchStart" @touch-end="onPhotoViewerTouchEnd" @step="stepPhotoViewer" @navigate="navigatePhotoViewer" @clear-all="clearAllPhotosInViewer" @delete-photo="deletePhotoInViewer" />
+<AttachmentViewer v-if="attachmentViewer.isOpen" :viewer="attachmentViewer" :files="attachmentViewerFiles" :file="attachmentViewerFile" @close="closeAttachmentViewer" @step="stepAttachmentViewer" @download="downloadAttachment" @delete="deleteAttachmentInViewer" />
+<AttachmentListModal v-if="attachmentList.isOpen" :list="attachmentList" :files="attachmentListFiles" @close="closeAttachmentList" @preview="previewAttachmentFromList" @delete="deleteAttachmentFromList" @upload="onAttachmentListUpload" @clear-all="clearAllAttachments" />
 <div v-if="!isPrinting"
     @mouseenter="onScrollBtnsEnter"
     @mouseleave="onScrollBtnsLeave"
@@ -1912,7 +1912,7 @@
         <div class="text-sm font-bold mt-1">{{ tooltipState.text }}</div>
     </div>
 </div>
-<ShareModal :modal="shareModal" :settings="shareSettings" :can-web-share="canWebShare" :can-web-share-files="canWebShareFiles" :has-date-column="hasDateColumn" @close="closeShareModal" @copy-link="copyShareLink" @copy-photo="copySharePhoto" @share="shareToPlatform" @toggle-total-period="toggleShareModalTotalPeriod" @view-photo="viewPhoto" />
+<ShareModal v-if="shareModal.isOpen" :modal="shareModal" :settings="shareSettings" :can-web-share="canWebShare" :can-web-share-files="canWebShareFiles" :has-date-column="hasDateColumn" @close="closeShareModal" @copy-link="copyShareLink" @copy-photo="copySharePhoto" @share="shareToPlatform" @toggle-total-period="toggleShareModalTotalPeriod" @view-photo="viewPhoto" />
 </template>
 
 <script>
@@ -1936,12 +1936,9 @@ const SummaryPanel = defineAsyncComponent(() => import('./components/SummaryPane
 const BudgetPanel = defineAsyncComponent(() => import('./components/BudgetPanel.vue'))
 const FeaturesPanel = defineAsyncComponent(() => import('./components/FeaturesPanel.vue'))
 const SettingsPanel = defineAsyncComponent(() => import('./components/SettingsPanel.vue'))
-import { Workbox } from 'workbox-window'
-import { loadScript, currentLanguage, translate, debounce, SimpleDB, defaultColors, getAttachmentIcon, formatAttachmentSize, downloadAttachment } from './utils.js'
+import { loadScript, currentLanguage, loadLocale, translate, debounce, SimpleDB, defaultColors, getAttachmentIcon, formatAttachmentSize, downloadAttachment } from './utils.js'
 import { barcodeDirective, loadQRCode } from './barcode.js'
-import { TRA_STATIONS } from './tra-stations.js'
 import { fetchTwYearHolidays, getCachedTwYearHolidays, isTwOfficeHoliday, parseHolidayWorkspaceData, resolveDayHolidays, buildTwHolidayImportRows } from './tw-holidays.js'
-import MarkdownIt from 'markdown-it'
 import {
     translateTargetLangOptions,
     EXCHANGE_CACHE_KEY,
@@ -1969,24 +1966,44 @@ import {
     SILENT_WAV
 } from './constants.js'
 
-const noteMarkdownIt = new MarkdownIt({ html: true, linkify: true, breaks: true })
-noteMarkdownIt.core.ruler.after('inline', 'task-lists', (state) => {
-    const tokens = state.tokens
-    for (let i = 2; i < tokens.length; i++) {
-        if (tokens[i].type !== 'inline' || tokens[i - 1].type !== 'paragraph_open' || tokens[i - 2].type !== 'list_item_open') continue
-        const children = tokens[i].children
-        if (!children || !children.length || children[0].type !== 'text') continue
-        const m = children[0].content.match(/^\[([ xX])\](?:\s+|$)/)
-        if (!m) continue
-        const checked = m[1].toLowerCase() === 'x'
-        const lineIdx = tokens[i - 2].map ? tokens[i - 2].map[0] : -1
-        children[0].content = children[0].content.slice(m[0].length)
-        const cbToken = new state.Token('html_inline', '', 0)
-        cbToken.content = `<input type="checkbox" class="note-md-task-cb"${checked ? ' checked' : ''}${lineIdx >= 0 ? ` data-task-line="${lineIdx}"` : ''}>`
-        children.unshift(cbToken)
-        tokens[i - 2].attrJoin('class', 'task-list-item')
+const markdownItReady = ref(false)
+let noteMarkdownIt = null
+let markdownItLoadPromise = null
+const ensureNoteMarkdownIt = () => {
+    if (noteMarkdownIt) return Promise.resolve(noteMarkdownIt)
+    if (!markdownItLoadPromise) {
+        markdownItLoadPromise = import('markdown-it')
+            .then((mod) => {
+                const MarkdownIt = mod.default || mod
+                const md = new MarkdownIt({ html: true, linkify: true, breaks: true })
+                md.core.ruler.after('inline', 'task-lists', (state) => {
+                    const tokens = state.tokens
+                    for (let i = 2; i < tokens.length; i++) {
+                        if (tokens[i].type !== 'inline' || tokens[i - 1].type !== 'paragraph_open' || tokens[i - 2].type !== 'list_item_open') continue
+                        const children = tokens[i].children
+                        if (!children || !children.length || children[0].type !== 'text') continue
+                        const m = children[0].content.match(/^\[([ xX])\](?:\s+|$)/)
+                        if (!m) continue
+                        const checked = m[1].toLowerCase() === 'x'
+                        const lineIdx = tokens[i - 2].map ? tokens[i - 2].map[0] : -1
+                        children[0].content = children[0].content.slice(m[0].length)
+                        const cbToken = new state.Token('html_inline', '', 0)
+                        cbToken.content = `<input type="checkbox" class="note-md-task-cb"${checked ? ' checked' : ''}${lineIdx >= 0 ? ` data-task-line="${lineIdx}"` : ''}>`
+                        children.unshift(cbToken)
+                        tokens[i - 2].attrJoin('class', 'task-list-item')
+                    }
+                })
+                noteMarkdownIt = md
+                markdownItReady.value = true
+                return md
+            })
+            .catch((err) => {
+                markdownItLoadPromise = null
+                throw err
+            })
     }
-})
+    return markdownItLoadPromise
+}
 
 let html5QrcodeModulePromise = null
 const loadHtml5Qrcode = () => {
@@ -3216,7 +3233,23 @@ export default {
             { code: 'KRTC', zh: '高雄捷運', en: 'Kaohsiung Metro', lat: 22.6314, lng: 120.3019 },
             { code: 'KLRT', zh: '高雄輕軌', en: 'Kaohsiung LRT', lat: 22.6200, lng: 120.2870 }
         ]
-        const tdxTraStations = ref(TRA_STATIONS)
+        const tdxTraStations = ref([])
+        let traStationsLoadPromise = null
+        const ensureTraStationsLoaded = () => {
+            if (tdxTraStations.value.length) return Promise.resolve(tdxTraStations.value)
+            if (!traStationsLoadPromise) {
+                traStationsLoadPromise = import('./tra-stations.js')
+                    .then((mod) => {
+                        tdxTraStations.value = mod.TRA_STATIONS || []
+                        return tdxTraStations.value
+                    })
+                    .catch(() => {
+                        traStationsLoadPromise = null
+                        return []
+                    })
+            }
+            return traStationsLoadPromise
+        }
         const isTdxLiveAvailabilityMode = (mode) => mode === 'bike' || mode === 'parking'
         const isTdxLiveAvailabilityQuery = (q) => /^(?:youbike|ubike|bike|單車|单车|腳踏車|脚踏车|自行車|自行车|停車|停车场|停車場|停车|車位|车位|parking)\b/i.test(String(q || '').trim())
         const stripLiveTdxCacheEntries = (obj) => {
@@ -4542,6 +4575,7 @@ export default {
         watch([() => tdxModal.value.isOpen, hasTdxColumns], ([open, hasTdx]) => {
             if (open || hasTdx) {
                 ensureTdxCacheLoaded()
+                ensureTraStationsLoaded()
                 tdxNowTick.value = Date.now()
                 if (!tdxClockTimer) {
                     tdxClockTimer = setInterval(() => {
@@ -8464,9 +8498,15 @@ export default {
             return doc.body.innerHTML
         }
 
+        const escapeHtmlPlain = (s) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
+
         const renderNoteMarkdown = (text) => {
             const src = String(text ?? '')
             if (!src.trim()) return ''
+            if (!markdownItReady.value || !noteMarkdownIt) {
+                ensureNoteMarkdownIt()
+                return '<div class="note-md whitespace-pre-wrap">' + escapeHtmlPlain(src) + '</div>'
+            }
             return '<div class="note-md">' + sanitizeMarkdownHtml(noteMarkdownIt.render(src)) + '</div>'
         }
 
@@ -21283,7 +21323,7 @@ export default {
                     await changeStorageKey()
                 }
             } else if (hashStr.startsWith('data:') || hashStr.startsWith('gist:')) {
-                await loadData()
+                await Promise.all([loadLocale(currentLanguage.value), loadData()])
                 initChartColumns()
                 refreshYearFilters()
                 if (isChartOpen.value) {
@@ -21314,7 +21354,8 @@ export default {
                     } catch {}
                     return false
                 })()
-                const registerSW = () => {
+                const registerSW = async () => {
+                    const { Workbox } = await import('workbox-window')
                     const wb = new Workbox('./sw.js')
                     let swReg = null
                     const applyUpdateAndReload = async () => {
@@ -21423,7 +21464,7 @@ export default {
                 scheduleSyncColumnWidths()
             })
 
-            await loadData()
+            await Promise.all([loadLocale(currentLanguage.value), loadData()])
             initChartColumns()
             refreshYearFilters()
             if (isChartOpen.value) {
