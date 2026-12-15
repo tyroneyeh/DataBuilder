@@ -185,7 +185,7 @@
                 <th class="print-nowrap sticky top-0 left-0 z-20 print:static bg-gray-200 dark:bg-gray-800 print:bg-gray-100 border border-gray-300 dark:border-gray-600 print:px-1.5 print:w-px text-center text-gray-600 dark:text-gray-300 font-semibold shadow-[2px_0_4px_rgba(0,0,0,0.05)] print:shadow-none" :class="columns.length === 0 ? 'w-px px-2' : ''" :data-tooltip="translate('Total')">#<span v-if="!isPrinting">{{ filteredRows.length }}</span></th>
                 <th v-if="columns.length === 0" class="sticky top-0 z-20 print:static border border-gray-300 dark:border-gray-600 text-left font-semibold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-4 py-1.5">{{ translate('Note') }}</th>
                 <th v-for="(col, index) in columns" :key="col.id" :data-col-index="index" class="group pr-8 sticky top-0 z-20 print:static overflow-hidden print:overflow-visible border border-gray-300 dark:border-gray-600 text-left text-nowrap font-semibold cursor-grab transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 print:text-black print:min-w-0 print:bg-gray-100 select-none [-webkit-touch-callout:none] md:touch-none landscape:touch-none active:scale-[0.98] active:bg-gray-200 dark:active:bg-gray-600 active:shadow-inner active:cursor-grabbing"
-                    :class="[['number', 'date', 'time', 'multiply', 'multiply3', 'minus', 'add', 'divide', 'category', 'photo', 'attachment', 'checkbox', 'color', 'answer'].includes(col.type) ? 'max-w-[140px]' : 'min-w-[140px]',
+                    :class="[col.type === 'answer' ? 'w-px min-w-[120px] max-w-[160px]' : (['number', 'date', 'time', 'multiply', 'multiply3', 'minus', 'add', 'divide', 'category', 'photo', 'attachment', 'checkbox', 'color'].includes(col.type) ? 'max-w-[140px]' : 'min-w-[140px]'),
                         editingColId === col.id ? 'cursor-text active:cursor-text' : ''
                     ]" @pointerdown.stop.prevent="startDragging('columns', index, $event)">
 
@@ -336,7 +336,8 @@
                     @mouseenter="handleMouseEnter(windowStart + index, colIndex)"
                     @touchstart="handleCellTouchStart(windowStart + index, colIndex, $event)"
                     v-bind="getSelectionStyles(windowStart + index, colIndex)"
-                    class="cursor-cell group/cell border-b sm:border print:border border-gray-100 sm:border-gray-300 dark:border-gray-700 px-4 sm:px-0 bg-white dark:bg-gray-800 print:bg-transparent group-hover:bg-gray-50 dark:group-hover:bg-gray-700/50 print:group-hover:bg-transparent transition-colors flex items-center justify-between sm:table-cell print:table-cell last:border-b-0 sm:last:border-b print:last:border-b">
+                    class="cursor-cell group/cell border-b sm:border print:border border-gray-100 sm:border-gray-300 dark:border-gray-700 px-4 sm:px-0 bg-white dark:bg-gray-800 print:bg-transparent group-hover:bg-gray-50 dark:group-hover:bg-gray-700/50 print:group-hover:bg-transparent transition-colors flex items-center justify-between sm:table-cell print:table-cell last:border-b-0 sm:last:border-b print:last:border-b"
+                    :class="col.type === 'answer' ? 'sm:w-px sm:max-w-[160px]' : ''">
 
                     <label v-if="!isPrinting"
                         @click.stop="handleMobileLabelClick($event, row, col)"
