@@ -262,6 +262,28 @@
                             class="shrink-0 ml-0.5 text-xs text-sky-500 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300 transition-colors"
                             :data-tooltip="translate('Fetch weather')"
                         >{{ weatherRunningColumns[col.id] ? '⏳' : '🔄' }}</button>
+                        <template v-else-if="!isPrinting && col.type === 'answer'">
+                            <button v-if="(col.answerGradingMode || 'instant') === 'exam'"
+                                type="button"
+                                @pointerdown.stop
+                                @click.stop="toggleAnswerExamReveal(col.id)"
+                                class="shrink-0 ml-0.5 text-xs px-1.5 py-0.5 rounded bg-fuchsia-100 hover:bg-fuchsia-200 dark:bg-fuchsia-900/40 dark:hover:bg-fuchsia-800/60 text-fuchsia-700 dark:text-fuchsia-300 font-semibold transition-colors"
+                                :data-tooltip="answerExamRevealed[col.id] ? translate('Hide Answers') : translate('Submit & Grade')"
+                            >{{ answerExamRevealed[col.id] ? '🙈' : '📝' }}</button>
+                            <button type="button"
+                                @pointerdown.stop
+                                @click.stop="clearAnswerColumnResponses(col)"
+                                class="shrink-0 ml-0.5 text-xs text-gray-400 hover:text-rose-500 dark:hover:text-rose-400 transition-colors"
+                                :data-tooltip="translate('Clear Answers')"
+                            >🔄</button>
+                            <button v-if="col.answerWorkspace"
+                                type="button"
+                                @pointerdown.stop
+                                @click.stop="openAnswerWorkspace(col)"
+                                class="shrink-0 ml-0.5 text-xs text-fuchsia-500 hover:text-fuchsia-700 dark:text-fuchsia-400 dark:hover:text-fuchsia-300 transition-colors"
+                                :data-tooltip="`${translate('Open Answer Workspace')}: ${col.answerWorkspace}`"
+                            >📂</button>
+                        </template>
                     </div>
 
                     <button v-if="!isPrinting" type="button" @pointerdown.stop @click="removeColumn(col.id, index)" class="absolute top-1/2 -translate-y-1/2 right-2 text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 opacity-100 [@media(any-hover:hover)]:opacity-0 [@media(any-hover:hover)]:group-hover:opacity-100 transition-opacity p-1" :data-tooltip="translate('Remove column')">✖</button>
@@ -837,6 +859,78 @@
                             class="barcode-view pointer-events-none inline-flex items-center justify-center bg-white dark:bg-gray-900 rounded border border-gray-200 dark:border-gray-700 px-1.5 py-1 max-w-full overflow-hidden"></div>
                     </div>
 
+                    <div v-else-if="col.type === 'answer'" class="flex items-center flex-1 min-w-0 sm:w-full h-full relative gap-1 px-1 rounded transition-colors"
+                        :class="getAnswerEval(row, col).isGraded && getAnswerEval(row, col).status === 'correct'
+                            ? 'bg-emerald-50/70 dark:bg-emerald-900/20'
+                            : (getAnswerEval(row, col).isGraded && getAnswerEval(row, col).status === 'wrong'
+                                ? 'bg-rose-50/70 dark:bg-rose-900/20'
+                                : '')">
+                        <template v-if="isPrinting">
+                            <span class="w-full text-right sm:text-left text-sm print:!text-center">
+                                {{ row[col.id] }}
+                                <span v-if="getAnswerEval(row, col).isGraded && getAnswerEval(row, col).status === 'correct'"> ✅</span>
+                                <span v-else-if="getAnswerEval(row, col).isGraded && getAnswerEval(row, col).status === 'wrong'"> ❌ ({{ getAnswerEval(row, col).expected }})</span>
+                            </span>
+                        </template>
+                        <template v-else>
+                            <div v-if="col.answerInputStyle === 'boolean'" class="flex items-center gap-1 flex-1 min-w-0 justify-end sm:justify-start">
+                                <button type="button" tabindex="-1"
+                                    @click.stop="selectAnswerOption(row, col, 'O')"
+                                    class="px-2 py-0.5 rounded-md text-xs font-bold border transition-colors"
+                                    :class="normalizeAnswerBoolean(row[col.id]) === 'O'
+                                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                        : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:border-emerald-400'"
+                                >⭕ O</button>
+                                <button type="button" tabindex="-1"
+                                    @click.stop="selectAnswerOption(row, col, 'X')"
+                                    class="px-2 py-0.5 rounded-md text-xs font-bold border transition-colors"
+                                    :class="normalizeAnswerBoolean(row[col.id]) === 'X'
+                                        ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                                        : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:border-rose-400'"
+                                >❌ X</button>
+                            </div>
+                            <select v-else-if="col.answerInputStyle === 'choice'"
+                                v-model="row[col.id]"
+                                @change="onDataEdited('rows')"
+                                @click.stop
+                                class="flex-1 min-w-0 w-full bg-transparent outline-none px-1 py-1.5 sm:py-0 text-sm text-gray-800 dark:text-white cursor-pointer"
+                            >
+                                <option value="" class="bg-white dark:bg-gray-700">{{ translate('Select answer...') }}</option>
+                                <option v-for="opt in getAnswerChoiceOptions(row, col)" :key="opt.value" :value="opt.value" class="bg-white dark:bg-gray-700">{{ opt.label }}</option>
+                            </select>
+                            <input v-else
+                                :ref="(el) => { if (el) inputRefs[`${row.id}-${col.id}`] = el; else delete inputRefs[`${row.id}-${col.id}`] }"
+                                v-model="row[col.id]"
+                                type="text"
+                                autocomplete="off"
+                                :placeholder="translate('Enter answer...')"
+                                class="flex-1 min-w-0 w-full text-right sm:text-left bg-transparent outline-none px-1 py-2 sm:py-0 text-base text-gray-800 dark:text-white dark:placeholder-gray-500"
+                                @paste="handlePaste($event, windowStart + index, col.id)"
+                                @input="onDataEdited('rows')"
+                                @click.stop="handleCellClick(row, col, $event)"
+                                @focus="onCellFocus($event, row, col)"
+                                @keydown="focusNextInput($event, row.id, col.id)"
+                            >
+                            <span v-if="getAnswerEval(row, col).isGraded && getAnswerEval(row, col).status === 'correct'"
+                                class="shrink-0 text-sm select-none"
+                                :data-tooltip="translate('Correct')">✅</span>
+                            <span v-else-if="getAnswerEval(row, col).isGraded && getAnswerEval(row, col).status === 'wrong'"
+                                class="shrink-0 flex items-center gap-1 text-xs select-none"
+                                :data-tooltip="`${translate('Correct Answer')}: ${getAnswerEval(row, col).expected}`">
+                                <span class="text-sm">❌</span>
+                                <span class="max-w-[90px] truncate px-1 py-0.5 rounded bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300 font-medium">{{ getAnswerEval(row, col).expected }}</span>
+                            </span>
+                            <span v-else-if="!getAnswerEval(row, col).isGraded && getAnswerEval(row, col).given"
+                                class="shrink-0 text-xs text-fuchsia-500 dark:text-fuchsia-400 select-none"
+                                :data-tooltip="translate('Answered')">✏️</span>
+                            <button type="button" tabindex="-1"
+                                @click.stop="openCellTextModal(row, col)"
+                                class="shrink-0 w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center rounded text-gray-400 hover:text-fuchsia-600 dark:hover:text-fuchsia-400 opacity-100 sm:opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity"
+                                :data-tooltip="translate('Expand')"
+                            ><span class="text-xs leading-none">⤢</span></button>
+                        </template>
+                    </div>
+
                     <div v-else class="flex items-center flex-1 min-w-0 sm:w-full h-full relative justify-end sm:justify-start print:justify-start">
                         <template v-if="!isPrinting && col.type === 'category' && col.id === mainCatColId && rowRunningBudgetMap.has(row)">
                             <div class="absolute left-0 top-0 h-full transition-all duration-500 ease-out opacity-20 dark:opacity-30 rounded pointer-events-none"
@@ -1183,6 +1277,9 @@
                     </span>
                     <span v-else-if="col.type === 'timer'" class="font-mono tabular-nums">
                         {{ formatTimerMs(columnTotals[col.id] || 0) }}
+                    </span>
+                    <span v-else-if="col.type === 'answer'">
+                        {{ getAnswerColumnStats(col).isGraded ? `${getAnswerColumnStats(col).correct} / ${getAnswerColumnStats(col).total} (${getAnswerColumnStats(col).pct}%)` : `${getAnswerColumnStats(col).answered} / ${getAnswerColumnStats(col).total}` }}
                     </span>
                     <span v-else class="text-sm text-gray-600 font-normal">
                         {{ columnFilters[col.id] || '' }}
@@ -1694,6 +1791,35 @@
                     </div>
                 </div>
 
+                <div v-else-if="col.type === 'answer'" class="relative w-full h-full flex items-center">
+                    <div class="relative flex-1 w-full bg-white dark:bg-gray-700 sm:bg-transparent sm:dark:bg-transparent border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none overflow-hidden">
+                        <div v-if="getAnswerColumnStats(col).isGraded && getAnswerColumnStats(col).total > 0"
+                            class="absolute left-0 top-0 h-full transition-all duration-500 ease-out opacity-20 dark:opacity-30 pointer-events-none"
+                            :class="getAnswerColumnStats(col).pct >= 60 ? 'bg-emerald-500' : 'bg-rose-500'"
+                            :style="{ width: getAnswerColumnStats(col).pct + '%' }">
+                        </div>
+                        <select
+                            v-model="columnFilters[col.id]"
+                            class="relative w-full text-sm px-2 py-2 bg-transparent border-none outline-none text-gray-700 dark:text-gray-200 cursor-pointer pr-8 appearance-none"
+                        >
+                            <option value="" class="bg-white dark:bg-gray-700">
+                                {{ getAnswerColumnStats(col).isGraded
+                                    ? `✅ ${getAnswerColumnStats(col).correct}/${getAnswerColumnStats(col).total} (${getAnswerColumnStats(col).pct}%)`
+                                    : `✏️ ${getAnswerColumnStats(col).answered}/${getAnswerColumnStats(col).total}` }}
+                            </option>
+                            <option value="correct" class="bg-white dark:bg-gray-700">✅ {{ translate('Correct') }}</option>
+                            <option value="wrong" class="bg-white dark:bg-gray-700">❌ {{ translate('Wrong') }}</option>
+                            <option value="unanswered" class="bg-white dark:bg-gray-700">⬜ {{ translate('Unanswered') }}</option>
+                        </select>
+                        <button
+                            v-show="columnFilters[col.id]"
+                            @click="clearFilter(col.id)"
+                            class="filter-clear-btn shadow-sm"
+                            :title="translate('Clear filter')"
+                        >✖</button>
+                    </div>
+                </div>
+
                 <div v-else-if="isNumericType(col.type) || col.type === 'checkbox'" class="relative text-gray-800 dark:text-gray-200 font-semibold">
                     <template v-if="col.type === 'checkbox'">
                         <span class="text-sm font-medium" :class="getCheckboxProgressClass(columnTotals[col.id])">{{ columnTotals[col.id] || '0 / 0' }}</span>
@@ -1889,7 +2015,7 @@
 <WorkspaceModal v-if="workspaceModal.isOpen" ref="workspaceModalRef" :modal="workspaceModal" @submit="submitWorkspaceModal" @close="closeWorkspaceModal" />
 <RecurringModal v-if="recurringModal.isOpen" :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
 <AiPromptModal v-if="aiPromptModal.isOpen" ref="aiPromptModalRef" :modal="aiPromptModal" :source-columns="aiSourceColumns" :can-rerun="canAutoBatchRunAi" @save="saveAiPromptModal" @close="closeAiPromptModal" />
-<CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
+<CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :answer-eval="cellTextModalAnswerEval" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
 <LocationPickerModal v-if="locationPickerModal.isOpen" :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" />
 <WhiteboardModal
     v-if="whiteboardModal.isOpen"
@@ -2221,6 +2347,285 @@ export default {
         const newColLabel = ref('')
         const newColType = ref('text')
         const newBarcodeFormat = ref('CODE128')
+        const newAnswerWorkspace = ref('')
+        const newAnswerColId = ref('')
+        const newAnswerKeyColId = ref('')
+        const newAnswerTargetKeyColId = ref('')
+        const newAnswerGradingMode = ref('instant')
+        const newAnswerInputStyle = ref('text')
+        const newAnswerOptionsColId = ref('')
+        const answerWorkspaceCols = ref([])
+        const answerWorkspaceCache = ref({})
+        const answerExamRevealed = ref({})
+        const answerWorkspaceOptions = computed(() =>
+            (savedKeysList.value || []).filter(k => k && k !== currentStorageKey.value)
+        )
+        const answerKeySourceColumns = computed(() =>
+            columns.value.filter(c => ['text', 'category', 'number'].includes(c.type))
+        )
+        const loadAnswerWorkspaceSchema = async (wsKey) => {
+            if (!wsKey) {
+                answerWorkspaceCols.value = []
+                newAnswerColId.value = ''
+                newAnswerTargetKeyColId.value = ''
+                return
+            }
+            try {
+                const raw = await db.get(wsKey)
+                const cols = Array.isArray(raw?.columns) ? raw.columns : []
+                answerWorkspaceCols.value = cols
+                if (cols.length) {
+                    if (!cols.some(c => c.id === newAnswerColId.value)) {
+                        const ansMatch = cols.find(c => /答案|解答|answer/i.test(c.label || ''))
+                        newAnswerColId.value = ansMatch ? ansMatch.id : cols[cols.length - 1].id
+                    }
+                    if (newAnswerInputStyle.value === 'choice') {
+                        const curOpt = newAnswerOptionsColId.value || ''
+                        const validWsOpt = curOpt.startsWith('ws:') && cols.some(c => c.id === curOpt.slice(3))
+                        const validCurOpt = curOpt && !curOpt.startsWith('ws:') && columns.value.some(c => c.id === curOpt)
+                        if (!validWsOpt && !validCurOpt) {
+                            const optMatch = cols.find(c => /選項|选项|option|choice/i.test(c.label || '') && c.id !== newAnswerColId.value)
+                            newAnswerOptionsColId.value = optMatch ? `ws:${optMatch.id}` : ''
+                        }
+                    }
+                    if (newAnswerKeyColId.value && !cols.some(c => c.id === newAnswerTargetKeyColId.value)) {
+                        const srcCol = columns.value.find(c => c.id === newAnswerKeyColId.value)
+                        const sameLabel = srcCol ? cols.find(c => c.label === srcCol.label && c.id !== newAnswerColId.value) : null
+                        const firstOther = cols.find(c => c.id !== newAnswerColId.value)
+                        newAnswerTargetKeyColId.value = sameLabel ? sameLabel.id : (firstOther ? firstOther.id : '')
+                    }
+                } else {
+                    newAnswerColId.value = ''
+                    newAnswerTargetKeyColId.value = ''
+                }
+            } catch {
+                answerWorkspaceCols.value = []
+            }
+        }
+        watch(newAnswerWorkspace, (wsKey) => {
+            loadAnswerWorkspaceSchema(wsKey)
+        })
+        watch(newAnswerKeyColId, (srcId) => {
+            if (!srcId) {
+                newAnswerTargetKeyColId.value = ''
+                return
+            }
+            const cols = answerWorkspaceCols.value
+            if (!cols.length) return
+            const srcCol = columns.value.find(c => c.id === srcId)
+            const sameLabel = srcCol ? cols.find(c => c.label === srcCol.label && c.id !== newAnswerColId.value) : null
+            const firstOther = cols.find(c => c.id !== newAnswerColId.value)
+            newAnswerTargetKeyColId.value = sameLabel ? sameLabel.id : (firstOther ? firstOther.id : '')
+        })
+        const hydrateAnswerWorkspaces = async () => {
+            const wsKeys = Array.from(new Set(
+                columns.value
+                    .filter(c => c?.type === 'answer' && c.answerWorkspace)
+                    .map(c => c.answerWorkspace)
+            ))
+            if (!wsKeys.length) return
+            const next = { ...answerWorkspaceCache.value }
+            let changed = false
+            await Promise.all(wsKeys.map(async (wsKey) => {
+                try {
+                    const data = await db.get(wsKey)
+                    next[wsKey] = {
+                        columns: Array.isArray(data?.columns) ? data.columns : [],
+                        rows: Array.isArray(data?.rows) ? data.rows : []
+                    }
+                    changed = true
+                } catch {}
+            }))
+            if (changed) answerWorkspaceCache.value = next
+        }
+        const createAnswerWorkspaceForCol = async () => {
+            const suffix = (currentLanguage.value || '').startsWith('zh') ? '_答案' : '_answers'
+            let baseKey = `${currentStorageKey.value}${suffix}`
+            let targetKey = baseKey
+            let n = 2
+            while ((savedKeysList.value || []).includes(targetKey)) {
+                targetKey = `${baseKey}_${n++}`
+            }
+            const srcKeyCol = newAnswerKeyColId.value
+                ? columns.value.find(c => c.id === newAnswerKeyColId.value)
+                : null
+            const keyColLabel = srcKeyCol ? srcKeyCol.label : translate('Question')
+            const ansColLabel = translate('Correct Answer')
+            const isChoice = newAnswerInputStyle.value === 'choice'
+            const wsCols = isChoice
+                ? [
+                    { id: 'col_1', label: keyColLabel, type: 'text' },
+                    { id: 'col_2', label: translate('Options'), type: 'text' },
+                    { id: 'col_3', label: ansColLabel, type: 'text' }
+                ]
+                : [
+                    { id: 'col_1', label: keyColLabel, type: 'text' },
+                    { id: 'col_2', label: ansColLabel, type: 'text' }
+                ]
+            const makeBlankRow = (id, keyVal) => isChoice
+                ? { id, col_1: keyVal, col_2: '', col_3: '', note: '', isExpanded: false }
+                : { id, col_1: keyVal, col_2: '', note: '', isExpanded: false }
+            const wsRows = rows.value.length
+                ? rows.value.map((r, idx) => makeBlankRow(
+                    idx + 1,
+                    srcKeyCol ? String(r?.[srcKeyCol.id] ?? '') : String(idx + 1)
+                ))
+                : [makeBlankRow(1, '1')]
+            await db.set(targetKey, {
+                columns: wsCols,
+                rows: wsRows,
+                updatedAt: Date.now()
+            })
+            if (!savedKeysList.value.includes(targetKey)) {
+                savedKeysList.value = [...savedKeysList.value, targetKey]
+                try {
+                    localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
+                } catch {}
+            }
+            answerWorkspaceCache.value = {
+                ...answerWorkspaceCache.value,
+                [targetKey]: { columns: wsCols, rows: wsRows }
+            }
+            newAnswerWorkspace.value = targetKey
+            await loadAnswerWorkspaceSchema(targetKey)
+            newAnswerColId.value = isChoice ? 'col_3' : 'col_2'
+            if (isChoice) newAnswerOptionsColId.value = 'ws:col_2'
+            if (srcKeyCol) newAnswerTargetKeyColId.value = 'col_1'
+        }
+        const rowIndexMap = computed(() => {
+            const map = new Map()
+            rows.value.forEach((r, idx) => map.set(r.id, idx))
+            return map
+        })
+        const normalizeAnswerBoolean = (val) => {
+            const s = String(val ?? '').trim().toLowerCase()
+            if (!s) return ''
+            if (['o', '○', '◯', '⭕', '對', '对', '是', 'true', 't', '1', 'yes', 'y', '✓', '✔', '✅'].includes(s)) return 'O'
+            if (['x', '×', '✕', '✖', '❌', '錯', '错', '否', '非', 'false', 'f', '0', 'no', 'n', '✗', '✘'].includes(s)) return 'X'
+            return ''
+        }
+        const parseAnswerOptionItem = (raw) => {
+            const label = String(raw ?? '').trim()
+            if (!label) return null
+            const m = label.match(/^\(?([A-Za-z0-9])\s*[\.\)）、:\：]\s*(.+)$/)
+            if (m) return { value: m[1].toUpperCase(), label, text: m[2].trim() }
+            return { value: label, label, text: label }
+        }
+        const findAnswerTargetRow = (row, col) => {
+            const wsData = col.answerWorkspace ? answerWorkspaceCache.value[col.answerWorkspace] : null
+            const wsRows = wsData?.rows || []
+            if (!wsRows.length) return null
+            if (col.answerKeyColId) {
+                const rawKey = String(row?.[col.answerKeyColId] ?? '').trim().toLowerCase()
+                if (!rawKey) return null
+                const targetKeyCol = col.answerTargetKeyColId
+                    || (wsData.columns || []).find(c => c.id !== col.answerColId)?.id
+                if (!targetKeyCol) return null
+                return wsRows.find(r => String(r?.[targetKeyCol] ?? '').trim().toLowerCase() === rawKey) || null
+            }
+            const idx = rowIndexMap.value.get(row.id)
+            return (idx !== undefined && idx >= 0 && idx < wsRows.length) ? wsRows[idx] : null
+        }
+        const getAnswerChoiceOptions = (row, col) => {
+            const rawItems = []
+            if (col.answerOptionsColId) {
+                let rawStr = ''
+                if (String(col.answerOptionsColId).startsWith('ws:')) {
+                    const targetOptColId = String(col.answerOptionsColId).slice(3)
+                    const targetRow = findAnswerTargetRow(row, col)
+                    rawStr = String(targetRow?.[targetOptColId] ?? '').trim()
+                } else {
+                    rawStr = String(row?.[col.answerOptionsColId] ?? '').trim()
+                }
+                if (rawStr) {
+                    const parts = rawStr.includes('\n')
+                        ? rawStr.split(/\r?\n/)
+                        : rawStr.split(/[|,、;；]/)
+                    parts.forEach(p => {
+                        const t = p.trim()
+                        if (t) rawItems.push(t)
+                    })
+                }
+            }
+            if (!rawItems.length && col.answerWorkspace && col.answerColId) {
+                const wsData = answerWorkspaceCache.value[col.answerWorkspace]
+                const seen = new Set()
+                for (const r of (wsData?.rows || [])) {
+                    const v = String(r?.[col.answerColId] ?? '').trim()
+                    if (v && !seen.has(v)) {
+                        seen.add(v)
+                        rawItems.push(v)
+                        if (rawItems.length >= 20) break
+                    }
+                }
+            }
+            return rawItems.map(parseAnswerOptionItem).filter(Boolean)
+        }
+        const selectAnswerOption = (row, col, val) => {
+            if (!row || !col) return
+            const nextVal = (col.answerInputStyle === 'boolean' && String(row[col.id] ?? '').trim().toUpperCase() === val) ? '' : val
+            row[col.id] = nextVal
+            onDataEdited('rows')
+        }
+        const getAnswerEval = (row, col, overrideGiven = undefined) => {
+            const isGraded = (col.answerGradingMode || 'instant') === 'instant' || Boolean(answerExamRevealed.value[col.id])
+            const targetRow = findAnswerTargetRow(row, col)
+            const expected = targetRow && col.answerColId ? String(targetRow[col.answerColId] ?? '').trim() : ''
+            const given = String(overrideGiven !== undefined ? overrideGiven : (row?.[col.id] ?? '')).trim()
+            if (!expected) return { status: 'no-key', expected: '', given, isGraded }
+            if (!given) return { status: 'empty', expected, given, isGraded }
+            let isMatch = given.toLowerCase() === expected.toLowerCase()
+            if (!isMatch && col.answerInputStyle === 'boolean') {
+                const gBool = normalizeAnswerBoolean(given)
+                const eBool = normalizeAnswerBoolean(expected)
+                if (gBool && eBool) isMatch = gBool === eBool
+            } else if (!isMatch && col.answerInputStyle === 'choice') {
+                const expParsed = parseAnswerOptionItem(expected)
+                const givParsed = parseAnswerOptionItem(given)
+                if (expParsed && givParsed) {
+                    isMatch = expParsed.value.toLowerCase() === givParsed.value.toLowerCase()
+                        || expParsed.text.toLowerCase() === givParsed.text.toLowerCase()
+                        || expParsed.text.toLowerCase() === givParsed.value.toLowerCase()
+                        || expParsed.value.toLowerCase() === givParsed.text.toLowerCase()
+                }
+            }
+            return { status: isMatch ? 'correct' : 'wrong', expected, given, isGraded }
+        }
+        const getAnswerColumnStats = (col) => {
+            const isGraded = (col.answerGradingMode || 'instant') === 'instant' || Boolean(answerExamRevealed.value[col.id])
+            let total = 0
+            let answered = 0
+            let correct = 0
+            let wrong = 0
+            for (const row of filteredRows.value) {
+                const ev = getAnswerEval(row, col)
+                if (ev.status === 'no-key') continue
+                total++
+                if (ev.given) answered++
+                if (ev.status === 'correct') correct++
+                else if (ev.status === 'wrong') wrong++
+            }
+            const pct = total > 0 ? Math.round((correct / total) * 100) : 0
+            return { total, answered, correct, wrong, pct, isGraded }
+        }
+        const toggleAnswerExamReveal = (colId) => {
+            answerExamRevealed.value = {
+                ...answerExamRevealed.value,
+                [colId]: !answerExamRevealed.value[colId]
+            }
+        }
+        const clearAnswerColumnResponses = async (col) => {
+            if (!await showConfirm(translate('Clear all answers in this column?'))) return
+            rows.value.forEach(r => { r[col.id] = '' })
+            if (answerExamRevealed.value[col.id]) {
+                answerExamRevealed.value = { ...answerExamRevealed.value, [col.id]: false }
+            }
+            onDataEdited('rows')
+        }
+        const openAnswerWorkspace = (col) => {
+            if (!col?.answerWorkspace || col.answerWorkspace === currentStorageKey.value) return
+            selectWorkspaceKey(col.answerWorkspace)
+        }
         const newColDecimals = ref('')
         const translateSourceCol = ref('')
         const newColTargetLang = ref(currentLanguage.value || 'en')
@@ -2356,11 +2761,22 @@ export default {
             })
             return photos
         })
+        const cellTextModalAnswerEval = computed(() => {
+            if (!cellTextModal.value.isOpen || cellTextModal.value.colType !== 'answer') return null
+            const row = rows.value.find(r => r.id === cellTextModal.value.rowId)
+            const col = columns.value.find(c => c.id === cellTextModal.value.colId)
+            if (!row || !col) return null
+            return getAnswerEval(row, col, cellTextModal.value.value)
+        })
         const cellTextSpeechProgress = reactive({ text: '', charIndex: -1, isSelection: false })
         const openCellTextModal = async (row, col) => {
             if (!row || !col || (col.id !== 'note' && !isCellTextExpandable(col.type))) return
             const val = String(row[col.id] ?? '')
-            const sourceColDef = col.sourceCol ? columns.value.find(c => c.id === col.sourceCol) : null
+            const sourceColDef = col.type === 'answer'
+                ? (col.answerKeyColId
+                    ? columns.value.find(c => c.id === col.answerKeyColId)
+                    : columns.value.find(c => c.id !== col.id && c.id !== col.answerOptionsColId && ['text', 'category'].includes(c.type)))
+                : (col.sourceCol ? columns.value.find(c => c.id === col.sourceCol) : null)
             if (isCellTextSpeaking.value && 'speechSynthesis' in globalThis) {
                 window.speechSynthesis.cancel()
             }
@@ -2376,6 +2792,8 @@ export default {
                 colType: col.type,
                 colTypeLabel: col.id === 'note' ? '' : getColumnTypeLabel(col.type),
                 barcodeFormat: col.barcodeFormat || 'CODE128',
+                answerStyle: col.type === 'answer' ? (col.answerInputStyle || 'text') : 'text',
+                answerOptions: (col.type === 'answer' && col.answerInputStyle === 'choice') ? getAnswerChoiceOptions(row, col) : [],
                 revealPassword: false,
                 biometricBusy: false,
                 lang: col.type === 'translate' ? (col.targetLang || '') : '',
@@ -2383,9 +2801,10 @@ export default {
                 initialValue: val,
 
                 sourceValue: sourceColDef ? String(row[sourceColDef.id] ?? '') : '',
+                sourceLabel: sourceColDef ? sourceColDef.label : '',
                 sourceColId: sourceColDef?.id || '',
                 sourceInitialValue: sourceColDef ? String(row[sourceColDef.id] ?? '') : '',
-                sourceEditable: sourceColDef ? ['text', 'category', 'url', 'tel', 'email', 'location', 'weather', 'tdx', 'translate', 'ai'].includes(sourceColDef.type) : false
+                sourceEditable: (col.type !== 'answer' && sourceColDef) ? ['text', 'category', 'url', 'tel', 'email', 'location', 'weather', 'tdx', 'translate', 'ai'].includes(sourceColDef.type) : false
             }
             await nextTick()
             cellTextModalRef.value?.input?.focus()
@@ -2975,7 +3394,8 @@ export default {
                 weather: 'text-sky-600 dark:text-sky-400',
                 totp: 'text-violet-600 dark:text-violet-400',
                 mood: 'text-pink-600 dark:text-pink-400',
-                attachment: 'text-teal-600 dark:text-teal-400'
+                attachment: 'text-teal-600 dark:text-teal-400',
+                answer: 'text-fuchsia-600 dark:text-fuchsia-400'
             }
             return map[type] || 'text-gray-400 dark:text-gray-500'
         }
@@ -3009,6 +3429,7 @@ export default {
                 exchange: 'Exchange Rate',
                 stock: 'TW Stock',
                 barcode: 'Barcode',
+                answer: 'Quiz Answer',
                 text: 'Text'
             }
             return translate(labelMap[type] || 'Text')
@@ -3033,6 +3454,7 @@ export default {
                 {value: 'tags', label: translate('Tags')},
                 {value: 'color', label: translate('Color')},
                 {value: 'barcode', label: translate('Barcode')},
+                {value: 'answer', label: translate('Quiz Answer')},
                 {value: 'date', label: translate('Date')},
                 {value: 'time', label: translate('Time')},
                 {value: 'timer', label: translate('Timer')},
@@ -4905,6 +5327,12 @@ export default {
         )
 
         watch(
+            () => `${currentStorageKey.value}::${columns.value.filter(c => c?.type === 'answer').map(c => `${c.id}:${c.answerWorkspace || ''}`).join('|')}`,
+            () => { hydrateAnswerWorkspaces() },
+            { immediate: true }
+        )
+
+        watch(
             () => [tdxModal.value.query, tdxModal.value.mode],
             ([nextQuery, nextMode]) => {
                 if (!tdxMapOpen.value) return
@@ -6208,6 +6636,13 @@ export default {
                             if (filterTextStr === 'in_progress') return pct > 0 && pct < 100
                             if (filterTextStr === 'not_started') return pct === 0
                             return true
+                        }
+                        if (colDef.type === 'answer') {
+                            const ev = getAnswerEval(row, colDef)
+                            if (filterTextStr === 'correct') return ev.isGraded && ev.status === 'correct'
+                            if (filterTextStr === 'wrong') return ev.isGraded && ev.status === 'wrong'
+                            if (filterTextStr === 'unanswered') return !ev.given
+                            return String(rawValue || '').toLowerCase().includes(filterTextStr.toLowerCase())
                         }
                         if (colDef.type === 'timer') {
                             if (filterTextStr === 'running') return isTimerRunning(rawValue)
@@ -9076,6 +9511,34 @@ export default {
                 }
                 if (newColType.value === 'barcode') existingCol.barcodeFormat = newBarcodeFormat.value
                 else delete existingCol.barcodeFormat
+                if (newColType.value === 'answer') {
+                    if (!newAnswerWorkspace.value || !newAnswerColId.value) return showConfirm(translate('Please select an answer workspace and column!'), 1)
+                    existingCol.answerWorkspace = newAnswerWorkspace.value
+                    existingCol.answerColId = newAnswerColId.value
+                    if (newAnswerKeyColId.value) {
+                        existingCol.answerKeyColId = newAnswerKeyColId.value
+                        if (newAnswerTargetKeyColId.value) existingCol.answerTargetKeyColId = newAnswerTargetKeyColId.value
+                        else delete existingCol.answerTargetKeyColId
+                    } else {
+                        delete existingCol.answerKeyColId
+                        delete existingCol.answerTargetKeyColId
+                    }
+                    existingCol.answerGradingMode = newAnswerGradingMode.value || 'instant'
+                    existingCol.answerInputStyle = newAnswerInputStyle.value || 'text'
+                    if (newAnswerInputStyle.value === 'choice' && newAnswerOptionsColId.value) {
+                        existingCol.answerOptionsColId = newAnswerOptionsColId.value
+                    } else {
+                        delete existingCol.answerOptionsColId
+                    }
+                } else {
+                    delete existingCol.answerWorkspace
+                    delete existingCol.answerColId
+                    delete existingCol.answerKeyColId
+                    delete existingCol.answerTargetKeyColId
+                    delete existingCol.answerGradingMode
+                    delete existingCol.answerInputStyle
+                    delete existingCol.answerOptionsColId
+                }
                 syncRowUpdatedAtSnapshots()
                 onDataEdited('both')
                 if (existingCol.type === 'translate' && (hasBuiltInBrowserTranslator() || canGoogleSheetsTranslate.value)) {
@@ -9103,6 +9566,11 @@ export default {
             if (newColType.value === 'ai') {
                 if (!aiSourceCol.value) return showConfirm(translate('Please select a source column!'), 1)
                 if (!newColAiPrompt.value.trim()) return showConfirm(translate('Please enter an AI prompt!'), 1)
+            }
+            if (newColType.value === 'answer') {
+                if (!newAnswerWorkspace.value || !newAnswerColId.value) {
+                    return showConfirm(translate('Please select an answer workspace and column!'), 1)
+                }
             }
             if (isCalcType(newColType.value)) {
                 if (newColType.value === 'multiply3' && !formulaC.value) return showConfirm(translate('Please select columns A, B and C!'), 1)
@@ -9138,6 +9606,18 @@ export default {
                 newColData.sourceCol = weatherSourceCol.value
             } else if (newColType.value === 'barcode') {
                 newColData.barcodeFormat = newBarcodeFormat.value
+            } else if (newColType.value === 'answer') {
+                newColData.answerWorkspace = newAnswerWorkspace.value
+                newColData.answerColId = newAnswerColId.value
+                if (newAnswerKeyColId.value) {
+                    newColData.answerKeyColId = newAnswerKeyColId.value
+                    if (newAnswerTargetKeyColId.value) newColData.answerTargetKeyColId = newAnswerTargetKeyColId.value
+                }
+                newColData.answerGradingMode = newAnswerGradingMode.value || 'instant'
+                newColData.answerInputStyle = newAnswerInputStyle.value || 'text'
+                if (newAnswerInputStyle.value === 'choice' && newAnswerOptionsColId.value) {
+                    newColData.answerOptionsColId = newAnswerOptionsColId.value
+                }
             }
             if (isCalcType(newColType.value) && newColType.value !== 'multiply3') {
                 newColData.opA = formulaA.value
@@ -9181,6 +9661,13 @@ export default {
             newColLabel.value = ''
             newColType.value = 'text'
             newBarcodeFormat.value = 'CODE128'
+            newAnswerWorkspace.value = ''
+            newAnswerColId.value = ''
+            newAnswerKeyColId.value = ''
+            newAnswerTargetKeyColId.value = ''
+            newAnswerGradingMode.value = 'instant'
+            newAnswerInputStyle.value = 'text'
+            newAnswerOptionsColId.value = ''
             translateSourceCol.value = ''
             aiSourceCol.value = ''
             newColAiPrompt.value = ''
@@ -15887,6 +16374,9 @@ export default {
             isGoogleCalendarOverlayEnabled, isGoogleCalendarSyncing, isGoogleCalendarWritable, isSheetSnapshotEnabled,
             fetchGoogleCalendarList, openGcalWorkspace, syncGoogleCalendarToWorkspace, 
             isInsertBeforeFutureEnabled, isPrinting, isSettingsOpen, isVoiceEnabled, newBarcodeFormat, 
+            newAnswerWorkspace, newAnswerColId, newAnswerKeyColId, newAnswerTargetKeyColId, newAnswerGradingMode,
+            newAnswerInputStyle, newAnswerOptionsColId,
+            answerWorkspaceCols, answerWorkspaceOptions, answerKeySourceColumns, createAnswerWorkspaceForCol,
             newColAiPrompt, newColDecimals, newColLabel, newColTargetLang, newColType, numberColumns, 
             playTestSound, rows, savedKeysList, shareSettings, sheetImportUrl, showGistTokenTips, 
             stockSourceCol, summarySettings, tdxClientId, tdxClientSecret, toggleDarkMode, 
@@ -15980,6 +16470,27 @@ export default {
             newColLabel,
             newColType,
             newBarcodeFormat,
+            newAnswerWorkspace,
+            newAnswerColId,
+            newAnswerKeyColId,
+            newAnswerTargetKeyColId,
+            newAnswerGradingMode,
+            newAnswerInputStyle,
+            newAnswerOptionsColId,
+            answerWorkspaceCols,
+            answerWorkspaceOptions,
+            answerKeySourceColumns,
+            answerExamRevealed,
+            createAnswerWorkspaceForCol,
+            normalizeAnswerBoolean,
+            getAnswerChoiceOptions,
+            selectAnswerOption,
+            getAnswerEval,
+            getAnswerColumnStats,
+            toggleAnswerExamReveal,
+            clearAnswerColumnResponses,
+            openAnswerWorkspace,
+            cellTextModalAnswerEval,
             barcodeFormatOptions: BARCODE_FORMAT_OPTIONS,
             barcodeFormatHints: BARCODE_FORMAT_HINTS,
             newColDecimals,

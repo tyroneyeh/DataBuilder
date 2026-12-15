@@ -128,6 +128,43 @@
                             <option v-for="fmt in barcodeFormatOptions" :key="fmt.value" :value="fmt.value">{{ fmt.label }}</option>
                         </select>
                     </div>
+                    <div v-else-if="newColType === 'answer'" class="flex flex-wrap items-center gap-2 bg-fuchsia-50 dark:bg-fuchsia-900/25 px-2 py-1.5 rounded-md border border-fuchsia-200 dark:border-fuchsia-800 flex-[2.5] min-w-0">
+                        <select v-model="newAnswerWorkspace" class="flex-1 min-w-[120px] border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-fuchsia-500 bg-white dark:bg-gray-700 dark:text-white text-sm">
+                            <option value="" disabled>{{ translate('Answer Workspace') }}</option>
+                            <option v-for="ws in answerWorkspaceOptions" :key="'AW'+ws" :value="ws">{{ ws }}</option>
+                        </select>
+                        <button type="button" @click="createAnswerWorkspaceForCol" class="px-2 py-1 rounded-md bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-semibold whitespace-nowrap transition-colors shadow-sm" :title="translate('Create Answer Workspace')">+ {{ translate('New Answer Table') }}</button>
+                        <select v-model="newAnswerColId" :disabled="!answerWorkspaceCols.length" class="flex-1 min-w-[110px] border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-fuchsia-500 bg-white dark:bg-gray-700 dark:text-white text-sm disabled:opacity-50">
+                            <option value="" disabled>{{ translate('Answer Column') }}</option>
+                            <option v-for="c in answerWorkspaceCols" :key="'AC'+c.id" :value="c.id">{{ c.label }}</option>
+                        </select>
+                        <select v-model="newAnswerKeyColId" class="flex-1 min-w-[110px] border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-fuchsia-500 bg-white dark:bg-gray-700 dark:text-white text-sm" :title="translate('Match key column (optional)')">
+                            <option value="">{{ translate('Match by Row Order') }}</option>
+                            <option v-for="c in answerKeySourceColumns" :key="'AK'+c.id" :value="c.id">{{ translate('Key') }}: {{ c.label }}</option>
+                        </select>
+                        <select v-if="newAnswerKeyColId && answerWorkspaceCols.length" v-model="newAnswerTargetKeyColId" class="flex-1 min-w-[100px] border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-fuchsia-500 bg-white dark:bg-gray-700 dark:text-white text-sm" :title="translate('Answer table key column')">
+                            <option value="" disabled>{{ translate('Target Key Column') }}</option>
+                            <option v-for="c in answerWorkspaceCols" :key="'ATK'+c.id" :value="c.id">→ {{ c.label }}</option>
+                        </select>
+                        <select v-model="newAnswerGradingMode" class="shrink-0 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-fuchsia-500 bg-white dark:bg-gray-700 dark:text-white text-sm">
+                            <option value="instant">{{ translate('Instant Grading') }}</option>
+                            <option value="exam">{{ translate('Exam Mode') }}</option>
+                        </select>
+                        <select v-model="newAnswerInputStyle" class="shrink-0 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-fuchsia-500 bg-white dark:bg-gray-700 dark:text-white text-sm">
+                            <option value="text">{{ translate('Fill in the Blank') }}</option>
+                            <option value="choice">{{ translate('Multiple Choice') }}</option>
+                            <option value="boolean">{{ translate('True / False') }}</option>
+                        </select>
+                        <select v-if="newAnswerInputStyle === 'choice'" v-model="newAnswerOptionsColId" class="flex-1 min-w-[110px] border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-fuchsia-500 bg-white dark:bg-gray-700 dark:text-white text-sm" :title="translate('Options column (optional)')">
+                            <option value="">{{ translate('Auto Options from Answer Table') }}</option>
+                            <optgroup v-if="answerWorkspaceCols.length" :label="translate('Answer Workspace')">
+                                <option v-for="c in answerWorkspaceCols" :key="'AOW'+c.id" :value="'ws:' + c.id">{{ translate('Answer Workspace') }}: {{ c.label }}</option>
+                            </optgroup>
+                            <optgroup v-if="answerKeySourceColumns.length" :label="translate('Current Workspace')">
+                                <option v-for="c in answerKeySourceColumns" :key="'AO'+c.id" :value="c.id">{{ translate('Current Workspace') }}: {{ c.label }}</option>
+                            </optgroup>
+                        </select>
+                    </div>
                     <div v-if="newColType === 'number' || isCalcType(newColType)" class="flex items-center gap-2 bg-gray-50 dark:bg-gray-700/40 px-2 py-1.5 rounded-md border border-gray-200 dark:border-gray-600">
                         <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">{{ translate('Decimals') }}:</span>
                         <select v-model="newColDecimals" class="border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white text-base">

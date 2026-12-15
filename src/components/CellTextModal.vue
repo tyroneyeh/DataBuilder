@@ -42,8 +42,61 @@
             >
             <div v-else class="text-sm text-gray-700 dark:text-gray-200 whitespace-pre-wrap break-words">{{ modal.sourceValue || '—' }}</div>
         </div>
+        <div v-if="modal.colType === 'answer' && modal.answerStyle === 'boolean'" class="grid grid-cols-2 gap-3 my-1">
+            <button
+                type="button"
+                @click="modal.value = modal.value === 'O' ? '' : 'O'"
+                class="py-4 px-3 rounded-xl border-2 text-lg font-extrabold flex flex-col items-center justify-center gap-1 transition-all active:scale-95"
+                :class="modal.value === 'O'
+                    ? (answerEval?.isGraded
+                        ? (answerEval.status === 'correct'
+                            ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                            : 'border-rose-500 bg-rose-50 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300')
+                        : 'border-fuchsia-500 bg-fuchsia-50 dark:bg-fuchsia-900/40 text-fuchsia-700 dark:text-fuchsia-300')
+                    : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:border-emerald-400'"
+            >
+                <span class="text-2xl">⭕</span>
+                <span>O · {{ translate('True') }}</span>
+            </button>
+            <button
+                type="button"
+                @click="modal.value = modal.value === 'X' ? '' : 'X'"
+                class="py-4 px-3 rounded-xl border-2 text-lg font-extrabold flex flex-col items-center justify-center gap-1 transition-all active:scale-95"
+                :class="modal.value === 'X'
+                    ? (answerEval?.isGraded
+                        ? (answerEval.status === 'correct'
+                            ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                            : 'border-rose-500 bg-rose-50 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300')
+                        : 'border-fuchsia-500 bg-fuchsia-50 dark:bg-fuchsia-900/40 text-fuchsia-700 dark:text-fuchsia-300')
+                    : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:border-rose-400'"
+            >
+                <span class="text-2xl">❌</span>
+                <span>X · {{ translate('False') }}</span>
+            </button>
+        </div>
+        <div v-else-if="modal.colType === 'answer' && modal.answerStyle === 'choice' && modal.answerOptions?.length" class="flex flex-col gap-2 my-1 max-h-[45vh] overflow-y-auto pr-0.5">
+            <button
+                v-for="opt in modal.answerOptions"
+                :key="opt.value"
+                type="button"
+                @click="modal.value = opt.value"
+                class="w-full text-left px-3 py-2.5 rounded-lg border-2 text-sm font-medium flex items-center justify-between gap-2 transition-all active:scale-[0.99]"
+                :class="String(modal.value || '').trim().toLowerCase() === opt.value.toLowerCase()
+                    ? (answerEval?.isGraded
+                        ? (answerEval.status === 'correct'
+                            ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200'
+                            : 'border-rose-500 bg-rose-50 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200')
+                        : 'border-fuchsia-500 bg-fuchsia-50 dark:bg-fuchsia-900/40 text-fuchsia-800 dark:text-fuchsia-200')
+                    : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:border-fuchsia-300 dark:hover:border-fuchsia-600'"
+            >
+                <span class="whitespace-pre-wrap break-words">{{ opt.label }}</span>
+                <span v-if="String(modal.value || '').trim().toLowerCase() === opt.value.toLowerCase()" class="shrink-0 text-base">
+                    {{ answerEval?.isGraded ? (answerEval.status === 'correct' ? '✅' : '❌') : '●' }}
+                </span>
+            </button>
+        </div>
         <input
-            v-if="modal.colType === 'password'"
+            v-else-if="modal.colType === 'password'"
             ref="inputRef"
             v-model="modal.value"
             :type="modal.revealPassword ? 'text' : 'password'"
@@ -72,6 +125,16 @@
             @keydown.escape="$emit('close')"
             class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 resize-y min-h-[1rem] max-h-[80vh] overflow-y-auto"
         ></textarea>
+        <div v-if="modal.colType === 'answer' && answerEval?.isGraded && answerEval.given"
+            class="mt-2 px-3 py-2 rounded-lg text-sm font-semibold flex items-center justify-between gap-2"
+            :class="answerEval.status === 'correct'
+                ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                : 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'">
+            <span>{{ answerEval.status === 'correct' ? '✅ ' + translate('Correct') : '❌ ' + translate('Wrong') }}</span>
+            <span v-if="answerEval.status === 'wrong' && answerEval.expected" class="text-xs font-medium">
+                {{ translate('Correct Answer') }}: {{ answerEval.expected }}
+            </span>
+        </div>
         <div v-if="photos.length" class="mt-3 flex flex-wrap justify-center gap-2 overflow-y-auto max-h-48">
             <img
                 v-for="(src, idx) in photos"
@@ -137,6 +200,7 @@ export default {
         modal: { type: Object, required: true },
         rowIndex: { type: Number, default: null },
         photos: { type: Array, default: () => [] },
+        answerEval: { type: Object, default: null },
         speaking: { type: Boolean, default: false },
         canNavigate: { type: Function, required: true },
         autoRead: { type: Boolean, default: false },
