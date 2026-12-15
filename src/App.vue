@@ -1434,6 +1434,17 @@
                 <div class="toggle-track bg-gray-300 dark:bg-gray-600 dark:border-gray-600"></div>
             </label>
         </div>
+        <div v-if="isScannerOpen && scanningTarget?.mode === 'qrImport'" class="flex items-center justify-between gap-2 bg-indigo-50 dark:bg-indigo-900/40 px-3 py-2 rounded-xl mt-2 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-200 text-sm font-bold">
+            <span>
+                <template v-if="qrImportStatus.total > 0">
+                    📦 {{ translate('Received part {0}/{1}. Please scan the next QR code ({2} remaining).', [qrImportStatus.received, qrImportStatus.total, qrImportStatus.total - qrImportStatus.received]) }}
+                </template>
+                <template v-else>
+                    📷 {{ translate('Point camera at a TY-DB share QR code') }}
+                </template>
+            </span>
+            <button type="button" @click="triggerQRFileUpload" class="shrink-0 px-2 py-1 rounded-lg bg-white dark:bg-gray-800 border border-indigo-200 dark:border-indigo-700 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-800/60 transition-colors" :title="translate('Scan from image')">🖼️</button>
+        </div>
         <div v-show="isScannerOpen" class="relative w-full h-[30vh] rounded-xl overflow-hidden bg-black shadow-inner border border-gray-200 dark:border-gray-700 mt-2">
             <div class="absolute top-1/2 left-0 w-full transform -translate-y-1/2">
                 <div id="reader" class="w-full"></div>
@@ -2115,7 +2126,7 @@
         <div class="text-sm font-bold mt-1">{{ tooltipState.text }}</div>
     </div>
 </div>
-<ShareModal v-if="shareModal.isOpen" :modal="shareModal" :settings="shareSettings" :can-web-share="canWebShare" :can-web-share-files="canWebShareFiles" :has-date-column="hasDateColumn" @close="closeShareModal" @copy-link="copyShareLink" @copy-photo="copySharePhoto" @share="shareToPlatform" @toggle-total-period="toggleShareModalTotalPeriod" @view-photo="viewPhoto" />
+<ShareModal v-if="shareModal.isOpen" :modal="shareModal" :settings="shareSettings" :can-web-share="canWebShare" :can-web-share-files="canWebShareFiles" :has-date-column="hasDateColumn" @close="closeShareModal" @copy-link="copyShareLink" @copy-photo="copySharePhoto" @share="shareToPlatform" @toggle-total-period="toggleShareModalTotalPeriod" @view-photo="viewPhoto" @chunk-step="stepShareChunk" />
 </template>
 
 <script>
@@ -7371,7 +7382,7 @@ export default {
             } else {
                 currentStorageKey.value = savedKeysList.value[0]
             }
-            if (!hashStr.startsWith('data:') && !hashStr.startsWith('gist:') && !isQuickAddHashStr) {
+            if (!hashStr.startsWith('data:') && !hashStr.startsWith('part:') && !hashStr.startsWith('gist:') && !isQuickAddHashStr) {
                 window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
             }
             currentStorageKey.value = savedKeysList.value[0]
@@ -9176,7 +9187,57 @@ export default {
             const hashStr = window.location.hash.slice(1)
             if (hashStr) {
                 try {
-                    if (hashStr.startsWith('data:')) {
+                    if (hashStr.startsWith('part:')) {
+                        const m = hashStr.match(/^part:([a-z0-9]+)\/(\d+)\/(\d+):([\s\S]+)$/i)
+                        window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
+                        if (m) {
+                            const partId = m[1]
+                            const partIdx = parseInt(m[2], 10)
+                            const partTotal = parseInt(m[3], 10)
+                            const partSlice = m[4]
+                            if (partIdx >= 1 && partTotal >= 1 && partIdx <= partTotal) {
+                                const BUF_KEY = 'ty_qr_chunk_buf'
+                                let buf = null
+                                try {
+                                    buf = JSON.parse(localStorage.getItem(BUF_KEY) || 'null')
+                                } catch {}
+                                if (!buf || buf.id !== partId || buf.total !== partTotal || (Date.now() - (buf.updatedAt || 0) > 30 * 60 * 1000)) {
+                                    buf = { id: partId, total: partTotal, parts: {}, updatedAt: Date.now() }
+                                }
+                                buf.parts[String(partIdx)] = partSlice
+                                buf.updatedAt = Date.now()
+                                const receivedCount = Object.keys(buf.parts).length
+                                if (receivedCount < partTotal) {
+                                    try { localStorage.setItem(BUF_KEY, JSON.stringify(buf)) } catch {}
+                                    const remaining = partTotal - receivedCount
+                                    setTimeout(() => {
+                                        showConfirm(translate('Received part {0}/{1}. Please scan the next QR code ({2} remaining).', [receivedCount, partTotal, remaining]), 1)
+                                    }, 150)
+                                } else {
+                                    let assembled = ''
+                                    for (let i = 1; i <= partTotal; i++) {
+                                        assembled += buf.parts[String(i)] || ''
+                                    }
+                                    try { localStorage.removeItem(BUF_KEY) } catch {}
+                                    const safeBase64 = decodeURIComponent(assembled).replaceAll(' ', '+')
+                                    const jsonString = await decompressFromBase64(safeBase64)
+                                    hashData = JSON.parse(jsonString)
+                                    const targetWs = (hashData?.workspace || '').trim()
+                                    if (targetWs) {
+                                        currentStorageKey.value = targetWs
+                                        savedKeysList.value = savedKeysList.value.filter(key => key !== targetWs)
+                                        savedKeysList.value.unshift(targetWs)
+                                        localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
+                                        loadChartCols()
+                                    }
+                                    window.history.replaceState(null, null, '#ws:' + encodeURIComponent(currentStorageKey.value))
+                                    setTimeout(() => {
+                                        showConfirm(translate('All {0} parts received and loaded!', [partTotal]), 1)
+                                    }, 200)
+                                }
+                            }
+                        }
+                    } else if (hashStr.startsWith('data:')) {
                         const safeBase64 = decodeURIComponent(hashStr.slice(5)).replaceAll(' ', '+')
                         const jsonString = await decompressFromBase64(safeBase64)
                         hashData = JSON.parse(jsonString)
@@ -13036,9 +13097,19 @@ export default {
             }
         }
 
+        const qrImportStatus = ref({ received: 0, total: 0, lastPart: 0 })
+
+        const openQrImportScanner = async () => {
+            scanningTarget.value = { mode: 'qrImport' }
+            selectedScanMode.value = '2D_QR'
+            qrImportStatus.value = { received: 0, total: 0, lastPart: 0 }
+            await openScanner()
+        }
+
         const closeScanner = () => {
             stopAutoCaptureLoop()
             scanningTarget.value = null
+            qrImportStatus.value = { received: 0, total: 0, lastPart: 0 }
             isScannerOpen.value = false
             isTorchOn.value = false
             isTorchSupported.value = false
@@ -13071,6 +13142,61 @@ export default {
             isProcessing.value = 1
             lastScannedText.value = decodedText
             try {
+                const shareHashMatch = String(decodedText || '').match(/#(part:[\s\S]+|data:[\s\S]+|gist:[\s\S]+)$/)
+                if (shareHashMatch) {
+                    const hashBody = shareHashMatch[1]
+                    playBeep()
+                    if (hashBody.startsWith('part:')) {
+                        const m = hashBody.match(/^part:([a-z0-9]+)\/(\d+)\/(\d+):([\s\S]+)$/i)
+                        if (m) {
+                            const partId = m[1]
+                            const partIdx = parseInt(m[2], 10)
+                            const partTotal = parseInt(m[3], 10)
+                            const partSlice = m[4]
+                            if (partIdx >= 1 && partTotal >= 1 && partIdx <= partTotal) {
+                                const BUF_KEY = 'ty_qr_chunk_buf'
+                                let buf = null
+                                try { buf = JSON.parse(localStorage.getItem(BUF_KEY) || 'null') } catch {}
+                                if (!buf || buf.id !== partId || buf.total !== partTotal || (Date.now() - (buf.updatedAt || 0) > 30 * 60 * 1000)) {
+                                    buf = { id: partId, total: partTotal, parts: {}, updatedAt: Date.now() }
+                                }
+                                buf.parts[String(partIdx)] = partSlice
+                                buf.updatedAt = Date.now()
+                                const receivedCount = Object.keys(buf.parts).length
+                                qrImportStatus.value = { received: receivedCount, total: partTotal, lastPart: partIdx }
+                                if (receivedCount < partTotal) {
+                                    try { localStorage.setItem(BUF_KEY, JSON.stringify(buf)) } catch {}
+                                    return
+                                }
+                                let assembled = ''
+                                for (let i = 1; i <= partTotal; i++) {
+                                    assembled += buf.parts[String(i)] || ''
+                                }
+                                try { localStorage.removeItem(BUF_KEY) } catch {}
+                                closeScanner()
+                                window.location.hash = '#data:' + assembled
+                                setTimeout(() => {
+                                    showConfirm(translate('All {0} parts received and loaded!', [partTotal]), 1)
+                                }, 250)
+                                return
+                            }
+                        }
+                    } else if (hashBody.startsWith('data:')) {
+                        closeScanner()
+                        window.location.hash = '#' + hashBody
+                        return
+                    } else if (hashBody.startsWith('gist:')) {
+                        closeScanner()
+                        gistId.value = hashBody.slice(5)
+                        restoreFromGist()
+                        return
+                    }
+                }
+                if (scanningTarget.value?.mode === 'qrImport') {
+                    playBeep()
+                    await showConfirm(translate('Not a TY-DB share QR code'), 1)
+                    return
+                }
                 if (!speakFeedback(decodedText)) playBeep()
                 if (!await showConfirm(decodedText)) return
                 if (scanningTarget.value) {
@@ -14126,55 +14252,82 @@ export default {
                     }
                 }
 
-                const gistValue = gistId.value.trim()
-                if (gistValue) {
-                    link = `${window.location.origin}${window.location.pathname}#gist:${gistValue}`
+                const QR_MAX_SINGLE_LEN = 1200
+                const QR_CHUNK_SIZE = 1000
+                const payload = { workspace: currentStorageKey.value, columns: toRaw(columns.value), rows: toRaw(rows.value), note: globalNotes.value, budgets: toRaw(categoryBudgets.value) }
+                const strippedColIds = new Set([...photoCols, ...columns.value.filter(c => c.type === 'attachment')].map(c => c.id))
+                if (strippedColIds.size > 0) {
+                    payload.rows = payload.rows.map(r => {
+                        const cleaned = { ...r }
+                        strippedColIds.forEach(id => delete cleaned[id])
+                        return cleaned
+                    })
+                }
+                const jsonString = JSON.stringify(payload)
+                const compressedBase64 = await compressToBase64(jsonString)
+                const encoded = encodeURIComponent(compressedBase64)
+                const baseOriginPath = `${window.location.origin}${window.location.pathname}`
+                let chunks = []
+                if (encoded.length <= QR_MAX_SINGLE_LEN) {
+                    link = `${baseOriginPath}#data:${encoded}`
+                    chunks = [link]
                 } else {
-                    const payload = { workspace: currentStorageKey.value, columns: toRaw(columns.value), rows: toRaw(rows.value), note: globalNotes.value, budgets: toRaw(categoryBudgets.value) }
-                    const strippedColIds = new Set([...photoCols, ...columns.value.filter(c => c.type === 'attachment')].map(c => c.id))
-                    if (strippedColIds.size > 0) {
-                        payload.rows = payload.rows.map(r => {
-                            const cleaned = { ...r }
-                            strippedColIds.forEach(id => delete cleaned[id])
-                            return cleaned
-                        })
+                    const sessionId = Math.random().toString(36).slice(2, 6)
+                    const total = Math.ceil(encoded.length / QR_CHUNK_SIZE)
+                    for (let i = 0; i < total; i++) {
+                        const slice = encoded.slice(i * QR_CHUNK_SIZE, (i + 1) * QR_CHUNK_SIZE)
+                        chunks.push(`${baseOriginPath}#part:${sessionId}/${i + 1}/${total}:${slice}`)
                     }
-                    const jsonString = JSON.stringify(payload)
-                    const compressedBase64 = await compressToBase64(jsonString)
-                    const encoded = encodeURIComponent(compressedBase64)
-                    link = `${window.location.origin}${window.location.pathname}#data:${encoded}`
+                    link = chunks[0]
                 }
 
                 const defaultPeriods = normalizeShareTotalPeriods(shareSettings.defaultTotalPeriods)
                 const monthlySummary = buildMonthlyTotalSummary(null, null, null, defaultPeriods)
                 const recordedDaysSummary = buildRecordedDaysSummary()
-                QRCode.toDataURL(link, { width: 250, margin: 2, color: { dark: '#3730A3', light: '#FFFFFF' } }, (err, url) => {
-                    if (err) return showConfirm(err, 1)
-                    shareModal.value = {
-                        isOpen: true,
-                        qrUrl: url,
-                        link: link,
-                        text: workspaceTitle.value,
-                        title: translate('Share Link & QRCode'),
-                        desc: translate('Scan the QRCode below to load data<br>(Ideal for mobile)'),
-                        photos: collectedPhotos,
-                        includePhotos: collectedPhotos.length > 0,
-                        includeHeader: Boolean(shareSettings.defaultIncludeHeader && shareSettings.header.trim()),
-                        includeFooter: Boolean(shareSettings.defaultIncludeFooter && shareSettings.footer.trim()),
-                        monthlyTotalText: monthlySummary,
-                        includeMonthlyTotal: Boolean(shareSettings.defaultIncludeMonthlyTotal && monthlySummary),
-                        totalPeriods: defaultPeriods,
-                        totalContext: { targetCategory: null, targetCatColId: null, targetDateStr: null },
-                        recordedDaysText: recordedDaysSummary,
-                        includeRecordedDays: Boolean(shareSettings.defaultIncludeRecordedDays && recordedDaysSummary),
-                        includeLink: Boolean(shareSettings.defaultIncludeLink && link),
-                        sharedPlatforms: {}
-                    }
-                })
+                const qrDataUrl = await QRCode.toDataURL(link, { width: 250, margin: 2, color: { dark: '#3730A3', light: '#FFFFFF' } })
+                shareModal.value = {
+                    isOpen: true,
+                    qrUrl: qrDataUrl,
+                    link: link,
+                    chunks,
+                    chunkIndex: 0,
+                    text: workspaceTitle.value,
+                    title: translate('Share Link & QRCode'),
+                    desc: chunks.length > 1
+                        ? translate('Large data split into {0} QR codes. Scan each in order and tap Next.', [chunks.length])
+                        : translate('Scan the QRCode below to load data<br>(Ideal for mobile)'),
+                    photos: collectedPhotos,
+                    includePhotos: collectedPhotos.length > 0,
+                    includeHeader: Boolean(shareSettings.defaultIncludeHeader && shareSettings.header.trim()),
+                    includeFooter: Boolean(shareSettings.defaultIncludeFooter && shareSettings.footer.trim()),
+                    monthlyTotalText: monthlySummary,
+                    includeMonthlyTotal: Boolean(shareSettings.defaultIncludeMonthlyTotal && monthlySummary),
+                    totalPeriods: defaultPeriods,
+                    totalContext: { targetCategory: null, targetCatColId: null, targetDateStr: null },
+                    recordedDaysText: recordedDaysSummary,
+                    includeRecordedDays: Boolean(shareSettings.defaultIncludeRecordedDays && recordedDaysSummary),
+                    includeLink: Boolean(shareSettings.defaultIncludeLink && link),
+                    sharedPlatforms: {}
+                }
             } catch (e) {
                 showConfirm(translate('Failed to generate link.') + ': ' + (e?.message || String(e)), 1)
             } finally {
                 isProcessing.value = 0
+            }
+        }
+
+        const stepShareChunk = async (nextIdx) => {
+            const chunks = shareModal.value.chunks
+            if (!Array.isArray(chunks) || nextIdx < 0 || nextIdx >= chunks.length) return
+            try {
+                const QRCode = await loadQRCode()
+                const nextLink = chunks[nextIdx]
+                const nextQrUrl = await QRCode.toDataURL(nextLink, { width: 250, margin: 2, color: { dark: '#3730A3', light: '#FFFFFF' } })
+                shareModal.value.chunkIndex = nextIdx
+                shareModal.value.link = nextLink
+                shareModal.value.qrUrl = nextQrUrl
+            } catch (e) {
+                showConfirm(translate('Failed to generate link.') + ': ' + (e?.message || String(e)), 1)
             }
         }
 
@@ -16032,7 +16185,7 @@ export default {
                     currentStorageKey.value = wsName
                     await changeStorageKey()
                 }
-            } else if (hashStr.startsWith('data:') || hashStr.startsWith('gist:')) {
+            } else if (hashStr.startsWith('data:') || hashStr.startsWith('part:') || hashStr.startsWith('gist:')) {
                 await Promise.all([loadLocale(currentLanguage.value), loadData()])
                 initChartColumns()
                 refreshYearFilters()
@@ -16230,6 +16383,7 @@ export default {
             } else if (
                 shouldShowOnboardingAfterSample
                 && !window.location.hash.startsWith('#data:')
+                && !window.location.hash.startsWith('#part:')
                 && !window.location.hash.startsWith('#gist:')
             ) {
                 shouldShowOnboardingAfterSample = false
@@ -16360,7 +16514,7 @@ export default {
 
         const featuresCtx = {
             areAllExpanded, backupToGist, clearStorage, copyQuickAddLink, downloadFile, exportCsv, 
-            exportIncludeAttachments, exportIncludePhotos, exportJson, exportToGoogleSheets, generateShareLink, 
+            exportIncludeAttachments, exportIncludePhotos, exportJson, exportToGoogleSheets, generateShareLink, openQrImportScanner, 
             gistId, githubToken, handleFileUpload, hasMediaToExport, importFromGoogleSheets, isFeaturesOpen, 
             isFullscreen, isOnline, isProcessing, isStandalone, mergeDuplicates, outputToScreen, 
             restoreFromGist, rows, sheetImportUrl, toggleAllNotes, toggleFullscreen, translate, 
@@ -16737,6 +16891,8 @@ export default {
             globalNotes,
             isScannerOpen,
             openScanner,
+            openQrImportScanner,
+            qrImportStatus,
             closeScanner,
             scanningTarget,
             lastScannedText,
@@ -16795,6 +16951,7 @@ export default {
             chartBalance,
             tooltipState,
             closeShareModal,
+            stepShareChunk,
             shareModal,
             canWebShare,
             canWebShareFiles,

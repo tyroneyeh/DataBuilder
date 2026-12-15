@@ -7,8 +7,39 @@
         <h3 class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mb-2">🔗 {{ modal.title }}</h3>
         <p class="text-sm text-gray-500 dark:text-gray-400 mb-6 text-center" v-html="modal.desc"></p>
 
-        <div class="bg-white mb-6">
+        <div class="bg-white mb-4">
             <img :src="modal.qrUrl" alt="Share QR Code" class="w-56 h-56 sm:w-64 sm:h-64 pointer-events-none">
+        </div>
+        <div v-if="modal.chunks?.length > 1" class="w-full mb-4 px-2 py-2 rounded-xl bg-indigo-50/80 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-700/60 flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+                <button
+                    type="button"
+                    @click="$emit('chunkStep', (modal.chunkIndex || 0) - 1)"
+                    :disabled="(modal.chunkIndex || 0) <= 0"
+                    class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-gray-800 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-800/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors active:scale-95"
+                >◀ {{ translate('Prev') }}</button>
+                <span class="text-sm font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">
+                    📦 {{ (modal.chunkIndex || 0) + 1 }} / {{ modal.chunks.length }}
+                </span>
+                <button
+                    type="button"
+                    @click="$emit('chunkStep', (modal.chunkIndex || 0) + 1)"
+                    :disabled="(modal.chunkIndex || 0) >= modal.chunks.length - 1"
+                    class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors active:scale-95 shadow-sm"
+                >{{ translate('Next') }} ▶</button>
+            </div>
+            <div class="flex items-center justify-center gap-1 flex-wrap">
+                <button
+                    v-for="(_, cIdx) in modal.chunks"
+                    :key="cIdx"
+                    type="button"
+                    @click="$emit('chunkStep', cIdx)"
+                    class="w-6 h-5 rounded text-[11px] font-bold transition-colors"
+                    :class="cIdx === (modal.chunkIndex || 0)
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700 hover:border-indigo-400'"
+                >{{ cIdx + 1 }}</button>
+            </div>
         </div>
         <div class="w-full relative mb-4">
             <div class="w-full bg-indigo-50 dark:bg-gray-900 border border-indigo-100 dark:border-gray-700 rounded-lg p-4 pr-10 text-gray-600 dark:text-gray-400 text-sm break-all select-all cursor-text shadow-inner h-24 overflow-y-auto custom-scrollbar">
@@ -132,7 +163,7 @@ export default {
         canWebShareFiles: { type: Boolean, default: false },
         hasDateColumn: { type: Boolean, default: false }
     },
-    emits: ['close', 'copyLink', 'copyPhoto', 'share', 'toggleTotalPeriod', 'viewPhoto'],
+    emits: ['close', 'copyLink', 'copyPhoto', 'share', 'toggleTotalPeriod', 'viewPhoto', 'chunkStep'],
     setup(props, { emit }) {
         const copyLink = (includeSummary) => emit('copyLink', includeSummary)
         const copyPhoto = (photoDataUrl, index) => emit('copyPhoto', photoDataUrl, index)
