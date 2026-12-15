@@ -185,7 +185,7 @@
                 <th class="print-nowrap sticky top-0 left-0 z-20 print:static bg-gray-200 dark:bg-gray-800 print:bg-gray-100 border border-gray-300 dark:border-gray-600 print:px-1.5 print:w-px text-center text-gray-600 dark:text-gray-300 font-semibold shadow-[2px_0_4px_rgba(0,0,0,0.05)] print:shadow-none" :class="columns.length === 0 ? 'w-px px-2' : ''" :data-tooltip="translate('Total')">#<span v-if="!isPrinting">{{ filteredRows.length }}</span></th>
                 <th v-if="columns.length === 0" class="sticky top-0 z-20 print:static border border-gray-300 dark:border-gray-600 text-left font-semibold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-4 py-1.5">{{ translate('Note') }}</th>
                 <th v-for="(col, index) in columns" :key="col.id" :data-col-index="index" class="group pr-8 sticky top-0 z-20 print:static overflow-hidden print:overflow-visible border border-gray-300 dark:border-gray-600 text-left text-nowrap font-semibold cursor-grab transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 print:text-black print:min-w-0 print:bg-gray-100 select-none [-webkit-touch-callout:none] md:touch-none landscape:touch-none active:scale-[0.98] active:bg-gray-200 dark:active:bg-gray-600 active:shadow-inner active:cursor-grabbing"
-                    :class="[['number', 'date', 'time', 'multiply', 'multiply3', 'minus', 'add', 'divide', 'category', 'photo', 'attachment', 'checkbox', 'color'].includes(col.type) ? 'max-w-[140px]' : 'min-w-[140px]',
+                    :class="[['number', 'date', 'time', 'multiply', 'multiply3', 'minus', 'add', 'divide', 'category', 'photo', 'attachment', 'checkbox', 'color', 'answer'].includes(col.type) ? 'max-w-[140px]' : 'min-w-[140px]',
                         editingColId === col.id ? 'cursor-text active:cursor-text' : ''
                     ]" @pointerdown.stop.prevent="startDragging('columns', index, $event)">
 
@@ -876,14 +876,14 @@
                             <div v-if="col.answerInputStyle === 'boolean'" class="flex items-center gap-1 flex-1 min-w-0 justify-end sm:justify-start">
                                 <button type="button" tabindex="-1"
                                     @click.stop="selectAnswerOption(row, col, 'O')"
-                                    class="px-2 py-0.5 rounded-md text-xs font-bold border transition-colors"
+                                    class="px-1.5 py-0.5 rounded-md text-xs font-bold border whitespace-nowrap transition-colors"
                                     :class="normalizeAnswerBoolean(row[col.id]) === 'O'
                                         ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
                                         : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:border-emerald-400'"
                                 >⭕ O</button>
                                 <button type="button" tabindex="-1"
                                     @click.stop="selectAnswerOption(row, col, 'X')"
-                                    class="px-2 py-0.5 rounded-md text-xs font-bold border transition-colors"
+                                    class="px-1.5 py-0.5 rounded-md text-xs font-bold border whitespace-nowrap transition-colors"
                                     :class="normalizeAnswerBoolean(row[col.id]) === 'X'
                                         ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
                                         : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:border-rose-400'"
@@ -893,7 +893,7 @@
                                 v-model="row[col.id]"
                                 @change="onDataEdited('rows')"
                                 @click.stop
-                                class="flex-1 min-w-0 w-full bg-transparent outline-none px-1 py-1.5 sm:py-0 text-sm text-gray-800 dark:text-white cursor-pointer"
+                                class="flex-1 min-w-0 w-full sm:w-0 bg-transparent outline-none px-1 py-1.5 sm:py-0 text-sm text-gray-800 dark:text-white cursor-pointer truncate"
                             >
                                 <option value="" class="bg-white dark:bg-gray-700">{{ translate('Select answer...') }}</option>
                                 <option v-for="opt in getAnswerChoiceOptions(row, col)" :key="opt.value" :value="opt.value" class="bg-white dark:bg-gray-700">{{ opt.label }}</option>
@@ -902,9 +902,10 @@
                                 :ref="(el) => { if (el) inputRefs[`${row.id}-${col.id}`] = el; else delete inputRefs[`${row.id}-${col.id}`] }"
                                 v-model="row[col.id]"
                                 type="text"
+                                size="1"
                                 autocomplete="off"
                                 :placeholder="translate('Enter answer...')"
-                                class="flex-1 min-w-0 w-full text-right sm:text-left bg-transparent outline-none px-1 py-2 sm:py-0 text-base text-gray-800 dark:text-white dark:placeholder-gray-500"
+                                class="flex-1 min-w-0 w-full sm:w-0 text-right sm:text-left bg-transparent outline-none px-1 py-2 sm:py-0 text-base text-gray-800 dark:text-white dark:placeholder-gray-500"
                                 @paste="handlePaste($event, windowStart + index, col.id)"
                                 @input="onDataEdited('rows')"
                                 @click.stop="handleCellClick(row, col, $event)"
@@ -915,17 +916,17 @@
                                 class="shrink-0 text-sm select-none"
                                 :data-tooltip="translate('Correct')">✅</span>
                             <span v-else-if="getAnswerEval(row, col).isGraded && getAnswerEval(row, col).status === 'wrong'"
-                                class="shrink-0 flex items-center gap-1 text-xs select-none"
+                                class="shrink-0 flex items-center gap-0.5 text-xs select-none"
                                 :data-tooltip="`${translate('Correct Answer')}: ${getAnswerEval(row, col).expected}`">
                                 <span class="text-sm">❌</span>
-                                <span class="max-w-[90px] truncate px-1 py-0.5 rounded bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300 font-medium">{{ getAnswerEval(row, col).expected }}</span>
+                                <span class="max-w-[64px] truncate px-1 py-0.5 rounded bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300 font-medium">{{ getAnswerEval(row, col).expected }}</span>
                             </span>
                             <span v-else-if="!getAnswerEval(row, col).isGraded && getAnswerEval(row, col).given"
                                 class="shrink-0 text-xs text-fuchsia-500 dark:text-fuchsia-400 select-none"
                                 :data-tooltip="translate('Answered')">✏️</span>
                             <button type="button" tabindex="-1"
                                 @click.stop="openCellTextModal(row, col)"
-                                class="shrink-0 w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center rounded text-gray-400 hover:text-fuchsia-600 dark:hover:text-fuchsia-400 opacity-100 sm:opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity"
+                                class="shrink-0 w-6 h-6 sm:w-5 sm:h-5 sm:absolute sm:right-0.5 sm:top-1/2 sm:-translate-y-1/2 sm:bg-white/90 sm:dark:bg-gray-800/90 flex items-center justify-center rounded text-gray-400 hover:text-fuchsia-600 dark:hover:text-fuchsia-400 opacity-100 sm:opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity"
                                 :data-tooltip="translate('Expand')"
                             ><span class="text-xs leading-none">⤢</span></button>
                         </template>
