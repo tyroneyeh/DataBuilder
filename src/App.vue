@@ -7,13 +7,12 @@
                     type="text"
                     v-model="storageKeyInput"
                     autocomplete="off"
-                    @change="onStorageKeyChange"
                     @focus="onKeyFocus"
                     @click="isWorkspaceDropdownOpen = true"
                     @input="isWorkspaceDropdownOpen = true; workspaceDropdownIndex = -1"
                     @blur="onKeyBlur"
                     @keydown="onWorkspaceKeyDown"
-                    :placeholder="translate('Select or create a workspace')"
+                    :placeholder="translate('Search or select a workspace')"
                     class="border border-gray-300 dark:border-gray-600 pl-3 pr-8 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
                 >
                 <span
@@ -21,7 +20,7 @@
                     :class="isWorkspaceDropdownOpen ? 'rotate-180' : ''"
                 >▼</span>
                 <div
-                    v-if="isWorkspaceDropdownOpen && filteredSavedKeysList.length > 0"
+                    v-if="isWorkspaceDropdownOpen && (filteredSavedKeysList.length > 0 || storageKeyInput.trim())"
                     class="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-xl rounded-md z-[99] max-h-60 overflow-y-auto py-1"
                 >
                     <button
@@ -42,6 +41,10 @@
                         <span class="truncate">{{ key }}</span>
                         <span v-if="key === currentStorageKey" class="shrink-0 text-xs">✓</span>
                     </button>
+                    <div
+                        v-if="filteredSavedKeysList.length === 0"
+                        class="px-3 py-2 text-xs text-gray-400 dark:text-gray-500 text-center"
+                    >{{ translate('No matching workspaces') }}</div>
                 </div>
             </div>
             <button
@@ -9302,9 +9305,7 @@ export default {
         const onKeyBlur = () => {
             isWorkspaceDropdownOpen.value = false
             workspaceDropdownIndex.value = -1
-            if (storageKeyInput.value.trim() === '') {
-                storageKeyInput.value = currentStorageKey.value
-            }
+            storageKeyInput.value = currentStorageKey.value
         }
 
         const selectWorkspaceKey = async (key) => {
@@ -9351,9 +9352,14 @@ export default {
                 e.preventDefault()
                 if (isWorkspaceDropdownOpen.value && workspaceDropdownIndex.value >= 0 && list[workspaceDropdownIndex.value]) {
                     await selectWorkspaceKey(list[workspaceDropdownIndex.value])
+                } else if (list.length === 1) {
+                    await selectWorkspaceKey(list[0])
                 } else {
-                    await onStorageKeyChange()
-                    e.target?.blur?.()
+                    const q = storageKeyInput.value.trim().toLowerCase()
+                    const exact = q ? list.find(k => String(k).toLowerCase() === q) : null
+                    if (exact) {
+                        await selectWorkspaceKey(exact)
+                    }
                 }
             } else if (e.key === 'Escape') {
                 e.preventDefault()
@@ -9362,29 +9368,6 @@ export default {
                 storageKeyInput.value = currentStorageKey.value
                 e.target?.blur?.()
             }
-        }
-
-        const onStorageKeyChange = async () => {
-            isWorkspaceDropdownOpen.value = false
-            workspaceDropdownIndex.value = -1
-            const nextKey = storageKeyInput.value.trim()
-            if (!nextKey) {
-                storageKeyInput.value = currentStorageKey.value
-                return
-            }
-            if (nextKey === currentStorageKey.value) {
-                storageKeyInput.value = currentStorageKey.value
-                return
-            }
-            flushScrollPosition(currentStorageKey.value)
-            currentStorageKey.value = nextKey
-            requestAnimationFrame(() => {
-                setTimeout(() => {
-                    if (currentStorageKey.value === nextKey) {
-                        changeStorageKey()
-                    }
-                }, 0)
-            })
         }
 
         const toggleAllNotes = () => {
@@ -21701,7 +21684,6 @@ export default {
             selectWorkspaceKey,
             onWorkspaceKeyDown,
             changeStorageKey,
-            onStorageKeyChange,
             savedKeysList,
             isWorkspaceMenuOpen,
             workspaceModalRef,
