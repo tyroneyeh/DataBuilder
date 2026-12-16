@@ -163,7 +163,7 @@
     :class="isTableOpen ? 'rounded-b-none border-b-0 shadow-none' : 'mb-2'"
 >
     <div class="flex items-center gap-2 min-w-0">
-        <span class="flex items-center shrink-0">📋 {{ translate('Data') }}</span>
+        <span class="flex items-center shrink-0">📄 {{ translate('Data') }}</span>
         <span class="text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
             {{ isAnyFilterActive ? `${filteredRows.length} / ${rows.length}` : filteredRows.length }} {{ translate('Items') }}
         </span>
