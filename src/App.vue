@@ -86,7 +86,8 @@
                 <button type="button" @click="openWorkspaceModal('add')" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 transition-colors">➕ {{ translate('Add') }}</button>
                 <button type="button" @click="openWorkspaceModal('rename')" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 transition-colors">✏️ {{ translate('Rename') }}</button>
                 <button type="button" @click="deleteWorkspace" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-gray-700 text-left flex items-center gap-2 transition-colors">✖ {{ translate('Delete') }}</button>
-                <button type="button" @click="startOnboardingTour(true)" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 text-left flex items-center gap-2 border-t border-gray-100 dark:border-gray-700 transition-colors">📖 {{ translate('User Guide') }}</button>
+                <button type="button" @click="openSampleTemplatesFromMenu" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 text-left flex items-center gap-2 border-t border-gray-100 dark:border-gray-700 transition-colors">✨ {{ translate('Sample Templates') }}</button>
+                <button type="button" @click="startOnboardingTour(true)" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 text-left flex items-center gap-2 transition-colors">📖 {{ translate('User Guide') }}</button>
             </div>
         </div>
 
@@ -1992,6 +1993,7 @@
 </div>
 </div>
 <OnboardingTour v-if="onboardingTour.isOpen" :tour="onboardingTour" :steps="onboardingTourSteps" :is-printing="isPrinting" @close="closeOnboardingTour" @prev="prevOnboardingStep" @next="nextOnboardingStep" />
+<SamplePickerModal v-if="samplePickerModal.isOpen" :modal="samplePickerModal" :lang="currentLanguage" @confirm="confirmSamplePicker" @skip="skipSamplePicker" />
 <div v-if="gcalRecurringScopeModal.isOpen"
     class="fixed inset-0 bg-black/50 z-[115] flex items-center justify-center p-4"
     @click.self="gcalRecurringScopeModal.isOpen = false">
@@ -2147,6 +2149,7 @@ const AttachmentViewer = defineAsyncComponent(() => import('./components/Attachm
 const AttachmentListModal = defineAsyncComponent(() => import('./components/AttachmentListModal.vue'))
 const ShareModal = defineAsyncComponent(() => import('./components/ShareModal.vue'))
 const OnboardingTour = defineAsyncComponent(() => import('./components/OnboardingTour.vue'))
+const SamplePickerModal = defineAsyncComponent(() => import('./components/SamplePickerModal.vue'))
 const TdxModal = defineAsyncComponent(() => import('./components/TdxModal.vue'))
 const TdxDepartureModal = defineAsyncComponent(() => import('./components/TdxDepartureModal.vue'))
 const SummaryPanel = defineAsyncComponent(() => import('./components/SummaryPanel.vue'))
@@ -2227,7 +2230,7 @@ const loadHtml5Qrcode = () => {
 }
 
 export default {
-    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
+    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
     directives: { barcode: barcodeDirective },
     setup() {
         const window = globalThis
@@ -4515,6 +4518,155 @@ export default {
         }
         let onboardingSavedSettingsOpen = null
         let shouldShowOnboardingAfterSample = false
+        const samplePickerModal = ref({
+            isOpen: false,
+            isInitial: true,
+            loading: false,
+            templates: [],
+            selectedIds: []
+        })
+        let samplePickerResolver = null
+        const openSamplePicker = async (isInitial = true) => {
+            try {
+                const res = await fetch('./sample/manifest.json', { cache: 'no-cache' })
+                if (!res.ok) return null
+                const list = await res.json()
+                if (!Array.isArray(list) || !list.length) return null
+                return await new Promise((resolve) => {
+                    samplePickerResolver = resolve
+                    samplePickerModal.value = {
+                        isOpen: true,
+                        isInitial,
+                        loading: false,
+                        templates: list,
+                        selectedIds: isInitial ? [list[0].id] : []
+                    }
+                })
+            } catch {
+                return null
+            }
+        }
+        const openSampleTemplatesFromMenu = async () => {
+            isWorkspaceMenuOpen.value = false
+            const pickedTemplates = await openSamplePicker(false)
+            if (!Array.isArray(pickedTemplates) || !pickedTemplates.length) return
+            const fetched = await Promise.all(pickedTemplates.map(async (tpl) => {
+                try {
+                    const res = await fetch(`./sample/${tpl.file}`, { cache: 'no-cache' })
+                    if (!res.ok) return null
+                    return await res.json()
+                } catch { return null }
+            }))
+            const existing = new Set(savedKeysList.value)
+            const pickUniqueKey = (base) => {
+                const clean = (base || 'Sample').trim()
+                if (!existing.has(clean)) { existing.add(clean); return clean }
+                let n = 2
+                while (existing.has(`${clean} (${n})`)) n++
+                const unique = `${clean} (${n})`
+                existing.add(unique)
+                return unique
+            }
+            const created = []
+            for (const raw of fetched) {
+                if (!raw) continue
+                const wsList = Array.isArray(raw.workspaces)
+                    ? raw.workspaces.map(w => localizeSampleWorkspace(w))
+                    : [localizeSampleWorkspace(raw)]
+                const renameMap = new Map()
+                const assigned = wsList.map((ws) => {
+                    const finalKey = pickUniqueKey(ws.workspace)
+                    if (ws.workspace && finalKey !== ws.workspace) renameMap.set(ws.workspace, finalKey)
+                    return { ...ws, finalKey }
+                })
+                for (const ws of assigned) {
+                    if (renameMap.size) {
+                        ws.columns = ws.columns.map(c => (c.answerWorkspace && renameMap.has(c.answerWorkspace))
+                            ? { ...c, answerWorkspace: renameMap.get(c.answerWorkspace) }
+                            : c)
+                    }
+                    await db.set(ws.finalKey, {
+                        title: ws.finalKey,
+                        columns: ws.columns,
+                        rows: ws.rows,
+                        budgets: ws.budgets || {},
+                        note: ws.note || '',
+                        updatedAt: Date.now()
+                    })
+                    savedKeysList.value = savedKeysList.value.filter(k => k !== ws.finalKey)
+                    savedKeysList.value.unshift(ws.finalKey)
+                    created.push(ws)
+                }
+            }
+            if (!created.length) return
+            localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
+            const first = created[0]
+            currentStorageKey.value = first.finalKey
+            window.history.replaceState(null, null, '#ws:' + encodeURIComponent(first.finalKey))
+            await loadData(1)
+            initChartColumns()
+            refreshYearFilters()
+            if (first.openChart) isChartOpen.value = true
+        }
+        const confirmSamplePicker = () => {
+            const picked = samplePickerModal.value.templates.filter(t => samplePickerModal.value.selectedIds.includes(t.id))
+            samplePickerModal.value.isOpen = false
+            const resolve = samplePickerResolver
+            samplePickerResolver = null
+            resolve?.(picked)
+        }
+        const skipSamplePicker = () => {
+            samplePickerModal.value.isOpen = false
+            const resolve = samplePickerResolver
+            samplePickerResolver = null
+            resolve?.([])
+        }
+        const resolveSampleDateToken = (val) => {
+            if (typeof val !== 'string') return val
+            const m = val.match(/^__TODAY_(?:([+-]d+)_)?_$/)
+            if (!m) return val
+            const offset = m[1] ? Number(m[1]) : 0
+            const d = new Date()
+            d.setDate(d.getDate() + offset)
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        }
+        const localizeSampleWorkspace = (rawWs) => {
+            const lang = String(currentLanguage.value || '').toLowerCase()
+            const isZhCn = lang === 'zh-cn' || lang === 'zh-sg'
+            const isZh = lang.startsWith('zh')
+            const pickField = (obj, key) => {
+                if (isZhCn && obj[`${key}ZhCn`] !== undefined) return obj[`${key}ZhCn`]
+                if (isZh && obj[`${key}Zh`] !== undefined) return obj[`${key}Zh`]
+                return obj[key]
+            }
+            const wsName = String(pickField(rawWs, 'workspace') || '').trim()
+            const cols = (rawWs.columns || []).map((c) => {
+                const out = {}
+                for (const [k, v] of Object.entries(c)) {
+                    if (k.endsWith('Zh') || k.endsWith('ZhCn')) continue
+                    out[k] = pickField(c, k)
+                }
+                return out
+            })
+            const localizedRows = (rawWs.rows || []).map((r) => {
+                const out = {}
+                for (const [k, v] of Object.entries(r)) {
+                    if (k.endsWith('Zh') || k.endsWith('ZhCn')) continue
+                    out[k] = resolveSampleDateToken(pickField(r, k))
+                }
+                return out
+            })
+            const budgets = pickField(rawWs, 'budgets') || {}
+            const note = String(pickField(rawWs, 'note') || '')
+            return {
+                workspace: wsName,
+                openChart: Boolean(rawWs.openChart),
+                columns: cols,
+                rows: localizedRows,
+                budgets,
+                note
+            }
+        }
         const goToOnboardingStep = async (idx) => {
             const total = onboardingTourSteps.value.length
             if (idx < 0 || idx >= total) return
@@ -9343,25 +9495,94 @@ export default {
                 rows.value = []
             } else {
                 const isWebDriver = Boolean(globalThis.navigator?.webdriver)
-                const loadSample = isWebDriver || await showConfirm(translate('Load sample columns and data?'))
-                if (loadSample) {
-                    columns.value = [
-                        {id: 'col_1', label: translate('Item'), type: 'category'},
-                        {id: 'col_2', label: translate('Price'), type: 'number'},
-                        {id: 'col_3', label: translate('Quantity'), type: 'number'},
-                        {id: 'col_4', label: translate('Subtotal'), type: 'multiply', opA: 'col_2', opB: 'col_3'}
-                    ]
-                    rows.value = [
-                        {id: 'row_1', col_1: translate('Apple'), col_2: 30, col_3: 2, note: '', isExpanded: false},
-                        {id: 'row_2', col_1: translate('Bread'), col_2: 50, col_3: 1, note: '', isExpanded: false},
-                        {id: 'row_3', col_1: translate('Milk'), col_2: 45, col_3: 3, note: '', isExpanded: false}
-                    ]
-                    if (currentStorageKey.value === 'ty-db') isChartOpen.value = true
-                    if (!isWebDriver) shouldShowOnboardingAfterSample = true
-                } else {
-                    columns.value = []
-                    rows.value = []
-                    shouldShowOnboardingAfterSample = false
+                let loadedFromTemplates = false
+                if (!isWebDriver) {
+                    const pickedTemplates = await openSamplePicker()
+                    if (Array.isArray(pickedTemplates)) {
+                        loadedFromTemplates = true
+                        if (pickedTemplates.length > 0) {
+                            const fetched = await Promise.all(pickedTemplates.map(async (tpl) => {
+                                try {
+                                    const res = await fetch(`./sample/${tpl.file}`, { cache: 'no-cache' })
+                                    if (!res.ok) return null
+                                    return await res.json()
+                                } catch { return null }
+                            }))
+                            const allWs = []
+                            for (const raw of fetched) {
+                                if (!raw) continue
+                                if (Array.isArray(raw.workspaces)) {
+                                    raw.workspaces.forEach(w => allWs.push(localizeSampleWorkspace(w)))
+                                } else {
+                                    allWs.push(localizeSampleWorkspace(raw))
+                                }
+                            }
+                            if (allWs.length > 0) {
+                                const primary = allWs[0]
+                                const useWsNames = savedKeysList.value.length <= 1 && currentStorageKey.value === 'ty-db'
+                                const primaryKey = (useWsNames && primary.workspace) ? primary.workspace : currentStorageKey.value
+                                if (primaryKey !== currentStorageKey.value) {
+                                    savedKeysList.value = savedKeysList.value.filter(k => k !== currentStorageKey.value && k !== primaryKey)
+                                    savedKeysList.value.unshift(primaryKey)
+                                    currentStorageKey.value = primaryKey
+                                }
+                                for (let i = 1; i < allWs.length; i++) {
+                                    const extra = allWs[i]
+                                    const extraKey = extra.workspace || `Sample ${i + 1}`
+                                    if (!savedKeysList.value.includes(extraKey)) {
+                                        savedKeysList.value.push(extraKey)
+                                    }
+                                    await db.set(extraKey, {
+                                        title: extraKey,
+                                        columns: extra.columns,
+                                        rows: extra.rows,
+                                        budgets: extra.budgets || {},
+                                        note: extra.note || '',
+                                        updatedAt: Date.now()
+                                    })
+                                }
+                                localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
+                                columns.value = primary.columns
+                                rows.value = primary.rows
+                                localData.budgets = primary.budgets || {}
+                                localData.note = primary.note || ''
+                                if (primary.openChart) isChartOpen.value = true
+                                shouldShowOnboardingAfterSample = true
+                            } else {
+                                columns.value = []
+                                rows.value = []
+                                shouldShowOnboardingAfterSample = false
+                            }
+                        } else {
+                            columns.value = []
+                            rows.value = []
+                            localData.isBlank = true
+                            await db.set(currentStorageKey.value, { title: '', columns: [], rows: [], note: '', isBlank: true, updatedAt: Date.now() })
+                            shouldShowOnboardingAfterSample = false
+                        }
+                    }
+                }
+                if (!loadedFromTemplates) {
+                    const loadSample = isWebDriver || await showConfirm(translate('Load sample columns and data?'))
+                    if (loadSample) {
+                        columns.value = [
+                            {id: 'col_1', label: translate('Item'), type: 'category'},
+                            {id: 'col_2', label: translate('Price'), type: 'number'},
+                            {id: 'col_3', label: translate('Quantity'), type: 'number'},
+                            {id: 'col_4', label: translate('Subtotal'), type: 'multiply', opA: 'col_2', opB: 'col_3'}
+                        ]
+                        rows.value = [
+                            {id: 'row_1', col_1: translate('Apple'), col_2: 30, col_3: 2, note: '', isExpanded: false},
+                            {id: 'row_2', col_1: translate('Bread'), col_2: 50, col_3: 1, note: '', isExpanded: false},
+                            {id: 'row_3', col_1: translate('Milk'), col_2: 45, col_3: 3, note: '', isExpanded: false}
+                        ]
+                        if (currentStorageKey.value === 'ty-db') isChartOpen.value = true
+                        if (!isWebDriver) shouldShowOnboardingAfterSample = true
+                    } else {
+                        columns.value = []
+                        rows.value = []
+                        shouldShowOnboardingAfterSample = false
+                    }
                 }
             }
 
@@ -17313,6 +17534,10 @@ export default {
             googleCalendarEnabledWorkspaces,
             onboardingTour,
             onboardingTourSteps,
+            samplePickerModal,
+            confirmSamplePicker,
+            skipSamplePicker,
+            openSampleTemplatesFromMenu,
             startOnboardingTour,
             closeOnboardingTour,
             nextOnboardingStep,

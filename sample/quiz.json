@@ -1,0 +1,52 @@
+{
+    "workspaces": [
+        {
+            "workspace": "Quiz Practice",
+            "workspaceZh": "測驗練習",
+            "workspaceZhCn": "测验练习",
+            "openChart": false,
+            "columns": [
+                { "id": "col_1", "label": "Question", "labelZh": "題目", "labelZhCn": "题目", "type": "text" },
+                {
+                    "id": "col_2",
+                    "label": "Answer",
+                    "labelZh": "作答",
+                    "labelZhCn": "作答",
+                    "type": "answer",
+                    "answerWorkspace": "Quiz Answers",
+                    "answerWorkspaceZh": "測驗答案表",
+                    "answerWorkspaceZhCn": "测验答案表",
+                    "answerColId": "col_2",
+                    "answerKeyColId": "col_1",
+                    "answerTargetKeyColId": "col_1",
+                    "answerInputStyle": "choice",
+                    "answerGradingMode": "instant"
+                }
+            ],
+            "rows": [
+                { "id": "row_1", "col_1": "What is the capital of Japan?", "col_1Zh": "日本的首都是哪裡？", "col_1ZhCn": "日本的首都是哪里？", "col_2": "", "note": "", "isExpanded": false },
+                { "id": "row_2", "col_1": "What is the capital of France?", "col_1Zh": "法國的首都是哪裡？", "col_1ZhCn": "法国的首都是哪里？", "col_2": "", "note": "", "isExpanded": false },
+                { "id": "row_3", "col_1": "What is the capital of Taiwan?", "col_1Zh": "台灣的首都是哪裡？", "col_1ZhCn": "台北位于哪座岛屿？", "col_2": "", "note": "", "isExpanded": false },
+                { "id": "row_4", "col_1": "What is the capital of South Korea?", "col_1Zh": "韓國的首都是哪裡？", "col_1ZhCn": "韩国的首都是哪里？", "col_2": "", "note": "", "isExpanded": false }
+            ],
+            "note": ""
+        },
+        {
+            "workspace": "Quiz Answers",
+            "workspaceZh": "測驗答案表",
+            "workspaceZhCn": "测验答案表",
+            "openChart": false,
+            "columns": [
+                { "id": "col_1", "label": "Question", "labelZh": "題目", "labelZhCn": "题目", "type": "text" },
+                { "id": "col_2", "label": "Correct Answer", "labelZh": "正確答案", "labelZhCn": "正确答案", "type": "text" }
+            ],
+            "rows": [
+                { "id": "row_1", "col_1": "What is the capital of Japan?", "col_1Zh": "日本的首都是哪裡？", "col_1ZhCn": "日本的首都是哪里？", "col_2": "Tokyo", "col_2Zh": "東京", "col_2ZhCn": "东京", "note": "", "isExpanded": false },
+                { "id": "row_2", "col_1": "What is the capital of France?", "col_1Zh": "法國的首都是哪裡？", "col_1ZhCn": "法国的首都是哪里？", "col_2": "Paris", "col_2Zh": "巴黎", "col_2ZhCn": "巴黎", "note": "", "isExpanded": false },
+                { "id": "row_3", "col_1": "What is the capital of Taiwan?", "col_1Zh": "台灣的首都是哪裡？", "col_1ZhCn": "台北位于哪座岛屿？", "col_2": "Taipei", "col_2Zh": "台北", "col_2ZhCn": "台湾岛", "note": "", "isExpanded": false },
+                { "id": "row_4", "col_1": "What is the capital of South Korea?", "col_1Zh": "韓國的首都是哪裡？", "col_1ZhCn": "韩国的首都是哪里？", "col_2": "Seoul", "col_2Zh": "首爾", "col_2ZhCn": "首尔", "note": "", "isExpanded": false }
+            ],
+            "note": ""
+        }
+    ]
+}

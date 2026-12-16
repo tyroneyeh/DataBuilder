@@ -1,0 +1,15 @@
+{
+    "workspace": "Commute Dashboard",
+    "workspaceZh": "通勤時刻表",
+    "workspaceZhCn": "通勤时刻表",
+    "openChart": false,
+    "columns": [
+        { "id": "col_1", "label": "Route", "labelZh": "路線", "labelZhCn": "路线", "type": "text" },
+        { "id": "col_2", "label": "Transit", "labelZh": "即時班次", "labelZhCn": "实时班次", "type": "tdx" }
+    ],
+    "rows": [
+        { "id": "row_1", "col_1": "THSR Taipei → Hsinchu", "col_1Zh": "高鐵 台北→新竹", "col_1ZhCn": "高铁 台北→新竹", "col_2": "高鐵 台北→新竹", "note": "", "isExpanded": false },
+        { "id": "row_2", "col_1": "TRA Taipei → Banqiao", "col_1Zh": "台鐵 台北→板橋", "col_1ZhCn": "台铁 台北→板桥", "col_2": "台鐵 台北→板橋", "note": "", "isExpanded": false }
+    ],
+    "note": ""
+}

@@ -1,0 +1,18 @@
+{
+    "workspace": "Shopping List",
+    "workspaceZh": "購物清單",
+    "workspaceZhCn": "购物清单",
+    "openChart": true,
+    "columns": [
+        { "id": "col_1", "label": "Item", "labelZh": "品項", "labelZhCn": "品项", "type": "category" },
+        { "id": "col_2", "label": "Price", "labelZh": "單價", "labelZhCn": "单价", "type": "number" },
+        { "id": "col_3", "label": "Quantity", "labelZh": "數量", "labelZhCn": "数量", "type": "number" },
+        { "id": "col_4", "label": "Subtotal", "labelZh": "小計", "labelZhCn": "小计", "type": "multiply", "opA": "col_2", "opB": "col_3" }
+    ],
+    "rows": [
+        { "id": "row_1", "col_1": "Apple", "col_1Zh": "蘋果", "col_1ZhCn": "苹果", "col_2": 30, "col_3": 2, "note": "", "isExpanded": false },
+        { "id": "row_2", "col_1": "Bread", "col_1Zh": "麵包", "col_1ZhCn": "面包", "col_2": 50, "col_3": 1, "note": "", "isExpanded": false },
+        { "id": "row_3", "col_1": "Milk", "col_1Zh": "牛奶", "col_1ZhCn": "牛奶", "col_2": 45, "col_3": 3, "note": "", "isExpanded": false }
+    ],
+    "note": ""
+}

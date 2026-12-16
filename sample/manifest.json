@@ -1,0 +1,57 @@
+[
+    {
+        "id": "shopping",
+        "icon": "🛒",
+        "name": "Shopping List",
+        "nameZh": "購物清單",
+        "nameZhCn": "购物清单",
+        "desc": "Item, price, quantity & auto subtotal formula",
+        "descZh": "品項、單價、數量與自動小計公式",
+        "descZhCn": "品项、单价、数量与自动小计公式",
+        "file": "shopping.json"
+    },
+    {
+        "id": "expense",
+        "icon": "💰",
+        "name": "Expense Tracker",
+        "nameZh": "個人記帳",
+        "nameZhCn": "个人记账",
+        "desc": "Daily expenses with category budgets & charts",
+        "descZh": "含日期、分類預算、圓餅圖與趨勢圖表",
+        "descZhCn": "含日期、分类预算、饼图与趋势图表",
+        "file": "expense.json"
+    },
+    {
+        "id": "todo",
+        "icon": "✅",
+        "name": "Task Tracker",
+        "nameZh": "待辦任務",
+        "nameZhCn": "待办任务",
+        "desc": "Checklist, priority rating, progress bar & Markdown notes",
+        "descZh": "核取方塊、優先度評分、進度條與 Markdown 待辦備註",
+        "descZhCn": "复选框、优先级评分、进度条与 Markdown 待办备注",
+        "file": "todo.json"
+    },
+    {
+        "id": "quiz",
+        "icon": "📝",
+        "name": "Quiz Practice (with Answer Key)",
+        "nameZh": "測驗練習（含答案表）",
+        "nameZhCn": "测验练习（含答案表）",
+        "desc": "Interactive choice & true/false quiz linked to an answer sheet",
+        "descZh": "選擇題與是非題作答，自動串接答案表批改與語音朗讀",
+        "descZhCn": "选择题与判断题作答，自动关联答案表批改与语音朗读",
+        "file": "quiz.json"
+    },
+    {
+        "id": "commute",
+        "icon": "🚆",
+        "name": "Commute Dashboard",
+        "nameZh": "通勤時刻表",
+        "nameZhCn": "通勤时刻表",
+        "desc": "Taiwan THSR / TRA transit lookup & live countdowns",
+        "descZh": "整合高鐵、台鐵即時時刻與倒數（TDX 交通欄位）",
+        "descZhCn": "整合高铁、台铁实时时刻与倒计时（TDX 交通栏位）",
+        "file": "commute.json"
+    }
+]

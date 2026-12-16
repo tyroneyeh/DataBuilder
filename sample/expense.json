@@ -1,0 +1,34 @@
+{
+    "workspace": "Expense Tracker",
+    "workspaceZh": "個人記帳",
+    "workspaceZhCn": "个人记账",
+    "openChart": true,
+    "columns": [
+        { "id": "col_1", "label": "Date", "labelZh": "日期", "labelZhCn": "日期", "type": "date" },
+        { "id": "col_2", "label": "Category", "labelZh": "分類", "labelZhCn": "分类", "type": "category" },
+        { "id": "col_3", "label": "Item", "labelZh": "項目", "labelZhCn": "项目", "type": "text" },
+        { "id": "col_4", "label": "Amount", "labelZh": "金額", "labelZhCn": "金额", "type": "number" }
+    ],
+    "rows": [
+        { "id": "row_1", "col_1": "__TODAY_-3__", "col_2": "Food", "col_2Zh": "餐飲", "col_2ZhCn": "餐饮", "col_3": "Lunch Bento", "col_3Zh": "午餐便當", "col_3ZhCn": "午餐便当", "col_4": 120, "note": "", "isExpanded": false },
+        { "id": "row_2", "col_1": "__TODAY_-2__", "col_2": "Transport", "col_2Zh": "交通", "col_2ZhCn": "交通", "col_3": "MRT Pass", "col_3Zh": "捷運儲值", "col_3ZhCn": "地铁充值", "col_4": 500, "note": "", "isExpanded": false },
+        { "id": "row_3", "col_1": "__TODAY_-1__", "col_2": "Food", "col_2Zh": "餐飲", "col_2ZhCn": "餐饮", "col_3": "Coffee", "col_3Zh": "美式咖啡", "col_3ZhCn": "美式咖啡", "col_4": 65, "note": "", "isExpanded": false },
+        { "id": "row_4", "col_1": "__TODAY__", "col_2": "Daily", "col_2Zh": "日用", "col_2ZhCn": "日用", "col_3": "Groceries", "col_3Zh": "超市採買", "col_3ZhCn": "超市采买", "col_4": 340, "note": "", "isExpanded": false }
+    ],
+    "budgets": {
+        "Food": { "amount": 6000, "type": "expense", "color": "#f97316" },
+        "Transport": { "amount": 2000, "type": "expense", "color": "#3b82f6" },
+        "Daily": { "amount": 3000, "type": "expense", "color": "#10b981" }
+    },
+    "budgetsZh": {
+        "餐飲": { "amount": 6000, "type": "expense", "color": "#f97316" },
+        "交通": { "amount": 2000, "type": "expense", "color": "#3b82f6" },
+        "日用": { "amount": 3000, "type": "expense", "color": "#10b981" }
+    },
+    "budgetsZhCn": {
+        "餐饮": { "amount": 6000, "type": "expense", "color": "#f97316" },
+        "交通": { "amount": 2000, "type": "expense", "color": "#3b82f6" },
+        "日用": { "amount": 3000, "type": "expense", "color": "#10b981" }
+    },
+    "note": ""
+}

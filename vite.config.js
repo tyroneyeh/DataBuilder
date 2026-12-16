@@ -31,6 +31,14 @@ const ROOT_STATIC_REWRITES = new Map([
 function rootStaticMiddleware(req, res, next) {
     const rawPath = (req.url || '').split('?')[0]
     const urlPath = ROOT_STATIC_REWRITES.get(rawPath) || rawPath
+    if (urlPath.startsWith('/sample/') && urlPath.endsWith('.json')) {
+        const sampleDir = path.resolve(__dirname, 'sample')
+        const filePath = path.resolve(sampleDir, urlPath.slice('/sample/'.length))
+        if (!filePath.startsWith(sampleDir + path.sep) || !fs.existsSync(filePath)) return next()
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        fs.createReadStream(filePath).pipe(res)
+        return
+    }
     const contentType = ROOT_STATIC_FILES.get(urlPath)
     if (!contentType) return next()
 

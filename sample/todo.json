@@ -1,0 +1,56 @@
+{
+    "workspace": "Task Tracker",
+    "workspaceZh": "待辦任務",
+    "workspaceZhCn": "待办任务",
+    "openChart": false,
+    "columns": [
+        { "id": "col_1", "label": "Done", "labelZh": "完成", "labelZhCn": "完成", "type": "checkbox" },
+        { "id": "col_2", "label": "Task", "labelZh": "任務", "labelZhCn": "任务", "type": "text" },
+        { "id": "col_3", "label": "Priority", "labelZh": "優先度", "labelZhCn": "优先级", "type": "rating" },
+        { "id": "col_4", "label": "Progress", "labelZh": "進度", "labelZhCn": "进度", "type": "progress" },
+        { "id": "col_5", "label": "Due Date", "labelZh": "截止日", "labelZhCn": "截止日", "type": "date" }
+    ],
+    "rows": [
+        {
+            "id": "row_1",
+            "col_1": true,
+            "col_2": "Set up workspace",
+            "col_2Zh": "建立工作區與欄位",
+            "col_2ZhCn": "建立工作区与栏位",
+            "col_3": 3,
+            "col_4": 100,
+            "col_5": "__TODAY__",
+            "note": "- [x] Create first table\n- [x] Try Markdown checklist",
+            "noteZh": "- [x] 建立第一個資料表\n- [x] 試用 Markdown 核取方塊",
+            "noteZhCn": "- [x] 建立第一个数据表\n- [x] 试用 Markdown 复选框",
+            "isExpanded": true
+        },
+        {
+            "id": "row_2",
+            "col_1": false,
+            "col_2": "Prepare weekly review",
+            "col_2Zh": "整理本週進度報告",
+            "col_2ZhCn": "整理本周进度报告",
+            "col_3": 5,
+            "col_4": 60,
+            "col_5": "__TODAY_+2__",
+            "note": "- [x] Collect metrics\n- [ ] Write summary",
+            "noteZh": "- [x] 彙整數據\n- [ ] 撰寫摘要",
+            "noteZhCn": "- [x] 汇总数据\n- [ ] 撰写摘要",
+            "isExpanded": false
+        },
+        {
+            "id": "row_3",
+            "col_1": false,
+            "col_2": "Backup data to cloud",
+            "col_2Zh": "設定雲端備份同步",
+            "col_2ZhCn": "设置云端备份同步",
+            "col_3": 4,
+            "col_4": 20,
+            "col_5": "__TODAY_+5__",
+            "note": "",
+            "isExpanded": false
+        }
+    ],
+    "note": ""
+}
