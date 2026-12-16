@@ -600,7 +600,7 @@ export function createTdxModule(ctx) {
             const parts = traM[1].trim().split(/\s*(?:→|->|到|至|-|—|~|～|\s+)\s*/).filter(Boolean)
             tdxPicker.value.mode = 'tra'
             tdxPicker.value.traOrigin = parts[0] || ''
-            tdxPicker.value.traDestination = parts[1] || ''
+            tdxPicker.value.traDestination = parts.length >= 3 ? parts[2] : (parts[1] || '')
             return
         }
         const mrtM = q.match(/^(?:捷運|捷运|輕軌|轻轨|mrt|metro)\s+(.+)$/i)

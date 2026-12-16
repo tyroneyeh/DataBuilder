@@ -607,6 +607,9 @@ const parseTransitQuery = (rawQuery, t) => {
     if (traMatch) {
         const rest = traMatch[1].trim()
         const parts = rest.split(/\s*(?:→|->|到|至|-|—|~|～|\s+)\s*/).filter(Boolean)
+        if (parts.length >= 3) {
+            return { mode: 'tra', origin: parts[0], via: parts[1], destination: parts[2] }
+        }
         if (parts.length >= 2) {
             return { mode: 'tra', origin: parts[0], destination: parts[1] }
         }
@@ -949,18 +952,135 @@ const queryThsr = async (parsed, date, time, limit, token, { useZh, t }) => {
     }
 }
 
+const TRA_TRANSFER_HUB_META = {
+    '1190': { id: '1190', zh: '北新竹', en: 'North Hsinchu' },
+    '1210': { id: '1210', zh: '新竹', en: 'Hsinchu' },
+    '1193': { id: '1193', zh: '竹中', en: 'Zhuzhong' },
+    '7360': { id: '7360', zh: '瑞芳', en: 'Ruifang' },
+    '7330': { id: '7330', zh: '三貂嶺', en: 'Sandiaoling' },
+    '0920': { id: '0920', zh: '八堵', en: 'Badu' },
+    '3430': { id: '3430', zh: '二水', en: 'Ershui' },
+    '3360': { id: '3360', zh: '彰化', en: 'Changhua' },
+    '4270': { id: '4270', zh: '中洲', en: 'Zhongzhou' },
+    '4220': { id: '4220', zh: '臺南', en: 'Tainan' },
+    '1250': { id: '1250', zh: '竹南', en: 'Zhunan' },
+    '3340': { id: '3340', zh: '新烏日', en: 'Xinwuri' },
+    '4340': { id: '4340', zh: '新左營', en: 'Xinzuoying' },
+    '4400': { id: '4400', zh: '高雄', en: 'Kaohsiung' },
+    '7000': { id: '7000', zh: '花蓮', en: 'Hualien' },
+    '7190': { id: '7190', zh: '宜蘭', en: 'Yilan' }
+}
+
+const pickTraTransferHubs = (origId, destId) => {
+    const ids = []
+    const add = (list) => list.forEach(id => {
+        if (id !== origId && id !== destId && !ids.includes(id)) ids.push(id)
+    })
+    const isLiujia = (id) => /^119[1-4]$/.test(id)
+    const isNeiwan = (id) => /^120[1-8]$/.test(id)
+    const isPingxiShenao = (id) => /^733[1-6]$/.test(id) || /^736[1-2]$/.test(id)
+    const isJiji = (id) => /^343[1-6]$/.test(id)
+    const isShalun = (id) => /^427[1-2]$/.test(id)
+
+    if (isLiujia(origId) || isLiujia(destId)) add(['1190', '1210', '1193'])
+    if (isNeiwan(origId) || isNeiwan(destId)) add(['1193', '1190', '1210'])
+    if (isPingxiShenao(origId) || isPingxiShenao(destId)) add(['7360', '7330', '0920'])
+    if (isJiji(origId) || isJiji(destId)) add(['3430', '3360'])
+    if (isShalun(origId) || isShalun(destId)) add(['4270', '4220'])
+    if (!ids.length) add(['1250', '3360', '3340', '4340', '4400', '7000', '7190'])
+    return ids.slice(0, 3).map(id => TRA_TRANSFER_HUB_META[id]).filter(Boolean)
+}
+
+const parseTraOdList = (data, delayMap, fareByType, { useZh, t }) => {
+    const list = Array.isArray(data?.TrainTimetables) ? data.TrainTimetables : (Array.isArray(data) ? data : [])
+    return list.map(entry => {
+        const info = entry?.TrainInfo || {}
+        const trainNo = String(info.TrainNo || '').trim()
+        const dep = entry?.OriginStopTime?.DepartureTime || entry?.StopTimes?.[0]?.DepartureTime || ''
+        const arr = entry?.DestinationStopTime?.ArrivalTime || entry?.StopTimes?.[entry?.StopTimes?.length - 1]?.ArrivalTime || ''
+        const rawType = pickLocalizedName(info?.TrainTypeName, useZh, t('TRA')).replace(/\([^)]*\)/g, '').trim()
+        const endName = pickLocalizedName(info?.EndingStationName, useZh)
+        const delayMinutes = delayMap.has(trainNo) ? delayMap.get(trainNo) : null
+        const fare = fareByType ? resolveTraItemFare(info?.TrainTypeCode, rawType, fareByType) : null
+        return {
+            trainNo,
+            type: rawType || t('TRA'),
+            departure: dep,
+            arrival: arr,
+            duration: calcDurationText(dep, arr),
+            delayMinutes,
+            fare,
+            note: endName ? t('to {dest}', { dest: endName }) : ''
+        }
+    }).filter(x => x.departure)
+}
+
+const queryTraTransferViaHub = async (orig, hub, dest, date, delayMap, token, { useZh, t }) => {
+    const [leg1Res, leg2Res] = await Promise.allSettled([
+        tdxGet(`/v3/Rail/TRA/DailyTrainTimetable/OD/${orig.id}/to/${hub.id}/${date}?$format=JSON`, token, { ttlSec: 3600 }),
+        tdxGet(`/v3/Rail/TRA/DailyTrainTimetable/OD/${hub.id}/to/${dest.id}/${date}?$format=JSON`, token, { ttlSec: 3600 })
+    ])
+    if (leg1Res.status !== 'fulfilled' || leg2Res.status !== 'fulfilled') return []
+    const leg1List = parseTraOdList(leg1Res.value, delayMap, null, { useZh, t })
+        .sort((a, b) => (timeToMinutes(a.departure) ?? 9999) - (timeToMinutes(b.departure) ?? 9999))
+    const leg2List = parseTraOdList(leg2Res.value, delayMap, null, { useZh, t })
+        .sort((a, b) => (timeToMinutes(a.departure) ?? 9999) - (timeToMinutes(b.departure) ?? 9999))
+    if (!leg1List.length || !leg2List.length) return []
+
+    const MIN_TRANSFER_MIN = 4
+    const MAX_TRANSFER_MIN = 75
+    const hubName = useZh ? hub.zh : (hub.en || hub.zh)
+    const pairs = []
+    for (const l1 of leg1List) {
+        const arr1Min = timeToMinutes(l1.arrival)
+        if (arr1Min === null) continue
+        const l2 = leg2List.find(c => {
+            const dep2Min = timeToMinutes(c.departure)
+            if (dep2Min === null) return false
+            const wait = dep2Min - arr1Min
+            return wait >= MIN_TRANSFER_MIN && wait <= MAX_TRANSFER_MIN
+        })
+        if (!l2) continue
+        const waitMin = timeToMinutes(l2.departure) - arr1Min
+        pairs.push({
+            trainNo: `${l1.trainNo} → ${l2.trainNo}`,
+            type: `${l1.type} 🔁 ${l2.type}`,
+            departure: l1.departure,
+            arrival: l2.arrival,
+            duration: calcDurationText(l1.departure, l2.arrival),
+            delayMinutes: l1.delayMinutes,
+            fare: null,
+            note: useZh ? `${hubName}轉乘 ${waitMin}分` : `Transfer ${hubName} (${waitMin}m)`,
+            transfer: {
+                hubId: hub.id,
+                hubName,
+                waitMinutes: waitMin,
+                leg1: { trainNo: l1.trainNo, type: l1.type, departure: l1.departure, arrival: l1.arrival, delayMinutes: l1.delayMinutes },
+                leg2: { trainNo: l2.trainNo, type: l2.type, departure: l2.departure, arrival: l2.arrival, delayMinutes: l2.delayMinutes }
+            }
+        })
+    }
+    return pairs
+}
+
 const queryTra = async (parsed, date, time, limit, token, { useZh, t }, { skipFare = false } = {}) => {
-    const [orig, dest] = await Promise.all([
+    const [orig, dest, viaStation] = await Promise.all([
         resolveTraStation(parsed.origin, token),
-        resolveTraStation(parsed.destination, token)
+        resolveTraStation(parsed.destination, token),
+        parsed.via ? resolveTraStation(parsed.via, token) : Promise.resolve(null)
     ])
     if (!orig || !dest) {
         throw new Error(t('{mode} station not found: {name}', { mode: t('TRA'), name: !orig ? parsed.origin : parsed.destination }))
     }
+    if (parsed.via && !viaStation) {
+        throw new Error(t('{mode} station not found: {name}', { mode: t('TRA'), name: parsed.via }))
+    }
     if (orig.id === dest.id) throw new Error(t('Origin and destination cannot be the same'))
     const isToday = date === getTaipeiNow().date
     const [timetableRes, liveRes, fareRes] = await Promise.allSettled([
-        tdxGet(`/v3/Rail/TRA/DailyTrainTimetable/OD/${orig.id}/to/${dest.id}/${date}?$format=JSON`, token, { ttlSec: 3600 }),
+        viaStation
+            ? Promise.resolve(null)
+            : tdxGet(`/v3/Rail/TRA/DailyTrainTimetable/OD/${orig.id}/to/${dest.id}/${date}?$format=JSON`, token, { ttlSec: 3600 }),
         isToday
             ? tdxGet('/v3/Rail/TRA/TrainLiveBoard?$select=TrainNo,DelayTime&$format=JSON', token, { ttlSec: 60 })
             : Promise.resolve(null),
@@ -968,9 +1088,9 @@ const queryTra = async (parsed, date, time, limit, token, { useZh, t }, { skipFa
             ? Promise.resolve(null)
             : tdxGet(`/v3/Rail/TRA/ODFare/${orig.id}/to/${dest.id}?$format=JSON`, token, { ttlSec: TTL_30D })
     ])
-    if (timetableRes.status === 'rejected') throw timetableRes.reason
-    const data = timetableRes.value
-    const { fareByType, summary: fares } = fareRes.status === 'fulfilled'
+    if (!viaStation && timetableRes.status === 'rejected') throw timetableRes.reason
+    const data = timetableRes.status === 'fulfilled' ? timetableRes.value : null
+    const { fareByType, summary: fares } = fareRes.status === 'fulfilled' && fareRes.value
         ? parseTraFares(fareRes.value, t)
         : { fareByType: new Map(), summary: [] }
     const delayMap = new Map()
@@ -986,31 +1106,38 @@ const queryTra = async (parsed, date, time, limit, token, { useZh, t }, { skipFa
             }
         })
     }
-    const list = Array.isArray(data?.TrainTimetables) ? data.TrainTimetables : (Array.isArray(data) ? data : [])
-    const items = list.map(entry => {
-        const info = entry?.TrainInfo || {}
-        const trainNo = String(info.TrainNo || '').trim()
-        const dep = entry?.OriginStopTime?.DepartureTime || entry?.StopTimes?.[0]?.DepartureTime || ''
-        const arr = entry?.DestinationStopTime?.ArrivalTime || entry?.StopTimes?.[entry?.StopTimes?.length - 1]?.ArrivalTime || ''
-        const rawType = pickLocalizedName(info?.TrainTypeName, useZh, t('TRA')).replace(/\([^)]*\)/g, '').trim()
-        const endName = pickLocalizedName(info?.EndingStationName, useZh)
-        const delayMinutes = delayMap.has(trainNo) ? delayMap.get(trainNo) : null
-        const fare = resolveTraItemFare(info?.TrainTypeCode, rawType, fareByType)
-        return {
-            trainNo,
-            type: rawType || t('TRA'),
-            departure: dep,
-            arrival: arr,
-            duration: calcDurationText(dep, arr),
-            delayMinutes,
-            fare,
-            note: endName ? t('to {dest}', { dest: endName }) : ''
+
+    let items = viaStation ? [] : parseTraOdList(data, delayMap, fareByType, { useZh, t })
+    let transferHubLabel = ''
+    if (viaStation) {
+        items = await queryTraTransferViaHub(orig, viaStation, dest, date, delayMap, token, { useZh, t })
+        transferHubLabel = useZh ? viaStation.zh : (viaStation.en || viaStation.zh)
+    } else if (!items.length) {
+        const candidateHubs = pickTraTransferHubs(orig.id, dest.id)
+        const hubResults = await Promise.all(
+            candidateHubs.map(async (hub) => ({
+                hub,
+                pairs: await queryTraTransferViaHub(orig, hub, dest, date, delayMap, token, { useZh, t })
+            }))
+        )
+        const best = hubResults.find(r => r.pairs.length > 0)
+        if (best) {
+            items = best.pairs
+            transferHubLabel = useZh ? best.hub.zh : (best.hub.en || best.hub.zh)
         }
-    }).filter(x => x.departure)
+    }
+
     const sliced = sliceUpcoming(items, time, limit)
+    const origName = useZh ? orig.zh : (orig.en || orig.zh)
+    const destName = useZh ? dest.zh : (dest.en || dest.zh)
+    const title = viaStation
+        ? `${t('TRA')} ${origName} → ${transferHubLabel} → ${destName}`
+        : (transferHubLabel
+            ? `${t('TRA')} ${origName} → ${destName} (🔁 ${transferHubLabel})`
+            : `${t('TRA')} ${origName} → ${destName}`)
     return {
         mode: 'tra',
-        title: `${t('TRA')} ${useZh ? orig.zh : (orig.en || orig.zh)} → ${useZh ? dest.zh : (dest.en || dest.zh)}`,
+        title,
         date,
         baseTime: time,
         totalCount: items.length,

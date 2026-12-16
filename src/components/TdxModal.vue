@@ -737,6 +737,15 @@
                         >🎫</span>
                     </div>
                 </div>
+                <div v-if="item.transfer" class="mt-1.5 pt-1.5 border-t border-dashed border-gray-200 dark:border-gray-600/70 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-600 dark:text-gray-300">
+                    <span class="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 font-mono">
+                        {{ item.transfer.leg1.type }} {{ item.transfer.leg1.trainNo }} ({{ item.transfer.leg1.departure }}→{{ item.transfer.leg1.arrival }})
+                    </span>
+                    <span class="text-amber-600 dark:text-amber-400 font-semibold">🔁 {{ item.transfer.hubName }} {{ item.transfer.waitMinutes }}m</span>
+                    <span class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 font-mono">
+                        {{ item.transfer.leg2.type }} {{ item.transfer.leg2.trainNo }} ({{ item.transfer.leg2.departure }}→{{ item.transfer.leg2.arrival }})
+                    </span>
+                </div>
             </button>
         </div>
         <div class="flex items-center justify-between gap-2 mt-4">
