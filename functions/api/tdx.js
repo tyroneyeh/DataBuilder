@@ -797,10 +797,19 @@ const parseTransitQuery = (rawQuery, t) => {
     return { mode: 'unknown', error: t('Examples: THSR Taipei→Zuoying, TRA Taipei→Hsinchu, Bus Taipei 307') }
 }
 
-const sliceUpcoming = (items, baseTime, limit = 0) => {
+const sliceUpcoming = (items, baseTime, limit = 0, graceMinutes = 10) => {
     const baseMin = timeToMinutes(baseTime) ?? 0
-    const sorted = [...items].sort((a, b) => (timeToMinutes(a.departure) ?? 9999) - (timeToMinutes(b.departure) ?? 9999))
-    const upcoming = sorted.filter(item => (timeToMinutes(item.departure) ?? -1) >= baseMin)
+    const effectiveMin = (item) => {
+        const dep = timeToMinutes(item?.departure)
+        if (dep === null || dep === undefined) return null
+        const delay = Number(item?.delayMinutes) > 0 ? Number(item.delayMinutes) : 0
+        return dep + delay
+    }
+    const sorted = [...items].sort((a, b) => (effectiveMin(a) ?? 9999) - (effectiveMin(b) ?? 9999))
+    const upcoming = sorted.filter(item => {
+        const eff = effectiveMin(item)
+        return eff !== null && eff >= baseMin - graceMinutes
+    })
     if (upcoming.length > 0) return limit > 0 ? upcoming.slice(0, limit) : upcoming
     return limit > 0 ? sorted.slice(-Math.min(limit, sorted.length)) : sorted
 }
