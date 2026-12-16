@@ -1,7 +1,7 @@
 {
   "name": "ty-data-builder",
   "private": true,
-  "version": "1.13.75",
+  "version": "1.13.76",
   "type": "module",
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
@@ -39,7 +39,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-vue": "^6.1.1",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.3",
+    "vite": "^8.4.4",
     "vite-plugin-singlefile": "^2.3.4"
   }
 }
