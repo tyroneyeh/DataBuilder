@@ -2572,7 +2572,13 @@ export default {
                         if (rawItems.length >= 20) break
                     }
                 }
-                rawItems.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+                const isNum = (s) => /^[+-]?\d+(?:\.\d+)?$/.test(s)
+                rawItems.sort((a, b) => {
+                    const aNum = isNum(a), bNum = isNum(b)
+                    if (aNum !== bNum) return aNum ? -1 : 1
+                    if (aNum) return Number(a) - Number(b)
+                    return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+                })
             }
             return rawItems.map(parseAnswerOptionItem).filter(Boolean)
         }
