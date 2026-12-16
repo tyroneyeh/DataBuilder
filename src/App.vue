@@ -273,9 +273,9 @@
                             <button type="button"
                                 @pointerdown.stop
                                 @click.stop="clearAnswerColumnResponses(col)"
-                                class="shrink-0 ml-0.5 text-xs text-gray-400 hover:text-rose-500 dark:hover:text-rose-400 transition-colors"
+                                class="shrink-0 ml-0.5 inline-flex items-center justify-center text-gray-400 hover:text-rose-500 dark:hover:text-rose-400 transition-colors"
                                 :data-tooltip="translate('Clear Answers')"
-                            >🔄</button>
+                            ><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
                             <button v-if="col.answerWorkspace"
                                 type="button"
                                 @pointerdown.stop
