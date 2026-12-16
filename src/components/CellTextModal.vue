@@ -53,7 +53,9 @@
                             ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
                             : 'border-rose-500 bg-rose-50 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300')
                         : 'border-fuchsia-500 bg-fuchsia-50 dark:bg-fuchsia-900/40 text-fuchsia-700 dark:text-fuchsia-300')
-                    : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:border-emerald-400'"
+                    : (answerEval?.isGraded && answerEval.status === 'wrong'
+                        ? 'border-dashed border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300'
+                        : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:border-emerald-400')"
             >
                 <span class="text-2xl">⭕</span>
                 <span>O · {{ translate('True') }}</span>
@@ -68,7 +70,9 @@
                             ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
                             : 'border-rose-500 bg-rose-50 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300')
                         : 'border-fuchsia-500 bg-fuchsia-50 dark:bg-fuchsia-900/40 text-fuchsia-700 dark:text-fuchsia-300')
-                    : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:border-rose-400'"
+                    : (answerEval?.isGraded && answerEval.status === 'wrong'
+                        ? 'border-dashed border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300'
+                        : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:border-rose-400')"
             >
                 <span class="text-2xl">❌</span>
                 <span>X · {{ translate('False') }}</span>
@@ -87,7 +91,9 @@
                             ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200'
                             : 'border-rose-500 bg-rose-50 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200')
                         : 'border-fuchsia-500 bg-fuchsia-50 dark:bg-fuchsia-900/40 text-fuchsia-800 dark:text-fuchsia-200')
-                    : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:border-fuchsia-300 dark:hover:border-fuchsia-600'"
+                    : (isExpectedChoice(opt)
+                        ? 'border-dashed border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/20 text-emerald-800 dark:text-emerald-200'
+                        : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:border-fuchsia-300 dark:hover:border-fuchsia-600')"
             >
                 <span class="whitespace-pre-wrap break-words">{{ opt.label }}</span>
             </button>
@@ -122,15 +128,19 @@
             @keydown.escape="$emit('close')"
             class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 resize-y min-h-[1rem] max-h-[80vh] overflow-y-auto"
         ></textarea>
-        <div v-if="modal.colType === 'answer' && answerEval?.isGraded && answerEval.given"
-            class="mt-2 px-3 py-2 rounded-lg text-sm font-semibold flex items-center justify-between gap-2"
-            :class="answerEval.status === 'correct'
-                ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                : 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'">
-            <span>{{ answerEval.status === 'correct' ? '✅ ' + translate('Correct') : '❌ ' + translate('Wrong') }}</span>
-            <span v-if="answerEval.status === 'wrong' && answerEval.expected" class="text-xs font-medium">
-                {{ translate('Correct Answer') }}: {{ answerEval.expected }}
-            </span>
+        <div v-if="modal.colType === 'answer' && modal.answerStyle === 'text'"
+            class="mt-2 px-3 py-2 rounded-lg text-sm font-semibold flex items-center justify-between gap-2 min-h-[38px] border transition-colors"
+            :class="answerEval?.isGraded && answerEval.given
+                ? (answerEval.status === 'correct'
+                    ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                    : 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800')
+                : 'border-transparent'">
+            <template v-if="answerEval?.isGraded && answerEval.given">
+                <span>{{ answerEval.status === 'correct' ? '✅ ' + translate('Correct') : '❌ ' + translate('Wrong') }}</span>
+                <span v-if="answerEval.status === 'wrong' && answerEval.expected" class="text-xs font-medium">
+                    {{ translate('Correct Answer') }}: {{ answerEval.expected }}
+                </span>
+            </template>
         </div>
         <div v-if="photos.length" class="mt-3 flex flex-wrap justify-center gap-2 overflow-y-auto max-h-48">
             <img
@@ -351,7 +361,16 @@ export default {
             autoResize
         })
 
-        return { translate, inputRef, autoResize, formatHints, typing, typedText, skipTypingEffect }
+        const isExpectedChoice = (opt) => {
+            if (!props.answerEval?.isGraded || props.answerEval.status !== 'wrong' || !props.answerEval.expected) return false
+            const exp = String(props.answerEval.expected).trim().toLowerCase()
+            const val = String(opt?.value || '').trim().toLowerCase()
+            const label = String(opt?.label || '').trim().toLowerCase()
+            const text = String(opt?.text || '').trim().toLowerCase()
+            return Boolean(exp) && (exp === val || exp === label || (text && exp === text))
+        }
+
+        return { translate, inputRef, autoResize, formatHints, typing, typedText, skipTypingEffect, isExpectedChoice }
     }
 }
 </script>
