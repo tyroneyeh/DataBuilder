@@ -90,9 +90,6 @@
                     : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:border-fuchsia-300 dark:hover:border-fuchsia-600'"
             >
                 <span class="whitespace-pre-wrap break-words">{{ opt.label }}</span>
-                <span v-if="String(modal.value || '').trim().toLowerCase() === opt.value.toLowerCase()" class="shrink-0 text-base">
-                    {{ answerEval?.isGraded ? (answerEval.status === 'correct' ? '✅' : '❌') : '●' }}
-                </span>
             </button>
         </div>
         <input
