@@ -2897,7 +2897,7 @@ export default {
             cellTextSpeechProgress.text = text
             cellTextSpeechProgress.charIndex = -1
             cellTextSpeechProgress.isSelection = isSelection
-            let lang = cellTextModal.value.lang || ''
+            let lang = cellTextModal.value.lang || (isAnswer ? (currentLanguage.value || '') : '')
             if (!lang) {
                 const scriptLang = guessLanguageFromScript(text)
                 if (scriptLang === 'zh') {
