@@ -195,27 +195,39 @@ async function staleWhileRevalidateAsset(event) {
     return (await networkPromise) || Response.error()
 }
 
-async function networkFirstNavigation() {
+async function staleWhileRevalidateNavigation(event) {
     const cache = await caches.open(CACHE_NAME)
     const cachedResponse = await cache.match(APP_SHELL_URL)
 
-    try {
-        const response = await fetchWithTimeout(APP_SHELL_URL, VERSION_CHECK_TIMEOUT_MS)
-        if (response && response.ok && response.type === 'basic') {
-            const responseToCache = response.redirected
-                ? new Response(await response.clone().arrayBuffer(), {
-                    status: response.status,
-                    statusText: response.statusText,
-                    headers: response.headers
-                })
-                : response.clone()
-            await putInCache(APP_SHELL_URL, responseToCache.clone())
-            precacheShellAssets(responseToCache.clone())
-            return responseToCache
-        }
-    } catch {}
+    const refreshFromNetwork = (async () => {
+        try {
+            const response = await fetchWithTimeout(APP_SHELL_URL, VERSION_CHECK_TIMEOUT_MS)
+            if (response && response.ok && response.type === 'basic') {
+                const responseToCache = response.redirected
+                    ? new Response(await response.clone().arrayBuffer(), {
+                        status: response.status,
+                        statusText: response.statusText,
+                        headers: response.headers
+                    })
+                    : response.clone()
+                const changed = cachedResponse ? await navigationChanged(cachedResponse, responseToCache) : false
+                await precacheShellAssets(responseToCache.clone())
+                await putInCache(APP_SHELL_URL, responseToCache.clone())
+                if (changed) {
+                    await notifyClientsNewVersion()
+                }
+                return responseToCache
+            }
+        } catch {}
+        return null
+    })()
 
-    return cachedResponse || Response.error()
+    if (cachedResponse) {
+        event.waitUntil(refreshFromNetwork)
+        return cachedResponse
+    }
+
+    return (await refreshFromNetwork) || Response.error()
 }
 
 self.addEventListener('install', (event) => {
@@ -274,7 +286,7 @@ self.addEventListener('fetch', (event) => {
             url.pathname === APP_SHELL_PATH ||
             url.pathname === `${APP_SHELL_PATH}index.html`
         if (!isAppShellPath) return
-        event.respondWith(networkFirstNavigation())
+        event.respondWith(staleWhileRevalidateNavigation(event))
         return
     }
     if (
