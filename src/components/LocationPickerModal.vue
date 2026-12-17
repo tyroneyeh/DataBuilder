@@ -18,6 +18,17 @@
                 class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/30 dark:hover:text-blue-400 transition-colors inline-flex items-center gap-0.5"
             >{{ modal.source }} ↗</a>
         </div>
+        <div v-if="modal.canSearch" class="relative mb-2.5">
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none">🔍</span>
+            <input
+                v-model="modal.keyword"
+                type="text"
+                :placeholder="translate('Search places') + '...'"
+                class="w-full text-sm pl-7 pr-8 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400"
+                @keydown.enter="$emit('search')"
+            >
+            <span v-if="modal.searching" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-rose-500 animate-pulse">⏳</span>
+        </div>
         <label v-if="modal.places.length && modal.address" class="flex items-center gap-2 mb-2.5 text-xs text-gray-600 dark:text-gray-300 cursor-pointer select-none">
             <input type="checkbox" v-model="modal.includeAddress" class="w-3.5 h-3.5 text-rose-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-rose-500 cursor-pointer">
             <span>{{ translate('Include address') }}</span>
@@ -54,6 +65,13 @@
                 <div class="text-xs font-bold text-gray-500 dark:text-gray-400 mb-0.5">🌐 GPS</div>
                 <div class="text-xs font-mono text-gray-700 dark:text-gray-300">{{ modal.coordsText }}</div>
             </button>
+            <button
+                v-if="modal.hasMore"
+                type="button"
+                :disabled="modal.searching"
+                @click="$emit('loadMore')"
+                class="w-full text-center px-3 py-2 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60 disabled:opacity-50 transition-colors"
+            >{{ modal.searching ? '⏳ ' : '' }}{{ translate('Load more results') }}</button>
         </div>
         <div class="flex justify-end mt-4">
             <button
@@ -74,7 +92,7 @@ export default {
     props: {
         modal: { type: Object, required: true }
     },
-    emits: ['apply', 'close'],
+    emits: ['apply', 'close', 'search', 'loadMore'],
     setup() {
         return { translate }
     }

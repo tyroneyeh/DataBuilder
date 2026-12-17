@@ -2045,7 +2045,7 @@
 <RecurringModal v-if="recurringModal.isOpen" :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
 <AiPromptModal v-if="aiPromptModal.isOpen" ref="aiPromptModalRef" :modal="aiPromptModal" :source-columns="aiSourceColumns" :can-rerun="canAutoBatchRunAi" @save="saveAiPromptModal" @close="closeAiPromptModal" />
 <CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :answer-eval="cellTextModalAnswerEval" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" @select-answer="selectCellTextModalAnswer" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
-<LocationPickerModal v-if="locationPickerModal.isOpen" :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" />
+<LocationPickerModal v-if="locationPickerModal.isOpen" :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" @search="searchLocationPlaces(false)" @load-more="searchLocationPlaces(true)" />
 <WhiteboardModal
     v-if="whiteboardModal.isOpen"
     :model-value="whiteboardModal.value"
@@ -4270,7 +4270,13 @@ export default {
             coordsText: '',
             lat: null,
             lng: null,
-            includeAddress: false
+            includeAddress: false,
+            keyword: '',
+            searchedKeyword: '',
+            searching: false,
+            hasMore: false,
+            pageToken: '',
+            canSearch: false
         })
         const isAutoScanEnabled = ref(false)
         const isZoomSupported = ref(false)
@@ -5762,11 +5768,31 @@ export default {
                 { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
             )
         })
-        const queryGooglePlacesNearby = async (lat, lng, apiKey) => {
+        const queryGooglePlacesNearby = async (lat, lng, apiKey, keyword = '', pageToken = '') => {
             const lang = currentLanguage.value || 'zh-TW'
             const nominatimUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=${encodeURIComponent(lang)}`
-            const [placesRes, nomRes] = await Promise.allSettled([
-                fetch('https://places.googleapis.com/v1/places:searchNearby', {
+            const textQuery = String(keyword || '').trim()
+            const useTextSearch = !!textQuery
+            const fetchPlaces = useTextSearch
+                ? fetch('https://places.googleapis.com/v1/places:searchText', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Goog-Api-Key': apiKey,
+                        'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.location,places.primaryTypeDisplayName,nextPageToken'
+                    },
+                    body: JSON.stringify({
+                        textQuery,
+                        pageSize: 20,
+                        ...(pageToken ? { pageToken } : {}),
+                        locationBias: { circle: { center: { latitude: lat, longitude: lng }, radius: 10000 } }
+                    })
+                }).then(async (res) => {
+                    const data = await res.json().catch(() => null)
+                    if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`)
+                    return data
+                })
+                : fetch('https://places.googleapis.com/v1/places:searchNearby', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -5782,7 +5808,9 @@ export default {
                     const data = await res.json().catch(() => null)
                     if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`)
                     return data
-                }),
+                })
+            const [placesRes, nomRes] = await Promise.allSettled([
+                fetchPlaces,
                 fetchJsonWithTimeout(nominatimUrl, {}, 8000)
             ])
             const places = []
@@ -5810,13 +5838,18 @@ export default {
                     lng: Number.isFinite(pLng) ? pLng : null
                 })
             }
-            places.sort((a, b) => (a.distance ?? 9999) - (b.distance ?? 9999))
+            if (!useTextSearch) places.sort((a, b) => (a.distance ?? 9999) - (b.distance ?? 9999))
             const nomData = nomRes.status === 'fulfilled' ? nomRes.value : null
             const address = formatOsmAddress(nomData) || String(elements[0]?.formattedAddress || '').trim()
             if (placesRes.status === 'rejected') {
                 console.warn('Google Places lookup failed:', placesRes.reason)
             }
-            return { places, address, source: 'Google Places' }
+            return {
+                places,
+                address,
+                source: 'Google Places',
+                nextPageToken: placesRes.status === 'fulfilled' ? String(placesRes.value?.nextPageToken || '') : ''
+            }
         }
         const formatOsmAddress = (data) => {
             if (!data) return ''
@@ -5934,9 +5967,10 @@ export default {
                 }
                 let result = null
                 const mapsKey = googleMapsKey.value.trim()
+                const cellKeyword = String(row[col.id] || '').trim()
                 if (mapsKey) {
                     try {
-                        result = await queryGooglePlacesNearby(lat, lng, mapsKey)
+                        result = await queryGooglePlacesNearby(lat, lng, mapsKey, cellKeyword)
                     } catch (err) {
                         console.warn('Google Places lookup failed:', err)
                     }
@@ -5960,7 +5994,13 @@ export default {
                     coordsText,
                     lat,
                     lng,
-                    includeAddress: false
+                    includeAddress: false,
+                    keyword: cellKeyword,
+                    searchedKeyword: cellKeyword,
+                    searching: false,
+                    hasMore: !!(cellKeyword && result?.nextPageToken),
+                    pageToken: result?.nextPageToken || '',
+                    canSearch: !!mapsKey
                 }
             } catch (err) {
                 showConfirm('❌ ' + (err?.message || translate('Unable to get current location.')), 1)
@@ -5970,6 +6010,46 @@ export default {
                 locatingCells.value = next
             }
         }
+        const searchLocationPlaces = async (append = false) => {
+            const modal = locationPickerModal.value
+            if (!modal || !modal.isOpen || modal.searching) return
+            const mapsKey = googleMapsKey.value.trim()
+            if (!mapsKey || modal.lat == null || modal.lng == null) return
+            const keyword = String(modal.keyword || '').trim()
+            if (!append && keyword === modal.searchedKeyword) return
+            modal.searching = true
+            try {
+                const res = await queryGooglePlacesNearby(modal.lat, modal.lng, mapsKey, keyword, append ? modal.pageToken : '')
+                const incoming = res?.places || []
+                if (append) {
+                    const seen = new Set(modal.places.map(p => `${(p.name || '').toLowerCase()}|${p.lat ?? ''},${p.lng ?? ''}`))
+                    modal.places = [...modal.places, ...incoming.filter(p => !seen.has(`${(p.name || '').toLowerCase()}|${p.lat ?? ''},${p.lng ?? ''}`))]
+                } else {
+                    modal.places = incoming
+                    if (res?.address) modal.address = res.address
+                    if (res?.source) modal.source = res.source
+                }
+                modal.searchedKeyword = keyword
+                modal.pageToken = res?.nextPageToken || ''
+                modal.hasMore = !!(keyword && modal.pageToken)
+                if (!append && String(modal.keyword || '').trim() !== keyword) {
+                    debouncedLocationSearch()
+                }
+            } catch (err) {
+                console.warn('Location search failed:', err)
+                showConfirm('❌ ' + (err?.message || translate('Location search failed.')), 1)
+            } finally {
+                modal.searching = false
+            }
+        }
+        const debouncedLocationSearch = debounce(() => searchLocationPlaces(false), 400)
+        watch(() => locationPickerModal.value.keyword, (val, old) => {
+            const modal = locationPickerModal.value
+            if (!modal.isOpen || val === old) return
+            if (!googleMapsKey.value.trim() || modal.lat == null) return
+            if (String(val || '').trim() === modal.searchedKeyword) return
+            debouncedLocationSearch()
+        })
         const parseLatLngText = (raw) => {
             const s = String(raw || '').trim()
             const m = s.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/)
@@ -15906,7 +15986,7 @@ export default {
                     return
                 }
                 if (locationPickerModal.value.isOpen) {
-                    closeLocationPicker()
+                    closeLocationPickerModal()
                     return
                 }
                 return
@@ -17642,6 +17722,7 @@ export default {
             detectLocationForCell,
             closeLocationPickerModal,
             applyPickedLocation,
+            searchLocationPlaces,
             weatherSourceCol,
             weatherSourceColumns,
             weatherLoadingCells,
