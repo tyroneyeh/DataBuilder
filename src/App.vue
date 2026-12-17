@@ -7591,7 +7591,6 @@ export default {
 
         const columnTotals = computed(() => {
             const totals = {}
-            const catColId = selectedChartCatColId.value || columns.value.find(c => ['category', 'text'].includes(c.type))?.id
 
             columns.value.forEach(col => {
                 if (col.type === 'checkbox') {
@@ -7622,23 +7621,7 @@ export default {
                 if (isNumericType(col.type)) {
                     let sum = 0
                     filteredRows.value.forEach(row => {
-                        let val = getRowNumericValue(row, col)
-
-                        const exchangeSourceColDef = col.type === 'exchange'
-                            ? exchangeSourceColumns.value.find(c => c.id === col.sourceCol)
-                            : null
-                        const isSignedAmountCol = col.id === selectedChartNumColId.value ||
-                            exchangeSourceColDef?.id === selectedChartNumColId.value
-                        if (isSignedAmountCol && catColId) {
-                            const rawCat = row[catColId]
-                            const catLabel = rawCat && String(rawCat).trim() !== '' ? String(rawCat).trim() : translate('Uncategorized')
-                            const budgetConfig = categoryBudgets.value[catLabel]
-                            if (val !== 0) {
-                                const isExpense = !budgetConfig || budgetConfig.type === 'expense'
-                                val = isExpense ? -Math.abs(val) : Math.abs(val)
-                            }
-                        }
-                        sum += val
+                        sum += getRowNumericValue(row, col)
                     })
                     totals[col.id] = sum
                 }
