@@ -1,0 +1,56 @@
+{
+    "workspaces": [
+        {
+            "workspace": "Menu Orders",
+            "workspaceZh": "點菜統計",
+            "workspaceZhCn": "点菜统计",
+            "openChart": true,
+            "columns": [
+                { "id": "col_1", "label": "Name", "labelZh": "點餐人", "labelZhCn": "点餐人", "type": "text" },
+                { "id": "col_2", "label": "Dish", "labelZh": "品項", "labelZhCn": "品项", "type": "category" },
+                {
+                    "id": "col_3",
+                    "label": "Unit Price",
+                    "labelZh": "單價",
+                    "labelZhCn": "单价",
+                    "type": "lookup",
+                    "lookupWorkspace": "Menu Price List",
+                    "lookupWorkspaceZh": "菜單價目表",
+                    "lookupWorkspaceZhCn": "菜单价目表",
+                    "lookupKeyColId": "col_2",
+                    "lookupTargetKeyColId": "col_1",
+                    "lookupValueColId": "col_3"
+                },
+                { "id": "col_4", "label": "Qty", "labelZh": "數量", "labelZhCn": "数量", "type": "number" },
+                { "id": "col_5", "label": "Subtotal", "labelZh": "小計", "labelZhCn": "小计", "type": "multiply", "opA": "col_3", "opB": "col_4" }
+            ],
+            "rows": [
+                { "id": "row_1", "col_1": "Alice", "col_1Zh": "王小明", "col_1ZhCn": "王小明", "col_2": "Pork Chop Bento", "col_2Zh": "排骨便當", "col_2ZhCn": "排骨便当", "col_4": 1, "note": "", "isExpanded": false },
+                { "id": "row_2", "col_1": "Bob", "col_1Zh": "陳小華", "col_1ZhCn": "陈小华", "col_2": "Chicken Leg Bento", "col_2Zh": "雞腿便當", "col_2ZhCn": "鸡腿便当", "col_4": 2, "note": "", "isExpanded": false },
+                { "id": "row_3", "col_1": "Alice", "col_1Zh": "王小明", "col_1ZhCn": "王小明", "col_2": "Bubble Milk Tea", "col_2Zh": "珍珠奶茶", "col_2ZhCn": "珍珠奶茶", "col_4": 1, "note": "", "isExpanded": false },
+                { "id": "row_4", "col_1": "Carol", "col_1Zh": "林美玲", "col_1ZhCn": "林美玲", "col_2": "Pork Chop Bento", "col_2Zh": "排骨便當", "col_2ZhCn": "排骨便当", "col_4": 1, "note": "", "isExpanded": false }
+            ],
+            "note": ""
+        },
+        {
+            "workspace": "Menu Price List",
+            "workspaceZh": "菜單價目表",
+            "workspaceZhCn": "菜单价目表",
+            "openChart": false,
+            "columns": [
+                { "id": "col_1", "label": "Dish", "labelZh": "品項", "labelZhCn": "品项", "type": "category" },
+                { "id": "col_2", "label": "Category", "labelZh": "分類", "labelZhCn": "分类", "type": "category" },
+                { "id": "col_3", "label": "Price", "labelZh": "單價", "labelZhCn": "单价", "type": "number" }
+            ],
+            "rows": [
+                { "id": "row_1", "col_1": "Pork Chop Bento", "col_1Zh": "排骨便當", "col_1ZhCn": "排骨便当", "col_2": "Main", "col_2Zh": "主餐", "col_2ZhCn": "主餐", "col_3": 95, "note": "", "isExpanded": false },
+                { "id": "row_2", "col_1": "Chicken Leg Bento", "col_1Zh": "雞腿便當", "col_1ZhCn": "鸡腿便当", "col_2": "Main", "col_2Zh": "主餐", "col_2ZhCn": "主餐", "col_3": 110, "note": "", "isExpanded": false },
+                { "id": "row_3", "col_1": "Braised Pork Bento", "col_1Zh": "控肉便當", "col_1ZhCn": "控肉便当", "col_2": "Main", "col_2Zh": "主餐", "col_2ZhCn": "主餐", "col_3": 100, "note": "", "isExpanded": false },
+                { "id": "row_4", "col_1": "Fish Fillet Bento", "col_1Zh": "魚排便當", "col_1ZhCn": "鱼排便当", "col_2": "Main", "col_2Zh": "主餐", "col_2ZhCn": "主餐", "col_3": 105, "note": "", "isExpanded": false },
+                { "id": "row_5", "col_1": "Black Tea", "col_1Zh": "古早味紅茶", "col_1ZhCn": "古早味红茶", "col_2": "Drink", "col_2Zh": "飲料", "col_2ZhCn": "饮料", "col_3": 30, "note": "", "isExpanded": false },
+                { "id": "row_6", "col_1": "Bubble Milk Tea", "col_1Zh": "珍珠奶茶", "col_1ZhCn": "珍珠奶茶", "col_2": "Drink", "col_2Zh": "飲料", "col_2ZhCn": "饮料", "col_3": 55, "note": "", "isExpanded": false }
+            ],
+            "note": ""
+        }
+    ]
+}

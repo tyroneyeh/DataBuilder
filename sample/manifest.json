@@ -33,6 +33,17 @@
         "file": "todo.json"
     },
     {
+        "id": "order",
+        "icon": "🍽️",
+        "name": "Menu Ordering (with Price List)",
+        "nameZh": "點菜統計（含菜單價目表）",
+        "nameZhCn": "点菜统计（含菜单价目表）",
+        "desc": "Lookup unit prices from a menu workspace & auto-tally quantity and amount",
+        "descZh": "從菜單工作區自動查單價，並即時統計各品項數量與總金額",
+        "descZhCn": "从菜单工作区自动查单价，并实时统计各品项数量与总金额",
+        "file": "order.json"
+    },
+    {
         "id": "quiz",
         "icon": "📝",
         "name": "Quiz Practice (with Answer Key)",

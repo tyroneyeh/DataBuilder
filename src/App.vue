@@ -186,7 +186,7 @@
                 <th class="print-nowrap sticky top-0 left-0 z-20 print:static bg-gray-200 dark:bg-gray-800 print:bg-gray-100 border border-gray-300 dark:border-gray-600 w-px whitespace-nowrap px-2 print:px-1.5 print:w-px text-center text-gray-600 dark:text-gray-300 font-semibold shadow-[2px_0_4px_rgba(0,0,0,0.05)] print:shadow-none" :data-tooltip="translate('Total')">#<span v-if="!isPrinting">{{ filteredRows.length }}</span></th>
                 <th v-if="columns.length === 0" class="sticky top-0 z-20 print:static border border-gray-300 dark:border-gray-600 text-left font-semibold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-4 py-1.5">{{ translate('Note') }}</th>
                 <th v-for="(col, index) in columns" :key="col.id" :data-col-index="index" class="group pr-8 sticky top-0 z-20 print:static overflow-hidden print:overflow-visible border border-gray-300 dark:border-gray-600 text-left text-nowrap font-semibold cursor-grab transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 print:text-black print:min-w-0 print:bg-gray-100 select-none [-webkit-touch-callout:none] md:touch-none landscape:touch-none active:scale-[0.98] active:bg-gray-200 dark:active:bg-gray-600 active:shadow-inner active:cursor-grabbing"
-                    :class="[col.type === 'answer' ? 'w-px min-w-[120px] max-w-[160px]' : (['number', 'date', 'time', 'multiply', 'multiply3', 'minus', 'add', 'divide', 'category', 'photo', 'attachment', 'checkbox', 'color'].includes(col.type) ? 'max-w-[140px]' : 'min-w-[140px]'),
+                    :class="[col.type === 'answer' ? 'w-px min-w-[120px] max-w-[160px]' : (['number', 'date', 'time', 'multiply', 'multiply3', 'minus', 'add', 'divide', 'category', 'photo', 'attachment', 'checkbox', 'color', 'lookup'].includes(col.type) ? 'max-w-[140px]' : 'min-w-[140px]'),
                         editingColId === col.id ? 'cursor-text active:cursor-text' : ''
                     ]" @pointerdown.stop.prevent="startDragging('columns', index, $event)">
 
@@ -285,6 +285,13 @@
                                 :data-tooltip="`${translate('Open Answer Workspace')}: ${col.answerWorkspace}`"
                             >📂</button>
                         </template>
+                        <button v-else-if="!isPrinting && col.type === 'lookup' && col.lookupWorkspace"
+                            type="button"
+                            @pointerdown.stop
+                            @click.stop="openLookupWorkspace(col)"
+                            class="shrink-0 ml-0.5 text-xs text-orange-500 hover:text-orange-700 dark:text-orange-400 dark:hover:text-orange-300 transition-colors"
+                            :data-tooltip="`${translate('Open Lookup Workspace')}: ${col.lookupWorkspace}`"
+                        >📂</button>
                     </div>
 
                     <button v-if="!isPrinting" type="button" @pointerdown.stop @click="removeColumn(col.id, index)" class="absolute top-1/2 -translate-y-1/2 right-0 text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 opacity-100 [@media(any-hover:hover)]:opacity-0 [@media(any-hover:hover)]:group-hover:opacity-100 transition-opacity p-1" :data-tooltip="translate('Remove column')">✖</button>
@@ -483,6 +490,12 @@
                             <span>{{ formatNumber(getRowNumericValue(row, col)) }}</span>
                             <span v-if="!isPrinting && getStockQuoteForRow(row, col)?.change" class="text-[10px] ml-0.5 align-middle">{{ getStockQuoteForRow(row, col).change > 0 ? '▲' : '▼' }}</span>
                         </template>
+                    </div>
+                    <div v-else-if="col.type === 'lookup'"
+                        class="flex-1 min-w-0 sm:w-full print:w-full p-2 print:text-black print:bg-transparent rounded text-right text-base print:py-0 print:px-0 print:text-sm print:!text-center font-semibold bg-orange-50/50 dark:bg-orange-900/25 text-orange-700 dark:text-orange-300 cursor-pointer truncate"
+                        :data-tooltip="getLookupDisplayValue(row, col)"
+                        @click="speakFeedback(getLookupDisplayValue(row, col))">
+                        {{ getLookupDisplayValue(row, col) }}
                     </div>
                     <div v-else-if="col.type === 'updatedAt'"
                         class="relative flex-1 min-w-0 sm:w-full print:w-full rounded bg-cyan-50/50 dark:bg-cyan-900/20 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
@@ -1510,7 +1523,7 @@
             class="w-full sm:flex-none flex shrink-0 sm:w-[var(--col-width)] bg-white sm:bg-gray-100 dark:bg-gray-800 items-center sm:items-start justify-between"
             :style="{'--col-width': colWidths[index + 1] ? colWidths[index + 1] + 'px' : 'auto'}"
             :class="[
-                isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock' ? 'sm:justify-end' : 'sm:justify-start',
+                isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock' || col.type === 'lookup' ? 'sm:justify-end' : 'sm:justify-start',
                 { 'sm:border border-gray-100 sm:border-gray-300 dark:border-gray-600 last:border-b-0 sm:last:border-b': !['password', 'totp'].includes(col.type) }
             ]">
 
@@ -2434,11 +2447,134 @@ export default {
             const firstOther = cols.find(c => c.id !== newAnswerColId.value)
             newAnswerTargetKeyColId.value = sameLabel ? sameLabel.id : (firstOther ? firstOther.id : '')
         })
+        const newLookupWorkspace = ref('')
+        const newLookupKeyColId = ref('')
+        const newLookupTargetKeyColId = ref('')
+        const newLookupValueColId = ref('')
+        const lookupWorkspaceCols = ref([])
+        const loadLookupWorkspaceSchema = async (wsKey) => {
+            if (!wsKey) {
+                lookupWorkspaceCols.value = []
+                newLookupTargetKeyColId.value = ''
+                newLookupValueColId.value = ''
+                return
+            }
+            try {
+                const raw = await db.get(wsKey)
+                const cols = Array.isArray(raw?.columns) ? raw.columns : []
+                lookupWorkspaceCols.value = cols
+                if (cols.length) {
+                    if (!cols.some(c => c.id === newLookupTargetKeyColId.value)) {
+                        const srcCol = columns.value.find(c => c.id === newLookupKeyColId.value)
+                        const sameLabel = srcCol ? cols.find(c => c.label === srcCol.label) : null
+                        newLookupTargetKeyColId.value = sameLabel ? sameLabel.id : cols[0].id
+                    }
+                    if (!cols.some(c => c.id === newLookupValueColId.value)) {
+                        const priceMatch = cols.find(c => c.id !== newLookupTargetKeyColId.value && (c.type === 'number' || /單價|单价|價格|价格|金額|金额|price|cost|amount/i.test(c.label || '')))
+                        const fallbackCol = cols.find(c => c.id !== newLookupTargetKeyColId.value) || cols[0]
+                        newLookupValueColId.value = priceMatch ? priceMatch.id : fallbackCol.id
+                    }
+                } else {
+                    newLookupTargetKeyColId.value = ''
+                    newLookupValueColId.value = ''
+                }
+            } catch {
+                lookupWorkspaceCols.value = []
+            }
+        }
+        watch(newLookupWorkspace, (wsKey) => { loadLookupWorkspaceSchema(wsKey) })
+        watch(newLookupKeyColId, (srcId) => {
+            const cols = lookupWorkspaceCols.value
+            if (!srcId || !cols.length) return
+            const srcCol = columns.value.find(c => c.id === srcId)
+            const sameLabel = srcCol ? cols.find(c => c.label === srcCol.label) : null
+            if (sameLabel) newLookupTargetKeyColId.value = sameLabel.id
+        })
+        const createLookupWorkspaceForCol = async () => {
+            const isZh = (currentLanguage.value || '').startsWith('zh')
+            const isZhCn = (currentLanguage.value || '').toLowerCase() === 'zh-cn'
+            const suffix = isZhCn ? '_价目表' : (isZh ? '_價目表' : '_menu')
+            let baseKey = `${currentStorageKey.value}${suffix}`
+            let targetKey = baseKey
+            let n = 2
+            while ((savedKeysList.value || []).includes(targetKey)) {
+                targetKey = `${baseKey}_${n++}`
+            }
+            const srcCol = columns.value.find(c => c.id === newLookupKeyColId.value) || answerKeySourceColumns.value[0]
+            const keyLabel = srcCol?.label || translate('Item')
+            const valLabel = translate('Price')
+            const lookupCols = [
+                { id: 'col_1', label: keyLabel, type: 'category' },
+                { id: 'col_2', label: valLabel, type: 'number' }
+            ]
+            const seenKeys = new Set()
+            const seedRows = []
+            if (srcCol) {
+                for (const r of rows.value) {
+                    const k = String(r?.[srcCol.id] ?? '').trim()
+                    if (k && !seenKeys.has(k.toLowerCase())) {
+                        seenKeys.add(k.toLowerCase())
+                        seedRows.push({ id: `row_${seedRows.length + 1}`, col_1: k, col_2: '', note: '', isExpanded: false })
+                    }
+                }
+            }
+            if (!seedRows.length) {
+                seedRows.push({ id: 'row_1', col_1: '', col_2: '', note: '', isExpanded: false })
+            }
+            await db.set(targetKey, {
+                title: targetKey,
+                columns: lookupCols,
+                rows: seedRows,
+                note: '',
+                updatedAt: Date.now()
+            })
+            savedKeysList.value = savedKeysList.value.filter(k => k !== targetKey)
+            savedKeysList.value.push(targetKey)
+            localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
+            answerWorkspaceCache.value = {
+                ...answerWorkspaceCache.value,
+                [targetKey]: { columns: lookupCols, rows: seedRows }
+            }
+            newLookupWorkspace.value = targetKey
+            if (srcCol && !newLookupKeyColId.value) newLookupKeyColId.value = srcCol.id
+            await loadLookupWorkspaceSchema(targetKey)
+            newLookupTargetKeyColId.value = 'col_1'
+            newLookupValueColId.value = 'col_2'
+        }
+        const getLookupValue = (row, col) => {
+            if (!row || !col || col.type !== 'lookup' || !col.lookupWorkspace || !col.lookupKeyColId || !col.lookupValueColId) return ''
+            const rawKey = String(row?.[col.lookupKeyColId] ?? '').trim().toLowerCase()
+            if (!rawKey) return ''
+            const wsData = answerWorkspaceCache.value[col.lookupWorkspace]
+            const wsRows = wsData?.rows || []
+            if (!wsRows.length) return ''
+            const targetKeyCol = col.lookupTargetKeyColId || (wsData.columns || []).find(c => c.id !== col.lookupValueColId)?.id
+            if (!targetKeyCol) return ''
+            const matched = wsRows.find(r => String(r?.[targetKeyCol] ?? '').trim().toLowerCase() === rawKey)
+            if (!matched) return ''
+            const val = matched[col.lookupValueColId]
+            return (val === null || val === undefined) ? '' : val
+        }
+        const getLookupDisplayValue = (row, col) => {
+            const val = getLookupValue(row, col)
+            if (val === '' || val === null || val === undefined) return ''
+            const num = Number(String(val).replace(/,/g, ''))
+            if (Number.isFinite(num) && String(val).trim() !== '') return formatColNumber(col, num)
+            return String(val)
+        }
+        const openLookupWorkspace = (col) => {
+            if (!col?.lookupWorkspace || col.lookupWorkspace === currentStorageKey.value) return
+            selectWorkspaceKey(col.lookupWorkspace)
+        }
         const hydrateAnswerWorkspaces = async () => {
             const wsKeys = Array.from(new Set(
                 columns.value
-                    .filter(c => c?.type === 'answer' && c.answerWorkspace)
-                    .map(c => c.answerWorkspace)
+                    .flatMap(c => {
+                        const list = []
+                        if (c?.type === 'answer' && c.answerWorkspace) list.push(c.answerWorkspace)
+                        if (c?.type === 'lookup' && c.lookupWorkspace) list.push(c.lookupWorkspace)
+                        return list
+                    })
             ))
             if (!wsKeys.length) return
             const next = { ...answerWorkspaceCache.value }
@@ -3315,7 +3451,7 @@ export default {
         })
         const confirmModalRef = ref(null)
         const isCalcType = (type) => CALC_TYPES.has(type)
-        const isNumericType = (type) => type === 'number' || type === 'exchange' || type === 'stock' || CALC_TYPES.has(type)
+        const isNumericType = (type) => type === 'number' || type === 'exchange' || type === 'stock' || type === 'lookup' || CALC_TYPES.has(type)
         const getSafeUrl = (raw) => {
             const val = String(raw || '').trim()
             if (!val) return ''
@@ -3452,7 +3588,8 @@ export default {
                 totp: 'text-violet-600 dark:text-violet-400',
                 mood: 'text-pink-600 dark:text-pink-400',
                 attachment: 'text-teal-600 dark:text-teal-400',
-                answer: 'text-fuchsia-600 dark:text-fuchsia-400'
+                answer: 'text-fuchsia-600 dark:text-fuchsia-400',
+                lookup: 'text-orange-600 dark:text-orange-400'
             }
             return map[type] || 'text-gray-400 dark:text-gray-500'
         }
@@ -3487,6 +3624,7 @@ export default {
                 stock: 'TW Stock',
                 barcode: 'Barcode',
                 answer: 'Quiz Answer',
+                lookup: 'Lookup',
                 text: 'Text'
             }
             return translate(labelMap[type] || 'Text')
@@ -3512,6 +3650,7 @@ export default {
                 {value: 'color', label: translate('Color')},
                 {value: 'barcode', label: translate('Barcode')},
                 {value: 'answer', label: translate('Quiz Answer')},
+                {value: 'lookup', label: translate('Lookup')},
                 {value: 'date', label: translate('Date')},
                 {value: 'time', label: translate('Time')},
                 {value: 'timer', label: translate('Timer')},
@@ -4581,9 +4720,12 @@ export default {
                 })
                 for (const ws of assigned) {
                     if (renameMap.size) {
-                        ws.columns = ws.columns.map(c => (c.answerWorkspace && renameMap.has(c.answerWorkspace))
-                            ? { ...c, answerWorkspace: renameMap.get(c.answerWorkspace) }
-                            : c)
+                        ws.columns = ws.columns.map(c => {
+                            let nextCol = c
+                            if (nextCol.answerWorkspace && renameMap.has(nextCol.answerWorkspace)) nextCol = { ...nextCol, answerWorkspace: renameMap.get(nextCol.answerWorkspace) }
+                            if (nextCol.lookupWorkspace && renameMap.has(nextCol.lookupWorkspace)) nextCol = { ...nextCol, lookupWorkspace: renameMap.get(nextCol.lookupWorkspace) }
+                            return nextCol
+                        })
                     }
                     await db.set(ws.finalKey, {
                         title: ws.finalKey,
@@ -4939,7 +5081,7 @@ export default {
             if (!row) return ''
             const parts = [String(row.note ?? '')]
             for (const col of columns.value) {
-                if (col.type === 'updatedAt' || isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') continue
+                if (col.type === 'updatedAt' || isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock' || col.type === 'lookup') continue
                 const val = row[col.id]
                 if (col.type === 'photo') {
                     const list = Array.isArray(val) ? val : []
@@ -5533,7 +5675,7 @@ export default {
         )
 
         watch(
-            () => `${currentStorageKey.value}::${columns.value.filter(c => c?.type === 'answer').map(c => `${c.id}:${c.answerWorkspace || ''}`).join('|')}`,
+            () => `${currentStorageKey.value}::${columns.value.filter(c => c?.type === 'answer' || c?.type === 'lookup').map(c => `${c.id}:${c.answerWorkspace || c.lookupWorkspace || ''}`).join('|')}`,
             () => { hydrateAnswerWorkspaces() },
             { immediate: true }
         )
@@ -6590,6 +6732,10 @@ export default {
         const getRowNumericValue = (row, colDef, depth = 0, columnsData = columns.value) => {
             if (!row || !colDef || depth > 4) return 0
             if (colDef.type === 'number') return calcValue(row[colDef.id])
+            if (colDef.type === 'lookup') {
+                const looked = getLookupValue(row, colDef)
+                return looked !== '' ? calcValue(looked) : calcValue(row[colDef.id])
+            }
             if (colDef.type === 'stock') {
                 const code = extractTwStockCode(row[colDef.sourceCol])
                 if (!code) return 0
@@ -9108,6 +9254,18 @@ export default {
                     if (trimmed !== '') uniqueSet.add(trimmed)
                 })
             }
+            columns.value.forEach(c => {
+                if (c.type === 'lookup' && c.lookupKeyColId === colId && c.lookupWorkspace) {
+                    const wsData = answerWorkspaceCache.value[c.lookupWorkspace]
+                    const targetKeyCol = c.lookupTargetKeyColId || (wsData?.columns || []).find(tc => tc.id !== c.lookupValueColId)?.id
+                    if (targetKeyCol) {
+                        for (const r of (wsData?.rows || [])) {
+                            const k = String(r?.[targetKeyCol] ?? '').trim()
+                            if (k) uniqueSet.add(k)
+                        }
+                    }
+                }
+            })
 
             const rowList = rows.value
             for (let i = 0; i < rowList.length; i++) {
@@ -9733,7 +9891,7 @@ export default {
             if (!col) return false
             const deps = isCalcType(col.type)
                 ? [col.opA, col.opB, col.opC]
-                : ((col.type === 'exchange' || col.type === 'stock') ? [col.sourceCol] : [])
+                : (col.type === 'lookup' ? [col.lookupKeyColId] : ((col.type === 'exchange' || col.type === 'stock') ? [col.sourceCol] : []))
             return deps.some(opId => opId && calcColDependsOn(opId, targetColId, visited))
         }
 
@@ -9865,6 +10023,19 @@ export default {
                     delete existingCol.answerInputStyle
                     delete existingCol.answerOptionsColId
                 }
+                if (newColType.value === 'lookup') {
+                    if (!newLookupWorkspace.value || !newLookupKeyColId.value || !newLookupValueColId.value) return showConfirm(translate('Please select a lookup workspace, key column, and return column!'), 1)
+                    existingCol.lookupWorkspace = newLookupWorkspace.value
+                    existingCol.lookupKeyColId = newLookupKeyColId.value
+                    if (newLookupTargetKeyColId.value) existingCol.lookupTargetKeyColId = newLookupTargetKeyColId.value
+                    else delete existingCol.lookupTargetKeyColId
+                    existingCol.lookupValueColId = newLookupValueColId.value
+                } else {
+                    delete existingCol.lookupWorkspace
+                    delete existingCol.lookupKeyColId
+                    delete existingCol.lookupTargetKeyColId
+                    delete existingCol.lookupValueColId
+                }
                 syncRowUpdatedAtSnapshots()
                 onDataEdited('both')
                 if (existingCol.type === 'translate' && (hasBuiltInBrowserTranslator() || canGoogleSheetsTranslate.value)) {
@@ -9896,6 +10067,11 @@ export default {
             if (newColType.value === 'answer') {
                 if (!newAnswerWorkspace.value || !newAnswerColId.value) {
                     return showConfirm(translate('Please select an answer workspace and column!'), 1)
+                }
+            }
+            if (newColType.value === 'lookup') {
+                if (!newLookupWorkspace.value || !newLookupKeyColId.value || !newLookupValueColId.value) {
+                    return showConfirm(translate('Please select a lookup workspace, key column, and return column!'), 1)
                 }
             }
             if (isCalcType(newColType.value)) {
@@ -9944,6 +10120,11 @@ export default {
                 if (newAnswerInputStyle.value === 'choice' && newAnswerOptionsColId.value) {
                     newColData.answerOptionsColId = newAnswerOptionsColId.value
                 }
+            } else if (newColType.value === 'lookup') {
+                newColData.lookupWorkspace = newLookupWorkspace.value
+                newColData.lookupKeyColId = newLookupKeyColId.value
+                if (newLookupTargetKeyColId.value) newColData.lookupTargetKeyColId = newLookupTargetKeyColId.value
+                newColData.lookupValueColId = newLookupValueColId.value
             }
             if (isCalcType(newColType.value) && newColType.value !== 'multiply3') {
                 newColData.opA = formulaA.value
@@ -11418,7 +11599,7 @@ export default {
         const isSameRecurringContent = (rowA, rowB, dateColId) => {
             if (rowA[dateColId] !== rowB[dateColId]) return false
             for (const col of columns.value) {
-                if (col.id === dateColId || isCalcType(col.type) || col.type === 'translate' || col.type === 'ai' || col.type === 'exchange' || col.type === 'stock' || col.type === 'photo' || col.type === 'attachment' || col.type === 'updatedAt' || col.type === 'weather') continue
+                if (col.id === dateColId || isCalcType(col.type) || col.type === 'translate' || col.type === 'ai' || col.type === 'exchange' || col.type === 'stock' || col.type === 'lookup' || col.type === 'photo' || col.type === 'attachment' || col.type === 'updatedAt' || col.type === 'weather') continue
                 const valA = rowA[col.id] ?? ''
                 const valB = rowB[col.id] ?? ''
                 if (Array.isArray(valA) || Array.isArray(valB)) {
@@ -14431,7 +14612,7 @@ export default {
             columns.value.forEach(col => {
                 if (col.type === 'photo' || col.type === 'password') return
                 let val
-                if (isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') {
+                if (isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock' || col.type === 'lookup') {
                     const calc = getRowNumericValue(row, col)
                     val = calc ? calc.toLocaleString() : ''
                 } else if (col.type === 'attachment') {
@@ -16929,6 +17110,7 @@ export default {
             newAnswerWorkspace, newAnswerColId, newAnswerKeyColId, newAnswerTargetKeyColId, newAnswerGradingMode,
             newAnswerInputStyle, newAnswerOptionsColId,
             answerWorkspaceCols, answerWorkspaceOptions, answerKeySourceColumns, createAnswerWorkspaceForCol,
+            newLookupWorkspace, newLookupKeyColId, newLookupTargetKeyColId, newLookupValueColId, lookupWorkspaceCols, createLookupWorkspaceForCol,
             newColAiPrompt, newColDecimals, newColLabel, newColTargetLang, newColType, numberColumns, 
             playTestSound, rows, savedKeysList, shareSettings, sheetImportUrl, showGistTokenTips, 
             stockSourceCol, summarySettings, tdxClientId, tdxClientSecret, toggleDarkMode, 
@@ -17045,6 +17227,15 @@ export default {
             toggleAnswerExamReveal,
             clearAnswerColumnResponses,
             openAnswerWorkspace,
+            newLookupWorkspace,
+            newLookupKeyColId,
+            newLookupTargetKeyColId,
+            newLookupValueColId,
+            lookupWorkspaceCols,
+            createLookupWorkspaceForCol,
+            getLookupValue,
+            getLookupDisplayValue,
+            openLookupWorkspace,
             cellTextModalAnswerEval,
             barcodeFormatOptions: BARCODE_FORMAT_OPTIONS,
             barcodeFormatHints: BARCODE_FORMAT_HINTS,

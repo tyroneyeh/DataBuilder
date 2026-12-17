@@ -165,6 +165,25 @@
                             </optgroup>
                         </select>
                     </div>
+                    <div v-else-if="newColType === 'lookup'" class="flex flex-wrap items-center gap-2 bg-orange-50 dark:bg-orange-900/25 px-2 py-1.5 rounded-md border border-orange-200 dark:border-orange-800 flex-[2.5] min-w-0">
+                        <select v-model="newLookupWorkspace" class="flex-1 min-w-[120px] border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white dark:bg-gray-700 dark:text-white text-sm">
+                            <option value="" disabled>{{ translate('Lookup Workspace') }}</option>
+                            <option v-for="ws in answerWorkspaceOptions" :key="'LW'+ws" :value="ws">{{ ws }}</option>
+                        </select>
+                        <button type="button" @click="createLookupWorkspaceForCol" class="px-2 py-1 rounded-md bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold whitespace-nowrap transition-colors shadow-sm" :title="translate('Create Lookup Workspace')">+ {{ translate('New Menu / Table') }}</button>
+                        <select v-model="newLookupKeyColId" class="flex-1 min-w-[110px] border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white dark:bg-gray-700 dark:text-white text-sm" :title="translate('Key column in current workspace')">
+                            <option value="" disabled>{{ translate('Key Column') }}</option>
+                            <option v-for="c in answerKeySourceColumns" :key="'LK'+c.id" :value="c.id">{{ translate('Key') }}: {{ c.label }}</option>
+                        </select>
+                        <select v-model="newLookupTargetKeyColId" :disabled="!lookupWorkspaceCols.length" class="flex-1 min-w-[110px] border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white dark:bg-gray-700 dark:text-white text-sm disabled:opacity-50" :title="translate('Match column in target workspace')">
+                            <option value="" disabled>{{ translate('Target Key Column') }}</option>
+                            <option v-for="c in lookupWorkspaceCols" :key="'LTK'+c.id" :value="c.id">→ {{ c.label }}</option>
+                        </select>
+                        <select v-model="newLookupValueColId" :disabled="!lookupWorkspaceCols.length" class="flex-1 min-w-[110px] border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white dark:bg-gray-700 dark:text-white text-sm disabled:opacity-50" :title="translate('Return value column')">
+                            <option value="" disabled>{{ translate('Return Column') }}</option>
+                            <option v-for="c in lookupWorkspaceCols" :key="'LV'+c.id" :value="c.id">{{ translate('Return') }}: {{ c.label }}</option>
+                        </select>
+                    </div>
                     <div v-if="newColType === 'number' || isCalcType(newColType)" class="flex items-center gap-2 bg-gray-50 dark:bg-gray-700/40 px-2 py-1.5 rounded-md border border-gray-200 dark:border-gray-600">
                         <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">{{ translate('Decimals') }}:</span>
                         <select v-model="newColDecimals" class="border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white text-base">
