@@ -16203,11 +16203,6 @@ export default {
 
         const toggleFullscreen = async () => {
             isFullscreen.value = !isFullscreen.value
-            if (isFullscreen.value) {
-                document.body.style.overflow = 'hidden'
-            } else {
-                document.body.style.overflow = ''
-            }
         }
 
         const handlePaste = (e, index, startColId, forceSingle = false) => {
@@ -17255,6 +17250,17 @@ export default {
             cancelTdxEditMode, resetTdxCustomTimetable, exportTdxRouteKml,
             refreshTdxModal, toggleTdxRouteMap, toggleTdxMapFullscreen, closeTdxModal
         }
+
+        const isAnyOverlayOpen = computed(() => Boolean(
+            confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen ||
+            cellTextModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
+            moodPicker.value.isOpen || samplePickerModal.value.isOpen || whiteboardModal.value.isOpen || gcalRecurringScopeModal.value.isOpen ||
+            attachmentViewer.value.isOpen || attachmentList.value.isOpen ||
+            onboardingTour.isOpen || tdxBigDeparture.isOpen || scanningTarget.value || isScannerOpen.value
+        ))
+        watch([isAnyOverlayOpen, isFullscreen], ([overlayOpen, fs]) => {
+            document.body.style.overflow = (overlayOpen || fs) ? 'hidden' : ''
+        })
 
         return {
             summaryCtx,
