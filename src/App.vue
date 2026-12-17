@@ -720,10 +720,19 @@
                             </div>
                         </template>
                         <template v-else-if="row[col.id]?.length">
-                            <button type="button" tabindex="-1" @click.stop="viewPhoto(row[col.id], 0, { rowId: row.id, colId: col.id })"
-                                class="inline-flex items-center gap-1 px-2 py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-800/50 border border-indigo-200 dark:border-indigo-700/50 rounded text-xs text-indigo-600 dark:text-indigo-400 transition-colors"
+                            <template v-if="getPhotoFitCount(colIndex) >= row[col.id].length">
+                                <button v-for="(imgSrc, pIdx) in row[col.id]" :key="'photo-' + pIdx" type="button" tabindex="-1"
+                                    @click.stop="viewPhoto(row[col.id], pIdx, { rowId: row.id, colId: col.id })"
+                                    class="shrink-0 rounded overflow-hidden border border-indigo-200/60 dark:border-indigo-700/50 hover:opacity-80 transition-opacity"
+                                    :data-tooltip="`${pIdx + 1}/${row[col.id].length} ${translate('Photo')}`">
+                                    <img :src="imgSrc" class="w-7 h-7 object-cover" alt="">
+                                </button>
+                            </template>
+                            <button v-else type="button" tabindex="-1" @click.stop="viewPhoto(row[col.id], 0, { rowId: row.id, colId: col.id })"
+                                class="inline-flex items-center gap-1.5 px-1.5 py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-800/50 border border-indigo-200 dark:border-indigo-700/50 rounded text-xs text-indigo-600 dark:text-indigo-400 transition-colors"
                                 :data-tooltip="`${row[col.id].length} ${translate('Photo')}`">
-                                🖼️ <span class="font-semibold">{{ row[col.id].length }}</span>
+                                <img :src="row[col.id][0]" class="w-6 h-6 rounded object-cover border border-indigo-200/60 dark:border-indigo-700/50 shrink-0" alt="">
+                                <span class="font-semibold">{{ row[col.id].length }}</span>
                             </button>
                             <button @click="triggerPhotoUpload(row, col.id)" class="shrink-0 flex items-center justify-center bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 border border-dashed border-gray-300 dark:border-gray-500 rounded text-gray-400 hover:text-indigo-500 transition-colors active:scale-95">
                                 ➕
@@ -4960,6 +4969,11 @@ export default {
         const isCopied = ref(false)
         const observedRows = new WeakSet()
         const colWidths = ref({})
+        const getPhotoFitCount = (colIndex) => {
+            const w = colWidths.value?.[colIndex + 1]
+            if (!w) return 0
+            return Math.max(0, Math.floor((w - 56) / 32))
+        }
         const filterContainer = ref(null)
         const chartContainer = ref(null)
         const lockedTableMinHeight = ref(0)
@@ -17824,6 +17838,7 @@ export default {
             deleteCategoryBudget,
             toLocaleString,
             colWidths,
+            getPhotoFitCount,
             filterContainer,
             chartContainer,
             lockedTableMinHeight,

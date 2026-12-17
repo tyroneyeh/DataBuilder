@@ -1,6 +1,6 @@
 <template>
 <div v-if="viewer.isOpen"
-    class="fixed inset-0 bg-black/90 z-[100] flex items-center justify-center p-4 cursor-pointer select-none"
+    class="fixed inset-0 bg-black/90 z-[100] flex items-center justify-center p-4 cursor-pointer select-none touch-none"
     @click="$emit('overlayClick')"
     @touchstart="$emit('touchStart', $event)"
     @touchend="$emit('touchEnd', $event)">
