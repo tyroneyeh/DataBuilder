@@ -1,4 +1,4 @@
-import { TRA_STATIONS } from '../../src/tra-stations.js'
+import { TRA_STATIONS } from '../_lib/tra-stations.js'
 
 const TDX_TOKEN_URL = 'https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token'
 const TDX_API_BASE = 'https://tdx.transportdata.tw/api/basic'

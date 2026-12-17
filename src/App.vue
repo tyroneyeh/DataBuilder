@@ -3912,7 +3912,7 @@ export default {
         const ensureTraStationsLoaded = () => {
             if (tdxTraStations.value.length) return Promise.resolve(tdxTraStations.value)
             if (!traStationsLoadPromise) {
-                traStationsLoadPromise = import('./tra-stations.js')
+                traStationsLoadPromise = import('../functions/tra-stations.js')
                     .then((mod) => {
                         tdxTraStations.value = mod.TRA_STATIONS || []
                         return tdxTraStations.value
