@@ -57,7 +57,7 @@ export function createAiTranslateModule(ctx) {
     const rowAiTimers = new Map()
     const getColumnDisplayTextForAi = (row, colObj) => {
         if (!row || !colObj) return ''
-        if (['photo', 'password', 'totp', 'attachment'].includes(colObj.type)) return ''
+        if (['photo', 'password', 'totp', 'attachment', 'whiteboard'].includes(colObj.type)) return ''
         if (isCalcType(colObj.type) || colObj.type === 'exchange' || colObj.type === 'stock') {
             const num = getRowNumericValue(row, colObj)
             return Number.isFinite(num) ? String(num) : ''
@@ -77,7 +77,7 @@ export function createAiTranslateModule(ctx) {
         const srcLabel = srcColObj?.label || col.sourceCol
         const contextLines = []
         columns.value.forEach(c => {
-            if (c.id === col.id || ['photo', 'password', 'totp', 'attachment'].includes(c.type)) return
+            if (c.id === col.id || ['photo', 'password', 'totp', 'attachment', 'whiteboard'].includes(c.type)) return
             const val = getColumnDisplayTextForAi(row, c)
             if (!val) return
             const marker = c.id === col.sourceCol ? ' (Target)' : ''

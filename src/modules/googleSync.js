@@ -130,6 +130,8 @@ export function createGoogleSyncModule(ctx) {
                         val = Number.isFinite(parsedNum) ? parsedNum : null
                     } else if (col.type === 'photo' || col.type === 'attachment') {
                         val = []
+                    } else if (col.type === 'whiteboard') {
+                        val = ''
                     } else if (col.type === 'tags') {
                         val = normalizeTags(val)
                     } else if (col.type === 'rating') {
@@ -165,6 +167,20 @@ export function createGoogleSyncModule(ctx) {
         }
 
         return { rows: fetchedRows, rawValues: values }
+    }
+
+    const preserveLocalOnlyFields = (cloudRows, localRows, columnsData) => {
+        const localOnlyColIds = (columnsData || [])
+            .filter(c => ['photo', 'attachment', 'whiteboard'].includes(c.type))
+            .map(c => c.id)
+        if (!localOnlyColIds.length || !Array.isArray(cloudRows) || !Array.isArray(localRows) || !localRows.length) return cloudRows
+        const localById = new Map(localRows.map(r => [String(r?.id), r]))
+        cloudRows.forEach(cr => {
+            const lr = localById.get(String(cr?.id))
+            if (!lr) return
+            localOnlyColIds.forEach(id => { cr[id] = lr[id] })
+        })
+        return cloudRows
     }
 
     const getGoogleSheetMeta = async (url, sheetTitle = currentStorageKey.value) => {
@@ -273,6 +289,8 @@ export function createGoogleSyncModule(ctx) {
                     const val = row[c.id]
                     const count = Array.isArray(val) ? val.length : (val ? 1 : 0)
                     rowArray.push(count || '')
+                } else if (c.type === 'whiteboard') {
+                    rowArray.push(row[c.id] ? '🎨' : '')
                 } else if (c.type === 'translate' && c.sourceCol) {
                     const existingVal = String(row[c.id] ?? '').trim()
                     const rawSrc = row[c.sourceCol]
@@ -741,7 +759,7 @@ export function createGoogleSyncModule(ctx) {
             const syncTs = sheetMeta.updatedAt || Date.now()
             setIsInitializing(true)
             try {
-                rows.value = cloudData.rows
+                rows.value = preserveLocalOnlyFields(cloudData.rows, rows.value, columns.value)
                 syncMaxRowId()
                 syncRowUpdatedAtSnapshots()
                 await nextTick()
@@ -993,7 +1011,7 @@ export function createGoogleSyncModule(ctx) {
                     if (cloudData && cloudData.rows) {
                         setIsInitializing(true)
                         try {
-                            rows.value = cloudData.rows
+                            rows.value = preserveLocalOnlyFields(cloudData.rows, rows.value, columns.value)
                             syncMaxRowId()
                             syncRowUpdatedAtSnapshots()
                             const totalRows = filteredRows.value.length
@@ -1137,7 +1155,7 @@ export function createGoogleSyncModule(ctx) {
             const cloudData = await fetchGoogleSheetsData(sheetImportUrl.value, workspaceKey, columnsData)
             if (cloudData?.rows) {
                 const syncTs = Math.max(Date.now(), cloudUpdatedAt)
-                data.rows = cloudData.rows
+                data.rows = preserveLocalOnlyFields(cloudData.rows, data.rows, columnsData)
                 data.updatedAt = cloudUpdatedAt
                 await db.set(workspaceKey, data)
                 localStorage.setItem(`${workspaceKey}_last_sync_time`, syncTs.toString())
@@ -1304,7 +1322,7 @@ export function createGoogleSyncModule(ctx) {
 
             const detailLines = []
             columns.value.forEach(col => {
-                if (['photo', 'password', 'totp'].includes(col.type)) return
+                if (['photo', 'password', 'totp', 'whiteboard'].includes(col.type)) return
                 let val
                 if (isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') {
                     const calc = getRowNumericValue(row, col)
@@ -1378,7 +1396,7 @@ export function createGoogleSyncModule(ctx) {
         if (!row) return false
         if (row.note && String(row.note).trim() !== '') return true
         for (const col of columns.value) {
-            if (['date', 'time', 'updatedAt', 'photo', 'password', 'totp'].includes(col.type)) continue
+            if (['date', 'time', 'updatedAt', 'photo', 'password', 'totp', 'whiteboard'].includes(col.type)) continue
             const val = row[col.id]
             if (col.type === 'checkbox') {
                 if (val === true) return true
