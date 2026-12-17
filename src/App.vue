@@ -1540,7 +1540,7 @@
 
             <div class="relative flex-1 min-w-0 w-full" :class="{'text-right': isNumericType(col.type)}">
 
-                <div v-if="isNumericType(col.type) && !isPrinting" class="relative text-blue-700 dark:text-blue-400 font-bold" :data-tooltip="isChartPrivacyMode ? '***' : (columnTotals[col.id] || 0).toLocaleString()">
+                <div v-if="isNumericType(col.type) && !isPrinting" class="relative text-blue-700 dark:text-blue-400 font-bold" :data-tooltip="isChartPrivacyMode ? '***' : (getDisplayColumnTotal(col, index) || 0).toLocaleString()">
                     <div v-if="dateRangeOpenState[col.id]"
                         @click.stop="toggleDateFilter($event, col.id, false)"
                         class="fixed inset-0 cursor-default"
@@ -1550,7 +1550,7 @@
                         <input
                             type="text"
                             inputmode="decimal"
-                            :value="(dateRangeOpenState[col.id] || (dateRangeFilters[col.id] && (dateRangeFilters[col.id].start !== '' || dateRangeFilters[col.id].end !== ''))) ? (dateRangeFilters[col.id]?.start || '') : (isChartPrivacyMode ? '***' : formatColNumber(col, columnTotals[col.id]))"
+                            :value="(dateRangeOpenState[col.id] || (dateRangeFilters[col.id] && (dateRangeFilters[col.id].start !== '' || dateRangeFilters[col.id].end !== ''))) ? (dateRangeFilters[col.id]?.start || '') : (isChartPrivacyMode ? '***' : formatColNumber(col, getDisplayColumnTotal(col, index)))"
                             @input="updateDateRange(col.id, 'start', $event.target.value)"
                             @focus="toggleDateFilter($event, col.id, true)"
                             @click.stop="toggleDateFilter($event, col.id, true)"
@@ -7650,6 +7650,31 @@ export default {
                 maxCol: Math.max(startCell.value.col, endCell.value.col),
             }
         })
+
+        const selectionTotals = computed(() => {
+            const box = selectedBox.value
+            if (!box || box.maxRow - box.minRow < 1) return null
+            const totals = {}
+            for (let ci = box.minCol; ci <= box.maxCol; ci++) {
+                const col = columns.value[ci]
+                if (!col || !isNumericType(col.type)) continue
+                let sum = 0
+                for (let ri = box.minRow; ri <= box.maxRow; ri++) {
+                    const row = filteredRows.value[ri]
+                    if (row) sum += getRowNumericValue(row, col)
+                }
+                totals[col.id] = sum
+            }
+            return totals
+        })
+        const getDisplayColumnTotal = (col, colIndex) => {
+            const sel = selectionTotals.value
+            const box = selectedBox.value
+            if (sel && box && colIndex >= box.minCol && colIndex <= box.maxCol && sel[col.id] !== undefined) {
+                return sel[col.id]
+            }
+            return columnTotals.value[col.id]
+        }
 
         const isAnyFilterActive = computed(() => {
             const hasTextFilter = Object.values(columnFilters.value).some(val => val && String(val).trim() !== '')
@@ -17785,6 +17810,8 @@ export default {
             startCell,
             endCell,
             selectedBox,
+            selectionTotals,
+            getDisplayColumnTotal,
             isCellSelected,
             handleMouseDown,
             handleMouseEnter,
