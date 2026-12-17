@@ -4969,8 +4969,13 @@ export default {
         const isCopied = ref(false)
         const observedRows = new WeakSet()
         const colWidths = ref({})
+        const windowWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 0)
         const getPhotoFitCount = (colIndex) => {
-            const w = colWidths.value?.[colIndex + 1]
+            let w = colWidths.value?.[colIndex + 1]
+            if (!w && windowWidth.value > 0) {
+                const labelPx = parseFloat(mobileCardLabelWidth.value) || 56
+                w = windowWidth.value - labelPx - 48
+            }
             if (!w) return 0
             return Math.max(0, Math.floor((w - 56) / 32))
         }
@@ -16975,6 +16980,7 @@ export default {
             window.addEventListener('hashchange', handleHashChange)
             window.addEventListener('pagehide', handlePageHide)
             window.addEventListener('resize', updateOnboardingRect)
+            window.addEventListener('resize', () => { windowWidth.value = window.innerWidth })
             window.addEventListener('keydown', handleOnboardingKeydown)
             document.addEventListener('visibilitychange', handleAppResume)
             if (!relativeNowTimer) {
