@@ -4195,6 +4195,8 @@ export default {
         const tdxMapError = ref('')
         const tdxMapData = ref(null)
         const tdxMapContainer = ref(null)
+        const tdxMapPickMode = ref(false)
+        const tdxMapPickTarget = ref('origin')
         const tdxGoogleMapsUrl = computed(() => {
             const markers = tdxMapData.value?.markers || []
             const orig = markers.find(m => m.kind === 'origin') || markers[0]
@@ -5604,6 +5606,7 @@ export default {
                             currentStorageKey,
                             db,
                             ensureTdxCacheLoaded,
+                            ensureTraStationsLoaded,
                             findCachedTdxResult,
                             getDate,
                             getTdxCountdownText,
@@ -5641,6 +5644,8 @@ export default {
                             tdxMapFullscreen,
                             tdxMapLoading,
                             tdxMapOpen,
+                            tdxMapPickMode,
+                            tdxMapPickTarget,
                             tdxModal,
                             tdxMrtStationsMap,
                             tdxMrtTab,
@@ -5665,6 +5670,8 @@ export default {
             _tdxMod ? _tdxMod[fnName](...args) : ensureTdxModule().then(m => m[fnName](...args))
 
         const setTdxPickerMode = callTdx('setTdxPickerMode')
+        const toggleTdxMapPick = callTdx('toggleTdxMapPick')
+        const setTdxMapPickTarget = callTdx('setTdxMapPickTarget')
         const locateNearestTdxOrigin = callTdx('locateNearestTdxOrigin')
         const swapTdxStations = callTdx('swapTdxStations')
         const fillTdxOptionalKeyword = callTdx('fillTdxOptionalKeyword')
@@ -5715,6 +5722,7 @@ export default {
                 } else {
                     tdxMapFullscreen.value = false
                     tdxMapOpen.value = false
+                    tdxMapPickMode.value = false
                     _tdxMod?.destroyTdxMap()
                 }
             }
@@ -17225,7 +17233,7 @@ export default {
             tdxModal, tdxPicker, tdxLocating, tdxVisibleItems, tdxEditMode, tdxEditDraft,
             tdxMrtTab, tdxBusTab, tdxAirDirection, tdxBusDirection, tdxActiveSubtableKey,
             tdxMapData, tdxMapOpen, tdxMapError, tdxMapLoading, tdxMapFullscreen,
-            tdxMapContainer, tdxGoogleMapsUrl, tdxTraDropdownEl, tdxTraDropdownField,
+            tdxMapContainer, tdxMapPickMode, tdxMapPickTarget, tdxGoogleMapsUrl, tdxTraDropdownEl, tdxTraDropdownField,
             tdxCurrentMrtStations, tdxCurrentBusStops, tdxShipPorts,
             tdxHasCustomTimetable, tdxCanEditTimetable,
             filteredTdxTraOriginStations, filteredTdxTraDestStations, isTdxZhLocale,
@@ -17237,7 +17245,7 @@ export default {
             locateNearestTdxOrigin, onTdxDateTimeChange, swapTdxStations,
             startTdxEditMode, addTdxEditRow, removeTdxEditRow, saveTdxEditMode,
             cancelTdxEditMode, resetTdxCustomTimetable, exportTdxRouteKml,
-            refreshTdxModal, toggleTdxRouteMap, toggleTdxMapFullscreen, closeTdxModal
+            refreshTdxModal, toggleTdxRouteMap, toggleTdxMapPick, setTdxMapPickTarget, toggleTdxMapFullscreen, closeTdxModal
         }
 
         const isAnyOverlayOpen = computed(() => Boolean(
@@ -17689,8 +17697,12 @@ export default {
             tdxMapError,
             tdxMapData,
             tdxMapContainer,
+            tdxMapPickMode,
+            tdxMapPickTarget,
             tdxGoogleMapsUrl,
             toggleTdxRouteMap,
+            toggleTdxMapPick,
+            setTdxMapPickTarget,
             toggleTdxMapFullscreen,
             exportTdxRouteKml,
             openTdxBooking,

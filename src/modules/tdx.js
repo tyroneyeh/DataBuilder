@@ -1,4 +1,4 @@
-import { nextTick } from 'vue'
+import { nextTick, watch } from 'vue'
 import { currentLanguage, translate } from '../utils.js'
 
 export function createTdxModule(ctx) {
@@ -13,6 +13,7 @@ export function createTdxModule(ctx) {
         currentStorageKey,
         db,
         ensureTdxCacheLoaded,
+        ensureTraStationsLoaded,
         findCachedTdxResult,
         getDate,
         getTdxCountdownText,
@@ -50,6 +51,8 @@ export function createTdxModule(ctx) {
         tdxMapFullscreen,
         tdxMapLoading,
         tdxMapOpen,
+        tdxMapPickMode,
+        tdxMapPickTarget,
         tdxModal,
         tdxMrtStationsMap,
         tdxMrtTab,
@@ -152,7 +155,8 @@ export function createTdxModule(ctx) {
     const ensureTdxMrtStations = async (sys = tdxPicker.value.mrtSystem) => {
         await ensureTdxCacheLoaded()
         const code = String(sys || '').trim().toUpperCase()
-        if (!code || tdxMrtStationsMap.value[code]?.length) return
+        const cachedStations = tdxMrtStationsMap.value[code]
+        if (!code || (cachedStations?.length && cachedStations.some(s => s.lat !== undefined))) return
         if (tdxMrtStationsPending.has(code)) return tdxMrtStationsPending.get(code)
         const clientId = tdxClientId.value.trim()
         const clientSecret = tdxClientSecret.value.trim()
@@ -444,6 +448,207 @@ export function createTdxModule(ctx) {
             tdxLocating.value = false
         }
     }
+
+    const TDX_PICKABLE_MODES = new Set(['thsr', 'tra', 'mrt', 'bus', 'air'])
+    const tdxPickThresholdMeters = (mode) => ({ thsr: 700, tra: 600, mrt: 400, bus: 300, air: 1200 })[mode] || 400
+
+    const getTdxPickStations = async () => {
+        const mode = tdxPicker.value.mode
+        const zh = isTdxZhLocale.value
+        const toLoc = (s) => zh ? (s.zh || s.en) : (s.en || s.zh)
+        const hasCoords = (s) => Number.isFinite(s?.lat) && Number.isFinite(s?.lng)
+        if (mode === 'thsr') {
+            return TDX_THSR_STATIONS.filter(hasCoords)
+                .map(s => ({ lat: s.lat, lng: s.lng, label: toLoc(s), value: toLoc(s) }))
+        }
+        if (mode === 'tra') {
+            await ensureTraStationsLoaded()
+            return (tdxTraStations.value || []).filter(hasCoords)
+                .map(s => ({ lat: s.lat, lng: s.lng, label: toLoc(s), value: toLoc(s) }))
+        }
+        if (mode === 'mrt') {
+            await ensureTdxMrtStations()
+            return (tdxMrtStationsMap.value[tdxPicker.value.mrtSystem] || []).filter(hasCoords)
+                .map(s => ({ lat: s.lat, lng: s.lng, label: toLoc(s), value: toLoc(s) }))
+        }
+        if (mode === 'air') {
+            return TDX_AIRPORTS.filter(hasCoords)
+                .map(a => ({ lat: a.lat, lng: a.lng, label: `${a.code} ${toLoc(a)}`, value: a.code }))
+        }
+        return []
+    }
+
+    const applyTdxPickedStation = (st) => {
+        if (!st) return
+        const p = tdxPicker.value
+        const isDest = tdxMapPickTarget.value === 'dest'
+        const mode = p.mode
+        const norm = (v) => String(v || '').trim().replace(/台/g, '臺')
+        if (mode === 'thsr') {
+            const key = isDest ? 'thsrDestination' : 'thsrOrigin'
+            const other = isDest ? 'thsrOrigin' : 'thsrDestination'
+            if (norm(p[other]) === norm(st.value)) return
+            p[key] = st.value
+        } else if (mode === 'tra') {
+            const key = isDest ? 'traDestination' : 'traOrigin'
+            const other = isDest ? 'traOrigin' : 'traDestination'
+            if (norm(p[other]) === norm(st.value)) return
+            p[key] = st.value
+        } else if (mode === 'mrt') {
+            const key = isDest ? 'mrtDestStation' : 'mrtStation'
+            const other = isDest ? 'mrtStation' : 'mrtDestStation'
+            if (norm(p[other]) === norm(st.value)) return
+            p[key] = st.value
+        } else if (mode === 'air') {
+            const key = isDest ? 'airDest' : 'airAirport'
+            const other = isDest ? 'airAirport' : 'airDest'
+            if (String(p[other]).trim().toUpperCase() === String(st.value).trim().toUpperCase()) return
+            p[key] = st.value
+        } else {
+            return
+        }
+        applyTdxPickerAndSearch()
+    }
+
+    const pickTdxBusStopAt = async (lat, lng) => {
+        const city = String(tdxPicker.value.busCity || '').trim()
+        if (!city || city === 'InterCity') return
+        const clientId = tdxClientId.value.trim()
+        const clientSecret = tdxClientSecret.value.trim()
+        if (!clientId || !clientSecret) return
+        const apiBase = globalThis.location?.protocol === 'file:'
+            ? 'https://ty-db.pages.dev/api/tdx'
+            : './api/tdx'
+        try {
+            const res = await fetch(apiBase, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    clientId,
+                    clientSecret,
+                    action: 'nearest-bus-stop',
+                    city,
+                    lat,
+                    lng,
+                    lang: currentLanguage.value || 'en'
+                })
+            })
+            const data = await res.json().catch(() => null)
+            const stopName = String(data?.stopName || '').trim()
+            if (!res.ok || !stopName) return
+            const isDest = tdxMapPickTarget.value === 'dest'
+            const key = isDest ? 'busDestStop' : 'busStop'
+            const other = isDest ? 'busStop' : 'busDestStop'
+            if (tdxPicker.value[other] === stopName) return
+            tdxPicker.value[key] = stopName
+            await applyTdxPickerAndSearch()
+        } catch {}
+    }
+
+    const onTdxMapClick = (e) => {
+        if (!tdxMapPickMode.value) return
+        const lat = Number(e?.latlng?.lat)
+        const lng = Number(e?.latlng?.lng)
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
+        const mode = tdxPicker.value.mode
+        if (mode === 'bus') {
+            pickTdxBusStopAt(lat, lng)
+            return
+        }
+        getTdxPickStations()
+            .then((stations) => {
+                const thr = tdxPickThresholdMeters(mode)
+                let best = null
+                let bestDist = Infinity
+                for (const s of stations) {
+                    const dLat = s.lat - lat
+                    const dLng = (s.lng - lng) * Math.cos(lat * Math.PI / 180)
+                    const d = dLat * dLat + dLng * dLng
+                    if (d < bestDist) { bestDist = d; best = s }
+                }
+                if (best && Math.sqrt(bestDist) * 111320 <= thr) {
+                    applyTdxPickedStation(best)
+                } else {
+                    tdxMapError.value = translate('No station nearby')
+                    setTimeout(() => {
+                        if (tdxMapError.value === translate('No station nearby')) tdxMapError.value = ''
+                    }, 2500)
+                }
+            })
+            .catch(() => {})
+    }
+
+    const refreshTdxPickMarkers = async () => {
+        const map = tdxLeafletMap
+        if (!map) return
+        if (map._tdxPickLayer) {
+            try { map.removeLayer(map._tdxPickLayer) } catch {}
+            map._tdxPickLayer = null
+        }
+        const container = map.getContainer?.()
+        if (container) container.style.cursor = ''
+        if (!tdxMapPickMode.value || !TDX_PICKABLE_MODES.has(tdxPicker.value.mode)) return
+        try {
+            const stations = await getTdxPickStations()
+            if (tdxLeafletMap !== map || !tdxMapPickMode.value) return
+            const L = await ensureLeafletLoaded()
+            if (tdxLeafletMap !== map) return
+            const layer = L.layerGroup().addTo(map)
+            map._tdxPickLayer = layer
+            for (const s of stations) {
+                if (!Number.isFinite(s.lat) || !Number.isFinite(s.lng)) continue
+                L.circleMarker([s.lat, s.lng], {
+                    radius: 3.5,
+                    color: '#ffffff',
+                    weight: 1,
+                    fillColor: '#0284c7',
+                    fillOpacity: 0.9
+                }).bindTooltip(s.label, { sticky: true }).addTo(layer)
+            }
+            if (container) container.style.cursor = 'crosshair'
+            const hasRoute = (tdxMapData.value?.polylines?.length || 0) > 0 || (tdxMapData.value?.markers?.length || 0) > 0
+            if (!hasRoute && stations.length) {
+                const pts = stations.map(s => [s.lat, s.lng])
+                if (pts.length > 1) map.fitBounds(pts, { padding: [30, 30], maxZoom: 12 })
+                else map.setView(pts[0], 13)
+            }
+        } catch {}
+    }
+
+    const ensureTdxPickBaseMap = async () => {
+        const L = await ensureLeafletLoaded()
+        await nextTick()
+        const el = tdxMapContainer.value
+        if (!el) return
+        if (tdxLeafletMap) {
+            tdxLeafletMap.invalidateSize()
+            return
+        }
+        destroyTdxMap()
+        const map = L.map(el, { zoomControl: true, attributionControl: false })
+        tdxLeafletMap = map
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map)
+        map.on('click', onTdxMapClick)
+        map.setView([23.8, 121.0], 7)
+    }
+
+    const toggleTdxMapPick = async () => {
+        tdxMapPickMode.value = !tdxMapPickMode.value
+        if (tdxMapPickMode.value) {
+            tdxMapOpen.value = true
+            await ensureTdxPickBaseMap()
+        }
+        await refreshTdxPickMarkers()
+    }
+
+    const setTdxMapPickTarget = (target) => {
+        tdxMapPickTarget.value = target === 'dest' ? 'dest' : 'origin'
+    }
+
+    watch(
+        () => [tdxPicker.value.mode, tdxPicker.value.mrtSystem, tdxPicker.value.busCity],
+        () => { if (tdxMapPickMode.value) refreshTdxPickMarkers() }
+    )
 
     const swapTdxStations = () => {
         if (tdxPicker.value.mode === 'thsr') {
@@ -1139,6 +1344,7 @@ export function createTdxModule(ctx) {
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 18
         }).addTo(map)
+        map.on('click', onTdxMapClick)
         const isBusDirMode = shapeData.mode === 'bus' && (shapeData.polylines || []).some(pl => pl.direction === 0 || pl.direction === 1)
         const activeDir = tdxBusDirection.value
         const activeBounds = []
@@ -1180,6 +1386,7 @@ export function createTdxModule(ctx) {
         } else if (bounds.length === 1) {
             map.setView(bounds[0], 14)
         }
+        refreshTdxPickMarkers()
     }
 
     let tdxMapRenderSeq = 0
@@ -1232,6 +1439,7 @@ export function createTdxModule(ctx) {
         if (tdxMapOpen.value) {
             tdxMapFullscreen.value = false
             tdxMapOpen.value = false
+            tdxMapPickMode.value = false
             destroyTdxMap()
         } else {
             tdxMapOpen.value = true
@@ -1321,6 +1529,7 @@ export function createTdxModule(ctx) {
         tdxEditMode.value = false
         tdxMapFullscreen.value = false
         tdxMapOpen.value = false
+        tdxMapPickMode.value = false
         tdxMapData.value = null
         tdxMapError.value = ''
         destroyTdxMap()
@@ -1376,6 +1585,8 @@ export function createTdxModule(ctx) {
         renderTdxRouteMap,
         redrawBusDirectionMap,
         toggleTdxRouteMap,
+        toggleTdxMapPick,
+        setTdxMapPickTarget,
         toggleTdxMapFullscreen,
         exportTdxRouteKml,
         openTdxBooking,

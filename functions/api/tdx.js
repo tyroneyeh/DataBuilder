@@ -2481,15 +2481,18 @@ async function handleTdxQueryInner(body, langBundle) {
             const id = String(s?.StationID || '').trim()
             const key = normalizeZh(zh || en)
             if (!key) continue
+            const lat = Number.isFinite(Number(s?.StationPosition?.PositionLat)) ? Number(s.StationPosition.PositionLat) : null
+            const lng = Number.isFinite(Number(s?.StationPosition?.PositionLon)) ? Number(s.StationPosition.PositionLon) : null
             if (byName.has(key)) {
                 const ex = byName.get(key)
                 if (id && !ex.ids.includes(id)) ex.ids.push(id)
+                if (ex.lat === null && lat !== null) { ex.lat = lat; ex.lng = lng }
             } else {
-                byName.set(key, { zh: zh || en, en: en || zh, ids: id ? [id] : [] })
+                byName.set(key, { zh: zh || en, en: en || zh, ids: id ? [id] : [], lat, lng })
             }
         }
         const stations = Array.from(byName.values())
-            .map(({ zh, en, ids }) => ({ zh, en, code: ids.join('/') }))
+            .map(({ zh, en, ids, lat, lng }) => ({ zh, en, code: ids.join('/'), lat, lng }))
             .sort((a, b) => (a.code || a.zh).localeCompare(b.code || b.zh, undefined, { numeric: true }))
         return { status: 200, data: { stations } }
     }
