@@ -510,12 +510,22 @@ export function createTdxModule(ctx) {
         applyTdxPickerAndSearch()
     }
 
+    const flashTdxMapError = (msg) => {
+        tdxMapError.value = msg
+        setTimeout(() => {
+            if (tdxMapError.value === msg) tdxMapError.value = ''
+        }, 3000)
+    }
+
     const pickTdxBusStopAt = async (lat, lng) => {
         const city = String(tdxPicker.value.busCity || '').trim()
         if (!city || city === 'InterCity') return
         const clientId = tdxClientId.value.trim()
         const clientSecret = tdxClientSecret.value.trim()
-        if (!clientId || !clientSecret) return
+        if (!clientId || !clientSecret) {
+            flashTdxMapError(translate('Please set TDX Client ID & Client Secret in Settings first.'))
+            return
+        }
         const apiBase = globalThis.location?.protocol === 'file:'
             ? 'https://ty-db.pages.dev/api/tdx'
             : './api/tdx'
@@ -535,14 +545,20 @@ export function createTdxModule(ctx) {
             })
             const data = await res.json().catch(() => null)
             const stopName = String(data?.stopName || '').trim()
-            if (!res.ok || !stopName) return
-            const isDest = tdxMapPickTarget.value === 'dest'
+            if (!res.ok || !stopName) {
+                flashTdxMapError(String(data?.error || translate('No station nearby')))
+                return
+            }
+            // When a route is set, only busStop is used by the query builder
+            const isDest = tdxMapPickTarget.value === 'dest' && !tdxPicker.value.busRoute.trim()
             const key = isDest ? 'busDestStop' : 'busStop'
             const other = isDest ? 'busStop' : 'busDestStop'
             if (tdxPicker.value[other] === stopName) return
             tdxPicker.value[key] = stopName
             await applyTdxPickerAndSearch()
-        } catch {}
+        } catch (err) {
+            flashTdxMapError(err?.message || translate('Map failed to load'))
+        }
     }
 
     const onTdxMapClick = (e) => {
@@ -569,10 +585,7 @@ export function createTdxModule(ctx) {
                 if (best && Math.sqrt(bestDist) * 111320 <= thr) {
                     applyTdxPickedStation(best)
                 } else {
-                    tdxMapError.value = translate('No station nearby')
-                    setTimeout(() => {
-                        if (tdxMapError.value === translate('No station nearby')) tdxMapError.value = ''
-                    }, 2500)
+                    flashTdxMapError(translate('No station nearby'))
                 }
             })
             .catch(() => {})
@@ -618,7 +631,11 @@ export function createTdxModule(ctx) {
     const ensureTdxPickBaseMap = async () => {
         const L = await ensureLeafletLoaded()
         await nextTick()
-        const el = tdxMapContainer.value
+        let el = tdxMapContainer.value
+        if (!el) {
+            await nextTick()
+            el = tdxMapContainer.value
+        }
         if (!el) return
         if (tdxLeafletMap) {
             tdxLeafletMap.invalidateSize()

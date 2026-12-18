@@ -2350,6 +2350,84 @@ const queryRouteShape = async (parsed, token, { useZh, t }) => {
         if (oPos && dPos) {
             polylines.push({ coords: buildArcPoints(oPos.lat, oPos.lng, dPos.lat, dPos.lng, 24, 0.08), color: '#0284c7', dashed: true, label: title })
         }
+        // Draw real route shapes for routes serving both stops (top 3 by stop span)
+        if (origStop && destStop) {
+            try {
+                const kwTw = normalizeZh(origStop).replace(/'/g, "''")
+                const kwAlt = kwTw.replace(/臺/g, '台')
+                const conds = [`contains(s/StopName/Zh_tw,'${kwTw}')`]
+                if (kwAlt !== kwTw) conds.push(`contains(s/StopName/Zh_tw,'${kwAlt}')`)
+                if (/^[a-z0-9\s.-]+$/i.test(origStop)) {
+                    conds.push(`contains(s/StopName/En,'${origStop.replace(/'/g, "''")}')`)
+                }
+                const stopFilter = encodeURIComponent(`Stops/any(s:${conds.join(' or ')})`)
+                const rawRoutes = await tdxGet(`/v2/Bus/StopOfRoute/${busScope}?$select=RouteName,Direction,Stops&$filter=${stopFilter}&$format=JSON`, token, { ttlSec: TTL_7D })
+                const routeList = Array.isArray(rawRoutes) ? rawRoutes : []
+                const oZh = normalizeZh(origStop)
+                const oEn = origStop.toLowerCase()
+                const dZh = normalizeZh(destStop)
+                const dEn = destStop.toLowerCase()
+                const matchStopName = (stopObj, kwZ, kwE) => {
+                    const z = normalizeZh(stopObj?.StopName?.Zh_tw || '')
+                    const e = String(stopObj?.StopName?.En || '').toLowerCase()
+                    return (kwZ && z.includes(kwZ)) || (kwE && e.includes(kwE))
+                }
+                const candMap = new Map()
+                for (const r of routeList) {
+                    const stops = (Array.isArray(r?.Stops) ? r.Stops : [])
+                        .slice()
+                        .sort((a, b) => (Number(a?.StopSequence) || 0) - (Number(b?.StopSequence) || 0))
+                    if (!stops.length) continue
+                    let bestSpan = Infinity
+                    for (let i = 0; i < stops.length; i++) {
+                        if (!matchStopName(stops[i], oZh, oEn)) continue
+                        for (let j = i + 1; j < stops.length; j++) {
+                            if (!matchStopName(stops[j], dZh, dEn)) continue
+                            const span = j - i
+                            if (span < bestSpan) bestSpan = span
+                            break
+                        }
+                    }
+                    if (!Number.isFinite(bestSpan)) continue
+                    const rZh = String(r?.RouteName?.Zh_tw || '').trim()
+                    const rEn = String(r?.RouteName?.En || '').trim()
+                    const key = rZh || rEn
+                    if (!key) continue
+                    const prev = candMap.get(key)
+                    if (!prev || bestSpan < prev.span) candMap.set(key, { name: key, en: rEn || rZh, span: bestSpan })
+                }
+                const cands = Array.from(candMap.values()).sort((a, b) => a.span - b.span).slice(0, 3)
+                const palette = ['#0284c7', '#10b981', '#f59e0b']
+                await Promise.all(cands.map(async (c, idx) => {
+                    try {
+                        const shape = await tdxGet(`/v2/Bus/Shape/${busScope}/${encodeURIComponent(c.name)}?$format=JSON`, token, { ttlSec: TTL_7D })
+                        const shapeList = Array.isArray(shape) ? shape : []
+                        const exact = (n) => {
+                            const rz = normalizeZh(n?.Zh_tw || '')
+                            const re = String(n?.En || '').toLowerCase()
+                            const cZh = normalizeZh(c.name)
+                            const cEn = String(c.name || '').toLowerCase()
+                            return (cZh && rz === cZh) || (cEn && (re === cEn || re === String(c.en || '').toLowerCase()))
+                        }
+                        const src = shapeList.filter(s => exact(s?.RouteName))
+                        const draw = src.length ? src : shapeList.slice(0, 2)
+                        draw.forEach((s, di) => {
+                            const dir = s?.Direction === 1 || (s?.Direction == null && di === 1) ? 1 : 0
+                            const rLabel = useZh ? (c.name || c.en) : (c.en || c.name)
+                            for (const seg of parseWktGeometry(s?.Geometry)) {
+                                polylines.push({
+                                    coords: simplifyPolyline(seg, 220),
+                                    color: palette[idx % palette.length],
+                                    direction: dir,
+                                    dashed: true,
+                                    label: `${rLabel} (${dir === 1 ? t('Inbound') : t('Outbound')})`
+                                })
+                            }
+                        })
+                    } catch {}
+                }))
+            } catch {}
+        }
         return { mode: 'bus', title, polylines, markers }
     }
 
