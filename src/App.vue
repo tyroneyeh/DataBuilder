@@ -11224,6 +11224,52 @@ export default {
             }
         }
 
+        const focusNextCardField = async (rowId, currentIndex, direction) => {
+            const colCount = columns.value.length
+            const currentRowIndex = filteredRows.value.findIndex(r => r.id === rowId)
+            if (currentRowIndex === -1 || currentIndex === -1) return
+            const focusCell = async (rIdx, cIdx) => {
+                const r = filteredRows.value[rIdx]
+                const c = columns.value[cIdx]
+                if (!r || !c) return
+                startCell.value = { row: rIdx, col: cIdx }
+                endCell.value = { row: rIdx, col: cIdx }
+                const input = inputRefs.value[`${r.id}-${c.id}`]
+                if (input) {
+                    await nextTick()
+                    input.focus()
+                    input.select?.()
+                }
+            }
+            for (let k = 1; k <= colCount; k++) {
+                const idx = currentIndex + direction * k
+                if (idx < 0 || idx >= colCount) break
+                if (editableTypes.has(columns.value[idx].type)) {
+                    await focusCell(currentRowIndex, idx)
+                    return
+                }
+            }
+            const nextRowIndex = currentRowIndex + direction
+            if (nextRowIndex >= 0 && nextRowIndex < filteredRows.value.length) {
+                let edgeIdx = -1
+                if (direction > 0) {
+                    edgeIdx = columns.value.findIndex(c => editableTypes.has(c.type))
+                } else {
+                    for (let i = colCount - 1; i >= 0; i--) {
+                        if (editableTypes.has(columns.value[i].type)) { edgeIdx = i; break }
+                    }
+                }
+                if (edgeIdx !== -1) await focusCell(nextRowIndex, edgeIdx)
+                return
+            }
+            if (direction > 0 && currentRowIndex === filteredRows.value.length - 1 && !isAnyFilterActive.value) {
+                await addRow()
+                await nextTick()
+                const firstColIdx = columns.value.findIndex(c => editableTypes.has(c.type))
+                if (firstColIdx !== -1) await focusCell(filteredRows.value.length - 1, firstColIdx)
+            }
+        }
+
         const focusNextInput = async (event, rowId, colId) => {
             if (event.isComposing) return
             if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
@@ -11360,6 +11406,11 @@ export default {
                     row[colId] = calculateInlineMath(event.target.value)
                     target.value = row[colId]
                     target.dispatchEvent(new Event('input'))
+                }
+                if (windowWidth.value < 640) {
+                    event.preventDefault()
+                    await focusNextCardField(rowId, currentIndex, direction)
+                    return
                 }
             } else if (event.key === 'ArrowUp') {
                 direction = -1
