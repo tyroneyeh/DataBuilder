@@ -1435,7 +1435,7 @@
         <div v-if="isScannerOpen && scanningTarget?.mode === 'qrImport'" class="flex items-center justify-between gap-2 bg-indigo-50 dark:bg-indigo-900/40 px-3 py-2 rounded-xl mt-2 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-200 text-sm font-bold">
             <span>
                 <template v-if="qrImportStatus.total > 0">
-                    📦 {{ translate('Received part {0}/{1}. Please scan the next QR code ({2} remaining).', [qrImportStatus.received, qrImportStatus.total, qrImportStatus.total - qrImportStatus.received]) }}
+                    📦 {{ translate('Received part {0}/{1}. Please scan the next QR code ({2} remaining).', [qrImportStatus.received, qrImportStatus.total, qrImportStatus.total - qrImportStatus.received]) }}<template v-if="qrImportStatus.missing?.length"> · {{ translate('Missing') }}: {{ qrImportStatus.missing.join(', ') }}</template>
                 </template>
                 <template v-else>
                     📷 {{ translate('Point camera at a TY-DB share QR code') }}
@@ -2126,7 +2126,7 @@
         <div class="text-sm font-bold mt-1">{{ tooltipState.text }}</div>
     </div>
 </div>
-<ShareModal v-if="shareModal.isOpen" :modal="shareModal" :settings="shareSettings" :can-web-share="canWebShare" :can-web-share-files="canWebShareFiles" :has-date-column="hasDateColumn" @close="closeShareModal" @copy-link="copyShareLink" @copy-photo="copySharePhoto" @share="shareToPlatform" @toggle-total-period="toggleShareModalTotalPeriod" @view-photo="viewPhoto" @chunk-step="stepShareChunk" />
+<ShareModal v-if="shareModal.isOpen" :modal="shareModal" :settings="shareSettings" :can-web-share="canWebShare" :can-web-share-files="canWebShareFiles" :has-date-column="hasDateColumn" @close="closeShareModal" @copy-link="copyShareLink" @copy-photo="copySharePhoto" @share="shareToPlatform" @toggle-total-period="toggleShareModalTotalPeriod" @view-photo="viewPhoto" @chunk-step="stepShareChunk" @auto-start="startShareChunkAutoPlay" @auto-stop="stopShareChunkAutoPlay" />
 </template>
 
 <script>
@@ -4585,6 +4585,7 @@ export default {
         })
         const closeShareModal = () => {
             shareModal.value.isOpen = false
+            stopShareChunkAutoPlay()
         }
         const onboardingTour = reactive({
             isOpen: false,
@@ -13716,7 +13717,11 @@ export default {
                                 buf.parts[String(partIdx)] = partSlice
                                 buf.updatedAt = Date.now()
                                 const receivedCount = Object.keys(buf.parts).length
-                                qrImportStatus.value = { received: receivedCount, total: partTotal, lastPart: partIdx }
+                                const missing = []
+                                for (let i = 1; i <= partTotal; i++) {
+                                    if (!buf.parts[String(i)]) missing.push(i)
+                                }
+                                qrImportStatus.value = { received: receivedCount, total: partTotal, lastPart: partIdx, missing }
                                 if (receivedCount < partTotal) {
                                     try { localStorage.setItem(BUF_KEY, JSON.stringify(buf)) } catch {}
                                     return
@@ -14808,8 +14813,8 @@ export default {
                     }
                 }
 
-                const QR_MAX_SINGLE_LEN = 500
-                const QR_CHUNK_SIZE = 450
+                const QR_MAX_SINGLE_LEN = 800
+                const QR_CHUNK_SIZE = 750
                 const payload = { workspace: currentStorageKey.value, columns: toRaw(columns.value), rows: toRaw(rows.value), note: globalNotes.value, budgets: toRaw(categoryBudgets.value) }
                 const strippedColIds = new Set([...photoCols, ...columns.value.filter(c => c.type === 'attachment')].map(c => c.id))
                 if (strippedColIds.size > 0) {
@@ -14840,7 +14845,7 @@ export default {
                 const defaultPeriods = normalizeShareTotalPeriods(shareSettings.defaultTotalPeriods)
                 const monthlySummary = buildMonthlyTotalSummary(null, null, null, defaultPeriods)
                 const recordedDaysSummary = buildRecordedDaysSummary()
-                const qrDataUrl = await QRCode.toDataURL(link, { width: 360, margin: 2, errorCorrectionLevel: 'L', color: { dark: '#3730A3', light: '#FFFFFF' } })
+                const qrDataUrl = await QRCode.toDataURL(link, { width: 480, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#3730A3', light: '#FFFFFF' } })
                 shareModal.value = {
                     isOpen: true,
                     qrUrl: qrDataUrl,
@@ -14863,7 +14868,8 @@ export default {
                     recordedDaysText: recordedDaysSummary,
                     includeRecordedDays: Boolean(shareSettings.defaultIncludeRecordedDays && recordedDaysSummary),
                     includeLink: Boolean(shareSettings.defaultIncludeLink && link),
-                    sharedPlatforms: {}
+                    sharedPlatforms: {},
+                    autoPlay: false
                 }
             } catch (e) {
                 showConfirm(translate('Failed to generate link.') + ': ' + (e?.message || String(e)), 1)
@@ -14872,13 +14878,39 @@ export default {
             }
         }
 
+        let shareChunkTimer = null
+        let shareChunkBusy = false
+        const stopShareChunkAutoPlay = () => {
+            if (shareChunkTimer) {
+                clearInterval(shareChunkTimer)
+                shareChunkTimer = null
+            }
+            if (shareModal.value) shareModal.value.autoPlay = false
+        }
+        const startShareChunkAutoPlay = () => {
+            stopShareChunkAutoPlay()
+            const chunks = shareModal.value.chunks
+            if (!Array.isArray(chunks) || chunks.length <= 1) return
+            shareModal.value.autoPlay = true
+            shareChunkTimer = setInterval(async () => {
+                if (shareChunkBusy || !shareModal.value.isOpen) return
+                shareChunkBusy = true
+                try {
+                    const next = ((shareModal.value.chunkIndex || 0) + 1) % chunks.length
+                    await stepShareChunk(next)
+                } finally {
+                    shareChunkBusy = false
+                }
+            }, 600)
+        }
+
         const stepShareChunk = async (nextIdx) => {
             const chunks = shareModal.value.chunks
             if (!Array.isArray(chunks) || nextIdx < 0 || nextIdx >= chunks.length) return
             try {
                 const QRCode = await loadQRCode()
                 const nextLink = chunks[nextIdx]
-                const nextQrUrl = await QRCode.toDataURL(nextLink, { width: 360, margin: 2, errorCorrectionLevel: 'L', color: { dark: '#3730A3', light: '#FFFFFF' } })
+                const nextQrUrl = await QRCode.toDataURL(nextLink, { width: 480, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#3730A3', light: '#FFFFFF' } })
                 shareModal.value.chunkIndex = nextIdx
                 shareModal.value.link = nextLink
                 shareModal.value.qrUrl = nextQrUrl
@@ -17257,6 +17289,7 @@ export default {
             rows,
             inputRefs,
             hasDateColumn,
+            hasNumericSummary,
             hasFutureDatedRows,
             hasNumberColumn,
             newColLabel,
@@ -17602,6 +17635,8 @@ export default {
             tooltipState,
             closeShareModal,
             stepShareChunk,
+            startShareChunkAutoPlay,
+            stopShareChunkAutoPlay,
             shareModal,
             canWebShare,
             canWebShareFiles,

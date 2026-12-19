@@ -8,9 +8,21 @@
         <p class="text-sm text-gray-500 dark:text-gray-400 mb-6 text-center" v-html="modal.desc"></p>
 
         <div class="bg-white mb-4">
-            <img :src="modal.qrUrl" alt="Share QR Code" class="w-56 h-56 sm:w-64 sm:h-64 pointer-events-none">
+            <img :src="modal.qrUrl" alt="Share QR Code" class="w-[min(80vw,20rem)] h-[min(80vw,20rem)] pointer-events-none">
         </div>
         <div v-if="modal.chunks?.length > 1" class="w-full mb-4 px-2 py-2 rounded-xl bg-indigo-50/80 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-700/60 flex flex-col gap-2">
+            <button
+                v-if="!modal.autoPlay"
+                type="button"
+                @click="$emit('autoStart')"
+                class="w-full py-2 rounded-lg text-sm font-extrabold bg-emerald-500 text-white hover:bg-emerald-600 transition-colors active:scale-95 shadow-sm"
+            >▶ {{ translate('Start') }}</button>
+            <button
+                v-else
+                type="button"
+                @click="$emit('autoStop')"
+                class="w-full py-2 rounded-lg text-sm font-extrabold bg-rose-500 text-white hover:bg-rose-600 transition-colors active:scale-95 shadow-sm"
+            >⏹ {{ translate('Stop') }}</button>
             <div class="flex items-center justify-between gap-2">
                 <button
                     type="button"
@@ -163,7 +175,7 @@ export default {
         canWebShareFiles: { type: Boolean, default: false },
         hasDateColumn: { type: Boolean, default: false }
     },
-    emits: ['close', 'copyLink', 'copyPhoto', 'share', 'toggleTotalPeriod', 'viewPhoto', 'chunkStep'],
+    emits: ['close', 'copyLink', 'copyPhoto', 'share', 'toggleTotalPeriod', 'viewPhoto', 'chunkStep', 'autoStart', 'autoStop'],
     setup(props, { emit }) {
         const copyLink = (includeSummary) => emit('copyLink', includeSummary)
         const copyPhoto = (photoDataUrl, index) => emit('copyPhoto', photoDataUrl, index)
