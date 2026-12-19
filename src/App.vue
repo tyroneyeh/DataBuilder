@@ -352,10 +352,10 @@
                         :title="isCalcType(col.type) && getCalcFormulaText(col) ? col.label + ': ' + getCalcFormulaText(col) : col.label"
                         :data-tooltip="isCalcType(col.type) && getCalcFormulaText(col) ? col.label + ': ' + getCalcFormulaText(col) : ''"
                         class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 flex items-center justify-end gap-1 text-right text-gray-500 dark:text-gray-400 font-bold text-sm transition-colors"
-                        :class="{'cursor-pointer hover:text-blue-600 dark:hover:text-blue-400': ['category', 'number'].includes(col.type) || isCellTextExpandable(col.type)}"
+                        :class="{'cursor-pointer hover:text-blue-600 dark:hover:text-blue-400': ['category', 'number', 'book'].includes(col.type) || isCellTextExpandable(col.type)}"
                     >
                         <span class="truncate">{{ col.label }}</span>
-                        <span v-if="['category', 'number', 'photo'].includes(col.type)" class="w-3 text-center text-xs opacity-50 shrink-0">▼</span>
+                        <span v-if="['category', 'number', 'photo', 'book'].includes(col.type)" class="w-3 text-center text-xs opacity-50 shrink-0">▼</span>
                         <span v-else-if="isCellTextExpandable(col.type)" class="w-3 text-center text-xs opacity-50 shrink-0">⤢</span>
                         <span v-else class="w-3 shrink-0" aria-hidden="true"></span>
                     </label>
@@ -1034,7 +1034,7 @@
                                     :autocomplete="['password', 'totp'].includes(col.type) ? 'new-password' : undefined"
                                     :spellcheck="['password', 'url', 'email', 'totp'].includes(col.type) ? false : undefined"
                                     :data-tooltip="['password', 'totp'].includes(col.type) ? '' : (col.type === 'date' && row[col.id] ? `${row[col.id]}${getWeekdayStr(row[col.id])}${getRelativeDateStr(row[col.id], row) ? ' · ' + getRelativeDateStr(row[col.id], row) : ''}` : row[col.id])"
-                                    :placeholder="col.type === 'number' ? '0' : (col.type === 'totp' ? 'otpauth:// or base32 secret' : (col.type === 'url' ? 'https://...' : (col.type === 'email' ? 'name@example.com' : (col.type === 'tel' ? '0912-345-678' : '...'))))"
+                                    :placeholder="col.type === 'number' ? '0' : (col.type === 'book' ? translate('ISBN or title/author') : (col.type === 'totp' ? 'otpauth:// or base32 secret' : (col.type === 'url' ? 'https://...' : (col.type === 'email' ? 'name@example.com' : (col.type === 'tel' ? '0912-345-678' : '...')))))"
                                     class="peer relative z-10 w-full text-right bg-transparent focus:border-blue-500 outline-none px-1 py-2 sm:py-0 text-base print:py-0 print:text-sm transition-[right] duration-150"
                                     :class="{
                                         'text-gray-700 dark:text-gray-300 cursor-pointer': ['date', 'time'].includes(col.type),
@@ -1043,8 +1043,8 @@
                                         'border-gray-300 dark:border-gray-600 transition-colors text-transparent focus:text-gray-800 dark:focus:text-white caret-blue-500': col.type === 'number',
                                         'min-w-0 sm:text-left print:text-left truncate text-gray-800 dark:text-white dark:placeholder-gray-500': col.type !== 'number',
                                         'sm:absolute sm:inset-y-0 sm:left-0 sm:w-auto': !['date', 'time', 'number', 'totp'].includes(col.type),
-                                        'sm:right-0': !['date', 'time', 'number', 'totp'].includes(col.type) && !((col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id]))),
-                                        'pr-6 sm:pr-1 sm:right-6': (col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id])),
+                                        'sm:right-0': !['date', 'time', 'number', 'totp', 'book'].includes(col.type) && !((col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id]))),
+                                        'pr-6 sm:pr-1 sm:right-6': col.type === 'book' || (col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id])),
                                         'sm:group-hover/cell:right-11 sm:focus:right-11': col.type === 'password' || (isCellTextExpandable(col.type) && !['url', 'tel', 'email'].includes(col.type)),
                                         'sm:group-hover/cell:right-6 sm:focus:right-6': col.type === 'category',
                                         'sm:group-hover/cell:right-[4.5rem] sm:focus:right-[4.5rem]': col.type === 'url',
@@ -1105,7 +1105,7 @@
                                 tabindex="-1"
                                 @click.stop="scanningTarget = { row, col }"
                                 class="sm:absolute opacity-100 sm:opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity shrink-0 flex z-10 [@media(pointer:coarse)_and_(orientation:landscape)]:hidden"
-                                :class="{'sm:right-0': col.type === 'category', 'sm:right-5': isCellTextExpandable(col.type) && col.type !== 'url', 'sm:right-12': col.type === 'url', 'sm:right-20': col.type === 'totp'}"
+                                :class="{'sm:right-0': col.type === 'category', 'sm:right-5': isCellTextExpandable(col.type) && col.type !== 'url', 'sm:right-12': col.type === 'url', 'sm:right-20': col.type === 'totp', 'sm:right-7': col.type === 'book'}"
                             >
                                 <span class="icon-mask icon-camera w-5 h-5 bg-current block"></span>
                             </button>
@@ -1118,6 +1118,13 @@
                             >
                                 <span class="text-[10px] leading-none text-gray-400 group-hover/cell:text-indigo-600 dark:text-gray-400 dark:group-hover/cell:text-indigo-300">⤢</span>
                             </button>
+                            <button v-if="!isPrinting && col.type === 'book'"
+                                type="button" tabindex="-1"
+                                @click.stop="openBookInfoModal(row, col)"
+                                class="shrink-0 flex items-center justify-center w-6 h-6 rounded transition-colors sm:absolute sm:top-1/2 sm:-translate-y-1/2 sm:right-0"
+                                :class="row[col.id] ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40' : 'text-gray-300 dark:text-gray-600'"
+                                :data-tooltip="translate('Book Info')"
+                            >📖</button>
                             <div v-if="!isPrinting && col.type === 'number'" class="sm:absolute justify-center items-center opacity-100 sm:opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity shrink-0 flex z-10">
                                 <div class="flex sm:flex-col border border-gray-200 dark:border-gray-600 rounded overflow-hidden shadow-sm">
                                 <button tabindex="-1" @click="adjustNumber(row, col.id, 1)" class="order-2 sm:order-1 w-7 h-7 sm:w-6 sm:h-6 flex top-0 right-0 items-center justify-center bg-gray-100 dark:bg-gray-700 hover:bg-blue-100 dark:hover:bg-gray-600 text-gray-500 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 rounded font-bold leading-none select-none shadow-sm focus:outline-none">+</button>
@@ -1303,7 +1310,7 @@
 
         <tbody v-if="!isPrinting" key="action-add-row" class="block sm:table-row-group">
             <tr data-tour="add-row" class="flex sm:table-row bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent border border-gray-200 dark:border-gray-700 sm:border-none rounded-lg sm:rounded-none overflow-hidden">
-                <td @click="addRow()" class="left-0 sm:border-0 border-gray-300 dark:border-gray-700 p-0 text-center cursor-pointer bg-green-50 dark:bg-green-900/20 hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors group shadow-[2px_0_4px_rgba(0,0,0,0.02)] flex-shrink-0 flex items-center justify-center w-16 sm:w-px">
+                <td @click="addRow()" class="left-0 sm:border-0 border-gray-300 dark:border-gray-700 p-0 text-center cursor-pointer bg-green-50 dark:bg-green-900/20 hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors group shadow-[2px_0_4px_rgba(0,0,0,0.02)] flex-shrink-0 flex items-center justify-center w-16 sm:w-px sm:table-cell">
                     <button class="w-full h-full min-h-[50px] sm:min-h-[40px] flex items-center justify-center focus:outline-none outline-none">
                         <span class="text-green-600 dark:text-green-500 font-bold text-2xl sm:text-xl group-hover:scale-125 transition-transform">+</span>
                     </button>
@@ -2062,6 +2069,7 @@
 <AiPromptModal v-if="aiPromptModal.isOpen" ref="aiPromptModalRef" :modal="aiPromptModal" :source-columns="aiSourceColumns" :can-rerun="canAutoBatchRunAi" @save="saveAiPromptModal" @close="closeAiPromptModal" />
 <CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :answer-eval="cellTextModalAnswerEval" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" @select-answer="selectCellTextModalAnswer" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
 <CalculatorModal v-if="calculatorModal.isOpen" :modal="calculatorModal" @save="saveCalculatorModal" @close="closeCalculatorModal" />
+<BookInfoModal v-if="bookInfoModal.isOpen" :modal="bookInfoModal" @close="closeBookInfoModal" @pick="selectBookResult" @load-more="loadMoreBookResults" @fill="fillBookInfoToCell" @speak="speakBookInfo" />
 <LocationPickerModal v-if="locationPickerModal.isOpen" :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" @search="searchLocationPlaces(false)" @load-more="searchLocationPlaces(true)" />
 <WhiteboardModal
     v-if="whiteboardModal.isOpen"
@@ -2173,6 +2181,7 @@ const RecurringModal = defineAsyncComponent(() => import('./components/Recurring
 const AiPromptModal = defineAsyncComponent(() => import('./components/AiPromptModal.vue'))
 const CellTextModal = defineAsyncComponent(() => import('./components/CellTextModal.vue'))
 const CalculatorModal = defineAsyncComponent(() => import('./components/CalculatorModal.vue'))
+const BookInfoModal = defineAsyncComponent(() => import('./components/BookInfoModal.vue'))
 const LocationPickerModal = defineAsyncComponent(() => import('./components/LocationPickerModal.vue'))
 const MoodPicker = defineAsyncComponent(() => import('./components/MoodPicker.vue'))
 const PhotoViewer = defineAsyncComponent(() => import('./components/PhotoViewer.vue'))
@@ -2262,7 +2271,7 @@ const loadHtml5Qrcode = () => {
 }
 
 export default {
-    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
+    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, BookInfoModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
     directives: { barcode: barcodeDirective },
     setup() {
         const window = globalThis
@@ -2279,6 +2288,7 @@ export default {
         const db = new SimpleDB()
         const sheetSyncSnapshotDb = new SimpleDB('snapshots', 'ty-db-sheet-snapshots')
         const tdxCacheDb = new SimpleDB('tdx-cache', 'ty-db-tdx-cache')
+        const bookCacheDb = new SimpleDB('book-info', 'ty-db-book-info')
         const isSheetSnapshotEnabled = ref(localStorage.getItem('ty_sheet_snapshot_enabled') !== '0')
         const sheetSyncSnapshotCache = new Map()
         const getSheetSyncSnapshot = async (spreadsheetId, workspaceKey) => {
@@ -2972,6 +2982,164 @@ export default {
             row[colId] = value ?? ''
             onDataEdited('rows')
         }
+        const bookInfoModal = ref({
+            isOpen: false,
+            isbn: '',
+            loading: false,
+            info: null,
+            error: ''
+        })
+        const normalizeIsbn = (value) => String(value || '').replace(/[\s-]/g, '')
+        const extractIsbn = (text) => {
+            const str = String(text || '')
+            const whole = str.replace(/[^0-9Xx]/gi, '')
+            if ((whole.length === 10 || whole.length === 13) && /^[0-9Xx\s\-()]+$/.test(str)) return whole
+            const matches = str.match(/[0-9Xx][0-9Xx\- ]{8,20}[0-9Xx]/g) || []
+            for (const m of matches) {
+                const digits = m.replace(/[^0-9Xx]/gi, '')
+                if (digits.length === 10 || digits.length === 13) return digits
+            }
+            return ''
+        }
+        let bookCacheMigrated = false
+        const migrateBookCache = async () => {
+            if (bookCacheMigrated) return
+            bookCacheMigrated = true
+            try {
+                const raw = localStorage.getItem('ty_book_cache_v2')
+                if (!raw) return
+                const obj = JSON.parse(raw)
+                const entries = Object.entries(obj || {}).filter(([, v]) => v && typeof v === 'object')
+                if (entries.length) await bookCacheDb.setMany(entries)
+                localStorage.removeItem('ty_book_cache_v2')
+            } catch { /* ignore */ }
+        }
+        const mapGoogleBookItem = (item) => {
+            const vol = item?.volumeInfo || {}
+            const ids = vol.industryIdentifiers || []
+            const isbn13 = ids.find(i => i.type === 'ISBN_13')?.identifier || ''
+            const isbn10 = ids.find(i => i.type === 'ISBN_10')?.identifier || ''
+            return {
+                isbn: isbn13 || isbn10 || '',
+                title: vol.title || '',
+                subtitle: vol.subtitle || '',
+                authors: vol.authors || [],
+                publisher: vol.publisher || '',
+                publishedDate: vol.publishedDate || '',
+                pageCount: vol.pageCount || 0,
+                categories: vol.categories || [],
+                description: vol.description || '',
+                imageLinks: vol.imageLinks || {},
+                previewLink: item?.accessInfo?.webReaderLink || vol.previewLink || '',
+                infoLink: vol.infoLink || ''
+            }
+        }
+        const openBookInfoModal = async (row, col) => {
+            if (!row || !col) return
+            const raw = String(row[col.id] || '').trim()
+            if (!raw) return
+            document.activeElement?.blur?.()
+            const cleaned = normalizeIsbn(raw)
+            const isbnFound = extractIsbn(raw)
+            const isIsbn = Boolean(isbnFound)
+            const cacheKey = isIsbn ? `isbn:${isbnFound}` : `q:${cleaned.toLowerCase()}`
+            await migrateBookCache()
+            const cached = await bookCacheDb.get(cacheKey).catch(() => null)
+            bookInfoModal.value = {
+                isOpen: true, isbn: raw, loading: !cached,
+                rowId: row.id, colId: col.id,
+                info: cached?.info || null, error: '',
+                results: cached?.results || null,
+                query: cached?.q || null,
+                startIndex: cached?.results?.length || 0,
+                totalItems: cached?.totalItems || 0,
+                loadingMore: false
+            }
+            if (cached) return
+            try {
+                const q = isIsbn ? `isbn:${isbnFound}` : cleaned
+                const keyParam = googleBooksKey.value.trim() ? `&key=${encodeURIComponent(googleBooksKey.value.trim())}` : ''
+                const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=${isIsbn ? 1 : 10}${keyParam}`)
+                if (res.status === 429) {
+                    bookInfoModal.value.error = translate('Google Books quota exceeded, please try again later')
+                    bookInfoModal.value.loading = false
+                    return
+                }
+                const data = await res.json()
+                const items = Array.isArray(data?.items) ? data.items : []
+                if (isIsbn) {
+                    bookInfoModal.value.info = items[0] ? mapGoogleBookItem(items[0]) : null
+                    bookCacheDb.set(cacheKey, { info: bookInfoModal.value.info }).catch(() => {})
+                } else {
+                    const results = items.length ? items.map(mapGoogleBookItem) : null
+                    bookInfoModal.value.results = results
+                    bookInfoModal.value.query = q
+                    bookInfoModal.value.totalItems = data?.totalItems || 0
+                    bookInfoModal.value.startIndex = results?.length || 0
+                    bookCacheDb.set(cacheKey, { results, totalItems: bookInfoModal.value.totalItems, q }).catch(() => {})
+                }
+            } catch (e) {
+                bookInfoModal.value.error = translate('Failed to load book info')
+            }
+            bookInfoModal.value.loading = false
+        }
+        const selectBookResult = (idx) => {
+            const item = bookInfoModal.value.results?.[idx]
+            if (item) bookInfoModal.value.info = item
+        }
+        const loadMoreBookResults = async () => {
+            const m = bookInfoModal.value
+            if (!m.isOpen || m.loadingMore || m.info || !m.query || m.startIndex >= m.totalItems) return
+            m.loadingMore = true
+            try {
+                const keyParam = googleBooksKey.value.trim() ? `&key=${encodeURIComponent(googleBooksKey.value.trim())}` : ''
+                const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(m.query)}&startIndex=${m.startIndex}&maxResults=10${keyParam}`)
+                if (res.status === 429) return
+                const data = await res.json()
+                const items = Array.isArray(data?.items) ? data.items : []
+                const mapped = items.map(mapGoogleBookItem)
+                m.results = [...(m.results || []), ...mapped]
+                m.startIndex += mapped.length
+                if (typeof data?.totalItems === 'number') m.totalItems = data.totalItems
+                bookCacheDb.set(`q:${String(m.query).toLowerCase()}`, { results: m.results, totalItems: m.totalItems, q: m.query }).catch(() => {})
+            } catch (e) { /* ignore load-more errors */ }
+            m.loadingMore = false
+        }
+        const speakBookInfo = () => {
+            const m = bookInfoModal.value
+            const i = m.info
+            if (!i) return
+            if (window.speechSynthesis?.speaking) {
+                window.speechSynthesis.cancel()
+                return
+            }
+            const authors = Array.isArray(i.authors) ? i.authors.join(', ') : (i.authors || '')
+            const pub = [i.publisher, i.publishedDate].filter(Boolean).join(', ')
+            const parts = [
+                i.title,
+                authors,
+                pub,
+                i.pageCount ? `${i.pageCount} ${translate('pages')}` : '',
+                Array.isArray(i.categories) ? i.categories.join(', ') : '',
+                String(i.description || '').replace(/<[^>]*>/g, ''),
+            ].filter(Boolean)
+            speakFeedback(parts.join('. '), false, true)
+        }
+        const closeBookInfoModal = () => {
+            bookInfoModal.value.isOpen = false
+        }
+        const fillBookInfoToCell = (kind) => {
+            const m = bookInfoModal.value
+            const value = kind === 'isbn' ? (m.info?.isbn || m.info?.title)
+                : kind === 'both' ? (m.info?.isbn ? `${m.info.title} (${m.info.isbn})` : m.info?.title)
+                : m.info?.title
+            if (!value || m.rowId == null || !m.colId) return
+            const row = rows.value.find(r => r.id === m.rowId)
+            if (!row) return
+            row[m.colId] = value
+            onDataEdited('rows')
+            closeBookInfoModal()
+        }
         const cellTextModalRowIndex = computed(() => {
             const index = filteredRows.value.findIndex(r => r.id === cellTextModal.value.rowId)
             return index === -1 ? null : index + 1
@@ -3370,6 +3538,8 @@ export default {
             } else if (col.type === 'photo') {
                 const key = `${row.id}-${col.id}`
                 expandedPhotoCells.value[key] = !expandedPhotoCells.value[key]
+            } else if (col.type === 'book') {
+                openBookInfoModal(row, col)
             } else if (isCellTextExpandable(col.type)) {
                 openCellTextModal(row, col)
             }
@@ -3656,6 +3826,7 @@ export default {
                 url: 'URL',
                 tel: 'Phone',
                 email: 'Email',
+                book: 'Book (ISBN)',
                 location: 'Location',
                 weather: 'Weather',
                 rating: 'Rating',
@@ -3687,6 +3858,7 @@ export default {
                 {value: 'url', label: translate('URL')},
                 {value: 'tel', label: translate('Phone')},
                 {value: 'email', label: translate('Email')},
+                {value: 'book', label: translate('Book (ISBN)')},
                 {value: 'location', label: translate('Location')},
                 {value: 'weather', label: translate('Weather')},
                 {value: 'tdx', label: translate('TDX Transit')},
@@ -3835,6 +4007,7 @@ export default {
         const isScannerOpen = ref(false)
         const scanningTarget = ref(null)
         const googleVisionKey = ref(localStorage.getItem('ty_google_vision_key') || '')
+        const googleBooksKey = ref(localStorage.getItem('ty_google_books_key') || '')
         const geminiApiKey = ref(localStorage.getItem('ty_gemini_api_key') || '')
         const CF_AI_MODELS = [
             { id: '@cf/meta/llama-3.1-8b-instruct', label: 'Llama 3.1 8B Instruct (Fast)' },
@@ -5427,6 +5600,7 @@ export default {
         }
 
         watch(googleVisionKey, (newVal) => syncLocalStorageKey('ty_google_vision_key', newVal))
+        watch(googleBooksKey, (newVal) => syncLocalStorageKey('ty_google_books_key', newVal))
         watch(geminiApiKey, (newVal) => syncLocalStorageKey('ty_gemini_api_key', newVal))
         watch(cfAccountId, (newVal) => syncLocalStorageKey('ty_cf_account_id', newVal))
         watch(cfApiToken, (newVal) => syncLocalStorageKey('ty_cf_api_token', newVal))
@@ -17279,7 +17453,7 @@ export default {
             formulaB, formulaC, geminiApiKey, gistId, gistIdFocused, githubToken, 
             googleCalendarEnabledWorkspaces, googleCalendarList, googleCalendarPullId, googleCalendarPullName, googleCalendarPullWsKey,
             googleCalendarPullYear, googleCalendarSyncMessage, googleClientId, googleMapsKey, googleSyncEnabledWorkspaces,
-            googleVisionKey, hasDateColumn, isAutoSyncEnabled, isCalcType, isCalendarPushEnabled, isDark, isGoogleCalendarListLoading,
+            googleVisionKey, googleBooksKey, hasDateColumn, isAutoSyncEnabled, isCalcType, isCalendarPushEnabled, isDark, isGoogleCalendarListLoading,
             isGoogleCalendarOverlayEnabled, isGoogleCalendarSyncing, isGoogleCalendarWritable, isSheetSnapshotEnabled,
             fetchGoogleCalendarList, openGcalWorkspace, syncGoogleCalendarToWorkspace, 
             isInsertBeforeFutureEnabled, isPrinting, isSettingsOpen, isVoiceEnabled, newBarcodeFormat, 
@@ -17315,7 +17489,7 @@ export default {
 
         const isAnyOverlayOpen = computed(() => Boolean(
             confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen ||
-            cellTextModal.value.isOpen || calculatorModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
+            cellTextModal.value.isOpen || calculatorModal.value.isOpen || bookInfoModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
             moodPicker.value.isOpen || samplePickerModal.value.isOpen || whiteboardModal.value.isOpen || gcalRecurringScopeModal.value.isOpen ||
             attachmentViewer.value.isOpen || attachmentList.value.isOpen ||
             onboardingTour.isOpen || tdxBigDeparture.isOpen || scanningTarget.value || isScannerOpen.value
@@ -17461,6 +17635,13 @@ export default {
             onToggleColumnReadAloud,
             cellTextModal,
             calculatorModal,
+            bookInfoModal,
+            openBookInfoModal,
+            selectBookResult,
+            loadMoreBookResults,
+            fillBookInfoToCell,
+            speakBookInfo,
+            closeBookInfoModal,
             openCalculatorModal,
             closeCalculatorModal,
             saveCalculatorModal,

@@ -402,7 +402,31 @@
                             :title="translate('Clear')"
                         >✖</button>
                     </div>
-                    <p class="text-xs text-gray-500 mt-1">{{ translate('Get your API key from Google Cloud Console.') }} ({{ translate('There are 1000 free uses per month.') }})</p>
+                    <p class="text-xs text-gray-500 mt-1">
+                        {{ translate('Get your API key from Google Cloud Console.') }}
+                        <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:underline ml-1">Google Cloud Console ↗</a>
+                        ({{ translate('There are 1000 free uses per month.') }})
+                    </p>
+                </div>
+
+                <div class="settings-card">
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300">📖 {{ translate('Google Books API') }}</h4>
+                    </div>
+                    <div class="relative w-full flex items-center">
+                        <input v-model="googleBooksKey" type="password" placeholder="AIzaSy..." class="w-full border border-gray-300 dark:border-gray-600 pl-3 pr-10 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-white placeholder-gray-400 shadow-inner">
+                        <button
+                            v-if="googleBooksKey"
+                            @click="googleBooksKey = ''"
+                            class="input-clear-btn"
+                            :title="translate('Clear')"
+                        >✖</button>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1">
+                        {{ translate('Get your API key from Google Cloud Console.') }}
+                        <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" class="text-amber-600 dark:text-amber-400 hover:underline ml-1">Google Cloud Console ↗</a>
+                        ({{ translate('There are 1000 free uses per day.') }})
+                    </p>
                 </div>
 
                 <div class="settings-card">
