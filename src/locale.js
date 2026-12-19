@@ -125,7 +125,7 @@ export const translations = {
         "New Menu / Table": "新建菜單／價目表",
         "Key Column": "對應鍵值欄位",
         "Return Column": "回傳值欄位",
-        "Return": "回傳",
+        "Return": "返回",
         "Open Lookup Workspace": "開啟查表工作區",
         "Please select a lookup workspace, key column, and return column!": "請先選擇查表工作區、對應欄位與回傳欄位！",
         "Answer Workspace": "答案工作區",

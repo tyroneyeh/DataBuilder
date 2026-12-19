@@ -2,7 +2,7 @@
 <div v-if="modal.isOpen"
     class="fixed inset-0 bg-black/50 z-[110] flex items-center justify-center p-4"
     @click.self="$emit('close')">
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-[90vw] max-w-3xl max-h-[85vh] overflow-y-auto">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-h-[85vh] overflow-y-auto">
         <div class="flex items-center justify-between px-4 pt-4 pb-2">
             <h3 class="text-sm font-bold text-gray-900 dark:text-white truncate">📖 {{ modal.isbn }}</h3>
             <div class="flex items-center gap-1 shrink-0">
@@ -18,6 +18,10 @@
             {{ modal.error }}
         </div>
         <div v-else-if="modal.info" class="px-4 pb-5">
+            <button v-if="modal.results?.length" type="button" @click="$emit('back')"
+                class="mb-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+                ← {{ translate('Return') }}
+            </button>
             <div class="flex gap-3">
                 <img v-if="coverUrl" :src="coverUrl" class="w-32 h-48 object-cover rounded-lg shadow border border-gray-200 dark:border-gray-600 shrink-0" alt="">
                 <div class="min-w-0 flex-1">
@@ -92,7 +96,7 @@ export default {
     props: {
         modal: { type: Object, required: true }
     },
-    emits: ['close', 'pick', 'load-more', 'fill', 'speak'],
+    emits: ['close', 'pick', 'load-more', 'fill', 'speak', 'back'],
     setup(props, { emit: $emit }) {
         const info = computed(() => props.modal.info || {})
         const coverUrl = computed(() => {
