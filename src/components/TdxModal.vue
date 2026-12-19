@@ -14,7 +14,7 @@
                     type="button"
                     @click="openTdxBooking()"
                     class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-900/30 dark:hover:text-amber-400 transition-colors"
-                    :title="translate('Book')"
+                    :title="translate('Booking')"
                 >🎫</button>
                 <button
                     v-if="['thsr', 'tra', 'mrt', 'bus', 'air', 'ship'].includes(tdxModal.mode) && tdxModal.query"
@@ -763,7 +763,7 @@
                             tabindex="-1"
                             @click.stop="openTdxBooking(item)"
                             class="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100/90 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:hover:bg-amber-800/70 dark:text-amber-200 transition-colors cursor-pointer shrink-0"
-                            :title="translate('Book')"
+                            :title="translate('Booking')"
                         >🎫</span>
                     </div>
                 </div>
