@@ -1005,8 +1005,8 @@
                                         'text-gray-700 dark:text-gray-300 cursor-pointer': ['date', 'time'].includes(col.type),
                                         'text-blue-700 dark:text-blue-400 font-medium': col.type === 'category',
                                         'text-indigo-600 dark:text-indigo-400 underline decoration-indigo-300 dark:decoration-indigo-700': col.type === 'url' && row[col.id],
-                                        'border-gray-300 dark:border-gray-600 transition-colors text-transparent focus:text-gray-800 dark:focus:text-white caret-blue-500': !isKeyboardOpen && col.type === 'number',
-                                        'min-w-0 sm:text-left print:text-left truncate text-gray-800 dark:text-white dark:placeholder-gray-500': isKeyboardOpen || col.type !== 'number',
+                                        'border-gray-300 dark:border-gray-600 transition-colors text-transparent focus:text-gray-800 dark:focus:text-white caret-blue-500': col.type === 'number',
+                                        'min-w-0 sm:text-left print:text-left truncate text-gray-800 dark:text-white dark:placeholder-gray-500': col.type !== 'number',
                                         'sm:absolute sm:inset-y-0 sm:left-0 sm:w-auto': !['date', 'time', 'number', 'totp'].includes(col.type),
                                         'sm:right-0': !['date', 'time', 'number', 'totp'].includes(col.type) && !((col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id]))),
                                         'pr-6 sm:pr-1 sm:right-6': (col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id])),
@@ -1023,7 +1023,7 @@
                                     @blur="onCellPasswordBlur(row, col)"
                                     @keydown="focusNextInput($event, row.id, col.id)"
                                 >
-                                <span v-if="!isKeyboardOpen && col.type === 'number'" class="absolute z-0 px-1 right-0 text-gray-800 dark:text-gray-200 pointer-events-none transition-opacity duration-150 peer-focus:opacity-0">
+                                <span v-if="col.type === 'number'" class="absolute z-0 px-1 right-0 text-gray-800 dark:text-gray-200 pointer-events-none transition-opacity duration-150 peer-focus:opacity-0">
                                     {{ hasColDecimals(col) ? formatColNumber(col, row[col.id]) : toLocaleString(row[col.id]) }}
                                 </span>
                                 <div v-if="col.type === 'totp'" class="shrink-0 z-20 flex flex-col items-end pointer-events-auto">
@@ -1335,34 +1335,6 @@
         </li>
     </ul>
     </Teleport>
-</div>
-<div
-    v-if="!isPrinting"
-    v-show="isKeyboardOpen"
-    :style="menuStyle"
-    class="print:hidden sm:w-[40%] left-1/2 -translate-x-1/2 absolute w-full p-2 pb-4 shadow-[0_-4px_10px_rgba(0,0,0,0.1)] transition-transform duration-300 bg-gray-200 dark:bg-gray-800 dark:shadow-[0_-4px_10px_rgba(0,0,0,0.5)] z-10"
->
-    <div class="touch-manipulation grid grid-cols-4 gap-2 h-64">
-        <button @click="clearAll" class="touch-manipulation rounded-lg text-xl font-medium transition-colors bg-red-100 text-red-600 active:bg-red-200 dark:bg-red-900/40 dark:text-red-400 dark:active:bg-red-900/60">AC</button>
-        <button @click="backspace" class="touch-manipulation rounded-lg text-xl transition-colors bg-gray-300 text-gray-700 active:bg-gray-400 dark:bg-gray-700 dark:text-gray-300 dark:active:bg-gray-600">⌫</button>
-        <button @click="append('%')" class="calc-key-op">%</button>
-        <button @click="append('/')" class="calc-key-op">÷</button>
-        <button @click="append('7')" class="calc-key">7</button>
-        <button @click="append('8')" class="calc-key">8</button>
-        <button @click="append('9')" class="calc-key">9</button>
-        <button @click="append('*')" class="calc-key-op">×</button>
-        <button @click="append('4')" class="calc-key">4</button>
-        <button @click="append('5')" class="calc-key">5</button>
-        <button @click="append('6')" class="calc-key">6</button>
-        <button @click="append('-')" class="calc-key-op">−</button>
-        <button @click="append('1')" class="calc-key">1</button>
-        <button @click="append('2')" class="calc-key">2</button>
-        <button @click="append('3')" class="calc-key">3</button>
-        <button @click="append('+')" class="calc-key-op">+</button>
-        <button @click="append('0')" class="col-span-2 rounded-lg text-2xl shadow-sm transition-colors bg-white text-gray-800 active:bg-gray-100 dark:bg-gray-600 dark:text-gray-100 dark:active:bg-gray-500">0</button>
-        <button @click="append('.')" class="calc-key">.</button>
-        <button @click="doCalc" class="touch-manipulation rounded-lg text-xl font-medium shadow-sm transition-colors bg-green-500 text-white active:bg-green-600 dark:bg-green-600 dark:active:bg-green-700">=</button>
-    </div>
 </div>
 <div v-if="!isPrinting && activeMenuRow" class="absolute print:hidden" :style="menuStyle">
     <div
@@ -2054,6 +2026,7 @@
 <RecurringModal v-if="recurringModal.isOpen" :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
 <AiPromptModal v-if="aiPromptModal.isOpen" ref="aiPromptModalRef" :modal="aiPromptModal" :source-columns="aiSourceColumns" :can-rerun="canAutoBatchRunAi" @save="saveAiPromptModal" @close="closeAiPromptModal" />
 <CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :answer-eval="cellTextModalAnswerEval" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" @select-answer="selectCellTextModalAnswer" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
+<CalculatorModal v-if="calculatorModal.isOpen" :modal="calculatorModal" @save="saveCalculatorModal" @close="closeCalculatorModal" />
 <LocationPickerModal v-if="locationPickerModal.isOpen" :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" @search="searchLocationPlaces(false)" @load-more="searchLocationPlaces(true)" />
 <WhiteboardModal
     v-if="whiteboardModal.isOpen"
@@ -2164,6 +2137,7 @@ const WorkspaceModal = defineAsyncComponent(() => import('./components/Workspace
 const RecurringModal = defineAsyncComponent(() => import('./components/RecurringModal.vue'))
 const AiPromptModal = defineAsyncComponent(() => import('./components/AiPromptModal.vue'))
 const CellTextModal = defineAsyncComponent(() => import('./components/CellTextModal.vue'))
+const CalculatorModal = defineAsyncComponent(() => import('./components/CalculatorModal.vue'))
 const LocationPickerModal = defineAsyncComponent(() => import('./components/LocationPickerModal.vue'))
 const MoodPicker = defineAsyncComponent(() => import('./components/MoodPicker.vue'))
 const PhotoViewer = defineAsyncComponent(() => import('./components/PhotoViewer.vue'))
@@ -2180,6 +2154,7 @@ const FeaturesPanel = defineAsyncComponent(() => import('./components/FeaturesPa
 const SettingsPanel = defineAsyncComponent(() => import('./components/SettingsPanel.vue'))
 import { loadScript, currentLanguage, loadLocale, translate, debounce, SimpleDB, defaultColors, getAttachmentIcon, formatAttachmentSize, downloadAttachment } from './utils.js'
 import { barcodeDirective, loadQRCode } from './barcode.js'
+import { calculateInlineMath } from './modules/calcExpr.js'
 import { fetchTwYearHolidays, getCachedTwYearHolidays, isTwOfficeHoliday, parseHolidayWorkspaceData, resolveDayHolidays, buildTwHolidayImportRows } from './tw-holidays.js'
 import {
     translateTargetLangOptions,
@@ -2252,7 +2227,7 @@ const loadHtml5Qrcode = () => {
 }
 
 export default {
-    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
+    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
     directives: { barcode: barcodeDirective },
     setup() {
         const window = globalThis
@@ -2938,6 +2913,29 @@ export default {
             sourceInitialValue: '',
             sourceEditable: false
         })
+        const calculatorModal = ref({
+            isOpen: false,
+            rowId: null,
+            colId: '',
+            colLabel: ''
+        })
+        const openCalculatorModal = (row, col) => {
+            if (!row || !col) return
+            document.activeElement?.blur?.()
+            calculatorModal.value = { isOpen: true, rowId: row.id, colId: col.id, colLabel: col.label || col.id }
+        }
+        const closeCalculatorModal = () => {
+            calculatorModal.value.isOpen = false
+        }
+        const saveCalculatorModal = (value) => {
+            const { rowId, colId } = calculatorModal.value
+            calculatorModal.value.isOpen = false
+            if (rowId == null || !colId) return
+            const row = rows.value.find(r => r.id === rowId)
+            if (!row) return
+            row[colId] = value ?? ''
+            onDataEdited('rows')
+        }
         const cellTextModalRowIndex = computed(() => {
             const index = filteredRows.value.findIndex(r => r.id === cellTextModal.value.rowId)
             return index === -1 ? null : index + 1
@@ -3329,8 +3327,10 @@ export default {
         }
         const handleMobileLabelClick = (event, row, col) => {
             if (!col) return
-            if (['category', 'number'].includes(col.type)) {
+            if (col.type === 'category') {
                 openGlobalMenu(event, row, col)
+            } else if (col.type === 'number') {
+                openCalculatorModal(row, col)
             } else if (isCellTextExpandable(col.type)) {
                 openCellTextModal(row, col)
             }
@@ -4959,7 +4959,7 @@ export default {
         })())
         const activeRow = ref(null)
         const menuStyle = ref({})
-        const isKeyboardOpen = ref(false)
+
         const paddingTop = ref(0)
         const paddingBottom = ref(0)
         const activeDropdownIndex = ref(-1)
@@ -9620,7 +9620,7 @@ export default {
 
         const pushToGoogleSheets = callGoogleSync('pushToGoogleSheets')
         const pullTranslationsFromGoogleSheets = callGoogleSync('pullTranslationsFromGoogleSheets')
-        const getValidGoogleToken = callGoogleSync('getValidGoogleToken')
+
         const exportToGoogleSheets = callGoogleSync('exportToGoogleSheets')
         const importFromGoogleSheets = callGoogleSync('importFromGoogleSheets')
         const checkAndAutoSync = callGoogleSync('checkAndAutoSync')
@@ -11099,111 +11099,6 @@ export default {
             triggerRef(rows)
         }
 
-        const evaluateMathExpression = (expr) => {
-            const tokens = []
-            let i = 0
-            while (i < expr.length) {
-                const ch = expr[i]
-                if (/\s/.test(ch)) {
-                    i++
-                    continue
-                }
-                if (/[0-9.]/.test(ch)) {
-                    const match = expr.slice(i).match(/^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/)
-                    if (!match) return NaN
-                    tokens.push({ type: 'num', value: Number(match[0]) })
-                    i += match[0].length
-                    continue
-                }
-                if (ch === '*' && expr[i + 1] === '*') {
-                    tokens.push({ type: 'op', value: '**' })
-                    i += 2
-                    continue
-                }
-                if ('+-*/%^()'.includes(ch)) {
-                    tokens.push({ type: 'op', value: ch })
-                    i++
-                    continue
-                }
-                return NaN
-            }
-            if (tokens.length === 0) return NaN
-
-            let pos = 0
-            const peek = () => tokens[pos]
-            const consume = () => tokens[pos++]
-
-            const parseExpr = () => {
-                let left = parseTerm()
-                while (peek()?.type === 'op' && (peek().value === '+' || peek().value === '-')) {
-                    const op = consume().value
-                    const right = parseTerm()
-                    left = op === '+' ? left + right : left - right
-                }
-                return left
-            }
-
-            const parseTerm = () => {
-                let left = parseFactor()
-                while (peek()?.type === 'op' && (peek().value === '*' || peek().value === '/' || peek().value === '%')) {
-                    const op = consume().value
-                    const right = parseFactor()
-                    if (op === '*') left *= right
-                    else if (op === '/') left /= right
-                    else left %= right
-                }
-                return left
-            }
-
-            const parseFactor = () => {
-                if (peek()?.type === 'op' && (peek().value === '+' || peek().value === '-')) {
-                    const op = consume().value
-                    const val = parseFactor()
-                    return op === '-' ? -val : val
-                }
-                return parsePower()
-            }
-
-            const parsePower = () => {
-                const base = parsePrimary()
-                if (peek()?.type === 'op' && (peek().value === '^' || peek().value === '**')) {
-                    consume()
-                    const exp = parseFactor()
-                    return Math.pow(base, exp)
-                }
-                return base
-            }
-
-            const parsePrimary = () => {
-                const token = peek()
-                if (!token) return NaN
-                if (token.type === 'num') {
-                    consume()
-                    return token.value
-                }
-                if (token.type === 'op' && token.value === '(') {
-                    consume()
-                    const val = parseExpr()
-                    if (peek()?.type !== 'op' || peek().value !== ')') return NaN
-                    consume()
-                    return val
-                }
-                return NaN
-            }
-
-            const result = parseExpr()
-            return pos === tokens.length ? result : NaN
-        }
-
-        const calculateInlineMath = (safeString) => {
-            if (safeString === null || safeString === undefined || safeString === '') return ''
-            const originalString = String(safeString)
-            const normalized = originalString.replaceAll(/%(?![0-9(eE])/g, '/100')
-            const result = evaluateMathExpression(normalized)
-            if (!Number.isFinite(result)) return originalString
-            return Number(result.toPrecision(12))
-        }
-
         const calcValue = (val) => {
             if (val === null || val === undefined || val === '') return 0
             if (typeof val === 'number') return val
@@ -11994,7 +11889,7 @@ export default {
         const downloadFile = callImportExport('downloadFile')
         const exportJson = callImportExport('exportJson')
         const exportCsv = callImportExport('exportCsv')
-        const processImportText = callImportExport('processImportText')
+
         const handleFileUpload = callImportExport('handleFileUpload')
         const backupToGist = callImportExport('backupToGist')
         const restoreFromGist = callImportExport('restoreFromGist')
@@ -13344,7 +13239,6 @@ export default {
 
                 activeRow.value = null
                 activeDropdownIndex.value = -1
-                isKeyboardOpen.value = false
 
                 clearTimeout(scrollHideTimer)
                 scrollHideTimer = setTimeout(() => {
@@ -15526,8 +15420,7 @@ export default {
             if (row && col && (!event || event.type === 'focus')) {
                 tempKey.value = String(row[col.id] ?? '')
             }
-            if (!col || !['number', 'category'].includes(col.type)) {
-                if (isKeyboardOpen.value) isKeyboardOpen.value = false
+            if (!col || col.type !== 'category') {
                 if (activeRow.value !== null) activeRow.value = null
                 if (activeDropdownIndex.value !== -1) activeDropdownIndex.value = -1
                 return
@@ -15542,19 +15435,11 @@ export default {
                 openMenuRaf = null
                 if (!target.isConnected) return
                 const rect = target.getBoundingClientRect()
-                const nextStyle = {
-                    top: `${rect.bottom + window.scrollY}px`
+                menuStyle.value = {
+                    top: `${rect.bottom + window.scrollY}px`,
+                    left: `${rect.left + window.scrollX}px`,
+                    width: `${rect.width}px`
                 }
-
-                isKeyboardOpen.value = false
-                if (col.type !== 'category' && isLabel) {
-                    target.inputMode = target.inputMode === 'decimal' ? 'none' : 'decimal'
-                    isKeyboardOpen.value = target.inputMode === 'none'
-                } else {
-                    nextStyle.left = `${rect.left + window.scrollX}px`
-                    nextStyle.width = `${rect.width}px`
-                }
-                menuStyle.value = nextStyle
                 activeRow.value = { target, row, col, start: selStart, end: selEnd }
             })
         }
@@ -15570,49 +15455,6 @@ export default {
                 activeRow.value.target.value = opt
             }
             activeRow.value = null
-        }
-
-        const append = (char) => {
-            const el = activeRow.value?.target
-            if (!el || !activeRow.value?.row) return
-            const strChar = String(char)
-            const start = Math.max(0, activeRow.value.start ?? el.value.length)
-            const end = Math.max(start, activeRow.value.end ?? start)
-            el.value = el.value.slice(0, start) + strChar + el.value.slice(end)
-            activeRow.value.row[activeRow.value.col.id] = el.value
-            activeRow.value.start = start + strChar.length
-            activeRow.value.end = start + strChar.length
-        }
-
-        const backspace = () => {
-            const el = activeRow.value?.target
-            if (!el || !activeRow.value?.row) return
-            const start = activeRow.value.start > 0 ? activeRow.value.start : el.value.length
-            const end = activeRow.value.end > 0 ? activeRow.value.end : el.value.length
-            if (start <= 0 && end <= 0) return
-            const delStart = start === end ? Math.max(0, start - 1) : start
-            el.value = el.value.slice(0, delStart) + el.value.slice(end)
-            activeRow.value.row[activeRow.value.col.id] = el.value
-            activeRow.value.start = delStart
-            activeRow.value.end = delStart
-        }
-
-        const clearAll = () => {
-            if (!activeRow.value?.row) return
-            activeRow.value.target.value = ''
-            activeRow.value.row[activeRow.value.col.id] = ''
-            activeRow.value.start = 0
-            activeRow.value.end = 0
-            onDataEdited()
-        }
-
-        const doCalc = () => {
-            const el = activeRow.value?.target
-            if (!el) return
-            isKeyboardOpen.value = false
-            el.value = calculateInlineMath(activeRow.value.row[activeRow.value.col.id])
-            activeRow.value.row[activeRow.value.col.id] = el.value
-            onDataEdited()
         }
 
         let restoreScrollTimers = []
@@ -15793,6 +15635,32 @@ export default {
             const tr = el.closest('tr[data-id]')
             if (!tr) return -1
             return filteredRows.value.findIndex(r => String(r.id) === tr.dataset.id)
+        }
+
+        const getFocusedCellTarget = () => {
+            const el = document.activeElement
+            if (!el) return null
+            const td = el.closest?.('td[data-row-index][data-col-index]')
+            if (td) {
+                const r = parseInt(td.dataset.rowIndex, 10)
+                const c = parseInt(td.dataset.colIndex, 10)
+                const row = filteredRows.value[r]
+                const col = columns.value[c]
+                if (row && col) return { row, col }
+            }
+            for (const [key, inputEl] of Object.entries(inputRefs.value || {})) {
+                if (inputEl !== el) continue
+                const rowMatch = rows.value.find(r => key.startsWith(r.id + '-'))
+                if (!rowMatch) return null
+                const colId = key.slice(rowMatch.id.length + 1)
+                const row = rowMatch
+                const col = colId === 'note'
+                    ? { id: 'note', label: translate('Note'), type: 'note' }
+                    : columns.value.find(c => c.id === colId)
+                if (row && col) return { row, col }
+                return null
+            }
+            return null
         }
 
         const selectEntireRows = (minRow, maxRow) => {
@@ -16078,10 +15946,27 @@ export default {
                 return
             }
 
+            if (e.key === 'F2' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                if (cellTextModal.value.isOpen || calculatorModal.value.isOpen) return
+                const target = getFocusedCellTarget()
+                if (target) {
+                    e.preventDefault()
+                    const t = target.col.type
+                    const numeric = t === 'number' || t === 'exchange' || t === 'stock' || t === 'lookup'
+                    if (numeric) openCalculatorModal(target.row, target.col)
+                    else if (isCellTextExpandable(t) || target.col.id === 'note') openCellTextModal(target.row, target.col)
+                    return
+                }
+            }
+
             if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return
 
             if (e.key === 'Escape') {
                 if (e.__escBlurred) return
+                if (calculatorModal.value.isOpen) {
+                    closeCalculatorModal()
+                    return
+                }
                 if (moodPicker.value.isOpen) {
                     closeMoodPicker()
                     return
@@ -17258,7 +17143,7 @@ export default {
         }
 
         const settingsCtx = {
-            addColumn, aiSourceCol, aiSourceColumns, append, BARCODE_FORMAT_OPTIONS, browserAiAvailability, 
+            addColumn, aiSourceCol, aiSourceColumns, BARCODE_FORMAT_OPTIONS, browserAiAvailability, 
             cfAccountId, cfAiModel, cfAiModelOptions, cfAiModelsLoading, cfApiToken, currencyOptions, 
             currentLanguage, displayLastSync, exchangeCustomRate, exchangeFromCurrency, exchangeSourceCol, 
             exchangeSourceColumns, exchangeToCurrency, exchangeToCurrencyOptions, fetchCfAiModels, formulaA, 
@@ -17301,7 +17186,7 @@ export default {
 
         const isAnyOverlayOpen = computed(() => Boolean(
             confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen ||
-            cellTextModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
+            cellTextModal.value.isOpen || calculatorModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
             moodPicker.value.isOpen || samplePickerModal.value.isOpen || whiteboardModal.value.isOpen || gcalRecurringScopeModal.value.isOpen ||
             attachmentViewer.value.isOpen || attachmentList.value.isOpen ||
             onboardingTour.isOpen || tdxBigDeparture.isOpen || scanningTarget.value || isScannerOpen.value
@@ -17444,6 +17329,10 @@ export default {
             columnReadAloud,
             onToggleColumnReadAloud,
             cellTextModal,
+            calculatorModal,
+            openCalculatorModal,
+            closeCalculatorModal,
+            saveCalculatorModal,
             cellTextModalRowIndex,
             cellTextModalPhotos,
             cellTextSpeechProgress,
@@ -17853,11 +17742,6 @@ export default {
             openGlobalMenu,
             selectOption,
             menuStyle,
-            isKeyboardOpen,
-            append,
-            backspace,
-            clearAll,
-            doCalc,
             activeDropdownIndex,
             screenTarget,
             isFullscreen,
