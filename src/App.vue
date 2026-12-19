@@ -355,7 +355,7 @@
                         :class="{'cursor-pointer hover:text-blue-600 dark:hover:text-blue-400': ['category', 'number'].includes(col.type) || isCellTextExpandable(col.type)}"
                     >
                         <span class="truncate">{{ col.label }}</span>
-                        <span v-if="['category', 'number'].includes(col.type)" class="w-3 text-center text-xs opacity-50 shrink-0">▼</span>
+                        <span v-if="['category', 'number', 'photo'].includes(col.type)" class="w-3 text-center text-xs opacity-50 shrink-0">▼</span>
                         <span v-else-if="isCellTextExpandable(col.type)" class="w-3 text-center text-xs opacity-50 shrink-0">⤢</span>
                         <span v-else class="w-3 shrink-0" aria-hidden="true"></span>
                     </label>
@@ -720,23 +720,58 @@
                             </div>
                         </template>
                         <template v-else-if="row[col.id]?.length">
-                            <template v-if="getPhotoFitCount(colIndex) >= row[col.id].length">
-                                <button v-for="(imgSrc, pIdx) in row[col.id]" :key="'photo-' + pIdx" type="button" tabindex="-1"
-                                    @click.stop="viewPhoto(row[col.id], pIdx, { rowId: row.id, colId: col.id })"
-                                    class="shrink-0 rounded overflow-hidden border border-indigo-200/60 dark:border-indigo-700/50 hover:opacity-80 transition-opacity"
-                                    :data-tooltip="`${pIdx + 1}/${row[col.id].length} ${translate('Photo')}`">
-                                    <img :src="imgSrc" class="w-7 h-7 object-cover" alt="">
+                            <div class="sm:hidden flex items-center gap-1.5 w-full">
+                                <div class="flex-1 min-w-0">
+                                    <template v-if="expandedPhotoCells[`${row.id}-${col.id}`]">
+                                        <div class="grid grid-cols-3 gap-1.5">
+                                        <button v-for="(imgSrc, pIdx) in row[col.id].slice(0, 8)" :key="'mphoto-' + pIdx" type="button" tabindex="-1"
+                                            @click.stop="viewPhoto(row[col.id], pIdx, { rowId: row.id, colId: col.id })"
+                                            class="relative aspect-square rounded-lg overflow-hidden border border-indigo-200/60 dark:border-indigo-700/50 active:opacity-70 transition-opacity"
+                                            :data-tooltip="`${pIdx + 1}/${row[col.id].length} ${translate('Photo')}`">
+                                            <img :src="imgSrc" class="w-full h-full object-cover" alt="">
+                                        </button>
+                                        <button v-if="row[col.id].length > 8" type="button" tabindex="-1"
+                                            @click.stop="viewPhoto(row[col.id], 8, { rowId: row.id, colId: col.id })"
+                                            class="aspect-square rounded-lg bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-700/50 flex items-center justify-center text-base font-bold text-indigo-600 dark:text-indigo-400 active:opacity-70"
+                                            :data-tooltip="`${row[col.id].length - 8} ${translate('Photo')}`">
+                                            +{{ row[col.id].length - 8 }}
+                                        </button>
+                                    </div>
+                                </template>
+                                <template v-else>
+                                    <div class="flex items-center gap-1 overflow-x-auto max-w-full py-0.5">
+                                        <button v-for="(imgSrc, pIdx) in row[col.id]" :key="'mthumb-' + pIdx" type="button" tabindex="-1"
+                                            @click.stop="viewPhoto(row[col.id], pIdx, { rowId: row.id, colId: col.id })"
+                                            class="shrink-0 rounded overflow-hidden border border-indigo-200/60 dark:border-indigo-700/50 active:opacity-70"
+                                            :data-tooltip="`${pIdx + 1}/${row[col.id].length} ${translate('Photo')}`">
+                                            <img :src="imgSrc" class="w-7 h-7 object-cover" alt="">
+                                        </button>
+                                    </div>
+                                </template>
+                                </div>
+                                <button @click="triggerPhotoUpload(row, col.id)" class="shrink-0 self-center flex items-center justify-center px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-800/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-700/50 rounded-md text-sm transition-colors active:scale-95">
+                                    📷 {{ translate('Photo') }}
+                                </button>
+                            </div>
+                            <template class="hidden sm:contents">
+                                <template v-if="getPhotoFitCount(colIndex) >= row[col.id].length">
+                                    <button v-for="(imgSrc, pIdx) in row[col.id]" :key="'photo-' + pIdx" type="button" tabindex="-1"
+                                        @click.stop="viewPhoto(row[col.id], pIdx, { rowId: row.id, colId: col.id })"
+                                        class="shrink-0 rounded overflow-hidden border border-indigo-200/60 dark:border-indigo-700/50 hover:opacity-80 transition-opacity"
+                                        :data-tooltip="`${pIdx + 1}/${row[col.id].length} ${translate('Photo')}`">
+                                        <img :src="imgSrc" class="w-7 h-7 object-cover" alt="">
+                                    </button>
+                                </template>
+                                <button v-else type="button" tabindex="-1" @click.stop="viewPhoto(row[col.id], 0, { rowId: row.id, colId: col.id })"
+                                    class="inline-flex items-center gap-1.5 px-1.5 py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-800/50 border border-indigo-200 dark:border-indigo-700/50 rounded text-xs text-indigo-600 dark:text-indigo-400 transition-colors"
+                                    :data-tooltip="`${row[col.id].length} ${translate('Photo')}`">
+                                    <img :src="row[col.id][0]" class="w-6 h-6 rounded object-cover border border-indigo-200/60 dark:border-indigo-700/50 shrink-0" alt="">
+                                    <span class="font-semibold">{{ row[col.id].length }}</span>
+                                </button>
+                                <button @click="triggerPhotoUpload(row, col.id)" class="shrink-0 flex items-center justify-center bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 border border-dashed border-gray-300 dark:border-gray-500 rounded text-gray-400 hover:text-indigo-500 transition-colors active:scale-95">
+                                    ➕
                                 </button>
                             </template>
-                            <button v-else type="button" tabindex="-1" @click.stop="viewPhoto(row[col.id], 0, { rowId: row.id, colId: col.id })"
-                                class="inline-flex items-center gap-1.5 px-1.5 py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-800/50 border border-indigo-200 dark:border-indigo-700/50 rounded text-xs text-indigo-600 dark:text-indigo-400 transition-colors"
-                                :data-tooltip="`${row[col.id].length} ${translate('Photo')}`">
-                                <img :src="row[col.id][0]" class="w-6 h-6 rounded object-cover border border-indigo-200/60 dark:border-indigo-700/50 shrink-0" alt="">
-                                <span class="font-semibold">{{ row[col.id].length }}</span>
-                            </button>
-                            <button @click="triggerPhotoUpload(row, col.id)" class="shrink-0 flex items-center justify-center bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 border border-dashed border-gray-300 dark:border-gray-500 rounded text-gray-400 hover:text-indigo-500 transition-colors active:scale-95">
-                                ➕
-                            </button>
                         </template>
                         <template v-else>
                             <button v-if="!isPrinting" @click="triggerPhotoUpload(row, col.id)" class="px-3 py-1.5 sm:py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-800/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-700/50 rounded-md text-sm transition-colors flex items-center gap-1 shadow-sm active:scale-95 shrink-0">
@@ -2040,7 +2075,7 @@
 <TdxModal v-if="tdxModal.isOpen" :ctx="tdxCtx" />
 <TdxDepartureModal v-if="tdxBigDeparture.isOpen" :modal="tdxBigDeparture" :now-tick="tdxNowTick" :get-countdown="(d, delay) => getTdxCountdownText(d, tdxBigDeparture.date, delay)" @close="tdxBigDeparture.isOpen = false" @refresh="refreshTdxBigDeparture" />
 <MoodPicker v-if="moodPicker.isOpen" :modal="moodPicker" @select="selectMood" @close="closeMoodPicker" />
-<PhotoViewer v-if="photoViewer.isOpen" :viewer="photoViewer" :row-index="photoViewerRowIndex" :total-rows="filteredRows.length" :can-step="canStepPhotoViewer" :can-navigate="canNavigatePhotoViewer" @overlay-click="onPhotoViewerClick" @touch-start="onPhotoViewerTouchStart" @touch-end="onPhotoViewerTouchEnd" @step="stepPhotoViewer" @navigate="navigatePhotoViewer" @clear-all="clearAllPhotosInViewer" @delete-photo="deletePhotoInViewer" />
+<PhotoViewer v-if="photoViewer.isOpen" :viewer="photoViewer" :row-index="photoViewerRowIndex" :total-rows="filteredRows.length" :can-step="canStepPhotoViewer" :can-navigate="canNavigatePhotoViewer" @overlay-click="onPhotoViewerClick" @touch-start="onPhotoViewerTouchStart" @touch-end="onPhotoViewerTouchEnd" @step="stepPhotoViewer" @navigate="navigatePhotoViewer" @clear-all="clearAllPhotosInViewer" @delete-photo="deletePhotoInViewer" @select="selectPhotoViewerIndex" />
 <AttachmentViewer v-if="attachmentViewer.isOpen" :viewer="attachmentViewer" :files="attachmentViewerFiles" :file="attachmentViewerFile" @close="closeAttachmentViewer" @step="stepAttachmentViewer" @download="downloadAttachment" @delete="deleteAttachmentInViewer" />
 <AttachmentListModal v-if="attachmentList.isOpen" :list="attachmentList" :files="attachmentListFiles" @close="closeAttachmentList" @preview="previewAttachmentFromList" @delete="deleteAttachmentFromList" @upload="onAttachmentListUpload" @clear-all="clearAllAttachments" />
 <div v-if="!isPrinting"
@@ -2799,6 +2834,7 @@ export default {
         const newColTargetLang = ref(currentLanguage.value || 'en')
         const translatingCells = ref({})
         const translatePendingGesture = ref({})
+        const expandedPhotoCells = ref({})
         const getDefaultExchangeCurrencies = (lang = currentLanguage.value) => {
             const from = defaultCurrencyByLang[lang] || 'USD'
             const to = from === 'USD' ? 'TWD' : 'USD'
@@ -3331,6 +3367,9 @@ export default {
                 openGlobalMenu(event, row, col)
             } else if (col.type === 'number') {
                 openCalculatorModal(row, col)
+            } else if (col.type === 'photo') {
+                const key = `${row.id}-${col.id}`
+                expandedPhotoCells.value[key] = !expandedPhotoCells.value[key]
             } else if (isCellTextExpandable(col.type)) {
                 openCellTextModal(row, col)
             }
@@ -14106,6 +14145,44 @@ export default {
             sharedAttachInput.click()
         }
 
+        const buildPhotoViewerStrip = () => {
+            const { rowId, colId } = photoViewer.value
+            if (!rowId || !colId) return []
+            const col = columns.value.find(c => c.id === colId)
+            if (!col || col.type !== 'photo') return []
+            const curIdx = filteredRows.value.findIndex(r => r.id === rowId)
+            if (curIdx === -1) return []
+            const items = []
+            const lo = Math.max(0, curIdx - 2)
+            const hi = Math.min(filteredRows.value.length - 1, curIdx + 2)
+            for (let i = lo; i <= hi; i++) {
+                const row = filteredRows.value[i]
+                getPhotoViewerRowPhotos(row, col.id).forEach((src, pIdx) => {
+                    items.push({ src, rowId: row.id, idx: pIdx })
+                })
+            }
+            return items
+        }
+
+        const buildPhotoViewerAlbum = () => {
+            const { rowId, colId } = photoViewer.value
+            if (!rowId || !colId) return []
+            const col = columns.value.find(c => c.id === colId)
+            if (!col || col.type !== 'photo') return []
+            const items = []
+            for (const row of filteredRows.value) {
+                getPhotoViewerRowPhotos(row, col.id).forEach((src, pIdx) => {
+                    items.push({ src, rowId: row.id, idx: pIdx })
+                })
+            }
+            return items
+        }
+
+        const refreshPhotoViewerLists = () => {
+            photoViewer.value.strip = buildPhotoViewerStrip()
+            photoViewer.value.album = buildPhotoViewerAlbum()
+        }
+
         const viewPhoto = (urls, currentIndex, context = null) => {
             photoViewer.value = {
                 isOpen: true,
@@ -14114,6 +14191,7 @@ export default {
                 rowId: context?.rowId || null,
                 colId: context?.colId || null
             }
+            refreshPhotoViewerLists()
         }
 
         const getPhotoViewerRowPhotos = (row, colId) => {
@@ -14146,6 +14224,7 @@ export default {
                 currentIndex: direction > 0 ? 0 : Math.max(0, target.photos.length - 1),
                 rowId: target.row.id
             }
+            refreshPhotoViewerLists()
         }
 
         const canStepPhotoViewer = (direction) => {
@@ -14168,6 +14247,24 @@ export default {
                     navigatePhotoViewer(-1)
                 }
             }
+        }
+
+        const selectPhotoViewerIndex = (item) => {
+            if (!item) return
+            if (item.rowId === photoViewer.value.rowId) {
+                photoViewer.value.currentIndex = item.idx
+                return
+            }
+            const row = filteredRows.value.find(r => r.id === item.rowId)
+            const photos = row ? getPhotoViewerRowPhotos(row, photoViewer.value.colId) : []
+            if (!photos.length) return
+            photoViewer.value = {
+                ...photoViewer.value,
+                urls: photos,
+                currentIndex: item.idx,
+                rowId: item.rowId
+            }
+            refreshPhotoViewerLists()
         }
 
         const photoViewerTouch = { x: 0, y: 0, swiped: false }
@@ -17337,6 +17434,7 @@ export default {
             translateTargetLangOptions,
             translatingCells,
             translatePendingGesture,
+            expandedPhotoCells,
             isBrowserTranslatorSupported,
             canGoogleSheetsTranslate,
             canTranslateCells,
@@ -17590,6 +17688,7 @@ export default {
             clearAllPhotosInViewer,
             triggerPhotoUpload,
             stepPhotoViewer,
+            selectPhotoViewerIndex,
             navigatePhotoViewer,
             canNavigatePhotoViewer,
             canStepPhotoViewer,
