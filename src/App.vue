@@ -2922,7 +2922,7 @@ export default {
         const openCalculatorModal = (row, col) => {
             if (!row || !col) return
             document.activeElement?.blur?.()
-            calculatorModal.value = { isOpen: true, rowId: row.id, colId: col.id, colLabel: col.label || col.id }
+            calculatorModal.value = { isOpen: true, rowId: row.id, colId: col.id, colLabel: col.label || col.id, value: row[col.id] }
         }
         const closeCalculatorModal = () => {
             calculatorModal.value.isOpen = false

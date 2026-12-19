@@ -37,7 +37,8 @@ export default {
     },
     emits: ['save', 'close'],
     setup(props, { emit }) {
-        const expr = ref('')
+        const initExpr = () => String(props.modal.value ?? '').replace(/,/g, '')
+        const expr = ref(initExpr())
         const justEvaluated = ref(false)
 
         const OP_LABEL = { '+': '+', '-': '−', '*': '×', '/': '÷', '%': '%' }
@@ -191,10 +192,10 @@ export default {
 
         watch(() => props.modal.isOpen, (open) => {
             if (open) {
-                expr.value = String(props.modal.value ?? '')
+                expr.value = initExpr()
                 justEvaluated.value = false
             }
-        })
+        }, { immediate: true })
 
         onMounted(() => window.addEventListener('keydown', onKeydown))
         onUnmounted(() => window.removeEventListener('keydown', onKeydown))
