@@ -17135,7 +17135,9 @@ export default {
                 let hasPromptedUpdate = false
                 const justReloaded = (() => {
                     try {
-                        const ts = Number(sessionStorage.getItem('ty_sw_reloaded_at') || 0)
+                        const swTs = Number(sessionStorage.getItem('ty_sw_reloaded_at') || 0)
+                        const preloadTs = Number(sessionStorage.getItem('ty_preload_reload_at') || 0)
+                        const ts = Math.max(swTs, preloadTs)
                         if (ts && Date.now() - ts < 10000) {
                             sessionStorage.removeItem('ty_sw_reloaded_at')
                             return true

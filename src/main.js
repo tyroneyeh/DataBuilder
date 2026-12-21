@@ -8,7 +8,9 @@ window.addEventListener('vite:preloadError', () => {
         const key = 'ty_preload_reload_at'
         const last = Number(sessionStorage.getItem(key) || 0)
         if (Date.now() - last > 10000) {
-            sessionStorage.setItem(key, String(Date.now()))
+            const now = String(Date.now())
+            sessionStorage.setItem(key, now)
+            sessionStorage.setItem('ty_sw_reloaded_at', now)
             window.location.reload()
         }
     } catch {}
