@@ -377,9 +377,9 @@
                     <div v-else-if="isCalcType(col.type)"
                         class="flex-1 min-w-0 sm:w-full print:w-full print:text-black print:bg-transparent rounded text-right sm:text-right print:text-right text-base print:py-0 print:px-0 print:text-sm print:!text-center"
                         :class="col.type === 'minus' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : (col.type === 'divide' ? 'text-violet-700 dark:text-violet-300 font-semibold' : 'text-blue-700 dark:text-blue-300 font-semibold')"
-                        :data-tooltip="getRowNumericValue(row, col).toLocaleString()"
+                        :data-tooltip="getCalcCellDisplay(row, col)"
                         @click="speakFeedback($event.target.innerText)">
-                        {{ formatColNumber(col, getRowNumericValue(row, col)) }}
+                        {{ getCalcCellDisplay(row, col) }}
                     </div>
                     <div v-else-if="col.type === 'translate'"
                         class="relative flex-1 min-w-0 sm:w-full sm:min-h-[32px] print:w-full rounded bg-indigo-50/50 dark:bg-indigo-900/30 print:bg-transparent min-h-[40px] flex items-center justify-end sm:justify-start print:justify-start">
@@ -3894,10 +3894,15 @@ export default {
                 opts.push({value: 'exchange', label: translate('Exchange Rate')})
             }
             const numCount = columns.value.filter(col => isNumericType(col.type)).length
-            if (numCount > 1) {
+            const addMinusCount = columns.value.filter(col => isNumericType(col.type) || col.type === 'date' || col.type === 'time').length
+            if (addMinusCount > 1) {
                 opts.push(
                     {value: 'add', label: translate('Add (A + B)')},
-                    {value: 'minus', label: translate('Minus (A - B)')},
+                    {value: 'minus', label: translate('Minus (A - B)')}
+                )
+            }
+            if (numCount > 1) {
+                opts.push(
                     {value: 'multiply', label: translate('Multiply (A × B)')},
                     {value: 'divide', label: translate('Divide (A ÷ B)')}
                 )
@@ -6696,6 +6701,12 @@ export default {
         }
 
         const numberColumns = computed(() => columns.value.filter(col => isNumericType(col.type)))
+        const calcOperandColumns = computed(() => {
+            if (newColType.value === 'add' || newColType.value === 'minus') {
+                return columns.value.filter(col => isNumericType(col.type) || col.type === 'date' || col.type === 'time')
+            }
+            return numberColumns.value
+        })
         const translatableColumns = computed(() => columns.value.filter(col => ['text', 'category'].includes(col.type)))
         const aiSourceColumns = computed(() => columns.value.filter(col => !['photo', 'ai', 'attachment', 'whiteboard'].includes(col.type)))
         const weatherSourceColumns = computed(() => columns.value.filter(col => ['location', 'text', 'category'].includes(col.type)))
@@ -7053,6 +7064,60 @@ export default {
             return calcValue(row[colId])
         }
 
+        const parseDateUtcMs = (val) => {
+            const m = String(val || '').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)
+            if (!m) return null
+            return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+        }
+        const parseTimeMinutes = (val) => {
+            const m = String(val || '').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/)
+            if (!m) return null
+            const h = Number(m[1]), min = Number(m[2]), sec = m[3] ? Number(m[3]) : 0
+            if (h < 0 || h > 23 || min < 0 || min > 59 || sec < 0 || sec > 59) return null
+            return h * 60 + min + sec / 60
+        }
+        const getCalcDateOrTimeResult = (row, colDef, columnsData = columns.value) => {
+            if (!row || !colDef || (colDef.type !== 'add' && colDef.type !== 'minus')) return null
+            const cols = columnsData || columns.value
+            const colA = cols.find(c => c.id === colDef.opA)
+            const colB = cols.find(c => c.id === colDef.opB)
+            if (!colA || !colB) return null
+            const sign = colDef.type === 'minus' ? -1 : 1
+            if (colA.type === 'date' && isNumericType(colB.type)) {
+                const baseMs = parseDateUtcMs(row[colA.id])
+                if (baseMs === null) return ''
+                const days = Math.round(getOperandNumericValue(row, colB.id, 1, cols))
+                const d = new Date(baseMs + sign * days * 86400000)
+                return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
+            }
+            if (colDef.type === 'add' && isNumericType(colA.type) && colB.type === 'date') {
+                const baseMs = parseDateUtcMs(row[colB.id])
+                if (baseMs === null) return ''
+                const days = Math.round(getOperandNumericValue(row, colA.id, 1, cols))
+                const d = new Date(baseMs + days * 86400000)
+                return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
+            }
+            if (colA.type === 'time' && isNumericType(colB.type)) {
+                const baseMin = parseTimeMinutes(row[colA.id])
+                if (baseMin === null) return ''
+                const hrs = getOperandNumericValue(row, colB.id, 1, cols)
+                const total = (((Math.round(baseMin + sign * hrs * 60)) % 1440) + 1440) % 1440
+                return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+            }
+            if (colDef.type === 'add' && isNumericType(colA.type) && colB.type === 'time') {
+                const baseMin = parseTimeMinutes(row[colB.id])
+                if (baseMin === null) return ''
+                const hrs = getOperandNumericValue(row, colA.id, 1, cols)
+                const total = (((Math.round(baseMin + hrs * 60)) % 1440) + 1440) % 1440
+                return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+            }
+            return null
+        }
+        const getCalcCellDisplay = (row, colDef, columnsData = columns.value) => {
+            const dt = getCalcDateOrTimeResult(row, colDef, columnsData)
+            if (dt !== null) return dt
+            return formatColNumber(colDef, getRowNumericValue(row, colDef, 0, columnsData))
+        }
         const getRowNumericValue = (row, colDef, depth = 0, columnsData = columns.value) => {
             if (!row || !colDef || depth > 4) return 0
             if (colDef.type === 'number') return calcValue(row[colDef.id])
@@ -7077,8 +7142,31 @@ export default {
             }
             if (colDef.type === 'multiply') return getOperandNumericValue(row, colDef.opA, depth + 1, columnsData) * getOperandNumericValue(row, colDef.opB, depth + 1, columnsData)
             if (colDef.type === 'multiply3') return getOperandNumericValue(row, colDef.opA, depth + 1, columnsData) * getOperandNumericValue(row, colDef.opB, depth + 1, columnsData) * getOperandNumericValue(row, colDef.opC, depth + 1, columnsData)
-            if (colDef.type === 'minus') return getOperandNumericValue(row, colDef.opA, depth + 1, columnsData) - getOperandNumericValue(row, colDef.opB, depth + 1, columnsData)
-            if (colDef.type === 'add') return getOperandNumericValue(row, colDef.opA, depth + 1, columnsData) + getOperandNumericValue(row, colDef.opB, depth + 1, columnsData)
+            if (colDef.type === 'minus' || colDef.type === 'add') {
+                const cols = columnsData || columns.value
+                const colA = cols.find(c => c.id === colDef.opA)
+                const colB = cols.find(c => c.id === colDef.opB)
+                if (colA?.type === 'date' && colB?.type === 'date' && colDef.type === 'minus') {
+                    const dA = parseDateUtcMs(row[colA.id])
+                    const dB = parseDateUtcMs(row[colB.id])
+                    if (dA === null || dB === null) return 0
+                    return Math.round((dA - dB) / 86400000)
+                }
+                if (colA?.type === 'time' && colB?.type === 'time' && colDef.type === 'minus') {
+                    const mA = parseTimeMinutes(row[colA.id])
+                    const mB = parseTimeMinutes(row[colB.id])
+                    if (mA === null || mB === null) return 0
+                    let diff = mA - mB
+                    if (diff < 0) diff += 1440
+                    return Math.round((diff / 60) * 100) / 100
+                }
+                if (colA?.type === 'date' || colB?.type === 'date' || colA?.type === 'time' || colB?.type === 'time') {
+                    return 0
+                }
+                const vA = getOperandNumericValue(row, colDef.opA, depth + 1, columnsData)
+                const vB = getOperandNumericValue(row, colDef.opB, depth + 1, columnsData)
+                return colDef.type === 'minus' ? vA - vB : vA + vB
+            }
             if (colDef.type === 'divide') {
                 const denom = getOperandNumericValue(row, colDef.opB, depth + 1, columnsData)
                 if (denom === 0) return 0
@@ -17466,7 +17554,7 @@ export default {
             newAnswerInputStyle, newAnswerOptionsColId,
             answerWorkspaceCols, answerWorkspaceOptions, answerKeySourceColumns, createAnswerWorkspaceForCol,
             newLookupWorkspace, newLookupKeyColId, newLookupTargetKeyColId, newLookupValueColId, lookupWorkspaceCols, createLookupWorkspaceForCol,
-            newColAiPrompt, newColDecimals, newColLabel, newColTargetLang, newColType, numberColumns, 
+            newColAiPrompt, newColDecimals, newColLabel, newColTargetLang, newColType, numberColumns, calcOperandColumns, 
             playTestSound, rows, savedKeysList, shareSettings, sheetImportUrl, showGistTokenTips, 
             stockSourceCol, summarySettings, tdxClientId, tdxClientSecret, toggleDarkMode, 
             toggleDefaultShareTotalPeriod, translatableColumns, translate, translateSourceCol, 
@@ -17699,6 +17787,8 @@ export default {
             formulaB,
             formulaC,
             numberColumns,
+            calcOperandColumns,
+            getCalcCellDisplay,
             outputToScreen,
             outputType,
             exportIncludePhotos,
