@@ -1,7 +1,7 @@
 {
   "name": "ty-data-builder",
   "private": true,
-  "version": "1.14.13",
+  "version": "1.14.16",
   "type": "module",
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
@@ -27,7 +27,7 @@
     "jszip": "^3.10.2",
     "konva": "^10.14.0",
     "leaflet": "^1.9.4",
-    "markdown-it": "^15.1.1",
+    "markdown-it": "^15.2.0",
     "monaco-editor": "^0.58.0",
     "qrcode": "^1.5.4",
     "tesseract.js": "^7.0.0",
@@ -39,7 +39,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-vue": "^6.1.2",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vite-plugin-singlefile": "^2.3.4"
   }
 }

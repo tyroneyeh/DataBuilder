@@ -153,7 +153,8 @@ async function recoverStaleShell(forceReload = false) {
     } catch {}
 }
 
-async function cacheFirstAsset(request) {
+async function cacheFirstAsset(event) {
+    const { request } = event
     const cache = await caches.open(CACHE_NAME)
     const cached = await cache.match(request)
     if (cached) {
@@ -169,7 +170,7 @@ async function cacheFirstAsset(request) {
             recoverStaleShell(isEntryScriptPath(request))
             return new Response('', { status: 404, statusText: 'Not Found' })
         }
-        await putInCache(request, response.clone())
+        event.waitUntil(putInCache(request, response.clone()))
         return response
     } catch {
         return Response.error()
@@ -199,43 +200,59 @@ async function staleWhileRevalidateNavigation(event) {
     const cache = await caches.open(CACHE_NAME)
     const cachedResponse = await cache.match(APP_SHELL_URL)
 
-    const refreshFromNetwork = (async () => {
-        try {
-            const response = await fetchWithTimeout(APP_SHELL_URL, VERSION_CHECK_TIMEOUT_MS)
-            if (response && response.ok && response.type === 'basic') {
-                const responseToCache = response.redirected
-                    ? new Response(await response.clone().arrayBuffer(), {
-                        status: response.status,
-                        statusText: response.statusText,
-                        headers: response.headers
-                    })
-                    : response.clone()
-                const changed = cachedResponse ? await navigationChanged(cachedResponse, responseToCache) : false
-                await precacheShellAssets(responseToCache.clone())
-                await putInCache(APP_SHELL_URL, responseToCache.clone())
-                if (changed) {
-                    await notifyClientsNewVersion()
-                }
-                return responseToCache
-            }
-        } catch {}
-        return null
-    })()
-
     if (cachedResponse) {
-        event.waitUntil(refreshFromNetwork)
+        event.waitUntil((async () => {
+            try {
+                const response = await fetchWithTimeout(APP_SHELL_URL, VERSION_CHECK_TIMEOUT_MS)
+                if (response && response.ok && response.type === 'basic') {
+                    const responseToCache = response.redirected
+                        ? new Response(await response.clone().arrayBuffer(), {
+                            status: response.status,
+                            statusText: response.statusText,
+                            headers: response.headers
+                        })
+                        : response.clone()
+                    const changed = await navigationChanged(cachedResponse, responseToCache)
+                    if (changed) {
+                        await precacheShellAssets(responseToCache.clone())
+                    }
+                    await putInCache(APP_SHELL_URL, responseToCache.clone())
+                    if (changed) {
+                        await notifyClientsNewVersion()
+                    }
+                }
+            } catch {}
+        })())
         return cachedResponse
     }
 
-    return (await refreshFromNetwork) || Response.error()
+    try {
+        const response = await fetch(APP_SHELL_URL, {
+            cache: 'no-cache',
+            credentials: 'same-origin'
+        })
+        if (response && response.ok && response.type === 'basic') {
+            const responseToCache = response.redirected
+                ? new Response(await response.clone().arrayBuffer(), {
+                    status: response.status,
+                    statusText: response.statusText,
+                    headers: response.headers
+                })
+                : response.clone()
+            event.waitUntil(putInCache(APP_SHELL_URL, responseToCache.clone()))
+            return responseToCache
+        }
+        return response
+    } catch {
+        return Response.error()
+    }
 }
 
 self.addEventListener('install', (event) => {
     event.waitUntil((async () => {
         try {
             const res = await fetch(new Request(APP_SHELL_URL, { cache: 'no-cache', credentials: 'same-origin' }))
-            await putInCache(APP_SHELL_URL, res.clone())
-            await precacheShellAssets(res)
+            await putInCache(APP_SHELL_URL, res)
         } catch {}
         await self.skipWaiting()
     })())
@@ -298,7 +315,7 @@ self.addEventListener('fetch', (event) => {
     }
 
     if (isImmutableAsset(url)) {
-        event.respondWith(cacheFirstAsset(request))
+        event.respondWith(cacheFirstAsset(event))
     } else {
         event.respondWith(staleWhileRevalidateAsset(event))
     }
