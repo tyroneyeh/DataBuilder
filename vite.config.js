@@ -521,8 +521,13 @@ export default defineConfig(({ command }) => ({
                     groups: [
                         {
                             name: 'vendor',
-                            test: /node_modules[\\/](vue[\\/]|@vue[\\/]|workbox-window)|@oxc-project[\\/+\-]runtime/,
+                            test: /node_modules[\\/](vue[\\/]|@vue[\\/]|workbox-window)|@oxc-project[\\/+\-]runtime|plugin-vue:export-helper|vite\/preload-helper/,
                             priority: 20,
+                        },
+                        {
+                            name: 'app-shared',
+                            test: /src[\\/](utils|constants|barcode)\.js$|src[\\/]modules[\\/]calcExpr\.js$/,
+                            priority: 18,
                         },
                         {
                             name: 'markdown',
