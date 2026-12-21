@@ -10,7 +10,10 @@
 <div
     v-if="modal.isOpen"
     class="fixed -inset-1 z-[70] bg-black text-white flex flex-col select-none touch-pan-y"
-    :class="standbyLocked ? 'cursor-default' : 'cursor-pointer'"
+    :class="[
+        standbyLocked ? 'cursor-default' : 'cursor-pointer',
+        isAlertRinging && alertConfig.shake ? 'standby-alert-ringing' : ''
+    ]"
     :style="{ transform: `translate(${standbyJitter.x}px, ${standbyJitter.y}px)` }"
     @click="onStandbyTap"
     @wheel="onStandbyWheel"
@@ -19,7 +22,80 @@
 >
     <div class="flex items-center justify-between px-5 pt-4">
         <div class="text-4xl sm:text-5xl font-mono font-bold tabular-nums tracking-tight portrait:hidden">{{ nowClock }}</div>
-        <div class="ml-auto flex items-center gap-1.5" @click.stop>
+        <div class="ml-auto flex items-center gap-1.5 relative" @click.stop>
+            <button
+                type="button"
+                @click="toggleAlertMenu"
+                class="h-9 px-2.5 rounded-full flex items-center justify-center gap-1 text-sm transition-colors"
+                :class="isAlertRinging
+                    ? 'bg-red-600 text-white animate-pulse'
+                    : (alertConfig.minutes > 0 ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30' : 'text-gray-400 hover:text-white hover:bg-white/10')"
+                :title="translate('Departure reminder')"
+                :data-tooltip="translate('Departure reminder')"
+            >
+                <span>🔔</span>
+                <span v-if="alertConfig.minutes > 0" class="text-xs font-mono font-bold">{{ alertConfig.minutes }}m</span>
+            </button>
+            <div
+                v-if="alertMenuOpen"
+                class="absolute right-0 top-11 z-30 w-64 p-3 rounded-2xl bg-gray-900/95 border border-gray-700 shadow-2xl backdrop-blur-md text-left flex flex-col gap-3"
+                @click.stop
+            >
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-gray-200">🔔 {{ translate('Remind before departure') }}</span>
+                    <button type="button" @click="alertMenuOpen = false" class="text-xs text-gray-400 hover:text-white px-1">✕</button>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    <button
+                        v-for="m in [0, 3, 5, 10, 15, 30]"
+                        :key="'am-' + m"
+                        type="button"
+                        @click="setAlertMinutes(m)"
+                        class="px-2.5 py-1 rounded-lg text-xs font-bold font-mono transition-colors"
+                        :class="alertConfig.minutes === m
+                            ? 'bg-amber-500 text-black'
+                            : 'bg-gray-800 text-gray-300 hover:bg-gray-700'"
+                    >{{ m === 0 ? translate('Off') : `${m}m` }}</button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-gray-400 shrink-0">{{ translate('Custom') }}:</span>
+                    <input
+                        type="number"
+                        min="0"
+                        max="120"
+                        :value="alertConfig.minutes || ''"
+                        @input="setAlertMinutes($event.target.value)"
+                        placeholder="0"
+                        class="w-20 px-2 py-1 rounded-lg bg-gray-800 border border-gray-700 text-sm font-mono text-white outline-none focus:border-amber-500"
+                    >
+                    <span class="text-xs text-gray-400">{{ translate('min') }}</span>
+                </div>
+                <div class="flex items-center gap-1.5 pt-1 border-t border-gray-800">
+                    <button
+                        type="button"
+                        @click="toggleAlertOption('sound')"
+                        class="flex-1 py-1.5 rounded-lg text-xs font-bold border transition-colors"
+                        :class="alertConfig.sound ? 'bg-indigo-500/25 border-indigo-500 text-indigo-300' : 'bg-gray-800/70 border-gray-700 text-gray-500'"
+                    >🔊 {{ translate('Sound') }}</button>
+                    <button
+                        type="button"
+                        @click="toggleAlertOption('vibrate')"
+                        class="flex-1 py-1.5 rounded-lg text-xs font-bold border transition-colors"
+                        :class="alertConfig.vibrate ? 'bg-indigo-500/25 border-indigo-500 text-indigo-300' : 'bg-gray-800/70 border-gray-700 text-gray-500'"
+                    >📳 {{ translate('Vibrate') }}</button>
+                    <button
+                        type="button"
+                        @click="toggleAlertOption('shake')"
+                        class="flex-1 py-1.5 rounded-lg text-xs font-bold border transition-colors"
+                        :class="alertConfig.shake ? 'bg-indigo-500/25 border-indigo-500 text-indigo-300' : 'bg-gray-800/70 border-gray-700 text-gray-500'"
+                    >💥 {{ translate('Shake') }}</button>
+                </div>
+                <button
+                    type="button"
+                    @click="testStandbyAlert"
+                    class="w-full py-1.5 rounded-lg text-xs font-bold bg-gray-800 hover:bg-gray-700 text-amber-300 border border-gray-700 transition-colors"
+                >🧪 {{ translate('Test reminder') }}</button>
+            </div>
             <button
                 v-if="!standbyLocked"
                 type="button"
@@ -45,7 +121,13 @@
             >✕</button>
         </div>
     </div>
-    <div class="flex-1 flex flex-col items-center justify-center gap-4 px-6 min-h-0">
+    <div class="flex-1 flex flex-col items-center justify-center gap-4 px-6 min-h-0" :class="isAlertRinging && alertConfig.shake ? 'standby-shake-anim' : ''">
+        <button
+            v-if="isAlertRinging"
+            type="button"
+            @click.stop="stopStandbyAlert"
+            class="px-5 py-2.5 rounded-full bg-red-600 hover:bg-red-500 text-white font-bold text-sm shadow-lg shadow-red-600/40 animate-bounce flex items-center gap-2"
+        >🔕 {{ translate('Dismiss reminder') }}</button>
         <div v-if="modal.loading && !standbyFocus" class="text-lg text-gray-400">
             <span class="inline-block animate-spin mr-2">⏳</span>{{ translate('Loading...') }}
         </div>
@@ -110,9 +192,148 @@ export default {
         const standbyJitter = ref({ x: 0, y: 0 })
         const standbyListEl = ref(null)
         const nowClock = ref('')
+        const alertMenuOpen = ref(false)
+        const isAlertRinging = ref(false)
+
+        const ALERT_STORAGE_KEY = 'ty_tdx_standby_alert'
+        const loadAlertConfig = () => {
+            try {
+                const raw = JSON.parse(localStorage.getItem(ALERT_STORAGE_KEY) || 'null')
+                if (raw && typeof raw === 'object') {
+                    return {
+                        minutes: Math.max(0, Math.min(120, Math.floor(Number(raw.minutes) || 0))),
+                        sound: raw.sound !== false,
+                        vibrate: raw.vibrate !== false,
+                        shake: raw.shake !== false
+                    }
+                }
+            } catch {}
+            return { minutes: 0, sound: true, vibrate: true, shake: true }
+        }
+        const alertConfig = ref(loadAlertConfig())
+        const saveAlertConfig = () => {
+            try { localStorage.setItem(ALERT_STORAGE_KEY, JSON.stringify(alertConfig.value)) } catch {}
+        }
 
         let standbyTimer = null
         let wakeLockSentinel = null
+        let alertAudioCtx = null
+        let alertRepeatTimer = null
+        let alertAutoStopTimer = null
+        let lastAlertFiredKey = ''
+
+        const unlockAlertAudio = () => {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext
+                if (!Ctx) return null
+                if (!alertAudioCtx) alertAudioCtx = new Ctx()
+                if (alertAudioCtx.state === 'suspended') alertAudioCtx.resume().catch(() => {})
+                return alertAudioCtx
+            } catch {
+                return null
+            }
+        }
+
+        const playAlertChime = () => {
+            const ctx = unlockAlertAudio()
+            if (!ctx) return
+            try {
+                const now = ctx.currentTime
+                const freqs = [880, 1174.66, 1318.51]
+                freqs.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator()
+                    const gain = ctx.createGain()
+                    osc.type = 'sine'
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.16)
+                    gain.gain.setValueAtTime(0.0001, now + idx * 0.16)
+                    gain.gain.exponentialRampToValueAtTime(0.28, now + idx * 0.16 + 0.02)
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.16 + 0.24)
+                    osc.connect(gain)
+                    gain.connect(ctx.destination)
+                    osc.start(now + idx * 0.16)
+                    osc.stop(now + idx * 0.16 + 0.26)
+                })
+            } catch {}
+        }
+
+        const fireAlertPulse = () => {
+            if (alertConfig.value.sound) playAlertChime()
+            if (alertConfig.value.vibrate && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                try { navigator.vibrate([260, 120, 260, 120, 420]) } catch {}
+            }
+        }
+
+        const stopStandbyAlert = () => {
+            isAlertRinging.value = false
+            if (alertRepeatTimer) {
+                clearInterval(alertRepeatTimer)
+                alertRepeatTimer = null
+            }
+            if (alertAutoStopTimer) {
+                clearTimeout(alertAutoStopTimer)
+                alertAutoStopTimer = null
+            }
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                try { navigator.vibrate(0) } catch {}
+            }
+        }
+
+        const startStandbyAlert = (durationMs = 30000) => {
+            stopStandbyAlert()
+            isAlertRinging.value = true
+            fireAlertPulse()
+            alertRepeatTimer = setInterval(() => {
+                if (!isAlertRinging.value) return
+                fireAlertPulse()
+            }, 2400)
+            alertAutoStopTimer = setTimeout(() => {
+                stopStandbyAlert()
+            }, durationMs)
+        }
+
+        const toggleAlertMenu = () => {
+            unlockAlertAudio()
+            if (isAlertRinging.value) {
+                stopStandbyAlert()
+                return
+            }
+            alertMenuOpen.value = !alertMenuOpen.value
+        }
+
+        const setAlertMinutes = (val) => {
+            unlockAlertAudio()
+            const n = Math.max(0, Math.min(120, Math.floor(Number(val) || 0)))
+            alertConfig.value = { ...alertConfig.value, minutes: n }
+            lastAlertFiredKey = ''
+            saveAlertConfig()
+        }
+
+        const toggleAlertOption = (key) => {
+            unlockAlertAudio()
+            alertConfig.value = { ...alertConfig.value, [key]: !alertConfig.value[key] }
+            saveAlertConfig()
+        }
+
+        const testStandbyAlert = () => {
+            unlockAlertAudio()
+            alertMenuOpen.value = false
+            startStandbyAlert(5000)
+        }
+
+        const checkStandbyReminder = () => {
+            const mins = alertConfig.value.minutes
+            if (!standbyActive.value || !mins || mins <= 0) return
+            const focus = standbyFocus.value
+            if (!focus) return
+            const ts = departureTs(focus)
+            if (ts == null) return
+            const remainMs = ts - standbyNow.value
+            if (remainMs < 0 || remainMs > mins * 60000) return
+            const key = `${standbyItemKey(focus)}@${mins}`
+            if (lastAlertFiredKey === key) return
+            lastAlertFiredKey = key
+            startStandbyAlert(30000)
+        }
 
         const standbyActive = computed(() => Boolean(props.modal.isOpen))
 
@@ -197,6 +418,14 @@ export default {
         }
 
         const onStandbyTap = () => {
+            if (isAlertRinging.value) {
+                stopStandbyAlert()
+                return
+            }
+            if (alertMenuOpen.value) {
+                alertMenuOpen.value = false
+                return
+            }
             if (!standbyLocked.value) emit('close')
         }
 
@@ -243,6 +472,7 @@ export default {
                 const picked = standbyItems.value.find(item => standbyItemKey(item) === selectedStandbyKey.value)
                 if (!picked || isDeparted(picked)) selectedStandbyKey.value = ''
             }
+            checkStandbyReminder()
             standbyJitter.value = { x: Math.floor(Math.random() * 5) - 2, y: Math.floor(Math.random() * 5) - 2 }
             const d = new Date()
             standbyTimer = setTimeout(standbyTick, Math.max(1000, 60000 - ((d.getSeconds() % 60) * 1000 + d.getMilliseconds()) + 250))
@@ -256,6 +486,7 @@ export default {
                 const picked = standbyItems.value.find(item => standbyItemKey(item) === selectedStandbyKey.value)
                 if (!picked || isDeparted(picked)) selectedStandbyKey.value = ''
             }
+            checkStandbyReminder()
         })
 
         const startStandbyTimer = () => {
@@ -279,6 +510,8 @@ export default {
                 requestStandbyWakeLock()
             } else {
                 stopStandbyTimer()
+                stopStandbyAlert()
+                alertMenuOpen.value = false
                 try { await wakeLockSentinel?.release() } catch {}
                 wakeLockSentinel = null
             }
@@ -299,10 +532,40 @@ export default {
         onUnmounted(() => {
             document.removeEventListener('visibilitychange', onVisibilityChange)
             stopStandbyTimer()
+            stopStandbyAlert()
+            if (alertAudioCtx) {
+                try { alertAudioCtx.close() } catch {}
+                alertAudioCtx = null
+            }
             try { wakeLockSentinel?.release() } catch {}
         })
 
-        return { translate, standbyLocked, isDeparted, selectStandbyItem, onStandbyTap, onStandbyWheel, onStandbyTouchStart, onStandbyTouchMove, standbyListEl, nowClock, standbyJitter, standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown }
+        return {
+            translate, standbyLocked, isDeparted, selectStandbyItem, onStandbyTap, onStandbyWheel,
+            onStandbyTouchStart, onStandbyTouchMove, standbyListEl, nowClock, standbyJitter,
+            standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown,
+            alertMenuOpen, isAlertRinging, alertConfig, toggleAlertMenu, setAlertMinutes,
+            toggleAlertOption, testStandbyAlert, stopStandbyAlert
+        }
     }
 }
 </script>
+
+<style scoped>
+@keyframes standby-shake {
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+    15% { transform: translate3d(-10px, -4px, 0) rotate(-1.2deg); }
+    30% { transform: translate3d(10px, 4px, 0) rotate(1.2deg); }
+    45% { transform: translate3d(-8px, 3px, 0) rotate(-0.8deg); }
+    60% { transform: translate3d(8px, -3px, 0) rotate(0.8deg); }
+    75% { transform: translate3d(-4px, 2px, 0) rotate(-0.4deg); }
+}
+
+.standby-shake-anim {
+    animation: standby-shake 0.55s ease-in-out infinite;
+}
+
+.standby-alert-ringing {
+    box-shadow: inset 0 0 0 6px rgba(239, 68, 68, 0.85);
+}
+</style>
