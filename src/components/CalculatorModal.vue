@@ -3,20 +3,74 @@
     class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
     @click.self="close">
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-xs p-4">
-        <div class="flex items-center justify-between mb-3">
-            <h3 class="text-sm font-bold text-gray-900 dark:text-white truncate">🧮 {{ modal.colLabel || translate('Calc') }}</h3>
-            <button type="button" @click="close" class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600">✕</button>
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+            <h3 class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ mode === 'score' ? '🎯' : '🧮' }} {{ modal.colLabel || translate('Calc') }}</h3>
+            <button type="button" @click="close" class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600 shrink-0">✕</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1 p-1 rounded-lg bg-gray-100 dark:bg-gray-700/70 mb-3">
+            <button type="button" @click="switchMode('calc')"
+                class="py-1.5 rounded-md text-xs font-bold transition-colors"
+                :class="mode === 'calc' ? 'bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'">
+                🧮 {{ translate('Calculator') }}
+            </button>
+            <button type="button" @click="switchMode('score')"
+                class="py-1.5 rounded-md text-xs font-bold transition-colors"
+                :class="mode === 'score' ? 'bg-white dark:bg-gray-800 text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'">
+                🎯 {{ translate('Score') }}
+            </button>
         </div>
         <div class="rounded-lg bg-gray-900 dark:bg-black px-3 py-2 mb-3 text-right select-none">
-            <div class="text-[11px] text-gray-400 dark:text-gray-500 h-4 truncate">{{ previewText }}</div>
-            <div class="text-2xl font-mono text-white truncate">{{ displayText }}</div>
+            <div class="text-[11px] text-gray-400 dark:text-gray-500 h-4 truncate">{{ mode === 'score' ? scoreSubText : previewText }}</div>
+            <div class="font-mono text-white truncate tabular-nums" :class="mode === 'score' ? 'text-3xl font-bold' : 'text-2xl'">{{ mode === 'score' ? scoreDisplayText : displayText }}</div>
         </div>
-        <div class="grid grid-cols-4 gap-1.5">
-            <button v-for="k in keys" :key="k.label" type="button"
-                @click="press(k)"
-                class="h-11 rounded-md text-base font-bold transition-colors active:scale-95"
-                :class="k.cls">{{ k.label }}</button>
-        </div>
+        <template v-if="mode === 'calc'">
+            <div class="grid grid-cols-4 gap-1.5">
+                <button v-for="k in keys" :key="k.label" type="button"
+                    @click="press(k)"
+                    class="h-11 rounded-md text-base font-bold transition-colors active:scale-95"
+                    :class="k.cls">{{ k.label }}</button>
+            </div>
+        </template>
+        <template v-else>
+            <div class="grid grid-cols-2 gap-2 mb-2">
+                <button type="button" @click="addScore(-1)"
+                    class="h-14 rounded-lg text-2xl font-extrabold bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/60 active:scale-95 transition-all">−1</button>
+                <button type="button" @click="addScore(1)"
+                    class="h-14 rounded-lg text-2xl font-extrabold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-200 dark:hover:bg-emerald-900/60 active:scale-95 transition-all">+1</button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 mb-2">
+                <button type="button" @click="addScore(-10)" class="h-10 rounded-md text-sm font-bold bg-rose-50 dark:bg-rose-900/25 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/45 border border-rose-200 dark:border-rose-800/60 active:scale-95 transition-all">−10</button>
+                <button type="button" @click="addScore(-5)" class="h-10 rounded-md text-sm font-bold bg-rose-50 dark:bg-rose-900/25 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/45 border border-rose-200 dark:border-rose-800/60 active:scale-95 transition-all">−5</button>
+                <button type="button" @click="addScore(5)" class="h-10 rounded-md text-sm font-bold bg-emerald-50 dark:bg-emerald-900/25 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/45 border border-emerald-200 dark:border-emerald-800/60 active:scale-95 transition-all">+5</button>
+                <button type="button" @click="addScore(10)" class="h-10 rounded-md text-sm font-bold bg-emerald-50 dark:bg-emerald-900/25 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/45 border border-emerald-200 dark:border-emerald-800/60 active:scale-95 transition-all">+10</button>
+            </div>
+            <div class="flex items-center gap-1.5 mb-2.5">
+                <button type="button" @click="addCustomStep(-1)"
+                    class="w-11 h-9 rounded-md text-base font-bold bg-rose-50 dark:bg-rose-900/25 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/45 border border-rose-200 dark:border-rose-800/60 active:scale-95 transition-all shrink-0">−</button>
+                <div class="flex-1 flex items-center gap-1 px-2 h-9 rounded-md border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700/60">
+                    <span class="text-[11px] text-gray-400 dark:text-gray-400 shrink-0">{{ translate('Step') }}</span>
+                    <input type="number" v-model.number="customStep" min="0.01" step="any"
+                        class="w-full min-w-0 bg-transparent text-center font-mono text-sm font-bold text-gray-800 dark:text-white outline-none">
+                </div>
+                <button type="button" @click="addCustomStep(1)"
+                    class="w-11 h-9 rounded-md text-base font-bold bg-emerald-50 dark:bg-emerald-900/25 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/45 border border-emerald-200 dark:border-emerald-800/60 active:scale-95 transition-all shrink-0">+</button>
+            </div>
+            <div class="flex items-center gap-1.5 min-h-[28px]">
+                <div class="flex-1 flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+                    <span v-for="(item, idx) in recentScoreLogs" :key="idx"
+                        class="px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold shrink-0"
+                        :class="item.delta >= 0 ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300' : 'bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-300'">
+                        {{ item.label }}
+                    </span>
+                </div>
+                <button type="button" @click="undoScore" :disabled="!scoreHistory.length"
+                    class="px-2 h-7 rounded text-xs font-semibold bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed shrink-0 transition-colors"
+                    :title="translate('Undo')">↩</button>
+                <button type="button" @click="resetScore"
+                    class="px-2 h-7 rounded text-xs font-semibold bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 shrink-0 transition-colors"
+                    :title="translate('Reset')">{{ translate('Reset') }}</button>
+            </div>
+        </template>
         <div class="flex gap-1.5 mt-3">
             <button type="button" @click="close" class="flex-1 h-10 rounded-md text-sm font-bold bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600">{{ translate('Cancel') }}</button>
             <button type="button" @click="done" class="flex-1 h-10 rounded-md text-sm font-bold bg-emerald-500 text-white hover:bg-emerald-600 active:scale-95">✓ {{ translate('Done') }}</button>
@@ -40,6 +94,80 @@ export default {
         const initExpr = () => String(props.modal.value ?? '').replace(/,/g, '')
         const expr = ref(initExpr())
         const justEvaluated = ref(false)
+        const mode = ref('calc')
+        const scoreVal = ref(0)
+        const scoreStart = ref(0)
+        const customStep = ref(2)
+        const scoreHistory = ref([])
+
+        const normalizeNum = (n) => {
+            const num = Number(n)
+            return Number.isFinite(num) ? Number(num.toPrecision(12)) : 0
+        }
+
+        const syncScoreFromExpr = () => {
+            const raw = currentResult()
+            const n = normalizeNum(raw || 0)
+            scoreVal.value = n
+            scoreStart.value = n
+            scoreHistory.value = []
+        }
+
+        const switchMode = (nextMode) => {
+            if (mode.value === nextMode) return
+            if (nextMode === 'score') {
+                syncScoreFromExpr()
+            } else {
+                expr.value = String(scoreVal.value)
+                justEvaluated.value = true
+            }
+            mode.value = nextMode
+        }
+
+        const addScore = (delta) => {
+            const d = normalizeNum(delta)
+            if (!d) return
+            const prev = scoreVal.value
+            const next = normalizeNum(prev + d)
+            scoreVal.value = next
+            expr.value = String(next)
+            justEvaluated.value = true
+            scoreHistory.value.push({ prev, delta: d, label: d > 0 ? `+${d}` : `${d}` })
+            if (scoreHistory.value.length > 50) scoreHistory.value.shift()
+        }
+
+        const addCustomStep = (sign) => {
+            const step = Math.abs(Number(customStep.value) || 0)
+            if (!Number.isFinite(step) || step <= 0) return
+            addScore(sign * step)
+        }
+
+        const undoScore = () => {
+            const last = scoreHistory.value.pop()
+            if (!last) return
+            scoreVal.value = last.prev
+            expr.value = String(last.prev)
+            justEvaluated.value = true
+        }
+
+        const resetScore = () => {
+            if (scoreVal.value === 0) return
+            const prev = scoreVal.value
+            scoreVal.value = 0
+            expr.value = '0'
+            justEvaluated.value = true
+            scoreHistory.value.push({ prev, delta: -prev, label: '→0' })
+            if (scoreHistory.value.length > 50) scoreHistory.value.shift()
+        }
+
+        const scoreDisplayText = computed(() => normalizeNum(scoreVal.value).toLocaleString())
+        const scoreSubText = computed(() => {
+            const diff = normalizeNum(scoreVal.value - scoreStart.value)
+            if (!scoreHistory.value.length) return ''
+            const sign = diff > 0 ? `+${diff.toLocaleString()}` : diff.toLocaleString()
+            return `${scoreStart.value.toLocaleString()} (${sign})`
+        })
+        const recentScoreLogs = computed(() => scoreHistory.value.slice(-8))
 
         const OP_LABEL = { '+': '+', '-': '−', '*': '×', '/': '÷', '%': '%' }
 
@@ -160,7 +288,7 @@ export default {
         }
 
         const done = () => {
-            emit('save', currentResult())
+            emit('save', mode.value === 'score' ? String(normalizeNum(scoreVal.value)) : currentResult())
         }
 
         const close = () => emit('close')
@@ -171,6 +299,14 @@ export default {
             const ae = document.activeElement
             if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return
             const k = e.key
+            if (mode.value === 'score') {
+                if (k === '+' || k === 'ArrowUp' || k === ' ') { addScore(1); e.preventDefault() }
+                else if (k === '-' || k === 'ArrowDown') { addScore(-1); e.preventDefault() }
+                else if (k === 'Backspace' || k.toLowerCase() === 'z') { undoScore(); e.preventDefault() }
+                else if (k === 'Enter') { done(); e.preventDefault() }
+                else if (k === 'Escape') { close(); e.preventDefault() }
+                return
+            }
             if (/^[0-9]$/.test(k)) { press({ act: 'input', val: k }); e.preventDefault() }
             else if (k === '.') { press({ act: 'input', val: '.' }); e.preventDefault() }
             else if (k === '+' || k === '-' || k === '*' || k === '/' || k === '%') { press({ act: 'input', val: k }); e.preventDefault() }
@@ -194,13 +330,18 @@ export default {
             if (open) {
                 expr.value = initExpr()
                 justEvaluated.value = false
+                syncScoreFromExpr()
             }
         }, { immediate: true })
 
         onMounted(() => window.addEventListener('keydown', onKeydown))
         onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
-        return { keys, displayText, previewText, press, done, close, translate }
+        return {
+            keys, displayText, previewText, press, done, close, translate,
+            mode, switchMode, customStep, scoreHistory, recentScoreLogs,
+            scoreDisplayText, scoreSubText, addScore, addCustomStep, undoScore, resetScore
+        }
     }
 }
 </script>
