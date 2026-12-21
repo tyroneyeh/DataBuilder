@@ -1207,11 +1207,21 @@ export function createGoogleSyncModule(ctx) {
         return Date.now() > lastSync + 86400000 && (localUpdatedAt > lastSync || lastSync > 0)
     }
 
-    const checkAndAutoSyncAll = async (force = false) => {
-        if (isProcessing.value !== 0 || !navigator.onLine || !isAutoSyncEnabled.value || !sheetImportUrl.value.trim()) return false
+    const GCAL_LAST_SYNC_STORAGE = 'ty_gcal_last_sync_time'
+    const isGoogleCalendarSyncDue = (force = false) => {
+        if (!googleClientId.value.trim() || !googleCalendarPullId.value || isGoogleCalendarSyncing.value) return false
+        if (force) return true
+        const lastGcalSync = parseInt(localStorage.getItem(GCAL_LAST_SYNC_STORAGE), 10) || 0
+        return Date.now() > lastGcalSync + 86400000
+    }
 
-        const enabledKeys = googleSyncEnabledWorkspaces.value.filter(key => savedKeysList.value.includes(key))
-        if (!enabledKeys.length) return false
+    const checkAndAutoSyncAll = async (force = false) => {
+        if (isProcessing.value !== 0 || !navigator.onLine || !isAutoSyncEnabled.value) return false
+
+        const hasSheetsConfig = Boolean(sheetImportUrl.value.trim())
+        const enabledKeys = hasSheetsConfig
+            ? googleSyncEnabledWorkspaces.value.filter(key => savedKeysList.value.includes(key))
+            : []
 
         const dueKeys = []
         if (enabledKeys.includes(currentStorageKey.value) && isCurrentWorkspaceSyncDue(force)) {
@@ -1225,7 +1235,8 @@ export function createGoogleSyncModule(ctx) {
                 dueKeys.push(key)
             }
         }
-        if (!dueKeys.length) return false
+        const gcalDue = isGoogleCalendarSyncDue(force)
+        if (!dueKeys.length && !gcalDue) return false
 
         if (!(await ensureGoogleSyncAuth(force))) return false
 
@@ -1235,28 +1246,36 @@ export function createGoogleSyncModule(ctx) {
         }
 
         const otherKeys = dueKeys.filter(key => key !== currentStorageKey.value)
-        if (!otherKeys.length) return synced
-
-        isProcessing.value = 1
-        const failedKeys = []
-        try {
-            for (const key of otherKeys) {
-                try {
-                    if (await syncWorkspaceWithGoogleSheets(key, force)) synced = true
-                } catch (error) {
-                    failedKeys.push(key)
-                    console.warn(`Google Sheets sync failed for ${key}:`, error)
-                    if (error?.message?.includes('authorization') || error?.message?.includes('token')) {
-                        clearGoogleToken()
+        if (otherKeys.length) {
+            isProcessing.value = 1
+            const failedKeys = []
+            try {
+                for (const key of otherKeys) {
+                    try {
+                        if (await syncWorkspaceWithGoogleSheets(key, force)) synced = true
+                    } catch (error) {
+                        failedKeys.push(key)
+                        console.warn(`Google Sheets sync failed for ${key}:`, error)
+                        if (error?.message?.includes('authorization') || error?.message?.includes('token')) {
+                            clearGoogleToken()
+                        }
                     }
                 }
+            } finally {
+                isProcessing.value = 0
             }
-        } finally {
-            isProcessing.value = 0
+
+            if (failedKeys.length) {
+                showConfirm(`❌ ${translate('Failed to sync {count} worksheets to Google Sheets!', { count: failedKeys.length })}`, 1)
+            }
         }
 
-        if (failedKeys.length) {
-            showConfirm(`❌ ${translate('Failed to sync {count} worksheets to Google Sheets!', { count: failedKeys.length })}`, 1)
+        if (gcalDue) {
+            try {
+                if (await syncGoogleCalendarToWorkspace(null, { silent: !force })) synced = true
+            } catch (error) {
+                console.warn('Auto Google Calendar sync failed:', error)
+            }
         }
         return synced
     }
@@ -1948,6 +1967,7 @@ export function createGoogleSyncModule(ctx) {
 
             storedGcalWsKey.value = wsKey
             localStorage.setItem(GCAL_PULL_WS_STORAGE, wsKey)
+            localStorage.setItem(GCAL_LAST_SYNC_STORAGE, String(now))
             markGcalYearSynced(calId, String(yearNum))
             if (!silent) {
                 googleCalendarSyncMessage.value = translate('Synced {added} new, {updated} updated ({ws})')
@@ -1955,6 +1975,7 @@ export function createGoogleSyncModule(ctx) {
                     .replace('{updated}', String(updatedCount))
                     .replace('{ws}', wsKey)
             }
+            return true
         } catch (err) {
             if (!silent) {
                 console.error('Sync Google Calendar failed:', err)
