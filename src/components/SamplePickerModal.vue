@@ -9,7 +9,7 @@
                 <span>{{ translate('Choose Sample Templates') }}</span>
             </h3>
             <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
-                {{ translate('Select one or more sample workspaces to get started, or start with a blank workspace.') }}
+                {{ translate('Select a sample workspace to get started, or start with a blank workspace.') }}
             </p>
         </div>
 
@@ -18,9 +18,9 @@
                 v-for="tpl in modal.templates"
                 :key="tpl.id"
                 type="button"
-                @click="toggle(tpl.id)"
+                @click="select(tpl.id)"
                 class="w-full text-left p-3 rounded-lg border-2 flex items-start gap-3 transition-all"
-                :class="modal.selectedIds.includes(tpl.id)
+                :class="modal.selectedIds[0] === tpl.id
                     ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-900/30'
                     : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700/40 hover:border-indigo-300 dark:hover:border-indigo-600'"
             >
@@ -34,11 +34,11 @@
                     </div>
                 </div>
                 <span
-                    class="w-5 h-5 rounded-md border flex items-center justify-center text-xs shrink-0 mt-0.5 transition-colors"
-                    :class="modal.selectedIds.includes(tpl.id)
-                        ? 'bg-indigo-600 border-indigo-600 text-white'
+                    class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-colors"
+                    :class="modal.selectedIds[0] === tpl.id
+                        ? 'border-indigo-600 bg-white dark:bg-gray-800'
                         : 'border-gray-300 dark:border-gray-500 bg-white dark:bg-gray-800'"
-                >{{ modal.selectedIds.includes(tpl.id) ? '✓' : '' }}</span>
+                ><span v-if="modal.selectedIds[0] === tpl.id" class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span></span>
             </button>
         </div>
 
@@ -80,12 +80,10 @@ export default {
             }
             return item[baseKey] || ''
         }
-        const toggle = (id) => {
-            const idx = props.modal.selectedIds.indexOf(id)
-            if (idx >= 0) props.modal.selectedIds.splice(idx, 1)
-            else props.modal.selectedIds.push(id)
+        const select = (id) => {
+            props.modal.selectedIds = [id]
         }
-        return { translate, pickText, toggle }
+        return { translate, pickText, select }
     }
 }
 </script>
