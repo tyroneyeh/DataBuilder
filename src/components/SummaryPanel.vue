@@ -73,7 +73,7 @@
                 class="flex items-center justify-end select-none cursor-pointer"
             >
                 <div v-if="hasDateColumn && yearFilters.length > 1" class="flex flex-wrap gap-1.5 items-center justify-center sm:border-r border-gray-200 dark:border-gray-600 pr-2">
-                    <span class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium flex items-center mr-1">📅 {{ translate('Year') }}:</span>
+                    <span class="hidden sm:flex text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium items-center mr-1">📅 {{ translate('Year') }}:</span>
                     <button
                         v-for="y in yearFilters" :key="y.year"
                         @click.stop="toggleFilter('year', y.year)"
@@ -85,7 +85,7 @@
                     </button>
                 </div>
                 <div v-if="hasDateColumn" class="flex flex-wrap gap-1.5 items-center justify-center pr-2">
-                    <span class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium flex items-center mr-1">📅 {{ translate('Month') }}:</span>
+                    <span class="hidden sm:flex text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium items-center mr-1">📅 {{ translate('Month') }}:</span>
                     <button
                         v-for="m in monthFilters" :key="m.month"
                         @click.stop="toggleFilter('month', m.month)"
