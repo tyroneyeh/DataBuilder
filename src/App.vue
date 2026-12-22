@@ -6701,6 +6701,45 @@ export default {
         }
 
         const numberColumns = computed(() => columns.value.filter(col => isNumericType(col.type)))
+        const isCalcOperandPairValid = (opType, colA, colB) => {
+            if (!colA || !colB) return true
+            const aDate = colA.type === 'date'
+            const bDate = colB.type === 'date'
+            const aTime = colA.type === 'time'
+            const bTime = colB.type === 'time'
+            if (opType === 'add') {
+                if ((aDate || aTime) && (bDate || bTime)) return false
+                return true
+            }
+            if (opType === 'minus') {
+                if ((aDate && bTime) || (aTime && bDate)) return false
+                if (isNumericType(colA.type) && (bDate || bTime)) return false
+                return true
+            }
+            return isNumericType(colA.type) && isNumericType(colB.type)
+        }
+        const isCalcOptionDisabled = (slot, col) => {
+            if (!col) return false
+            if (slot === 'A') {
+                if (col.id === formulaB.value || col.id === formulaC.value) return true
+                const colB = columns.value.find(c => c.id === formulaB.value)
+                return colB ? !isCalcOperandPairValid(newColType.value, col, colB) : false
+            }
+            if (slot === 'B') {
+                if (col.id === formulaA.value || col.id === formulaC.value) return true
+                const colA = columns.value.find(c => c.id === formulaA.value)
+                return colA ? !isCalcOperandPairValid(newColType.value, colA, col) : false
+            }
+            return col.id === formulaA.value || col.id === formulaB.value
+        }
+        watch([newColType, formulaA], () => {
+            if (!isCalcType(newColType.value) || !formulaA.value || !formulaB.value) return
+            const colA = columns.value.find(c => c.id === formulaA.value)
+            const colB = columns.value.find(c => c.id === formulaB.value)
+            if (colA && colB && !isCalcOperandPairValid(newColType.value, colA, colB)) {
+                formulaB.value = ''
+            }
+        })
         const calcOperandColumns = computed(() => {
             if (newColType.value === 'add' || newColType.value === 'minus') {
                 return columns.value.filter(col => isNumericType(col.type) || col.type === 'date' || col.type === 'time')
@@ -17554,7 +17593,7 @@ export default {
             newAnswerInputStyle, newAnswerOptionsColId,
             answerWorkspaceCols, answerWorkspaceOptions, answerKeySourceColumns, createAnswerWorkspaceForCol,
             newLookupWorkspace, newLookupKeyColId, newLookupTargetKeyColId, newLookupValueColId, lookupWorkspaceCols, createLookupWorkspaceForCol,
-            newColAiPrompt, newColDecimals, newColLabel, newColTargetLang, newColType, numberColumns, calcOperandColumns, 
+            newColAiPrompt, newColDecimals, newColLabel, newColTargetLang, newColType, numberColumns, calcOperandColumns, isCalcOptionDisabled, 
             playTestSound, rows, savedKeysList, shareSettings, sheetImportUrl, showGistTokenTips, 
             stockSourceCol, summarySettings, tdxClientId, tdxClientSecret, toggleDarkMode, 
             toggleDefaultShareTotalPeriod, translatableColumns, translate, translateSourceCol, 
