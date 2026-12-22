@@ -89,11 +89,14 @@
                 v-if="isWorkspaceMenuOpen"
                 class="absolute right-0 top-full w-[160px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-xl rounded-md z-[99] flex flex-col overflow-hidden transform origin-top-right"
             >
-                <button type="button" @click="openWorkspaceModal('add')" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 transition-colors">➕ {{ translate('Add') }}</button>
-                <button type="button" @click="openWorkspaceModal('rename')" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-gray-700 dark:text-gray-200 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 transition-colors">✏️ {{ translate('Rename') }}</button>
-                <button type="button" @click="deleteWorkspace" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-gray-700 text-left flex items-center gap-2 transition-colors">✖ {{ translate('Delete') }}</button>
-                <button type="button" @click="openSampleTemplatesFromMenu" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 text-left flex items-center gap-2 border-t border-gray-100 dark:border-gray-700 transition-colors">✨ {{ translate('Sample Templates') }}</button>
-                <button type="button" @click="startOnboardingTour(true)" class="px-3 py-3 sm:py-2 text-base sm:text-sm text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 text-left flex items-center gap-2 transition-colors">📖 {{ translate('User Guide') }}</button>
+                <button type="button" @click="openWorkspaceModal('add')" class="ws-menu-item text-gray-700 dark:text-gray-200 hover:bg-gray-100">➕ {{ translate('Add') }}</button>
+                <button type="button" @click="openWorkspaceModal('rename')" class="ws-menu-item text-gray-700 dark:text-gray-200 hover:bg-gray-100">✏️ {{ translate('Rename') }}</button>
+                <button type="button" @click="deleteWorkspace" class="ws-menu-item text-red-600 dark:text-red-400 hover:bg-red-50">✖ {{ translate('Delete') }}</button>
+                <button type="button" @click="mergeDuplicates()" class="ws-menu-item ws-menu-divider text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50">🔀 {{ translate('Merge Duplicates') }}</button>
+                <button type="button" @click="toggleAllNotes" class="ws-menu-item text-blue-600 dark:text-blue-400 hover:bg-blue-50">{{ areAllExpanded ? '🔼 ' + translate('Collapse All Notes') : '🔽 ' + translate('Expand All Notes') }}</button>
+                <button type="button" @click="clearStorage" class="ws-menu-item text-red-600 dark:text-red-400 hover:bg-red-50">🗑️ {{ translate('Clear Data') }}</button>
+                <button type="button" @click="openSampleTemplatesFromMenu" class="ws-menu-item ws-menu-divider text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50">✨ {{ translate('Sample Templates') }}</button>
+                <button type="button" @click="startOnboardingTour(true)" class="ws-menu-item text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50">📖 {{ translate('User Guide') }}</button>
             </div>
         </div>
 
@@ -9557,6 +9560,7 @@ export default {
         }
 
         const toggleAllNotes = () => {
+            isWorkspaceMenuOpen.value = false
             const newState = !areAllExpanded.value
             rows.value.forEach(row => {
                 row.isExpanded = newState
@@ -9638,6 +9642,7 @@ export default {
         }
 
         const mergeDuplicates = async (isSilent = false) => {
+            isWorkspaceMenuOpen.value = false
 
             if (!isSilent && !await showConfirm(translate('Are you sure you want to merge duplicates?'))) {
                 return
@@ -12277,6 +12282,7 @@ export default {
         const restoreFromGist = callImportExport('restoreFromGist')
 
         const clearStorage = async () => {
+            isWorkspaceMenuOpen.value = false
             if(await showConfirm(translate('Are you sure you want to clear all data?') +' '+ currentStorageKey.value)) {
                 saveScrollPosition.cancel()
                 clearRestoreScrollTimers()

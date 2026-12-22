@@ -43,17 +43,6 @@
                         <span v-else>⬇️ {{ translate('Pull from Sheets') }}</span>
                     </button>
                 </div>
-                <div class="w-full text-right sm:text-left flex flex-wrap justify-center sm:justify-end gap-1">
-                    <button @click="mergeDuplicates" class="text-sm text-emerald-600 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 underline transition-colors p-2 whitespace-nowrap">
-                        {{ translate('Merge Duplicates') }}
-                    </button>
-                    <button @click="toggleAllNotes" class="text-sm text-blue-500 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 underline transition-colors p-2 whitespace-nowrap">
-                        {{ areAllExpanded ? translate('Collapse All Notes') : translate('Expand All Notes') }}
-                    </button>
-                    <button @click="clearStorage" class="text-sm text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 underline transition-colors p-2 whitespace-nowrap">
-                        {{ translate('Clear Data') }}
-                    </button>
-                </div>
             </div>
 
             <div v-if="outputToScreen" class="flex flex-col mt-4 gap-3">

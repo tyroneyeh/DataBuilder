@@ -183,6 +183,12 @@ input[type="time"]:hover::-webkit-calendar-picker-indicator {
     .panel-chevron {
         @apply w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 group-hover:text-indigo-500 group-hover:bg-indigo-50 dark:group-hover:bg-gray-600 transition-all;
     }
+    .ws-menu-item {
+        @apply px-3 py-3 sm:py-2 text-base sm:text-sm text-left flex items-center gap-2 transition-colors dark:hover:bg-gray-700;
+    }
+    .ws-menu-divider {
+        @apply border-t border-gray-100 dark:border-gray-700;
+    }
 }
 
 html.is-processing,
