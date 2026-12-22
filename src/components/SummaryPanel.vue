@@ -67,11 +67,10 @@
     </div>
     <div ref="chartContainer" v-show="canOpenSummary && isChartOpen" class="w-full mt-2 mb-2"
         :style="!isPrinting && lockedChartMinHeight ? { minHeight: lockedChartMinHeight + 'px' } : undefined">
-        <div v-if="!isPrinting && (hasDateColumn || (summarySettings.showFilters && hasNumericSummary))" class="w-full flex flex-col mx-auto bg-gray-50 dark:bg-gray-700/30 p-2 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5">
+        <div v-if="!isPrinting && summarySettings.showFilters && (hasDateColumn || hasNumericSummary)" class="w-full flex flex-col mx-auto bg-gray-50 dark:bg-gray-700/30 p-2 rounded-lg text-sm border border-gray-100 dark:border-gray-700 gap-2.5">
             <div v-if="!isPrinting"
-                @click="summarySettings.showFilters && toggleChartSection('filter')"
-                class="flex items-center justify-end select-none"
-                :class="summarySettings.showFilters ? 'cursor-pointer' : ''"
+                @click="toggleChartSection('filter')"
+                class="flex items-center justify-end select-none cursor-pointer"
             >
                 <div v-if="hasDateColumn && yearFilters.length > 1" class="flex flex-wrap gap-1.5 items-center justify-center sm:border-r border-gray-200 dark:border-gray-600 pr-2">
                     <span class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium flex items-center mr-1">📅 {{ translate('Year') }}:</span>
@@ -97,11 +96,11 @@
                         {{ m.month.toString().padStart(2, '0') }}
                     </button>
                 </div>
-                <span v-if="summarySettings.showFilters" class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
+                <span class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
                     <span class="transform transition-transform duration-300" :class="isFilterOpen ? 'rotate-180' : 'rotate-0'">▼</span>
                 </span>
             </div>
-            <div v-show="summarySettings.showFilters && isFilterOpen" class="w-full flex flex-wrap gap-2 items-center justify-center border-gray-200/80 dark:border-gray-600/60">
+            <div v-show="isFilterOpen" class="w-full flex flex-wrap gap-2 items-center justify-center border-gray-200/80 dark:border-gray-600/60">
                 <div v-if="!isSummaryCountMode" class="flex items-center justify-between w-full sm:w-auto sm:border-r border-gray-200 dark:border-gray-600 sm:pr-4">
                     <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">🏷️ {{ translate('Label') }}:</span>
                     <select v-model="selectedChartCatColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
