@@ -6,8 +6,8 @@
                 <span class="transform transition-transform duration-300" :class="isSettingsOpen ? 'rotate-180' : 'rotate-0'">▼</span>
             </div>
         </div>
-        <div class="grid transition-all duration-500 ease-in-out" :class="isSettingsOpen ? 'grid-rows-[1fr] opacity-100 mt-4' : 'grid-rows-[0fr] opacity-0 mt-0'">
-            <div class="overflow-hidden">
+        <div v-if="isSettingsOpen" class="mt-4">
+            <div>
 
                 <div v-if="!isPrinting" class="flex gap-4 mb-4">
                     <button

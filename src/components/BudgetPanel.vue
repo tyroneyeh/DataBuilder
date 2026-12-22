@@ -9,8 +9,7 @@
                 <span class="transform transition-transform duration-300" :class="isBudgetOpen ? 'rotate-180' : 'rotate-0'">▼</span>
             </div>
         </div>
-        <div class="grid transition-all duration-500 ease-in-out" :class="isBudgetOpen ? 'grid-rows-[1fr] opacity-100 mt-2' : 'grid-rows-[0fr] opacity-0 mt-0 print:hidden'">
-            <div class="overflow-hidden">
+        <div v-if="isBudgetOpen" class="mt-2 print:mt-2">
                 <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm bg-gray-50 dark:bg-gray-800/50">
                 <table class="w-full border-collapse bg-white dark:bg-gray-800 text-sm">
                     <thead class="bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
@@ -104,7 +103,6 @@
                     </button>
                 </div>
                 </div>
-            </div>
         </div>
     </div>
 </template>

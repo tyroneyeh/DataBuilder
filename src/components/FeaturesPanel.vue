@@ -6,8 +6,8 @@
                 <span class="transform transition-transform duration-300" :class="isFeaturesOpen ? 'rotate-180' : 'rotate-0'">▼</span>
             </div>
         </div>
-        <div class="grid transition-all duration-500 ease-in-out" :class="isFeaturesOpen ? 'grid-rows-[1fr] opacity-100 mt-4' : 'grid-rows-[0fr] opacity-0 mt-0'">
-            <div class="flex flex-wrap gap-3 overflow-hidden">
+        <div v-if="isFeaturesOpen" class="mt-4">
+            <div class="flex flex-wrap gap-3">
                 <input type="file" ref="fileInput" accept=".json,.csv,.zip" multiple class="hidden" @change="handleFileUpload">
 
                 <button @click="triggerFileUpload" class="flex bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-700 text-white px-5 py-2.5 rounded-xl transition-all font-bold shadow-sm active:scale-95 w-full sm:w-auto items-center justify-center gap-2">📂 {{ translate('Upload (JSON/CSV)') }}</button>

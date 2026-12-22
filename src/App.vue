@@ -184,7 +184,7 @@
         data-tour="table"
         @scroll="handleTableScroll"
         :style="!isPrinting && lockedTableMinHeight ? { minHeight: lockedTableMinHeight + 'px' } : undefined"
-        class="[overflow-anchor:none] mb-2 print:mb-0 border-none sm:border border-gray-300 dark:border-gray-700 sm:rounded-b shadow-none sm:shadow-sm bg-gray-50 dark:bg-gray-800/50 sm:bg-transparent dark:sm:bg-transparent transition-colors duration-300 max-h-[80vh] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden overflow-y-auto overflow-x-hidden sm:overflow-x-auto print:overflow-visible print:block print:h-auto print:max-h-none"
+        class="[overflow-anchor:none] mb-2 print:mb-0 border-none sm:border border-gray-300 dark:border-gray-700 sm:rounded-b shadow-none sm:shadow-sm bg-gray-50 dark:bg-gray-800/50 sm:bg-transparent dark:sm:bg-transparent max-h-[80vh] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden overflow-y-auto overflow-x-hidden sm:overflow-x-auto print:overflow-visible print:block print:h-auto print:max-h-none"
     >
     <table :key="currentStorageKey" :style="{ '--mobile-label-w': mobileCardLabelWidth }" class="w-full min-w-full border-collapse relative print:w-full block sm:table print:table" @click="openGlobalMenu">
         <thead class="hidden sm:table-header-group print:table-header-group bg-gray-100 dark:bg-gray-700 print:bg-gray-100 transition-colors">
@@ -4638,7 +4638,7 @@ export default {
         const toggleBudget = () => {
             isBudgetOpen.value = !isBudgetOpen.value
             if (isBudgetOpen.value) {
-                ensureCategoryBudgets()
+                requestAnimationFrame(() => ensureCategoryBudgets())
                 localStorage.setItem('ty_budget_open', 'true')
             } else {
                 localStorage.removeItem('ty_budget_open')
@@ -5399,6 +5399,7 @@ export default {
         }
         const stampModifiedRowsUpdatedAt = () => {
             const updatedAtCols = columns.value.filter(c => c.type === 'updatedAt')
+            if (!updatedAtCols.length && !isGoogleCalendarAutoPushEnabled()) return []
             const nowStr = updatedAtCols.length ? getDateTimeNow() : ''
             const modifiedIds = []
             const seenIds = new Set()
@@ -5536,13 +5537,13 @@ export default {
             if (isInitializing) return
             debouncedSave()
             updateTitle()
-            refreshYearFilters()
-            nextTick(() => {
-                scheduleSyncColumnWidths()
-            })
+            debouncedRefreshYearFilters()
         }, { flush: 'post' })
         watch(columns, () => {
             if (isInitializing) return
+            nextTick(() => {
+                scheduleSyncColumnWidths()
+            })
             if (isChartOpen.value) {
                 debouncedUpdateChart.cancel()
                 debouncedUpdateChart()
@@ -5556,8 +5557,8 @@ export default {
                 debouncedUpdateChart()
             }
         }, { deep: true, flush: 'post' })
-        watch([uniqueCategories, isBudgetOpen], ([_, open]) => {
-            if (open) ensureCategoryBudgets()
+        watch(uniqueCategories, () => {
+            if (isBudgetOpen.value) requestAnimationFrame(() => ensureCategoryBudgets())
         })
         watch(newColType, (newVal) => {
             const matched = typeOptions.value.find(opt => opt.value === newVal)
@@ -8911,8 +8912,6 @@ export default {
             disposeNoteEditor()
             noteEditor = window.monaco.editor.create(el, {
                 value: String(row.note ?? ''),
-                language: 'markdown',
-                theme: isDark.value ? 'vs-dark' : 'vs',
                 automaticLayout: true,
                 minimap: { enabled: false },
                 lineNumbers: 'off',
@@ -11409,8 +11408,16 @@ export default {
 
             onDataEdited()
 
-            const firstNewIdx = filteredRows.value.findIndex(r => r.id === newRowsToInsert[0].id)
-            const lastNewIdx = filteredRows.value.findIndex(r => r.id === lastNewRowId)
+            let firstNewIdx = -1
+            let lastNewIdx = -1
+            const firstNewId = newRowsToInsert[0].id
+            const fRows = filteredRows.value
+            for (let i = 0; i < fRows.length; i++) {
+                const rid = fRows[i].id
+                if (rid === firstNewId) firstNewIdx = i
+                if (rid === lastNewRowId) lastNewIdx = i
+                if (firstNewIdx !== -1 && lastNewIdx !== -1) break
+            }
             if (firstNewIdx !== -1 && lastNewIdx !== -1) {
                 selectEntireRows(Math.min(firstNewIdx, lastNewIdx), Math.max(firstNewIdx, lastNewIdx))
             }
@@ -11419,9 +11426,6 @@ export default {
                 await jumpTableToRow(lastNewRowId)
             } else {
                 await jumpTableToBottom()
-                await nextTick()
-                const rowEl = tableContainer.value?.querySelector(`tr[data-id="${lastNewRowId}"]`)
-                if (rowEl) rowEl.scrollIntoView({ block: 'end', behavior: 'auto' })
             }
         }
 
@@ -11440,6 +11444,7 @@ export default {
                 showConfirm(translate('Clipboard is empty'), 1)
                 return
             }
+            await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)))
             await addRowsFromText(trimmed)
         }
 
@@ -13521,6 +13526,9 @@ export default {
                 return { month: m, active: existing ? existing.active : true, value, isSum: useSum, heat: heatLevel(value, minMonthValue, maxMonthValue) }
             })
         }
+        const debouncedRefreshYearFilters = debounce(() => {
+            refreshYearFilters()
+        }, 250)
 
         let syncColWidthsRAF = null
         const syncColumnWidths = () => {
@@ -17452,6 +17460,12 @@ export default {
                 refreshAllStockColumns(false)
                 syncAllTranslateColumns()
             }, 800)
+
+            runWhenIdle(() => {
+                import('./components/BudgetPanel.vue').catch(() => {})
+                import('./components/FeaturesPanel.vue').catch(() => {})
+                import('./components/SettingsPanel.vue').catch(() => {})
+            }, 1500)
 
             const initialQuickAdd = parseQuickAddHash(window.location.hash.slice(1))
             const searchParams = new URLSearchParams(window.location.search)
