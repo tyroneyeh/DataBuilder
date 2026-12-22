@@ -70,6 +70,12 @@
             >📋</button>
             <button
                 type="button"
+                @click="addRow()"
+                class="text-green-600 hover:text-green-700 dark:text-green-500 dark:hover:text-green-400 active:bg-green-100 dark:active:bg-gray-700 px-2.5 sm:py-2 rounded transition-colors font-bold text-lg leading-none outline-none shrink-0"
+                :data-tooltip="translate('Click to add a row')"
+            >+</button>
+            <button
+                type="button"
                 @click.stop="isWorkspaceMenuOpen = !isWorkspaceMenuOpen"
                 class="text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 active:bg-indigo-100 dark:active:bg-gray-700 px-3 sm:py-2 rounded transition-colors font-bold leading-none rotate-90 outline-none relative"
             >•••</button>
@@ -2098,13 +2104,6 @@
         :data-tooltip="translate('Sync to sheets')"
     >
         <span class="leading-none">🔄</span>
-    </button>
-    <button
-        @click="addRow()"
-        class="fab-btn"
-        :data-tooltip="translate('Click to add a row')"
-    >
-        <span class="text-green-600 dark:text-green-500 font-bold text-2xl group-hover:scale-125 transition-transform">+</span>
     </button>
     <button
         v-show="!isAtTop"
