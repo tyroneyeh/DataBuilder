@@ -29,73 +29,13 @@
                 class="h-9 px-2.5 rounded-full flex items-center justify-center gap-1 text-sm transition-colors"
                 :class="isAlertRinging
                     ? 'bg-red-600 text-white animate-pulse'
-                    : (alertConfig.minutes > 0 ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30' : 'text-gray-400 hover:text-white hover:bg-white/10')"
+                    : (hasActiveAlert ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30' : 'text-gray-400 hover:text-white hover:bg-white/10')"
                 :title="translate('Departure reminder')"
                 :data-tooltip="translate('Departure reminder')"
             >
                 <span>🔔</span>
-                <span v-if="alertConfig.minutes > 0" class="text-xs font-mono font-bold">{{ alertConfig.minutes }}m</span>
+                <span v-if="alertBadgeText" class="text-xs font-mono font-bold">{{ alertBadgeText }}</span>
             </button>
-            <div
-                v-if="alertMenuOpen"
-                class="absolute right-0 top-11 z-30 w-64 p-3 rounded-2xl bg-gray-900/95 border border-gray-700 shadow-2xl backdrop-blur-md text-left flex flex-col gap-3"
-                @click.stop
-            >
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-gray-200">🔔 {{ translate('Remind before departure') }}</span>
-                    <button type="button" @click="alertMenuOpen = false" class="text-xs text-gray-400 hover:text-white px-1">✕</button>
-                </div>
-                <div class="flex flex-wrap gap-1.5">
-                    <button
-                        v-for="m in [0, 3, 5, 10, 15, 30]"
-                        :key="'am-' + m"
-                        type="button"
-                        @click="setAlertMinutes(m)"
-                        class="px-2.5 py-1 rounded-lg text-xs font-bold font-mono transition-colors"
-                        :class="alertConfig.minutes === m
-                            ? 'bg-amber-500 text-black'
-                            : 'bg-gray-800 text-gray-300 hover:bg-gray-700'"
-                    >{{ m === 0 ? translate('Off') : `${m}m` }}</button>
-                </div>
-                <div class="flex items-center gap-2">
-                    <span class="text-xs text-gray-400 shrink-0">{{ translate('Custom') }}:</span>
-                    <input
-                        type="number"
-                        min="0"
-                        max="120"
-                        :value="alertConfig.minutes || ''"
-                        @input="setAlertMinutes($event.target.value)"
-                        placeholder="0"
-                        class="w-20 px-2 py-1 rounded-lg bg-gray-800 border border-gray-700 text-sm font-mono text-white outline-none focus:border-amber-500"
-                    >
-                    <span class="text-xs text-gray-400">{{ translate('min') }}</span>
-                </div>
-                <div class="flex items-center gap-1.5 pt-1 border-t border-gray-800">
-                    <button
-                        type="button"
-                        @click="toggleAlertOption('sound')"
-                        class="flex-1 py-1.5 rounded-lg text-xs font-bold border transition-colors"
-                        :class="alertConfig.sound ? 'bg-indigo-500/25 border-indigo-500 text-indigo-300' : 'bg-gray-800/70 border-gray-700 text-gray-500'"
-                    >🔊 {{ translate('Sound') }}</button>
-                    <button
-                        type="button"
-                        @click="toggleAlertOption('vibrate')"
-                        class="flex-1 py-1.5 rounded-lg text-xs font-bold border transition-colors"
-                        :class="alertConfig.vibrate ? 'bg-indigo-500/25 border-indigo-500 text-indigo-300' : 'bg-gray-800/70 border-gray-700 text-gray-500'"
-                    >📳 {{ translate('Vibrate') }}</button>
-                    <button
-                        type="button"
-                        @click="toggleAlertOption('shake')"
-                        class="flex-1 py-1.5 rounded-lg text-xs font-bold border transition-colors"
-                        :class="alertConfig.shake ? 'bg-indigo-500/25 border-indigo-500 text-indigo-300' : 'bg-gray-800/70 border-gray-700 text-gray-500'"
-                    >💥 {{ translate('Shake') }}</button>
-                </div>
-                <button
-                    type="button"
-                    @click="testStandbyAlert"
-                    class="w-full py-1.5 rounded-lg text-xs font-bold bg-gray-800 hover:bg-gray-700 text-amber-300 border border-gray-700 transition-colors"
-                >🧪 {{ translate('Test reminder') }}</button>
-            </div>
             <button
                 v-if="!standbyLocked"
                 type="button"
@@ -121,13 +61,98 @@
             >✕</button>
         </div>
     </div>
+    <div
+        v-if="alertMenuOpen"
+        class="absolute inset-x-0 sm:left-auto sm:right-5 top-14 z-30 px-4 sm:px-0 sm:w-80"
+        @click.stop
+    >
+        <div
+            ref="alertMenuEl"
+            class="w-full p-4 rounded-2xl bg-gray-900/95 border border-gray-700 shadow-2xl backdrop-blur-md text-left flex flex-col gap-3 max-h-[calc(100vh-4.5rem)] overflow-y-auto overscroll-contain"
+        >
+            <div class="flex items-center justify-between">
+                <span class="text-sm font-bold text-gray-100">🔔 {{ translate('Departure reminder') }}</span>
+                <button type="button" @click="alertMenuOpen = false" class="text-sm text-gray-400 hover:text-white px-2 py-0.5">✕</button>
+            </div>
+            <div class="flex flex-col gap-2">
+                <span class="text-xs font-semibold text-gray-400">{{ translate('Remind before departure') }}</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button
+                        v-for="m in [0, 3, 5, 10, 15, 30]"
+                        :key="'am-' + m"
+                        type="button"
+                        @click="setAlertMinutes(m)"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold font-mono transition-colors"
+                        :class="alertConfig.minutes === m
+                            ? 'bg-amber-500 text-black'
+                            : 'bg-gray-800 text-gray-300 hover:bg-gray-700'"
+                    >{{ m === 0 ? translate('Off') : `${m}m` }}</button>
+                    <div class="flex items-center gap-1.5 ml-auto">
+                        <span class="text-xs text-gray-400 shrink-0">{{ translate('Custom') }}:</span>
+                        <input
+                            type="number"
+                            min="0"
+                            max="120"
+                            :value="alertConfig.minutes || ''"
+                            @input="setAlertMinutes($event.target.value)"
+                            placeholder="0"
+                            class="w-16 px-2 py-1 rounded-lg bg-gray-800 border border-gray-700 text-sm font-mono text-white outline-none focus:border-amber-500"
+                        >
+                        <span class="text-xs text-gray-400">{{ translate('min') }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex flex-col gap-2 pt-2 border-t border-gray-800">
+                <span class="text-xs font-semibold text-gray-400">⏰ {{ translate('Remind at time') }}</span>
+                <div class="flex items-center gap-2">
+                    <input
+                        type="time"
+                        :value="alertConfig.fixedTime"
+                        @input="setAlertFixedTime($event.target.value)"
+                        class="flex-1 px-3 py-1.5 rounded-lg bg-gray-800 border border-gray-700 text-sm font-mono text-white outline-none focus:border-amber-500 [color-scheme:dark]"
+                    >
+                    <button
+                        v-if="alertConfig.fixedTime"
+                        type="button"
+                        @click="setAlertFixedTime('')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 transition-colors shrink-0"
+                    >{{ translate('Off') }}</button>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 pt-2 border-t border-gray-800">
+                <button
+                    type="button"
+                    @click="toggleAlertOption('sound')"
+                    class="flex-1 py-2 rounded-lg text-xs font-bold border transition-colors"
+                    :class="alertConfig.sound ? 'bg-indigo-500/25 border-indigo-500 text-indigo-300' : 'bg-gray-800/70 border-gray-700 text-gray-500'"
+                >🔊 {{ translate('Sound') }}</button>
+                <button
+                    type="button"
+                    @click="toggleAlertOption('vibrate')"
+                    class="flex-1 py-2 rounded-lg text-xs font-bold border transition-colors"
+                    :class="alertConfig.vibrate ? 'bg-indigo-500/25 border-indigo-500 text-indigo-300' : 'bg-gray-800/70 border-gray-700 text-gray-500'"
+                >📳 {{ translate('Vibrate') }}</button>
+                <button
+                    type="button"
+                    @click="toggleAlertOption('shake')"
+                    class="flex-1 py-2 rounded-lg text-xs font-bold border transition-colors"
+                    :class="alertConfig.shake ? 'bg-indigo-500/25 border-indigo-500 text-indigo-300' : 'bg-gray-800/70 border-gray-700 text-gray-500'"
+                >💥 {{ translate('Shake') }}</button>
+            </div>
+            <button
+                type="button"
+                @click="testStandbyAlert"
+                class="w-full py-2 rounded-lg text-xs font-bold bg-gray-800 hover:bg-gray-700 text-amber-300 border border-gray-700 transition-colors"
+            >🧪 {{ translate('Test reminder') }}</button>
+        </div>
+    </div>
     <div class="flex-1 flex flex-col items-center justify-center gap-4 px-6 min-h-0" :class="isAlertRinging && alertConfig.shake ? 'standby-shake-anim' : ''">
         <button
             v-if="isAlertRinging"
             type="button"
             @click.stop="stopStandbyAlert"
             class="px-5 py-2.5 rounded-full bg-red-600 hover:bg-red-500 text-white font-bold text-sm shadow-lg shadow-red-600/40 animate-bounce flex items-center gap-2"
-        >🔕 {{ translate('Dismiss reminder') }}</button>
+        >🔕 {{ translate('Dismiss reminder') }}<span v-if="alertReason" class="font-mono">({{ alertReason }})</span></button>
         <div v-if="modal.loading && !standbyFocus" class="text-lg text-gray-400">
             <span class="inline-block animate-spin mr-2">⏳</span>{{ translate('Loading...') }}
         </div>
@@ -191,26 +216,44 @@ export default {
         const standbyNow = ref(Date.now())
         const standbyJitter = ref({ x: 0, y: 0 })
         const standbyListEl = ref(null)
+        const alertMenuEl = ref(null)
         const nowClock = ref('')
         const alertMenuOpen = ref(false)
         const isAlertRinging = ref(false)
+        const alertReason = ref('')
 
         const ALERT_STORAGE_KEY = 'ty_tdx_standby_alert'
+        const normalizeFixedTime = (val) => {
+            const m = String(val || '').trim().match(/^(\d{2}):(\d{2})$/)
+            if (!m) return ''
+            const h = Number(m[1])
+            const mi = Number(m[2])
+            if (h < 0 || h > 23 || mi < 0 || mi > 59) return ''
+            return `${m[1]}:${m[2]}`
+        }
         const loadAlertConfig = () => {
             try {
                 const raw = JSON.parse(localStorage.getItem(ALERT_STORAGE_KEY) || 'null')
                 if (raw && typeof raw === 'object') {
                     return {
                         minutes: Math.max(0, Math.min(120, Math.floor(Number(raw.minutes) || 0))),
+                        fixedTime: normalizeFixedTime(raw.fixedTime),
                         sound: raw.sound !== false,
                         vibrate: raw.vibrate !== false,
                         shake: raw.shake !== false
                     }
                 }
             } catch {}
-            return { minutes: 0, sound: true, vibrate: true, shake: true }
+            return { minutes: 0, fixedTime: '', sound: true, vibrate: true, shake: true }
         }
         const alertConfig = ref(loadAlertConfig())
+        const hasActiveAlert = computed(() => alertConfig.value.minutes > 0 || Boolean(alertConfig.value.fixedTime))
+        const alertBadgeText = computed(() => {
+            const parts = []
+            if (alertConfig.value.minutes > 0) parts.push(`${alertConfig.value.minutes}m`)
+            if (alertConfig.value.fixedTime) parts.push(alertConfig.value.fixedTime)
+            return parts.join(' · ')
+        })
         const saveAlertConfig = () => {
             try { localStorage.setItem(ALERT_STORAGE_KEY, JSON.stringify(alertConfig.value)) } catch {}
         }
@@ -221,6 +264,7 @@ export default {
         let alertRepeatTimer = null
         let alertAutoStopTimer = null
         let lastAlertFiredKey = ''
+        let lastFixedAlertFiredKey = ''
 
         const unlockAlertAudio = () => {
             try {
@@ -265,6 +309,7 @@ export default {
 
         const stopStandbyAlert = () => {
             isAlertRinging.value = false
+            alertReason.value = ''
             if (alertRepeatTimer) {
                 clearInterval(alertRepeatTimer)
                 alertRepeatTimer = null
@@ -278,9 +323,10 @@ export default {
             }
         }
 
-        const startStandbyAlert = (durationMs = 30000) => {
+        const startStandbyAlert = (durationMs = 30000, reason = '') => {
             stopStandbyAlert()
             isAlertRinging.value = true
+            alertReason.value = reason
             fireAlertPulse()
             alertRepeatTimer = setInterval(() => {
                 if (!isAlertRinging.value) return
@@ -308,6 +354,14 @@ export default {
             saveAlertConfig()
         }
 
+        const setAlertFixedTime = (val) => {
+            unlockAlertAudio()
+            const fixedTime = normalizeFixedTime(val)
+            alertConfig.value = { ...alertConfig.value, fixedTime }
+            lastFixedAlertFiredKey = ''
+            saveAlertConfig()
+        }
+
         const toggleAlertOption = (key) => {
             unlockAlertAudio()
             alertConfig.value = { ...alertConfig.value, [key]: !alertConfig.value[key] }
@@ -317,12 +371,30 @@ export default {
         const testStandbyAlert = () => {
             unlockAlertAudio()
             alertMenuOpen.value = false
-            startStandbyAlert(5000)
+            startStandbyAlert(5000, alertBadgeText.value)
         }
 
         const checkStandbyReminder = () => {
+            if (!standbyActive.value) return
+            const fixedTime = alertConfig.value.fixedTime
+            if (fixedTime) {
+                const m = fixedTime.match(/^(\d{2}):(\d{2})$/)
+                if (m) {
+                    const now = new Date(standbyNow.value)
+                    const targetTs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(m[1]), Number(m[2]), 0, 0).getTime()
+                    const diffMs = standbyNow.value - targetTs
+                    if (diffMs >= 0 && diffMs < 60000) {
+                        const fixedKey = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}@${fixedTime}`
+                        if (lastFixedAlertFiredKey !== fixedKey) {
+                            lastFixedAlertFiredKey = fixedKey
+                            startStandbyAlert(30000, fixedTime)
+                            return
+                        }
+                    }
+                }
+            }
             const mins = alertConfig.value.minutes
-            if (!standbyActive.value || !mins || mins <= 0) return
+            if (!mins || mins <= 0) return
             const focus = standbyFocus.value
             if (!focus) return
             const ts = departureTs(focus)
@@ -332,7 +404,7 @@ export default {
             const key = `${standbyItemKey(focus)}@${mins}`
             if (lastAlertFiredKey === key) return
             lastAlertFiredKey = key
-            startStandbyAlert(30000)
+            startStandbyAlert(30000, focus.departure || `${mins}m`)
         }
 
         const standbyActive = computed(() => Boolean(props.modal.isOpen))
@@ -435,11 +507,12 @@ export default {
         }
         const onStandbyTouchMove = (e) => {
             const t = e.changedTouches?.[0]
-            const el = standbyListEl.value
+            const menuEl = alertMenuEl.value
+            const el = (menuEl && menuEl.contains(e.target)) ? menuEl : standbyListEl.value
             const inside = el && el.contains(e.target)
             const scrollable = inside && el.scrollHeight > el.clientHeight
             let allow = false
-            if (!standbyLocked.value && scrollable && t && standbyLastTouchY != null) {
+            if ((el === menuEl || !standbyLocked.value) && scrollable && t && standbyLastTouchY != null) {
                 const dy = t.clientY - standbyLastTouchY
                 const atTop = el.scrollTop <= 0 && dy > 0
                 const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && dy < 0
@@ -450,6 +523,13 @@ export default {
         }
 
         const onStandbyWheel = (e) => {
+            const menuEl = alertMenuEl.value
+            if (menuEl && menuEl.contains(e.target) && menuEl.scrollHeight > menuEl.clientHeight) {
+                const delta = e.deltaY
+                const atTop = menuEl.scrollTop <= 0 && delta < 0
+                const atBottom = menuEl.scrollTop + menuEl.clientHeight >= menuEl.scrollHeight - 1 && delta > 0
+                if (!atTop && !atBottom) return
+            }
             if (standbyLocked.value) {
                 e.preventDefault()
                 return
@@ -542,9 +622,10 @@ export default {
 
         return {
             translate, standbyLocked, isDeparted, selectStandbyItem, onStandbyTap, onStandbyWheel,
-            onStandbyTouchStart, onStandbyTouchMove, standbyListEl, nowClock, standbyJitter,
+            onStandbyTouchStart, onStandbyTouchMove, standbyListEl, alertMenuEl, nowClock, standbyJitter,
             standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown,
-            alertMenuOpen, isAlertRinging, alertConfig, toggleAlertMenu, setAlertMinutes,
+            alertMenuOpen, isAlertRinging, alertReason, alertConfig, hasActiveAlert, alertBadgeText,
+            toggleAlertMenu, setAlertMinutes, setAlertFixedTime,
             toggleAlertOption, testStandbyAlert, stopStandbyAlert
         }
     }
