@@ -1922,96 +1922,115 @@
     </div>
 </div>
 
-<div v-if="isInitialDataLoaded && (!isPrinting || isPrinting && globalNotes)" data-note-editor-scope="global">
-    <div v-if="isPrinting" class="text-sm text-gray-700 dark:text-gray-200 break-words" v-html="renderNoteMarkdown(globalNotes)"></div>
-    <template v-else>
-        <div
-            v-if="!globalNotesFocused"
-            class="w-full rounded p-2 text-base cursor-text text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors break-words"
-            @click="startGlobalNoteEdit($event)"
-        >
-            <div v-if="String(globalNotes).trim()" v-html="renderNoteMarkdown(globalNotes)"></div>
-            <span v-else class="text-gray-400 dark:text-gray-500">{{ translate('Enter details here...') }}</span>
-        </div>
-        <div v-else-if="globalNotesUseMonaco" :class="globalNoteEditorExpanded ? 'fixed inset-0 z-50 flex flex-col bg-white dark:bg-gray-900 p-3 sm:p-4' : 'w-full'">
-            <div class="flex flex-wrap gap-0.5 mb-1" @mousedown.prevent>
-                <button
-                    v-for="b in mdToolbarButtons"
-                    :key="b.action"
-                    type="button"
-                    class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                    :title="b.label"
-                    @click="mdAction(b.action)"
-                >{{ b.icon }}</button>
-                <label
-                    class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer inline-flex items-center"
-                    title="Text color"
-                    @pointerdown="activeColorPicker = 'global'"
-                >
-                    <span style="color:#e11d48; text-decoration: underline;">A</span>
-                    <input type="color" class="w-0 h-0 opacity-0" @input="mdAction('color', $event.target.value)" @change="onGlobalColorDone">
-                </label>
-                <button
-                    type="button"
-                    class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                    title="Remove text color"
-                    @click="mdAction('color', 'none')"
-                ><span style="text-decoration: line-through;">A</span></button>
-                <button
-                    type="button"
-                    class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                    title="Switch to plain text editor"
-                    @click="switchGlobalNoteToTextarea"
-                >⇄</button>
-                <button
-                    type="button"
-                    class="px-1.5 py-0.5 text-xs rounded border transition-colors ml-auto"
-                    :class="globalNoteEditorPreview ? 'border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-400' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'"
-                    title="Live preview"
-                    @click="toggleGlobalNoteEditorPreview"
-                >👁</button>
-                <button
-                    type="button"
-                    class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                    :title="globalNoteEditorExpanded ? translate('Collapse') : translate('Expand')"
-                    @click="toggleGlobalNoteEditorExpand"
-                >{{ globalNoteEditorExpanded ? '⤡' : '⤢' }}</button>
-            </div>
-            <div :class="[globalNoteEditorExpanded ? 'flex-1 min-h-0' : '', globalNoteEditorPreview ? (globalNoteEditorExpanded ? 'grid grid-cols-1 grid-rows-2 md:grid-cols-2 md:grid-rows-1 gap-2' : 'grid grid-cols-1 md:grid-cols-2 gap-2') : 'flex flex-col']">
-                <div id="global-note-editor" :style="globalNoteEditorExpanded ? {} : { height: globalNoteEditorHeight + 'px' }" :class="globalNoteEditorExpanded ? 'flex-1 h-full min-h-0 w-full rounded border border-gray-300 dark:border-gray-600 overflow-hidden' : 'w-full rounded border border-gray-300 dark:border-gray-600 overflow-hidden'"></div>
-                <div
-                    v-if="globalNoteEditorPreview"
-                    :style="globalNoteEditorExpanded ? {} : { minHeight: globalNoteEditorHeight + 'px', maxHeight: '480px' }"
-                    class="w-full h-full min-h-0 overflow-y-auto rounded border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 p-2 text-base text-gray-700 dark:text-gray-200 break-words"
-                    v-html="renderNoteMarkdown(globalNotes)"
-                ></div>
-            </div>
-        </div>
-        <textarea
-            v-else
-            id="global-notes"
-            v-model="globalNotes"
-            rows="1"
-            class="w-full border-gray-300 dark:border-gray-600 rounded p-2 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 [field-sizing:content]"
-            :placeholder="translate('Enter details here...')"
-            @input="autoHeight($event.target)"
-            @change="onDataEdited('rows')"
-            @focus="globalNotesFocused = true"
-            @blur="onGlobalNotesBlur"
-            @keydown.escape="$event.target.blur()"
-            @click="speakFeedback($event.target.value)"
-        ></textarea>
-    </template>
-    <button v-if="!isPrinting"
-        tabindex="-1"
-        @click.stop="scanningTarget = { row: null, col: null }"
-        class="absolute opacity-100 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity shrink-0 right-0 [@media(pointer:coarse)_and_(orientation:landscape)]:hidden"
+<div v-if="isInitialDataLoaded && (!isPrinting || (isGlobalNotesOpen && globalNotes))" data-note-editor-scope="global" class="mt-2 print:mt-0">
+    <div v-if="!isPrinting"
+        @click="toggleGlobalNotes"
+        class="px-2 text-lg font-bold text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 flex justify-between items-center transition-colors select-none cursor-pointer"
+        :class="isGlobalNotesOpen ? 'rounded-b-none border-b-0 shadow-none' : ''"
     >
-        <span class="icon-mask icon-camera w-5 h-5 bg-current block"></span>
-    </button>
+        <div class="flex items-center gap-2 min-w-0">
+            <span class="flex items-center shrink-0">📝 {{ translate('Note') }}</span>
+            <span v-if="!isGlobalNotesOpen && String(globalNotes).trim()" class="text-xs font-normal text-gray-400 dark:text-gray-500 truncate">
+                {{ String(globalNotes).trim().split('\n')[0] }}
+            </span>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+            <button
+                tabindex="-1"
+                @click.stop="isGlobalNotesOpen = true; scanningTarget = { row: null, col: null }"
+                class="p-1 text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 transition-colors shrink-0 [@media(pointer:coarse)_and_(orientation:landscape)]:hidden"
+            >
+                <span class="icon-mask icon-camera w-5 h-5 bg-current block"></span>
+            </button>
+            <div class="panel-chevron">
+                <span class="transform transition-transform duration-300" :class="isGlobalNotesOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+            </div>
+        </div>
+    </div>
+    <div v-show="isGlobalNotesOpen || isPrinting" :class="!isPrinting ? 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-b-lg shadow-sm' : ''">
+        <div v-if="isPrinting" class="text-sm text-gray-700 dark:text-gray-200 break-words" v-html="renderNoteMarkdown(globalNotes)"></div>
+        <template v-else>
+            <div
+                v-if="!globalNotesFocused"
+                class="w-full rounded p-2 text-base cursor-text text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors break-words"
+                @click="startGlobalNoteEdit($event)"
+            >
+                <div v-if="String(globalNotes).trim()" v-html="renderNoteMarkdown(globalNotes)"></div>
+                <span v-else class="text-gray-400 dark:text-gray-500">{{ translate('Enter details here...') }}</span>
+            </div>
+            <div v-else-if="globalNotesUseMonaco" :class="globalNoteEditorExpanded ? 'fixed inset-0 z-50 flex flex-col bg-white dark:bg-gray-900 p-3 sm:p-4' : 'w-full p-2'">
+                <div class="flex flex-wrap gap-0.5 mb-1" @mousedown.prevent>
+                    <button
+                        v-for="b in mdToolbarButtons"
+                        :key="b.action"
+                        type="button"
+                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                        :title="b.label"
+                        @click="mdAction(b.action)"
+                    >{{ b.icon }}</button>
+                    <label
+                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer inline-flex items-center"
+                        title="Text color"
+                        @pointerdown="activeColorPicker = 'global'"
+                    >
+                        <span style="color:#e11d48; text-decoration: underline;">A</span>
+                        <input type="color" class="w-0 h-0 opacity-0" @input="mdAction('color', $event.target.value)" @change="onGlobalColorDone">
+                    </label>
+                    <button
+                        type="button"
+                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                        title="Remove text color"
+                        @click="mdAction('color', 'none')"
+                    ><span style="text-decoration: line-through;">A</span></button>
+                    <button
+                        type="button"
+                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                        title="Switch to plain text editor"
+                        @click="switchGlobalNoteToTextarea"
+                    >⇄</button>
+                    <button
+                        type="button"
+                        class="px-1.5 py-0.5 text-xs rounded border transition-colors ml-auto"
+                        :class="globalNoteEditorPreview ? 'border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-400' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'"
+                        title="Live preview"
+                        @click="toggleGlobalNoteEditorPreview"
+                    >👁</button>
+                    <button
+                        type="button"
+                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                        :title="globalNoteEditorExpanded ? translate('Collapse') : translate('Expand')"
+                        @click="toggleGlobalNoteEditorExpand"
+                    >{{ globalNoteEditorExpanded ? '⤡' : '⤢' }}</button>
+                </div>
+                <div :class="[globalNoteEditorExpanded ? 'flex-1 min-h-0' : '', globalNoteEditorPreview ? (globalNoteEditorExpanded ? 'grid grid-cols-1 grid-rows-2 md:grid-cols-2 md:grid-rows-1 gap-2' : 'grid grid-cols-1 md:grid-cols-2 gap-2') : 'flex flex-col']">
+                    <div id="global-note-editor" :style="globalNoteEditorExpanded ? {} : { height: globalNoteEditorHeight + 'px' }" :class="globalNoteEditorExpanded ? 'flex-1 h-full min-h-0 w-full rounded border border-gray-300 dark:border-gray-600 overflow-hidden' : 'w-full rounded border border-gray-300 dark:border-gray-600 overflow-hidden'"></div>
+                    <div
+                        v-if="globalNoteEditorPreview"
+                        :style="globalNoteEditorExpanded ? {} : { minHeight: globalNoteEditorHeight + 'px', maxHeight: '480px' }"
+                        class="w-full h-full min-h-0 overflow-y-auto rounded border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 p-2 text-base text-gray-700 dark:text-gray-200 break-words"
+                        v-html="renderNoteMarkdown(globalNotes)"
+                    ></div>
+                </div>
+            </div>
+            <textarea
+                v-else
+                id="global-notes"
+                v-model="globalNotes"
+                rows="1"
+                class="w-full border-gray-300 dark:border-gray-600 rounded p-2 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 [field-sizing:content]"
+                :placeholder="translate('Enter details here...')"
+                @input="autoHeight($event.target)"
+                @change="onDataEdited('rows')"
+                @focus="globalNotesFocused = true"
+                @blur="onGlobalNotesBlur"
+                @keydown.escape="$event.target.blur()"
+                @click="speakFeedback($event.target.value)"
+            ></textarea>
+        </template>
+    </div>
 </div>
 
-<div v-if="isInitialDataLoaded && !isPrinting" class="flex flex-col p-2 gap-2 mt-4 print:hidden">
+<div v-if="isInitialDataLoaded && !isPrinting" class="flex flex-col gap-2 mt-4 print:hidden">
 <BudgetPanel v-if="hasOpenedBudget" :ctx="budgetCtx" />
 <div v-else class="w-full bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm transition-colors duration-300">
     <div @click="hasOpenedBudget = true; toggleBudget()" class="p-2 flex items-center justify-between cursor-pointer group select-none">
@@ -3617,6 +3636,16 @@ export default {
                         handleTableScroll({ target: tableContainer.value }, true)
                     }
                 })
+            }
+        }
+        const isGlobalNotesOpen = ref(false)
+        const toggleGlobalNotes = () => {
+            isGlobalNotesOpen.value = !isGlobalNotesOpen.value
+            if (!isGlobalNotesOpen.value) {
+                if (globalNotesUseMonaco.value) disposeGlobalNoteEditor()
+                globalNotesFocused.value = false
+                globalNotesUseMonaco.value = false
+                globalNoteEditorExpanded.value = false
             }
         }
         const isInitialDataLoaded = ref(false)
@@ -17872,6 +17901,8 @@ export default {
             openSummaryQuick,
             isTableOpen,
             toggleTable,
+            isGlobalNotesOpen,
+            toggleGlobalNotes,
             isInitialDataLoaded,
             isFilterOpen,
             isPieChartOpen,
