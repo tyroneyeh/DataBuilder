@@ -64,9 +64,9 @@ export const defaultCurrencyByLang = {
 export const STOCK_CACHE_KEY = 'ty_tw_stock_quotes_cache'
 export const STOCK_CACHE_TTL_MS = 5 * 60 * 1000
 
-export const CELL_TEXT_EXPANDABLE_TYPES = new Set(['text', 'translate', 'ai', 'location', 'weather', 'url', 'tel', 'email', 'updatedAt', 'password', 'barcode', 'answer'])
+export const CELL_TEXT_EXPANDABLE_TYPES = new Set(['text', 'translate', 'ai', 'location', 'weather', 'url', 'tel', 'email', 'updatedAt', 'autonumber', 'password', 'barcode', 'answer'])
 export const CALC_TYPES = new Set(['multiply', 'multiply3', 'minus', 'add', 'divide'])
-export const editableTypes = new Set(['text', 'translate', 'ai', 'password', 'url', 'tel', 'email', 'location', 'weather', 'tags', 'color', 'date', 'time', 'updatedAt', 'number', 'checkbox', 'category', 'barcode', 'answer'])
+export const editableTypes = new Set(['text', 'translate', 'ai', 'password', 'url', 'tel', 'email', 'location', 'weather', 'tags', 'color', 'date', 'time', 'updatedAt', 'autonumber', 'number', 'checkbox', 'category', 'barcode', 'answer'])
 
 export const moodOptions = computed(() => [
     { emoji: '🤩', key: 'Excited', label: translate('Excited') },

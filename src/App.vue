@@ -195,7 +195,7 @@
                 <th class="print-nowrap sticky top-0 left-0 z-20 print:static bg-gray-200 dark:bg-gray-800 print:bg-gray-100 border border-gray-300 dark:border-gray-600 w-px whitespace-nowrap px-2 print:px-1.5 print:w-px text-center text-gray-600 dark:text-gray-300 font-semibold shadow-[2px_0_4px_rgba(0,0,0,0.05)] print:shadow-none" :data-tooltip="translate('Total')">#<span v-if="!isPrinting">{{ filteredRows.length }}</span></th>
                 <th v-if="columns.length === 0" class="sticky top-0 z-20 print:static border border-gray-300 dark:border-gray-600 text-left font-semibold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-4 py-1.5">{{ translate('Note') }}</th>
                 <th v-for="(col, index) in columns" :key="col.id" :data-col-index="index" class="group pr-8 sticky top-0 z-20 print:static overflow-hidden print:overflow-visible border border-gray-300 dark:border-gray-600 text-left text-nowrap font-semibold cursor-grab transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 print:text-black print:min-w-0 print:bg-gray-100 select-none [-webkit-touch-callout:none] md:touch-none landscape:touch-none active:scale-[0.98] active:bg-gray-200 dark:active:bg-gray-600 active:shadow-inner active:cursor-grabbing"
-                    :class="[col.type === 'answer' ? 'w-px min-w-[120px] max-w-[160px]' : (['number', 'date', 'time', 'multiply', 'multiply3', 'minus', 'add', 'divide', 'category', 'photo', 'attachment', 'checkbox', 'color', 'lookup'].includes(col.type) ? 'max-w-[140px]' : 'min-w-[140px]'),
+                    :class="[col.type === 'answer' ? 'w-px min-w-[120px] max-w-[160px]' : (['number', 'date', 'time', 'multiply', 'multiply3', 'minus', 'add', 'divide', 'category', 'photo', 'attachment', 'checkbox', 'color', 'lookup', 'autonumber'].includes(col.type) ? 'max-w-[140px]' : 'min-w-[140px]'),
                         editingColId === col.id ? 'cursor-text active:cursor-text' : ''
                     ]" @pointerdown.stop.prevent="startDragging('columns', index, $event)">
 
@@ -518,6 +518,24 @@
                             :data-tooltip="row[col.id] || ''"
                             placeholder="YYYY-MM-DD HH:mm:ss"
                             class="w-full min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-sm font-mono text-cyan-700 dark:text-cyan-300 dark:placeholder-cyan-400/50 placeholder-cyan-400/60 truncate"
+                            @paste="handlePaste($event, windowStart + index, col.id)"
+                            @focus="openGlobalMenu($event, row, col)"
+                            @click.stop="enterInput(row, col, $event)"
+                            @blur="saveInput(row, col)"
+                            @keydown="focusNextInput($event, row.id, col.id)"
+                        >
+                    </div>
+                    <div v-else-if="col.type === 'autonumber'"
+                        class="relative flex-1 min-w-0 sm:w-full print:w-full rounded bg-slate-100/70 dark:bg-slate-800/50 print:bg-transparent min-h-[40px] sm:min-h-0 flex items-center justify-end sm:justify-start print:justify-start">
+                        <span v-if="isPrinting" class="w-full text-right sm:text-left text-gray-800 text-sm font-mono whitespace-nowrap print:!text-center">
+                            {{ row[col.id] ?? '' }}
+                        </span>
+                        <input v-else
+                            :ref="(el) => { if (el) inputRefs[`${row.id}-${col.id}`] = el; else delete inputRefs[`${row.id}-${col.id}`] }"
+                            v-model="row[col.id]"
+                            type="text"
+                            :data-tooltip="row[col.id] ?? ''"
+                            class="w-full min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-sm font-mono font-semibold text-slate-700 dark:text-slate-200 truncate"
                             @paste="handlePaste($event, windowStart + index, col.id)"
                             @focus="openGlobalMenu($event, row, col)"
                             @click.stop="enterInput(row, col, $event)"
@@ -1619,7 +1637,7 @@
                     </Teleport>
                 </div>
 
-                <div v-else-if="['text', 'category', 'url', 'tel', 'email', 'location', 'weather', 'tdx', 'tags', 'color', 'translate', 'ai', 'updatedAt'].includes(col.type) && !isPrinting" class="relative flex">
+                <div v-else-if="['text', 'category', 'url', 'tel', 'email', 'location', 'weather', 'tdx', 'tags', 'color', 'translate', 'ai', 'updatedAt', 'autonumber'].includes(col.type) && !isPrinting" class="relative flex">
                     <input
                         type="text"
                         enterkeyhint="search"
@@ -2446,7 +2464,7 @@ export default {
             (savedKeysList.value || []).filter(k => k && k !== currentStorageKey.value)
         )
         const answerKeySourceColumns = computed(() =>
-            columns.value.filter(c => ['text', 'category', 'number'].includes(c.type))
+            columns.value.filter(c => ['text', 'category', 'number', 'autonumber'].includes(c.type))
         )
         const loadAnswerWorkspaceSchema = async (wsKey) => {
             if (!wsKey) {
@@ -2866,6 +2884,38 @@ export default {
             selectWorkspaceKey(col.answerWorkspace)
         }
         const newColDecimals = ref('')
+        const newAutoNumPrefix = ref('')
+        const newAutoNumStart = ref(1)
+        const newAutoNumPad = ref(0)
+        const formatAutoNumber = (col, num) => {
+            const prefix = typeof col?.autoPrefix === 'string' ? col.autoPrefix : ''
+            const pad = Math.min(12, Math.max(0, Math.floor(Number(col?.autoPad) || 0)))
+            const numStr = pad > 0 ? String(num).padStart(pad, '0') : String(num)
+            return `${prefix}${numStr}`
+        }
+        const getNextAutoNumber = (col, extraRows = []) => {
+            const prefix = typeof col?.autoPrefix === 'string' ? col.autoPrefix : ''
+            const startRaw = Number(col?.autoStart)
+            const start = Number.isFinite(startRaw) && startRaw >= 0 ? Math.floor(startRaw) : 1
+            let maxNum = null
+            const scan = (list) => {
+                if (!Array.isArray(list)) return
+                for (const r of list) {
+                    const raw = r?.[col.id]
+                    if (raw === null || raw === undefined || raw === '') continue
+                    let str = String(raw).trim()
+                    if (prefix && str.startsWith(prefix)) str = str.slice(prefix.length)
+                    const m = str.match(/(\d+)$/)
+                    if (!m) continue
+                    const n = parseInt(m[1], 10)
+                    if (Number.isFinite(n) && (maxNum === null || n > maxNum)) maxNum = n
+                }
+            }
+            scan(rows.value)
+            scan(extraRows)
+            const nextNum = maxNum === null ? start : Math.max(maxNum + 1, start)
+            return formatAutoNumber(col, nextNum)
+        }
         const translateSourceCol = ref('')
         const newColTargetLang = ref(currentLanguage.value || 'en')
         const translatingCells = ref({})
@@ -3840,6 +3890,7 @@ export default {
                 exchange: 'text-amber-600 dark:text-amber-400',
                 stock: 'text-emerald-600 dark:text-emerald-400',
                 updatedAt: 'text-cyan-600 dark:text-cyan-400',
+                autonumber: 'text-slate-600 dark:text-slate-300',
                 location: 'text-rose-600 dark:text-rose-400',
                 weather: 'text-sky-600 dark:text-sky-400',
                 totp: 'text-violet-600 dark:text-violet-400',
@@ -3856,6 +3907,7 @@ export default {
                 date: 'Date',
                 time: 'Time',
                 updatedAt: 'Updated At',
+                autonumber: 'Auto Number',
                 checkbox: 'Checkbox',
                 category: 'Category',
                 photo: 'Photo',
@@ -3914,6 +3966,7 @@ export default {
                 {value: 'time', label: translate('Time')},
                 {value: 'timer', label: translate('Timer')},
                 {value: 'updatedAt', label: translate('Updated At')},
+                {value: 'autonumber', label: translate('Auto Number')},
                 {value: 'checkbox', label: translate('Checkbox')},
                 {value: 'photo', label: translate('Photo')},
                 {value: 'attachment', label: translate('Attachment')},
@@ -10491,6 +10544,22 @@ export default {
                 }
                 if (newColType.value === 'barcode') existingCol.barcodeFormat = newBarcodeFormat.value
                 else delete existingCol.barcodeFormat
+                if (newColType.value === 'autonumber') {
+                    existingCol.autoPrefix = newAutoNumPrefix.value || ''
+                    const startNum = Number(newAutoNumStart.value)
+                    existingCol.autoStart = Number.isFinite(startNum) && startNum >= 0 ? Math.floor(startNum) : 1
+                    existingCol.autoPad = Math.min(12, Math.max(0, Math.floor(Number(newAutoNumPad.value) || 0)))
+                    let seq = existingCol.autoStart
+                    rows.value.forEach(row => {
+                        if (row[existingCol.id] === undefined || row[existingCol.id] === null || row[existingCol.id] === '') {
+                            row[existingCol.id] = formatAutoNumber(existingCol, seq++)
+                        }
+                    })
+                } else {
+                    delete existingCol.autoPrefix
+                    delete existingCol.autoStart
+                    delete existingCol.autoPad
+                }
                 if (newColType.value === 'answer') {
                     if (!newAnswerWorkspace.value || !newAnswerColId.value) return showConfirm(translate('Please select an answer workspace and column!'), 1)
                     existingCol.answerWorkspace = newAnswerWorkspace.value
@@ -10634,6 +10703,12 @@ export default {
             if ((newColType.value === 'number' || isCalcType(newColType.value)) && newColDecimals.value !== '') {
                 newColData.decimals = Number(newColDecimals.value)
             }
+            if (newColType.value === 'autonumber') {
+                newColData.autoPrefix = newAutoNumPrefix.value || ''
+                const startNum = Number(newAutoNumStart.value)
+                newColData.autoStart = Number.isFinite(startNum) && startNum >= 0 ? Math.floor(startNum) : 1
+                newColData.autoPad = Math.min(12, Math.max(0, Math.floor(Number(newAutoNumPad.value) || 0)))
+            }
 
             if (newColType.value === 'translate' || newColType.value === 'ai' || newColType.value === 'exchange' || newColType.value === 'stock' || (newColType.value === 'weather' && newColData.sourceCol)) {
                 const srcIdx = columns.value.findIndex(c => c.id === newColData.sourceCol)
@@ -10648,13 +10723,14 @@ export default {
                 columns.value = [...columns.value, newColData]
             }
             if (!isCalcType(newColType.value) && newColType.value !== 'exchange' && newColType.value !== 'stock') {
-                rows.value.forEach(row => {
+                rows.value.forEach((row, rowIdx) => {
                     if (newColType.value === 'number') row[newColId] = null
                     else if (newColType.value === 'checkbox') row[newColId] = false
                     else if (newColType.value === 'photo' || newColType.value === 'tags' || newColType.value === 'attachment') row[newColId] = []
                     else if (newColType.value === 'rating' || newColType.value === 'progress') row[newColId] = 0
                     else if (newColType.value === 'timer') row[newColId] = createEmptyTimer()
                     else if (newColType.value === 'color') row[newColId] = '#3b82f6'
+                    else if (newColType.value === 'autonumber') row[newColId] = formatAutoNumber(newColData, (newColData.autoStart ?? 1) + rowIdx)
                     else row[newColId] = ''
                 })
             }
@@ -10682,6 +10758,9 @@ export default {
             formulaB.value = ''
             formulaC.value = ''
             newColDecimals.value = ''
+            newAutoNumPrefix.value = ''
+            newAutoNumStart.value = 1
+            newAutoNumPad.value = 0
             if (newColData.type === 'date') hasDateColumn.value = true
             if (newColData.type === 'translate' && (hasBuiltInBrowserTranslator() || canGoogleSheetsTranslate.value)) {
                 translateColumnRows(newColData, { force: true, interactive: true })
@@ -11130,6 +11209,7 @@ export default {
                 if (col.type === 'date') newRow[col.id] = blankDateTime ? '' : (selectedDayDate && col.id === targetDateColId ? selectedDayDate : todayDate)
                 else if (col.type === 'time') newRow[col.id] = blankDateTime ? '' : currentTime
                 else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
+                else if (col.type === 'autonumber') newRow[col.id] = getNextAutoNumber(col)
                 else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
                 else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                 else if (col.type === 'timer') newRow[col.id] = createEmptyTimer()
@@ -11331,7 +11411,7 @@ export default {
                 if (kvMatched > 0) {
                     payloads = [kvObj]
                 } else if (trimmed.includes('\t')) {
-                    const editableCols = columns.value.filter(c => !isCalcType(c.type) && !['updatedAt', 'photo', 'attachment'].includes(c.type))
+                    const editableCols = columns.value.filter(c => !isCalcType(c.type) && !['updatedAt', 'autonumber', 'photo', 'attachment'].includes(c.type))
                     payloads = lines.map(line => {
                         const cells = line.split('\t')
                         const obj = {}
@@ -11373,6 +11453,7 @@ export default {
                     if (col.type === 'date') newRow[col.id] = todayDate
                     else if (col.type === 'time') newRow[col.id] = currentTime
                     else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
+                    else if (col.type === 'autonumber') newRow[col.id] = getNextAutoNumber(col, newRowsToInsert)
                     else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
                     else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                     else if (col.type === 'color') newRow[col.id] = '#3b82f6'
@@ -11834,6 +11915,7 @@ export default {
             const nowDateTime = getDateTimeNow()
             for (const column of columns.value) {
                 if (column.type === 'updatedAt') clonedRow[column.id] = nowDateTime
+                else if (column.type === 'autonumber') clonedRow[column.id] = getNextAutoNumber(column)
             }
             const isAppendToEnd = ignoreDate || !columns.value.some(col => col.type === 'date')
             let insertedBeforeFuture = false
@@ -12098,6 +12180,7 @@ export default {
                     delete candidate.recurring
                     columns.value.forEach(col => {
                         if (col.type === 'updatedAt') candidate[col.id] = nowDateTime
+                        else if (col.type === 'autonumber') candidate[col.id] = getNextAutoNumber(col, createdRows)
                     })
 
                     const existingMatch = [...rows.value, ...createdRows].find(r => isSameRecurringContent(r, candidate, dateCol.id))
@@ -16696,6 +16779,7 @@ export default {
                             else if (col.type === 'date') newRow[col.id] = todayDate
                             else if (col.type === 'time') newRow[col.id] = currentTime
                             else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
+                            else if (col.type === 'autonumber') newRow[col.id] = getNextAutoNumber(col, newRows)
                             else newRow[col.id] = ''
                         })
                         newRows.push(newRow)
@@ -17646,7 +17730,7 @@ export default {
             newAnswerInputStyle, newAnswerOptionsColId,
             answerWorkspaceCols, answerWorkspaceOptions, answerKeySourceColumns, createAnswerWorkspaceForCol,
             newLookupWorkspace, newLookupKeyColId, newLookupTargetKeyColId, newLookupValueColId, lookupWorkspaceCols, createLookupWorkspaceForCol,
-            newColAiPrompt, newColDecimals, newColLabel, newColTargetLang, newColType, numberColumns, calcOperandColumns, isCalcOptionDisabled, 
+            newColAiPrompt, newColDecimals, newAutoNumPrefix, newAutoNumStart, newAutoNumPad, formatAutoNumber, newColLabel, newColTargetLang, newColType, numberColumns, calcOperandColumns, isCalcOptionDisabled, 
             playTestSound, rows, savedKeysList, shareSettings, sheetImportUrl, showGistTokenTips, 
             stockSourceCol, summarySettings, tdxClientId, tdxClientSecret, toggleDarkMode, 
             toggleDefaultShareTotalPeriod, translatableColumns, translate, translateSourceCol, 
@@ -17787,6 +17871,10 @@ export default {
             barcodeFormatOptions: BARCODE_FORMAT_OPTIONS,
             barcodeFormatHints: BARCODE_FORMAT_HINTS,
             newColDecimals,
+            newAutoNumPrefix,
+            newAutoNumStart,
+            newAutoNumPad,
+            formatAutoNumber,
             translateSourceCol,
             translatableColumns,
             newColTargetLang,

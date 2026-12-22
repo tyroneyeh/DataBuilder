@@ -184,6 +184,23 @@
                             <option v-for="c in lookupWorkspaceCols" :key="'LV'+c.id" :value="c.id">{{ translate('Return') }}: {{ c.label }}</option>
                         </select>
                     </div>
+                    <div v-if="newColType === 'autonumber'" class="w-full md:flex-1 flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                        <label class="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-300">
+                            <span class="whitespace-nowrap">{{ translate('Prefix') }}:</span>
+                            <input v-model="newAutoNumPrefix" type="text" placeholder="ORD-" class="w-24 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white dark:bg-gray-700 dark:text-white text-sm font-mono">
+                        </label>
+                        <label class="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-300">
+                            <span class="whitespace-nowrap">{{ translate('Start Number') }}:</span>
+                            <input v-model.number="newAutoNumStart" type="number" min="0" step="1" class="w-20 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white dark:bg-gray-700 dark:text-white text-sm font-mono">
+                        </label>
+                        <label class="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-300">
+                            <span class="whitespace-nowrap">{{ translate('Digits') }}:</span>
+                            <input v-model.number="newAutoNumPad" type="number" min="0" max="12" step="1" class="w-16 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white dark:bg-gray-700 dark:text-white text-sm font-mono">
+                        </label>
+                        <span class="text-xs font-mono px-2 py-1 rounded bg-white dark:bg-gray-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200">
+                            {{ formatAutoNumber({ autoPrefix: newAutoNumPrefix, autoPad: newAutoNumPad }, Number.isFinite(Number(newAutoNumStart)) && Number(newAutoNumStart) >= 0 ? Math.floor(Number(newAutoNumStart)) : 1) }}
+                        </span>
+                    </div>
                     <div v-if="newColType === 'number' || isCalcType(newColType)" class="flex items-center gap-2 bg-gray-50 dark:bg-gray-700/40 px-2 py-1.5 rounded-md border border-gray-200 dark:border-gray-600">
                         <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">{{ translate('Decimals') }}:</span>
                         <select v-model="newColDecimals" class="border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white text-base">
