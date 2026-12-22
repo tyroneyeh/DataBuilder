@@ -2303,6 +2303,11 @@ export default {
         })
 
         const isProcessing = ref(0)
+        watch(isProcessing, (val) => {
+            if (typeof document !== 'undefined') {
+                document.documentElement.classList.toggle('is-processing', !!val)
+            }
+        }, { immediate: true })
         const db = new SimpleDB()
         const sheetSyncSnapshotDb = new SimpleDB('snapshots', 'ty-db-sheet-snapshots')
         const tdxCacheDb = new SimpleDB('tdx-cache', 'ty-db-tdx-cache')
