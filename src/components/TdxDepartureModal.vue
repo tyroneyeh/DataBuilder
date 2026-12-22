@@ -39,6 +39,15 @@
             <button
                 v-if="!standbyLocked"
                 type="button"
+                @click="toggleStandbyPopout"
+                class="hidden [@media(hover:hover)_and_(pointer:fine)]:flex w-9 h-9 rounded-full items-center justify-center text-sm transition-colors"
+                :class="popoutActive ? 'bg-indigo-500/25 text-indigo-300 hover:bg-indigo-500/35' : 'text-gray-400 hover:text-white hover:bg-white/10'"
+                :title="translate('Pop out mini window')"
+                :data-tooltip="translate('Pop out mini window')"
+            >⧉</button>
+            <button
+                v-if="!standbyLocked"
+                type="button"
                 :disabled="modal.loading"
                 @click="$emit('refresh')"
                 class="w-9 h-9 rounded-full flex items-center justify-center text-sm text-gray-400 hover:text-white hover:bg-white/10 disabled:opacity-50 transition-colors"
@@ -218,6 +227,8 @@ export default {
         const standbyListEl = ref(null)
         const alertMenuEl = ref(null)
         const nowClock = ref('')
+        const popoutActive = ref(false)
+        let popoutWin = null
         const alertMenuOpen = ref(false)
         const isAlertRinging = ref(false)
         const alertReason = ref('')
@@ -580,6 +591,143 @@ export default {
             }
         }
 
+        const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+        const closeStandbyPopout = () => {
+            if (popoutWin) {
+                try { if (!popoutWin.closed) popoutWin.close() } catch {}
+                popoutWin = null
+            }
+            popoutActive.value = false
+        }
+
+        const renderStandbyPopout = () => {
+            if (!popoutWin || popoutWin.closed) {
+                if (popoutWin) closeStandbyPopout()
+                return
+            }
+            const doc = popoutWin.document
+            const root = doc.getElementById('tdx-popout-root')
+            if (!root) return
+            const focus = standbyFocus.value
+            const title = props.modal.title || props.modal.query || 'TDX'
+            doc.title = focus ? `${standbyCountdown(focus) || focus.departure} · ${title}` : title
+            const ringCls = isAlertRinging.value ? 'ringing' : ''
+            const heroHtml = focus
+                ? `<div class="meta"><span>${escHtml(title)}</span>${focus.type ? `<span class="dim">${escHtml(focus.type)}</span>` : ''}${focus.trainNo ? `<span class="dim mono">#${escHtml(focus.trainNo)}</span>` : ''}${focus.delayMinutes > 0 ? `<span class="delay">+${focus.delayMinutes}m</span>` : ''}</div>
+                   <div class="countdown mono">${escHtml(standbyCountdown(focus) || focus.departure)}</div>
+                   <div class="time mono">${escHtml(focus.departure)}${focus.arrival ? ` → ${escHtml(focus.arrival)}` : ''}</div>`
+                : `<div class="empty">${escHtml(props.modal.loading ? translate('Loading...') : translate('No upcoming departures found.'))}</div>`
+            const alertHtml = isAlertRinging.value
+                ? `<button type="button" class="alert-btn" data-act="stop-alert">🔔 ${escHtml(alertReason.value || translate('Departure reminder'))} · ${escHtml(translate('Stop'))}</button>`
+                : ''
+            const listHtml = standbyItems.value.map((s, i) => {
+                const active = i === standbyFocusIdx.value ? ' active' : ''
+                const departed = isDeparted(s) ? ' departed' : ''
+                const cd = standbyCountdown(s)
+                return `<div class="row${active}${departed}" data-idx="${i}">
+                    <span class="dep mono">${escHtml(s.departure)}</span>
+                    <span class="note">${escHtml(s.note || s.stopName || '')}</span>
+                    ${s.delayMinutes > 0 ? `<span class="delay">+${s.delayMinutes}m</span>` : ''}
+                    <span class="cd mono">${escHtml(cd)}</span>
+                </div>`
+            }).join('')
+            root.className = `wrap ${ringCls}`
+            root.innerHTML = `<div class="top">
+                <span class="clock mono">${escHtml(nowClock.value)}</span>
+                <button type="button" class="btn" data-act="refresh" ${props.modal.loading ? 'disabled' : ''}>🔄</button>
+            </div>
+            ${alertHtml}
+            <div class="hero">${heroHtml}</div>
+            <div class="list">${listHtml}</div>`
+        }
+
+        const initPopoutDocument = (win) => {
+            const doc = win.document
+            doc.open()
+            doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+                *{box-sizing:border-box;margin:0;padding:0}
+                html,body{height:100%;background:#000;color:#fff;font-family:system-ui,-apple-system,sans-serif;user-select:none;overflow:hidden}
+                .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+                .wrap{display:flex;flex-direction:column;height:100%;padding:12px 14px;gap:8px;border:3px solid transparent}
+                .wrap.ringing{border-color:#ef4444}
+                .top{display:flex;align-items:center;justify-content:space-between}
+                .clock{font-size:20px;font-weight:700;color:#e5e7eb}
+                .btn{background:rgba(255,255,255,.1);color:#fff;border:0;border-radius:999px;width:30px;height:30px;cursor:pointer;font-size:13px}
+                .btn:hover{background:rgba(255,255,255,.2)}
+                .btn:disabled{opacity:.4;cursor:default}
+                .alert-btn{background:#dc2626;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer}
+                .hero{text-align:center;padding:4px 0}
+                .meta{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;font-size:12px;color:#d1d5db;margin-bottom:4px}
+                .dim{color:#9ca3af}
+                .delay{color:#fbbf24;font-size:11px;font-family:ui-monospace,monospace}
+                .countdown{font-size:56px;font-weight:800;line-height:1;color:#dc2626}
+                .time{font-size:18px;color:#d1d5db;margin-top:4px}
+                .empty{color:#6b7280;font-size:14px;padding:24px 0}
+                .list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px;margin-top:4px}
+                .row{display:flex;align-items:baseline;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer}
+                .row:hover{background:rgba(255,255,255,.07)}
+                .row.active{background:rgba(239,68,68,.18)}
+                .row.departed{opacity:.4;cursor:default}
+                .dep{font-size:15px;font-weight:700;color:#d1d5db}
+                .row.active .dep{font-size:17px;color:#ef4444}
+                .note{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#6b7280;text-align:right}
+                .cd{font-size:11px;color:#9ca3af}
+                .row.active .cd{color:#f87171}
+            </style></head><body><div id="tdx-popout-root"></div></body></html>`)
+            doc.close()
+            doc.body.addEventListener('click', (e) => {
+                const actEl = e.target?.closest?.('[data-act]')
+                if (actEl) {
+                    const act = actEl.getAttribute('data-act')
+                    if (act === 'refresh') emit('refresh')
+                    else if (act === 'stop-alert') stopStandbyAlert()
+                    return
+                }
+                const rowEl = e.target?.closest?.('[data-idx]')
+                if (rowEl) {
+                    const idx = Number(rowEl.getAttribute('data-idx'))
+                    const item = standbyItems.value[idx]
+                    if (item && !isDeparted(item)) {
+                        selectedStandbyKey.value = standbyItemKey(item)
+                        renderStandbyPopout()
+                    }
+                }
+            })
+            const onClosed = () => {
+                popoutWin = null
+                popoutActive.value = false
+            }
+            win.addEventListener('pagehide', onClosed, { once: true })
+            win.addEventListener('beforeunload', onClosed, { once: true })
+        }
+
+        const toggleStandbyPopout = async () => {
+            if (popoutWin && !popoutWin.closed) {
+                closeStandbyPopout()
+                return
+            }
+            let win = null
+            if (window.documentPictureInPicture?.requestWindow) {
+                try {
+                    win = await window.documentPictureInPicture.requestWindow({ width: 340, height: 380 })
+                } catch {}
+            }
+            if (!win) {
+                win = window.open('', 'tdx-standby-mini', 'popup=yes,width=340,height=420,resizable=yes,scrollbars=yes')
+            }
+            if (!win) return
+            popoutWin = win
+            popoutActive.value = true
+            initPopoutDocument(win)
+            renderStandbyPopout()
+        }
+
+        watch(
+            () => [popoutActive.value, nowClock.value, standbyFocus.value, standbyItems.value, props.modal.loading, props.modal.title, isAlertRinging.value],
+            () => { if (popoutActive.value) renderStandbyPopout() }
+        )
+
         watch(standbyActive, async (active) => {
             if (active) {
                 standbyNow.value = Date.now()
@@ -589,6 +737,7 @@ export default {
                 startStandbyTimer()
                 requestStandbyWakeLock()
             } else {
+                closeStandbyPopout()
                 stopStandbyTimer()
                 stopStandbyAlert()
                 alertMenuOpen.value = false
@@ -604,13 +753,14 @@ export default {
                 nowClock.value = formatStandbyClock(standbyNow.value)
                 startStandbyTimer()
                 requestStandbyWakeLock()
-            } else {
+            } else if (!popoutActive.value) {
                 stopStandbyTimer()
             }
         }
         document.addEventListener('visibilitychange', onVisibilityChange)
         onUnmounted(() => {
             document.removeEventListener('visibilitychange', onVisibilityChange)
+            closeStandbyPopout()
             stopStandbyTimer()
             stopStandbyAlert()
             if (alertAudioCtx) {
@@ -626,7 +776,8 @@ export default {
             standbyItems, standbyFocusIdx, standbyFocus, standbyCountdown,
             alertMenuOpen, isAlertRinging, alertReason, alertConfig, hasActiveAlert, alertBadgeText,
             toggleAlertMenu, setAlertMinutes, setAlertFixedTime,
-            toggleAlertOption, testStandbyAlert, stopStandbyAlert
+            toggleAlertOption, testStandbyAlert, stopStandbyAlert,
+            popoutActive, toggleStandbyPopout
         }
     }
 }
