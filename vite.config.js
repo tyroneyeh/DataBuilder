@@ -21,6 +21,8 @@ const ROOT_STATIC_FILES = new Map([
     ['/sw.js', 'application/javascript; charset=utf-8'],
     ['/privacy.html', 'text/html; charset=utf-8'],
     ['/terms.html', 'text/html; charset=utf-8'],
+    ['/robots.txt', 'text/plain; charset=utf-8'],
+    ['/sitemap.xml', 'application/xml; charset=utf-8'],
 ])
 
 const ROOT_STATIC_REWRITES = new Map([
