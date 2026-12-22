@@ -89,11 +89,27 @@
                     <button
                         v-for="m in monthFilters" :key="m.month"
                         @click.stop="toggleFilter('month', m.month)"
-                        :title="m.isSum ? `${m.month.toString().padStart(2, '0')}: ${formatNumber(m.value)}` : `${m.month.toString().padStart(2, '0')}: ${translate('{count} items').replace('{count}', formatNumber(m.value))}`"
-                        class="px-2 py-1 text-xs font-bold rounded-full transition-all duration-200 border select-none active:scale-95"
+                        :title="m.isSum
+                            ? (m.isDualMode
+                                ? `${m.month.toString().padStart(2, '0')}: ${isChartPrivacyMode ? '***' : `${translate('Income')} +${formatNumber(m.income)} / ${translate('Expense')} -${formatNumber(m.expense)}`}`
+                                : `${m.month.toString().padStart(2, '0')}: ${isChartPrivacyMode ? '***' : formatNumber(m.value)}`)
+                            : `${m.month.toString().padStart(2, '0')}: ${translate('{count} items').replace('{count}', formatNumber(m.value))}`"
+                        class="px-2 py-1 text-xs font-bold rounded-xl transition-all duration-200 border select-none active:scale-95 inline-flex flex-col items-center justify-center leading-tight"
                         :class="m.active ? monthHeatClasses[m.heat] + ' shadow-sm' : 'bg-white text-gray-400 border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 opacity-50 grayscale'"
                     >
-                        {{ m.month.toString().padStart(2, '0') }}
+                        <span>{{ m.month.toString().padStart(2, '0') }}</span>
+                        <span
+                            v-if="m.isSum && (m.isDualMode ? (m.income > 0 || m.expense > 0) : m.value !== 0)"
+                            class="text-[10px] font-semibold opacity-85 tabular-nums leading-none mt-0.5"
+                        >
+                            {{ isChartPrivacyMode
+                                ? '***'
+                                : (m.isDualMode
+                                    ? (m.income > 0 && m.expense > 0
+                                        ? `${m.net > 0 ? '+' : ''}${formatNumber(m.net) || '0'}`
+                                        : (m.income > 0 ? `+${formatNumber(m.income)}` : `-${formatNumber(m.expense)}`))
+                                    : formatNumber(m.value)) }}
+                        </span>
                     </button>
                 </div>
                 <span class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">

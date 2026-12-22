@@ -13530,6 +13530,7 @@ export default {
                     const item = targetArray.find(x => x[matchKey] === value)
                     if (item) {
                         item.active = !item.active
+                        if (type === 'year') refreshYearFilters()
                     }
                 }, 250)
             } else if (filterClickCount === 2) {
@@ -13547,6 +13548,7 @@ export default {
                         x.active = (x[matchKey] === value)
                     }
                 })
+                if (type === 'year') refreshYearFilters()
             }
 
             if (isChartOpen.value) {
@@ -13579,13 +13581,31 @@ export default {
             const monthsInData = new Set()
             const yearValueMap = new Map()
             const monthValueMap = new Map()
+            const monthSignedMap = new Map()
+            const monthIncomeMap = new Map()
+            const monthExpenseMap = new Map()
             const numColDef = columns.value.find(c => c.id === selectedChartNumColId.value)
             const useSum = Boolean(numColDef)
+            const catColId = selectedChartCatColId.value
+            const isDualMode = Boolean(useSum && hasIncomeCategories.value && catColId)
             const dateCols = columns.value.filter(c => c.type === 'date')
+            const selectedDateCol = selectedChartDateColId.value ? dateCols.find(c => c.id === selectedChartDateColId.value) : null
+            const targetDateCols = selectedDateCol ? [selectedDateCol] : dateCols
+            const prevYears = reset ? [] : yearFilters.value
+            const prevMonths = reset ? [] : monthFilters.value
+            const hasActiveYearFilter = !reset && prevYears.length > 0
+            const activeYearSet = hasActiveYearFilter ? new Set(prevYears.filter(f => f.active).map(f => f.year)) : null
             rows.value.forEach(row => {
                 if (!row) return
-                const rowValue = useSum ? Math.abs(getRowNumericValue(row, numColDef)) : 1
-                dateCols.forEach(col => {
+                const rawNum = useSum ? getRowNumericValue(row, numColDef) : 1
+                const absValue = useSum ? Math.abs(rawNum) : 1
+                let isIncome = false
+                if (isDualMode) {
+                    const rawCat = row[catColId]
+                    const catLabel = rawCat && String(rawCat).trim() !== '' ? String(rawCat).trim() : translate('Uncategorized')
+                    isIncome = categoryBudgets.value[catLabel]?.type === 'income'
+                }
+                targetDateCols.forEach(col => {
                     if (row[col.id]) {
                         const d = new Date(row[col.id])
                         if (!isNaN(d.getTime())) {
@@ -13593,14 +13613,19 @@ export default {
                             const m = d.getMonth() + 1
                             yearsInData.add(y)
                             monthsInData.add(m)
-                            yearValueMap.set(y, (yearValueMap.get(y) || 0) + rowValue)
-                            monthValueMap.set(m, (monthValueMap.get(m) || 0) + rowValue)
+                            yearValueMap.set(y, (yearValueMap.get(y) || 0) + absValue)
+                            if (!hasActiveYearFilter || activeYearSet.has(y)) {
+                                monthValueMap.set(m, (monthValueMap.get(m) || 0) + absValue)
+                                monthSignedMap.set(m, (monthSignedMap.get(m) || 0) + rawNum)
+                                if (isDualMode) {
+                                    if (isIncome) monthIncomeMap.set(m, (monthIncomeMap.get(m) || 0) + rawNum)
+                                    else monthExpenseMap.set(m, (monthExpenseMap.get(m) || 0) + rawNum)
+                                }
+                            }
                         }
                     }
                 })
             })
-            const prevYears = reset ? [] : yearFilters.value
-            const prevMonths = reset ? [] : monthFilters.value
             const sortedYears = Array.from(yearsInData).sort((a, b) => a - b)
             const yearValues = Array.from(yearValueMap.values())
             const monthValues = Array.from(monthValueMap.values())
@@ -13616,8 +13641,12 @@ export default {
             })
             monthFilters.value = Array.from(monthsInData).sort((a, b) => a - b).map(m => {
                 const existing = prevMonths.find(f => f.month === m)
-                const value = roundValue(monthValueMap.get(m) || 0)
-                return { month: m, active: existing ? existing.active : true, value, isSum: useSum, heat: heatLevel(value, minMonthValue, maxMonthValue) }
+                const absVal = roundValue(monthValueMap.get(m) || 0)
+                const value = useSum ? roundValue(monthSignedMap.get(m) || 0) : absVal
+                const income = roundValue(monthIncomeMap.get(m) || 0)
+                const expense = roundValue(monthExpenseMap.get(m) || 0)
+                const net = roundValue(income - expense)
+                return { month: m, active: existing ? existing.active : true, value, isSum: useSum, isDualMode, income, expense, net, heat: heatLevel(absVal, minMonthValue, maxMonthValue) }
             })
         }
         const debouncedRefreshYearFilters = debounce(() => {
