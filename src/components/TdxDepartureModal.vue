@@ -209,7 +209,9 @@
         playsinline
         webkit-playsinline
         autoplay
-        class="fixed left-0 bottom-0 w-2 h-2 opacity-[0.01] pointer-events-none"
+        width="640"
+        height="360"
+        class="fixed left-0 top-0 w-80 h-[180px] -z-10 pointer-events-none"
     ></video>
 </div>
 </Transition>
@@ -667,7 +669,7 @@ export default {
                 if (pipStream) {
                     try { pipStream.getTracks().forEach(t => t.stop()) } catch {}
                 }
-                pipStream = pipCanvas.captureStream(10)
+                pipStream = pipCanvas.captureStream(15)
             }
             if (video.srcObject !== pipStream) {
                 video.srcObject = pipStream
@@ -782,56 +784,53 @@ export default {
             if (pipLeaveListener) video.removeEventListener('leavepictureinpicture', pipLeaveListener)
             if (pipWebkitListener) video.removeEventListener('webkitpresentationmodechanged', pipWebkitListener)
 
-            pipHasEnteredWebkit = false
-            pipLeaveListener = () => {
-                if (!pipActive.value) return
-                stopVideoPip(true)
-            }
-            pipWebkitListener = () => {
-                const mode = video.webkitPresentationMode
-                if (mode === 'picture-in-picture') {
-                    pipHasEnteredWebkit = true
-                    pipActive.value = true
-                } else if (pipHasEnteredWebkit && pipActive.value) {
-                    stopVideoPip(true)
-                }
-            }
-            video.addEventListener('leavepictureinpicture', pipLeaveListener)
-            video.addEventListener('webkitpresentationmodechanged', pipWebkitListener)
-
-            const useWebkitPip = typeof video.webkitSupportsPresentationMode === 'function'
-                && video.webkitSupportsPresentationMode('picture-in-picture')
-                && typeof video.webkitSetPresentationMode === 'function'
-
             try {
                 if (pipKeepAliveTimer) clearInterval(pipKeepAliveTimer)
                 pipKeepAliveTimer = setInterval(() => {
-                    if (!pipActive.value) return
                     drawPipCanvas()
-                }, 1000)
+                }, 500)
 
-                const playPromise = video.play()
-                if (useWebkitPip) {
-                    if (video.readyState < 1) {
-                        await playPromise.catch(() => {})
-                    } else {
-                        playPromise.catch(() => {})
-                    }
-                    video.webkitSetPresentationMode('picture-in-picture')
-                } else if (typeof video.requestPictureInPicture === 'function' && document.pictureInPictureEnabled) {
-                    await playPromise.catch(() => {})
-                    if (video.readyState < 1) {
-                        await new Promise((resolve) => {
-                            const timer = setTimeout(resolve, 1500)
-                            video.addEventListener('loadedmetadata', () => { clearTimeout(timer); resolve() }, { once: true })
-                        })
-                    }
-                    await video.requestPictureInPicture()
-                } else {
-                    throw new Error('PiP unsupported')
+                await video.play().catch(() => {})
+                if (video.readyState < 2) {
+                    await new Promise((resolve) => {
+                        const timer = setTimeout(resolve, 1000)
+                        video.addEventListener('loadeddata', () => { clearTimeout(timer); resolve() }, { once: true })
+                    })
                 }
-                pipActive.value = true
                 drawPipCanvas()
+
+                let entered = false
+                if (typeof video.requestPictureInPicture === 'function' && document.pictureInPictureEnabled) {
+                    try {
+                        await video.requestPictureInPicture()
+                        entered = true
+                    } catch {}
+                }
+                if (!entered && typeof video.webkitSupportsPresentationMode === 'function'
+                    && video.webkitSupportsPresentationMode('picture-in-picture')
+                    && typeof video.webkitSetPresentationMode === 'function') {
+                    video.webkitSetPresentationMode('picture-in-picture')
+                    entered = true
+                }
+                if (!entered) throw new Error('PiP unsupported')
+
+                pipActive.value = true
+                pipHasEnteredWebkit = video.webkitPresentationMode === 'picture-in-picture'
+                pipLeaveListener = () => {
+                    if (!pipActive.value) return
+                    stopVideoPip(true)
+                }
+                pipWebkitListener = () => {
+                    const mode = video.webkitPresentationMode
+                    if (mode === 'picture-in-picture') {
+                        pipHasEnteredWebkit = true
+                        pipActive.value = true
+                    } else if (pipHasEnteredWebkit && pipActive.value) {
+                        stopVideoPip(true)
+                    }
+                }
+                video.addEventListener('leavepictureinpicture', pipLeaveListener, { once: true })
+                video.addEventListener('webkitpresentationmodechanged', pipWebkitListener)
                 return true
             } catch {
                 await stopVideoPip(true)
