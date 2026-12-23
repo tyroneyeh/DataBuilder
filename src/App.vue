@@ -3113,6 +3113,7 @@ export default {
             sourceInitialValue: '',
             sourceEditable: false,
             sourcePosition: 'top',
+            answerPairRole: '',
             readBoth: false
         })
         const calculatorModal = ref({
@@ -3390,6 +3391,7 @@ export default {
                 sourceInitialValue: sourceColDef ? String(row[sourceColDef.id] ?? '') : '',
                 sourceEditable: (col.type !== 'answer' && sourceColDef) ? ['text', 'category', 'url', 'tel', 'email', 'location', 'weather', 'tdx', 'translate', 'ai'].includes(sourceColDef.type) : false,
                 sourcePosition,
+                answerPairRole: (!col.sourceCol && answerPair) ? (answerPair.position === 'bottom' ? 'question' : 'answer') : '',
                 readBoth
             }
             await nextTick()
@@ -3419,6 +3421,77 @@ export default {
                 }
             }
             return lang || currentLanguage.value || 'en-US'
+        }
+        const normalizeChoiceKey = (str) => {
+            const circled = '①②③④⑤⑥⑦⑧⑨⑩'
+            return String(str || '')
+                .trim()
+                .replace(/[\uFF01-\uFF5E]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+                .replace(/[①-⑩]/g, ch => String(circled.indexOf(ch) + 1))
+                .toUpperCase()
+        }
+        const extractAnswerChoiceSpeech = (questionText, answerText) => {
+            const q = String(questionText || '').trim()
+            const a = String(answerText || '').trim()
+            if (!q || !a) return null
+            const answerKeys = a.split(/[,，、/\s]+/).map(normalizeChoiceKey).filter(Boolean)
+            if (!answerKeys.length) return null
+
+            const patterns = [
+                /[（(]\s*([0-9０-９]{1,2}|[A-Za-zＡ-Ｚ])\s*[）)]/g,
+                /([①-⑩])/g,
+                /(?:^|[\s：:。？?!！\n])([0-9０-９]{1,2}|[A-Za-zＡ-Ｚ])[.、)）]\s*/g
+            ]
+            let matches = []
+            for (const re of patterns) {
+                const found = []
+                let m
+                while ((m = re.exec(q)) !== null) {
+                    const full = m[0]
+                    const key = normalizeChoiceKey(m[1])
+                    const leadLen = (re === patterns[2] && m.index > 0 && /^[\s：:。？?!！\n]/.test(full)) ? 1 : 0
+                    found.push({
+                        key,
+                        start: m.index + leadLen,
+                        end: m.index + full.length
+                    })
+                }
+                const distinctKeys = new Set(found.map(x => x.key))
+                if (distinctKeys.size >= 2) {
+                    matches = found
+                    break
+                }
+            }
+            if (matches.length < 2) return null
+
+            const optionMap = new Map()
+            for (let i = 0; i < matches.length; i++) {
+                const cur = matches[i]
+                const nextStart = i + 1 < matches.length ? matches[i + 1].start : q.length
+                const body = q.slice(cur.end, nextStart).trim()
+                if (body && !optionMap.has(cur.key)) optionMap.set(cur.key, body)
+            }
+            const picked = answerKeys.map(k => optionMap.get(k)).filter(Boolean)
+            if (picked.length !== answerKeys.length) return null
+
+            const stem = q.slice(0, matches[0].start).trim()
+            const joinedOpt = picked.join('、')
+            if (!stem) return joinedOpt
+            const needsSpace = /[A-Za-z0-9]$/.test(stem) && /^[A-Za-z0-9]/.test(joinedOpt)
+            return needsSpace ? `${stem} ${joinedOpt}` : `${stem}${joinedOpt}`
+        }
+        const formatBooleanAnswerSpeech = (text) => {
+            const raw = String(text || '').trim()
+            if (!raw) return ''
+            const norm = normalizeChoiceKey(raw)
+            const lang = currentLanguage.value || ''
+            if (['O', '○', '〇', '⭕', '◯', '✓', '✔', 'TRUE', 'T'].includes(norm)) {
+                return lang === 'zh-TW' ? '對' : (lang === 'zh-CN' ? '对' : translate('Correct'))
+            }
+            if (['X', '×', '✕', '✖', '╳', '❌', 'FALSE', 'F'].includes(norm)) {
+                return lang === 'zh-TW' ? '錯' : (lang === 'zh-CN' ? '错' : translate('Wrong'))
+            }
+            return raw
         }
         const speakCellTextModal = (overrideText = null) => {
             if (!('speechSynthesis' in globalThis)) return
@@ -3450,13 +3523,29 @@ export default {
                         const valText = mainVal.trim()
                         const srcText = String(cellTextModal.value.sourceValue || '').trim()
                         const mainLang = cellTextModal.value.lang || ''
-                        const ordered = cellTextModal.value.sourcePosition === 'bottom'
-                            ? [{ text: valText, target: 'value', lang: mainLang }, { text: srcText, target: 'source', lang: '' }]
-                            : [{ text: srcText, target: 'source', lang: '' }, { text: valText, target: 'value', lang: mainLang }]
-                        segments = ordered.filter(s => s.text.length > 0)
+                        const pairRole = cellTextModal.value.answerPairRole
+                        const mergedChoice = pairRole === 'question'
+                            ? extractAnswerChoiceSpeech(valText, srcText)
+                            : (pairRole === 'answer' ? extractAnswerChoiceSpeech(srcText, valText) : null)
+                        if (mergedChoice) {
+                            const mergedTarget = pairRole === 'question' ? 'value' : 'source'
+                            if (mergedTarget === 'value') isSelection = true
+                            segments = [{ text: mergedChoice, target: mergedTarget, lang: mainLang || currentLanguage.value || '' }]
+                        } else {
+                            const spokenVal = pairRole === 'answer' ? formatBooleanAnswerSpeech(valText) : valText
+                            const spokenSrc = pairRole === 'question' ? formatBooleanAnswerSpeech(srcText) : srcText
+                            const valLang = (pairRole === 'answer' && spokenVal !== valText) ? (currentLanguage.value || '') : mainLang
+                            const srcLang = (pairRole === 'question' && spokenSrc !== srcText) ? (currentLanguage.value || '') : ''
+                            const ordered = cellTextModal.value.sourcePosition === 'bottom'
+                                ? [{ text: spokenVal, target: 'value', lang: valLang }, { text: spokenSrc, target: 'source', lang: srcLang }]
+                                : [{ text: spokenSrc, target: 'source', lang: srcLang }, { text: spokenVal, target: 'value', lang: valLang }]
+                            segments = ordered.filter(s => s.text.length > 0)
+                        }
                     } else {
-                        const t = mainVal.trim()
-                        if (t) segments = [{ text: t, target: 'value', lang: cellTextModal.value.lang || '' }]
+                        const rawT = mainVal.trim()
+                        const t = cellTextModal.value.answerPairRole === 'answer' ? formatBooleanAnswerSpeech(rawT) : rawT
+                        const lang = (t !== rawT) ? (currentLanguage.value || '') : (cellTextModal.value.lang || '')
+                        if (t) segments = [{ text: t, target: 'value', lang }]
                     }
                 }
             }
