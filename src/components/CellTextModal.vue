@@ -11,7 +11,7 @@
             </h3>
             <div class="flex items-center gap-1.5 shrink-0">
                 <button
-                    v-if="modal.colType === 'answer' ? modal.sourceValue : modal.value"
+                    v-if="modal.colType === 'answer' ? modal.sourceValue : (modal.value || (modal.readBoth && modal.sourceValue))"
                     type="button"
                     @mousedown.prevent
                     @click="$emit('speak')"
@@ -31,15 +31,31 @@
                 class="barcode-view inline-flex items-center justify-center bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3"></div>
             <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ translate(formatHints[modal.barcodeFormat] || '') }}</span>
         </div>
-        <div v-if="modal.sourceColId" class="mb-2 px-3 py-2 rounded-md bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600">
-            <div class="text-[11px] font-semibold text-gray-400 dark:text-gray-500 mb-0.5">{{ modal.sourceLabel }}</div>
-            <input
+        <div v-if="modal.sourceColId && modal.sourcePosition !== 'bottom'"
+            class="mb-2 px-3 py-2 rounded-md bg-gray-50 dark:bg-gray-700/50 border transition-all"
+            :class="speaking && speechProgress?.target === 'source'
+                ? 'border-indigo-400 dark:border-indigo-500 ring-2 ring-indigo-400/50'
+                : 'border-gray-200 dark:border-gray-600'">
+            <div class="flex items-center justify-between gap-2 mb-0.5">
+                <div class="text-[11px] font-semibold text-gray-400 dark:text-gray-500 truncate">{{ modal.sourceLabel }}</div>
+                <label v-if="modal.colType !== 'answer'"
+                    class="flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-300 cursor-pointer select-none whitespace-nowrap shrink-0">
+                    <input type="checkbox" :checked="modal.readBoth" @change="$emit('toggleReadBoth')" class="w-3 h-3 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                    🔊 {{ translate('Speak') }}
+                </label>
+            </div>
+            <textarea
                 v-if="modal.sourceEditable"
+                ref="sourceInputRef"
                 v-model="modal.sourceValue"
-                type="text"
-                class="w-full bg-transparent outline-none text-sm text-gray-700 dark:text-gray-200 dark:placeholder-gray-500"
+                rows="1"
+                @input="autoResizeSource"
+                @keydown.ctrl.enter.prevent="$emit('save')"
+                @keydown.meta.enter.prevent="$emit('save')"
+                @keydown.escape="$emit('close')"
+                class="w-full bg-transparent outline-none text-sm text-gray-700 dark:text-gray-200 dark:placeholder-gray-500 resize-none overflow-y-auto max-h-40"
                 placeholder="..."
-            >
+            ></textarea>
             <div v-else class="text-sm text-gray-700 dark:text-gray-200 whitespace-pre-wrap break-words">{{ modal.sourceValue || '—' }}</div>
         </div>
         <div v-if="modal.colType === 'answer' && modal.answerStyle === 'boolean'" class="grid grid-cols-2 gap-3 my-1">
@@ -128,6 +144,33 @@
             @keydown.escape="$emit('close')"
             class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 resize-y min-h-[1rem] max-h-[80vh] overflow-y-auto"
         ></textarea>
+        <div v-if="modal.sourceColId && modal.sourcePosition === 'bottom'"
+            class="mt-2 px-3 py-2 rounded-md bg-gray-50 dark:bg-gray-700/50 border transition-all"
+            :class="speaking && speechProgress?.target === 'source'
+                ? 'border-indigo-400 dark:border-indigo-500 ring-2 ring-indigo-400/50'
+                : 'border-gray-200 dark:border-gray-600'">
+            <div class="flex items-center justify-between gap-2 mb-0.5">
+                <div class="text-[11px] font-semibold text-gray-400 dark:text-gray-500 truncate">{{ modal.sourceLabel }}</div>
+                <label v-if="modal.colType !== 'answer'"
+                    class="flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-300 cursor-pointer select-none whitespace-nowrap shrink-0">
+                    <input type="checkbox" :checked="modal.readBoth" @change="$emit('toggleReadBoth')" class="w-3 h-3 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                    🔊 {{ translate('Speak') }}
+                </label>
+            </div>
+            <textarea
+                v-if="modal.sourceEditable"
+                ref="sourceInputRef"
+                v-model="modal.sourceValue"
+                rows="1"
+                @input="autoResizeSource"
+                @keydown.ctrl.enter.prevent="$emit('save')"
+                @keydown.meta.enter.prevent="$emit('save')"
+                @keydown.escape="$emit('close')"
+                class="w-full bg-transparent outline-none text-sm text-gray-700 dark:text-gray-200 dark:placeholder-gray-500 resize-none overflow-y-auto max-h-40"
+                placeholder="..."
+            ></textarea>
+            <div v-else class="text-sm text-gray-700 dark:text-gray-200 whitespace-pre-wrap break-words">{{ modal.sourceValue || '—' }}</div>
+        </div>
         <div v-if="modal.colType === 'answer' && modal.answerStyle === 'text'"
             class="mt-2 px-3 py-2 rounded-lg text-sm font-semibold flex items-center justify-between gap-2 min-h-[38px] border transition-colors"
             :class="answerEval?.isGraded && answerEval.given
@@ -212,11 +255,12 @@ export default {
         canNavigate: { type: Function, required: true },
         autoRead: { type: Boolean, default: false },
         typingRate: { type: Number, default: 1 },
-        speechProgress: { type: Object, default: () => ({ text: '', charIndex: -1, isSelection: false }) }
+        speechProgress: { type: Object, default: () => ({ text: '', charIndex: -1, isSelection: false, target: 'value' }) }
     },
-    emits: ['save', 'close', 'navigate', 'speak', 'copy', 'viewPhoto', 'unlockPassword', 'toggleAutoRead', 'selectAnswer'],
+    emits: ['save', 'close', 'navigate', 'speak', 'copy', 'viewPhoto', 'unlockPassword', 'toggleAutoRead', 'toggleReadBoth', 'selectAnswer'],
     setup(props, { expose }) {
         const inputRef = ref(null)
+        const sourceInputRef = ref(null)
         const formatHints = BARCODE_FORMAT_HINTS
         const typing = ref(false)
         const typedLength = ref(0)
@@ -277,7 +321,7 @@ export default {
             boundarySamples.length = 0
             const text = String(props.modal.value || '')
             const reduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-            if (props.modal.colType === 'password' || props.modal.colType === 'answer' || !text || reduceMotion || props.speechProgress?.isSelection) return
+            if (props.modal.colType === 'password' || props.modal.colType === 'answer' || !text || reduceMotion || props.speechProgress?.isSelection || props.speechProgress?.target !== 'value') return
             speechSync.value = false
             typing.value = true
             typedLength.value = 0
@@ -328,10 +372,21 @@ export default {
             el.style.height = `${el.scrollHeight}px`
         }
 
+        const autoResizeSource = () => {
+            const el = sourceInputRef.value
+            if (!el || el.tagName !== 'TEXTAREA') return
+            el.style.height = 'auto'
+            el.style.height = `${el.scrollHeight}px`
+        }
+
         watch(() => [props.modal.isOpen, props.modal.rowId, props.modal.colId], ([open]) => {
             if (open) {
-                nextTick(autoResize)
-                if (props.speaking || props.autoRead) startTypingEffect()
+                nextTick(() => {
+                    autoResize()
+                    autoResizeSource()
+                })
+                const waitsForSourceFirst = Boolean(props.modal.readBoth && props.modal.sourcePosition !== 'bottom' && String(props.modal.sourceValue || '').trim())
+                if ((props.speaking || props.autoRead) && !waitsForSourceFirst && props.speechProgress?.target === 'value') startTypingEffect()
             } else {
                 stopTypingEffect()
             }
@@ -341,12 +396,16 @@ export default {
             if (!v) nextTick(autoResize)
         })
 
-        watch(() => props.speaking, (val) => {
-            if (val && !props.speechProgress?.isSelection) startTypingEffect()
+        watch(() => [props.speaking, props.speechProgress?.target], ([val, target]) => {
+            if (val && target === 'value' && !props.speechProgress?.isSelection) {
+                startTypingEffect()
+            } else if (!val || target !== 'value') {
+                stopTypingEffect()
+            }
         })
 
         watch(() => props.speechProgress?.charIndex, (idx) => {
-            if (!typing.value || typeof idx !== 'number' || idx < 0) return
+            if (!typing.value || props.speechProgress?.target !== 'value' || typeof idx !== 'number' || idx < 0) return
             const wasSync = speechSync.value
             speechSync.value = true
             pushBoundary(idx, !wasSync)
@@ -358,7 +417,10 @@ export default {
 
         expose({
             get input() { return inputRef.value },
-            autoResize
+            autoResize: () => {
+                autoResize()
+                autoResizeSource()
+            }
         })
 
         const isExpectedChoice = (opt) => {
@@ -370,7 +432,7 @@ export default {
             return Boolean(exp) && (exp === val || exp === label || (text && exp === text))
         }
 
-        return { translate, inputRef, autoResize, formatHints, typing, typedText, skipTypingEffect, isExpectedChoice }
+        return { translate, inputRef, sourceInputRef, autoResize, autoResizeSource, formatHints, typing, typedText, skipTypingEffect, isExpectedChoice }
     }
 }
 </script>

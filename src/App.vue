@@ -2113,7 +2113,7 @@
 <WorkspaceModal v-if="workspaceModal.isOpen" ref="workspaceModalRef" :modal="workspaceModal" @submit="submitWorkspaceModal" @close="closeWorkspaceModal" />
 <RecurringModal v-if="recurringModal.isOpen" :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
 <AiPromptModal v-if="aiPromptModal.isOpen" ref="aiPromptModalRef" :modal="aiPromptModal" :source-columns="aiSourceColumns" :can-rerun="canAutoBatchRunAi" @save="saveAiPromptModal" @close="closeAiPromptModal" />
-<CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :answer-eval="cellTextModalAnswerEval" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" @select-answer="selectCellTextModalAnswer" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
+<CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :answer-eval="cellTextModalAnswerEval" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" @toggle-read-both="toggleCellTextModalReadBoth" @select-answer="selectCellTextModalAnswer" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
 <CalculatorModal v-if="calculatorModal.isOpen" :modal="calculatorModal" @save="saveCalculatorModal" @close="closeCalculatorModal" />
 <BookInfoModal v-if="bookInfoModal.isOpen" :modal="bookInfoModal" @close="closeBookInfoModal" @pick="selectBookResult" @load-more="loadMoreBookResults" @fill="fillBookInfoToCell" @speak="speakBookInfo" @back="backBookInfoResults" />
 <LocationPickerModal v-if="locationPickerModal.isOpen" :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" @search="searchLocationPlaces(false)" @load-more="searchLocationPlaces(true)" />
@@ -2639,6 +2639,78 @@ export default {
             if (!col?.lookupWorkspace || col.lookupWorkspace === currentStorageKey.value) return
             selectWorkspaceKey(col.lookupWorkspace)
         }
+        const answerWorkspacePairLinks = ref([])
+        const answerWorkspacePairsLoadedFor = ref('')
+        let pendingAnswerWorkspacePair = null
+        const resolveAnswerPairColumns = (targetCols, answerColId, answerTargetKeyColId, answerOptionsColId) => {
+            if (!Array.isArray(targetCols) || !targetCols.length || !answerColId) return null
+            const ansCol = targetCols.find(c => c.id === answerColId)
+            if (!ansCol) return null
+            const optWsColId = typeof answerOptionsColId === 'string' && answerOptionsColId.startsWith('ws:') ? answerOptionsColId.slice(3) : ''
+            let keyCol = answerTargetKeyColId ? targetCols.find(c => c.id === answerTargetKeyColId && c.id !== ansCol.id) : null
+            if (!keyCol) {
+                keyCol = targetCols.find(c => c.id !== ansCol.id && c.id !== optWsColId && ['text', 'category', 'autonumber'].includes(c.type))
+                    || targetCols.find(c => c.id !== ansCol.id && c.id !== optWsColId)
+                    || targetCols.find(c => c.id !== ansCol.id)
+            }
+            if (!keyCol) return null
+            return { keyColId: keyCol.id, answerColId: ansCol.id }
+        }
+        const hydrateAnswerWorkspacePairLinks = async () => {
+            const wsKey = currentStorageKey.value
+            const cols = columns.value
+            if (!wsKey || !cols.length) {
+                answerWorkspacePairLinks.value = []
+                answerWorkspacePairsLoadedFor.value = wsKey || ''
+                return
+            }
+            const seen = new Set()
+            const pairs = []
+            const addPair = (pair) => {
+                if (!pair) return
+                const sig = `${pair.keyColId}::${pair.answerColId}`
+                if (seen.has(sig)) return
+                seen.add(sig)
+                pairs.push(pair)
+            }
+            if (pendingAnswerWorkspacePair && pendingAnswerWorkspacePair.wsKey === wsKey) {
+                addPair(resolveAnswerPairColumns(
+                    cols,
+                    pendingAnswerWorkspacePair.answerColId,
+                    pendingAnswerWorkspacePair.answerTargetKeyColId,
+                    pendingAnswerWorkspacePair.answerOptionsColId
+                ))
+            }
+            const otherKeys = (savedKeysList.value || []).filter(k => k && k !== wsKey)
+            await Promise.all(otherKeys.map(async (k) => {
+                try {
+                    const data = await db.get(k)
+                    const otherCols = Array.isArray(data?.columns) ? data.columns : []
+                    for (const c of otherCols) {
+                        if (c?.type === 'answer' && c.answerWorkspace === wsKey && c.answerColId) {
+                            addPair(resolveAnswerPairColumns(cols, c.answerColId, c.answerTargetKeyColId, c.answerOptionsColId))
+                        }
+                    }
+                } catch {}
+            }))
+            if (currentStorageKey.value !== wsKey) return
+            answerWorkspacePairLinks.value = pairs
+            answerWorkspacePairsLoadedFor.value = wsKey
+        }
+        const getAnswerWorkspacePairForCol = (col) => {
+            if (!col || col.type === 'answer' || col.id === 'note') return null
+            for (const pair of answerWorkspacePairLinks.value) {
+                if (pair.answerColId === col.id) {
+                    const partner = columns.value.find(c => c.id === pair.keyColId)
+                    if (partner) return { partner, position: 'top' }
+                }
+                if (pair.keyColId === col.id) {
+                    const partner = columns.value.find(c => c.id === pair.answerColId)
+                    if (partner) return { partner, position: 'bottom' }
+                }
+            }
+            return null
+        }
         const hydrateAnswerWorkspaces = async () => {
             const wsKeys = Array.from(new Set(
                 columns.value
@@ -2881,6 +2953,12 @@ export default {
         }
         const openAnswerWorkspace = (col) => {
             if (!col?.answerWorkspace || col.answerWorkspace === currentStorageKey.value) return
+            pendingAnswerWorkspacePair = {
+                wsKey: col.answerWorkspace,
+                answerColId: col.answerColId || '',
+                answerTargetKeyColId: col.answerTargetKeyColId || '',
+                answerOptionsColId: col.answerOptionsColId || ''
+            }
             selectWorkspaceKey(col.answerWorkspace)
         }
         const newColDecimals = ref('')
@@ -3033,7 +3111,9 @@ export default {
             sourceValue: '',
             sourceColId: '',
             sourceInitialValue: '',
-            sourceEditable: false
+            sourceEditable: false,
+            sourcePosition: 'top',
+            readBoth: false
         })
         const calculatorModal = ref({
             isOpen: false,
@@ -3243,8 +3323,17 @@ export default {
             if (!row || !col) return null
             return getAnswerEval(row, col, cellTextModal.value.value)
         })
-        const cellTextSpeechProgress = reactive({ text: '', charIndex: -1, isSelection: false })
+        const cellTextSpeechProgress = reactive({ text: '', charIndex: -1, isSelection: false, target: 'value' })
+        const cellModalReadBothPrefs = {}
+        let cellSpeechSeq = 0
+        let cellSpeechLastActivity = 0
+        const toggleCellTextModalReadBoth = () => {
+            if (!cellTextModal.value.isOpen || cellTextModal.value.colType === 'answer' || !cellTextModal.value.sourceColId) return
+            cellTextModal.value.readBoth = !cellTextModal.value.readBoth
+            cellModalReadBothPrefs[`${currentStorageKey.value}::${cellTextModal.value.colId}`] = cellTextModal.value.readBoth
+        }
         const stopCellTextSpeaking = () => {
+            cellSpeechSeq++
             if (cellSpeakTimer) {
                 clearTimeout(cellSpeakTimer)
                 cellSpeakTimer = null
@@ -3257,15 +3346,27 @@ export default {
             cellTextSpeechProgress.text = ''
             cellTextSpeechProgress.charIndex = -1
             cellTextSpeechProgress.isSelection = false
+            cellTextSpeechProgress.target = 'value'
         }
         const openCellTextModal = async (row, col) => {
             if (!row || !col || (col.id !== 'note' && !isCellTextExpandable(col.type))) return
+            if (col.type !== 'answer' && col.id !== 'note' && answerWorkspacePairsLoadedFor.value !== currentStorageKey.value) {
+                await hydrateAnswerWorkspacePairLinks()
+            }
             const val = String(row[col.id] ?? '')
+            const answerPair = col.type === 'answer' ? null : getAnswerWorkspacePairForCol(col)
             const sourceColDef = col.type === 'answer'
                 ? (col.answerKeyColId
                     ? columns.value.find(c => c.id === col.answerKeyColId)
                     : columns.value.find(c => c.id !== col.id && c.id !== col.answerOptionsColId && ['text', 'category'].includes(c.type)))
-                : (col.sourceCol ? columns.value.find(c => c.id === col.sourceCol) : null)
+                : (col.sourceCol
+                    ? columns.value.find(c => c.id === col.sourceCol)
+                    : (answerPair?.partner || null))
+            const sourcePosition = (!col.sourceCol && answerPair) ? answerPair.position : 'top'
+            const readBothPrefKey = `${currentStorageKey.value}::${col.id}`
+            const readBoth = (col.type !== 'answer' && sourceColDef)
+                ? (readBothPrefKey in cellModalReadBothPrefs ? Boolean(cellModalReadBothPrefs[readBothPrefKey]) : Boolean(!col.sourceCol && answerPair))
+                : false
             stopCellTextSpeaking()
             cellTextModal.value = {
                 isOpen: true,
@@ -3287,7 +3388,9 @@ export default {
                 sourceLabel: sourceColDef ? sourceColDef.label : '',
                 sourceColId: sourceColDef?.id || '',
                 sourceInitialValue: sourceColDef ? String(row[sourceColDef.id] ?? '') : '',
-                sourceEditable: (col.type !== 'answer' && sourceColDef) ? ['text', 'category', 'url', 'tel', 'email', 'location', 'weather', 'tdx', 'translate', 'ai'].includes(sourceColDef.type) : false
+                sourceEditable: (col.type !== 'answer' && sourceColDef) ? ['text', 'category', 'url', 'tel', 'email', 'location', 'weather', 'tdx', 'translate', 'ai'].includes(sourceColDef.type) : false,
+                sourcePosition,
+                readBoth
             }
             await nextTick()
             cellTextModalRef.value?.input?.focus()
@@ -3303,30 +3406,8 @@ export default {
             cellTextModal.value.rowId = null
             cellTextModal.value.colId = ''
         }
-        const speakCellTextModal = (overrideText = null) => {
-            if (!('speechSynthesis' in globalThis)) return
-            const hasOverride = typeof overrideText === 'string' && overrideText.trim().length > 0
-            if (!hasOverride && isCellTextSpeaking.value) {
-                stopCellTextSpeaking()
-                return
-            }
-            const isAnswer = cellTextModal.value.colType === 'answer'
-            const fullText = hasOverride ? overrideText : String(isAnswer ? (cellTextModal.value.sourceValue || '') : (cellTextModal.value.value || ''))
-            const el = (hasOverride || isAnswer) ? null : cellTextModalRef.value?.input
-            let text = fullText.trim()
-            let isSelection = false
-            if (el && typeof el.selectionStart === 'number' && el.selectionStart !== el.selectionEnd) {
-                text = fullText.slice(el.selectionStart, el.selectionEnd).trim()
-                isSelection = true
-            }
-            if (!text) return
-            unlockIosAudio()
-            stopCellTextSpeaking()
-            const utterance = new SpeechSynthesisUtterance(text)
-            cellTextSpeechProgress.text = text
-            cellTextSpeechProgress.charIndex = -1
-            cellTextSpeechProgress.isSelection = isSelection
-            let lang = cellTextModal.value.lang || (isAnswer ? (currentLanguage.value || '') : '')
+        const resolveSpeechLang = (text, preferredLang = '') => {
+            let lang = preferredLang
             if (!lang) {
                 const scriptLang = guessLanguageFromScript(text)
                 if (scriptLang === 'zh') {
@@ -3337,33 +3418,103 @@ export default {
                     lang = scriptLang
                 }
             }
-            utterance.lang = lang || currentLanguage.value || 'en-US'
-            utterance.volume = voiceSettings.volume
-            utterance.rate = voiceSettings.rate
-            utterance.pitch = voiceSettings.pitch
-            utterance.onboundary = (e) => {
-                if (activeCellUtterance !== utterance) return
-                if (typeof e.charIndex === 'number' && e.charIndex >= 0) {
-                    cellTextSpeechProgress.charIndex = e.charIndex
+            return lang || currentLanguage.value || 'en-US'
+        }
+        const speakCellTextModal = (overrideText = null) => {
+            if (!('speechSynthesis' in globalThis)) return
+            const hasOverride = typeof overrideText === 'string' && overrideText.trim().length > 0
+            if (!hasOverride && isCellTextSpeaking.value) {
+                stopCellTextSpeaking()
+                return
+            }
+            const isAnswer = cellTextModal.value.colType === 'answer'
+            const el = (hasOverride || isAnswer) ? null : cellTextModalRef.value?.input
+            let isSelection = false
+            let segments = []
+            if (hasOverride) {
+                segments = [{ text: overrideText.trim(), target: 'value', lang: cellTextModal.value.lang || (isAnswer ? (currentLanguage.value || '') : '') }]
+            } else {
+                const mainVal = String(cellTextModal.value.value || '')
+                if (el && typeof el.selectionStart === 'number' && el.selectionStart !== el.selectionEnd) {
+                    const sel = mainVal.slice(el.selectionStart, el.selectionEnd).trim()
+                    if (sel) {
+                        isSelection = true
+                        segments = [{ text: sel, target: 'value', lang: cellTextModal.value.lang || '' }]
+                    }
+                }
+                if (!segments.length) {
+                    if (isAnswer) {
+                        const q = String(cellTextModal.value.sourceValue || '').trim()
+                        if (q) segments = [{ text: q, target: 'source', lang: currentLanguage.value || '' }]
+                    } else if (cellTextModal.value.readBoth && cellTextModal.value.sourceColId) {
+                        const valText = mainVal.trim()
+                        const srcText = String(cellTextModal.value.sourceValue || '').trim()
+                        const mainLang = cellTextModal.value.lang || ''
+                        const ordered = cellTextModal.value.sourcePosition === 'bottom'
+                            ? [{ text: valText, target: 'value', lang: mainLang }, { text: srcText, target: 'source', lang: '' }]
+                            : [{ text: srcText, target: 'source', lang: '' }, { text: valText, target: 'value', lang: mainLang }]
+                        segments = ordered.filter(s => s.text.length > 0)
+                    } else {
+                        const t = mainVal.trim()
+                        if (t) segments = [{ text: t, target: 'value', lang: cellTextModal.value.lang || '' }]
+                    }
                 }
             }
-            utterance.onend = () => {
-                if (activeCellUtterance !== utterance) return
-                isCellTextSpeaking.value = false
-                cellTextSpeechProgress.charIndex = cellTextSpeechProgress.text.length
+            if (!segments.length) return
+            unlockIosAudio()
+            stopCellTextSpeaking()
+            const seqId = ++cellSpeechSeq
+            cellSpeechLastActivity = Date.now()
+            const speakSegmentAt = (idx, delayMs) => {
+                if (cellSpeechSeq !== seqId) return
+                const seg = segments[idx]
+                const utterance = new SpeechSynthesisUtterance(seg.text)
+                utterance.lang = resolveSpeechLang(seg.text, seg.lang)
+                utterance.volume = voiceSettings.volume
+                utterance.rate = voiceSettings.rate
+                utterance.pitch = voiceSettings.pitch
+                utterance.onboundary = (e) => {
+                    if (cellSpeechSeq !== seqId || activeCellUtterance !== utterance) return
+                    cellSpeechLastActivity = Date.now()
+                    if (typeof e.charIndex === 'number' && e.charIndex >= 0) {
+                        cellTextSpeechProgress.charIndex = e.charIndex
+                    }
+                }
+                const finishSegment = () => {
+                    if (cellSpeechSeq !== seqId || activeCellUtterance !== utterance) return
+                    cellSpeechLastActivity = Date.now()
+                    cellTextSpeechProgress.charIndex = cellTextSpeechProgress.text.length
+                    if (idx + 1 < segments.length) {
+                        cellTextSpeechProgress.target = ''
+                        speakSegmentAt(idx + 1, 450)
+                    } else {
+                        isCellTextSpeaking.value = false
+                    }
+                }
+                utterance.onend = finishSegment
+                utterance.onerror = finishSegment
+                activeCellUtterance = utterance
+                if (idx === 0) {
+                    cellTextSpeechProgress.text = seg.text
+                    cellTextSpeechProgress.charIndex = -1
+                    cellTextSpeechProgress.isSelection = isSelection
+                    cellTextSpeechProgress.target = seg.target
+                    isCellTextSpeaking.value = true
+                }
+                cellSpeakTimer = setTimeout(() => {
+                    cellSpeakTimer = null
+                    if (cellSpeechSeq !== seqId || activeCellUtterance !== utterance) return
+                    cellSpeechLastActivity = Date.now()
+                    if (idx > 0) {
+                        cellTextSpeechProgress.text = seg.text
+                        cellTextSpeechProgress.charIndex = -1
+                        cellTextSpeechProgress.isSelection = isSelection
+                        cellTextSpeechProgress.target = seg.target
+                    }
+                    window.speechSynthesis.speak(utterance)
+                }, delayMs)
             }
-            utterance.onerror = () => {
-                if (activeCellUtterance !== utterance) return
-                isCellTextSpeaking.value = false
-                cellTextSpeechProgress.charIndex = cellTextSpeechProgress.text.length
-            }
-            activeCellUtterance = utterance
-            isCellTextSpeaking.value = true
-            cellSpeakTimer = setTimeout(() => {
-                cellSpeakTimer = null
-                if (activeCellUtterance !== utterance) return
-                window.speechSynthesis.speak(utterance)
-            }, 50)
+            speakSegmentAt(0, 50)
         }
         const copyCellTextModal = () => {
             const text = cellTextModal.value.value
@@ -6021,6 +6172,12 @@ export default {
         watch(
             () => `${currentStorageKey.value}::${columns.value.filter(c => c?.type === 'answer' || c?.type === 'lookup').map(c => `${c.id}:${c.answerWorkspace || c.lookupWorkspace || ''}`).join('|')}`,
             () => { hydrateAnswerWorkspaces() },
+            { immediate: true }
+        )
+
+        watch(
+            () => `${currentStorageKey.value}::${columns.value.map(c => `${c.id}:${c.type}`).join(',')}::${(savedKeysList.value || []).join('|')}`,
+            () => { hydrateAnswerWorkspacePairLinks() },
             { immediate: true }
         )
 
@@ -15885,7 +16042,8 @@ export default {
         const waitForCellSpeechEnd = () => new Promise(resolve => {
             const started = Date.now()
             const check = () => {
-                if (!columnReadAloud.active || !isCellTextSpeaking.value || Date.now() - started > 20000) return resolve()
+                const lastActive = Math.max(started, cellSpeechLastActivity)
+                if (!columnReadAloud.active || !isCellTextSpeaking.value || Date.now() - lastActive > 20000) return resolve()
                 setTimeout(check, 100)
             }
             check()
@@ -17955,6 +18113,7 @@ export default {
             openNoteTextModal,
             closeCellTextModal,
             speakCellTextModal,
+            toggleCellTextModalReadBoth,
             selectCellTextModalAnswer,
             copyCellTextModal,
             onCellPasswordClick,
