@@ -5566,7 +5566,9 @@ export default {
 
         const onFilterFocusIn = () => {
             isFilterFocused.value = true
-            lockLayoutForFilter()
+            requestAnimationFrame(() => {
+                if (isFilterFocused.value) lockLayoutForFilter()
+            })
         }
 
         const onFilterFocusOut = (e) => {
@@ -5898,10 +5900,14 @@ export default {
                 document.documentElement.classList.remove('dark')
                 localStorage.setItem('theme', 'light')
             }
-            nextTick(() => {
-                if (expenseChart.value) expenseChart.value.update()
-                if (trendChart.value) trendChart.value.update()
-            })
+            if (expenseChart.value || trendChart.value) {
+                requestAnimationFrame(() => {
+                    setTimeout(() => {
+                        if (expenseChart.value) expenseChart.value.update()
+                        if (trendChart.value) trendChart.value.update()
+                    }, 0)
+                })
+            }
         }, { immediate: true })
 
         watch(currentLanguage, (newVal) => {
@@ -7010,7 +7016,13 @@ export default {
         const toggleDarkMode = () => {
             isDark.value = !isDark.value
             if (heatmapViewMode.value === 'heatmap' && heatmapCanvas.value && typeof Chart !== 'undefined' && isChartOpen.value && hasHeatmapData.value) {
-                renderHeatmap(heatmapCanvas.value.getContext('2d'))
+                requestAnimationFrame(() => {
+                    setTimeout(() => {
+                        if (heatmapCanvas.value && isChartOpen.value && hasHeatmapData.value) {
+                            renderHeatmap(heatmapCanvas.value.getContext('2d'))
+                        }
+                    }, 0)
+                })
             }
         }
 
@@ -8224,10 +8236,11 @@ export default {
             }
 
             if (windowStart.value >= total || total === 0 || (total > 0 && windowEnd.value <= windowStart.value)) {
+                const initEnd = Math.min(50, total)
                 windowStart.value = 0
-                windowEnd.value = Math.min(50, total)
+                windowEnd.value = initEnd
                 paddingTop.value = 0
-                paddingBottom.value = 0
+                paddingBottom.value = total > initEnd ? (total - initEnd) * Math.max(40, averageRowHeight) : 0
             }
 
             if (isChartOpen.value) {
@@ -11337,6 +11350,7 @@ export default {
                 return
             }
 
+            await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)))
             await jumpTableToBottom()
         }
 
@@ -11490,12 +11504,6 @@ export default {
             } else {
                 windowEnd.value += 1
                 await nextTick()
-            }
-
-            if (isAppending && !insertedBeforeFuture) {
-                await nextTick()
-                const rowEl = tableContainer.value?.querySelector(`tr[data-id="${newRowId}"]`)
-                if (rowEl) rowEl.scrollIntoView({ block: 'end', behavior: 'auto' })
             }
 
             const firstInputCol = columns.value.find(col => editableTypes.has(col.type))
@@ -16473,7 +16481,7 @@ export default {
                 el.removeEventListener('pointerdown', abortRestore)
             }
 
-            const applyTargetScroll = async (isFinal = false) => {
+            const applyTargetScroll = async (isFinal = false, recomputeWindow = true) => {
                 if (token !== restoreScrollToken || currentStorageKey.value !== expectedKey || !tableContainer.value) return
                 const container = tableContainer.value
                 if (scrollRAF) {
@@ -16481,18 +16489,20 @@ export default {
                     scrollRAF = null
                 }
 
-                const clientHeight = container.clientHeight || window.innerHeight || 600
-                const { start, end, pTop, pBottom } = computeVirtualWindowForScrollTop(targetTop, clientHeight)
-                let windowChanged = false
-                if (windowStart.value !== start) { windowStart.value = start; windowChanged = true }
-                if (windowEnd.value !== end) { windowEnd.value = end; windowChanged = true }
-                if (paddingTop.value !== pTop) { paddingTop.value = pTop; windowChanged = true }
-                if (paddingBottom.value !== pBottom) { paddingBottom.value = pBottom; windowChanged = true }
+                if (recomputeWindow) {
+                    const clientHeight = container.clientHeight || window.innerHeight || 600
+                    const { start, end, pTop, pBottom } = computeVirtualWindowForScrollTop(targetTop, clientHeight)
+                    let windowChanged = false
+                    if (windowStart.value !== start) { windowStart.value = start; windowChanged = true }
+                    if (windowEnd.value !== end) { windowEnd.value = end; windowChanged = true }
+                    if (paddingTop.value !== pTop) { paddingTop.value = pTop; windowChanged = true }
+                    if (paddingBottom.value !== pBottom) { paddingBottom.value = pBottom; windowChanged = true }
 
-                if (windowChanged) {
-                    await nextTick()
+                    if (windowChanged) {
+                        await nextTick()
+                    }
+                    if (token !== restoreScrollToken || currentStorageKey.value !== expectedKey || !tableContainer.value) return
                 }
-                if (token !== restoreScrollToken || currentStorageKey.value !== expectedKey || !tableContainer.value) return
 
                 void tableContainer.value.scrollHeight
                 tableContainer.value.scrollTop = targetTop
@@ -16507,12 +16517,12 @@ export default {
                 }
             }
 
-            await applyTargetScroll(false)
+            await applyTargetScroll(false, true)
             if (token !== restoreScrollToken) return
 
             restoreScrollTimers.push(
-                setTimeout(() => { void applyTargetScroll(false) }, 60),
-                setTimeout(() => { void applyTargetScroll(true) }, 200)
+                setTimeout(() => { void applyTargetScroll(false, false) }, 60),
+                setTimeout(() => { void applyTargetScroll(true, false) }, 200)
             )
         }
 
@@ -17847,12 +17857,26 @@ export default {
                 scheduleSyncColumnWidths()
             })
 
-            await Promise.all([loadLocale(currentLanguage.value), loadData()])
+            const bootTasks = [loadLocale(currentLanguage.value), loadData()]
+            if (isChartOpen.value) {
+                bootTasks.push(import('./components/SummaryPanel.vue').catch(() => {}))
+            }
+            await Promise.all(bootTasks)
             initChartColumns()
             refreshYearFilters()
             if (isChartOpen.value) {
                 precomputeChartLayoutState()
             }
+            const initialSavedTop = parseFloat(localStorage.getItem(`${currentStorageKey.value}_scrollTop`) || '0')
+            const initialClientHeight = Math.round((window.innerHeight || 600) * 0.8)
+            const initialWindow = computeVirtualWindowForScrollTop(
+                Number.isFinite(initialSavedTop) && initialSavedTop > 0 ? initialSavedTop : 0,
+                initialClientHeight
+            )
+            windowStart.value = initialWindow.start
+            windowEnd.value = initialWindow.end
+            paddingTop.value = initialWindow.pTop
+            paddingBottom.value = initialWindow.pBottom
             isInitialDataLoaded.value = true
             await nextTick()
             await restoreScrollPosition()

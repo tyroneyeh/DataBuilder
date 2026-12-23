@@ -68,6 +68,7 @@ export function createImportExportModule(ctx) {
     }
 
     const downloadFile = async (fileContent) => {
+        await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)))
         if (hasPhotosToExport()) {
             try {
                 const blob = await createExportZipBlob(fileContent)
