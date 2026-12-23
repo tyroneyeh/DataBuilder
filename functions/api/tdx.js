@@ -2152,6 +2152,157 @@ const buildArcPoints = (lat1, lng1, lat2, lng2, steps = 32, curveFactor = 0.14) 
     return pts
 }
 
+const queryLivePosition = async (parsed, rawTrainNo, token, { useZh }) => {
+    const trainNo = String(rawTrainNo || '').trim()
+
+    if (parsed.mode === 'tra') {
+        if (!trainNo) return { mode: 'tra', found: false, vehicles: [], reason: 'no_train_no' }
+        const raw = await tdxGet(
+            '/v3/Rail/TRA/TrainLiveBoard?$select=TrainNo,StationID,StationName,TrainStationStatus,DelayTime,UpdateTime&$format=JSON',
+            token,
+            { ttlSec: 30 }
+        )
+        const list = Array.isArray(raw?.TrainLiveBoards) ? raw.TrainLiveBoards : (Array.isArray(raw) ? raw : [])
+        const hit = list.find(item => String(item?.TrainNo || '').trim().toLowerCase() === trainNo.toLowerCase())
+        if (!hit) return { mode: 'tra', found: false, vehicles: [], reason: 'not_departed' }
+
+        const stId = String(hit.StationID || '').trim()
+        const stNameRaw = pickLocalizedName(hit.StationName, useZh, stId)
+        const stations = await getTraStations(token)
+        const st = stations.find(s => s.id === stId) || await resolveTraStation(stNameRaw, token)
+        if (!st || !Number.isFinite(st.lat) || !Number.isFinite(st.lng)) {
+            return { mode: 'tra', found: false, vehicles: [], reason: 'station_no_coords' }
+        }
+        const statusCode = Number(hit.TrainStationStatus)
+        const status = statusCode === 0 ? 'approaching' : (statusCode === 1 ? 'at_station' : 'departed')
+        const delayMinutes = Number.isFinite(Number(hit.DelayTime)) ? Math.max(0, Number(hit.DelayTime)) : 0
+        return {
+            mode: 'tra',
+            found: true,
+            vehicles: [{
+                lat: st.lat,
+                lng: st.lng,
+                trainNo: String(hit.TrainNo || trainNo).trim(),
+                stationId: st.id,
+                stationName: useZh ? st.zh : (st.en || st.zh),
+                status,
+                delayMinutes,
+                estimated: false,
+                updateTime: hit.UpdateTime || ''
+            }]
+        }
+    }
+
+    if (parsed.mode === 'thsr') {
+        if (!trainNo) return { mode: 'thsr', found: false, vehicles: [], reason: 'no_train_no' }
+        const raw = await tdxGet(
+            `/v2/Rail/THSR/DailyTimetable/Today/TrainNo/${encodeURIComponent(trainNo)}?$format=JSON`,
+            token,
+            { ttlSec: 300 }
+        )
+        const entry = Array.isArray(raw) ? raw[0] : raw
+        const stopTimes = Array.isArray(entry?.StopTimes) ? entry.StopTimes : []
+        if (!stopTimes.length) return { mode: 'thsr', found: false, vehicles: [], reason: 'no_timetable' }
+
+        const nowMin = timeToMinutes(getTaipeiNow().time)
+        const stops = stopTimes.map(s => {
+            const st = THSR_STATIONS.find(x => x.id === String(s?.StationID || '').trim())
+            const arrMin = timeToMinutes(s?.ArrivalTime || s?.DepartureTime)
+            const depMin = timeToMinutes(s?.DepartureTime || s?.ArrivalTime)
+            return st ? { st, arrMin, depMin } : null
+        }).filter(Boolean)
+        if (!stops.length) return { mode: 'thsr', found: false, vehicles: [], reason: 'no_coords' }
+
+        if (nowMin < stops[0].depMin) {
+            return { mode: 'thsr', found: false, vehicles: [], reason: 'not_departed' }
+        }
+        const last = stops[stops.length - 1]
+        if (nowMin >= last.arrMin) {
+            return {
+                mode: 'thsr',
+                found: true,
+                vehicles: [{
+                    lat: last.st.lat,
+                    lng: last.st.lng,
+                    trainNo,
+                    stationName: useZh ? last.st.zh : (last.st.en || last.st.zh),
+                    status: 'at_station',
+                    delayMinutes: 0,
+                    estimated: true
+                }]
+            }
+        }
+        for (let i = 0; i < stops.length; i++) {
+            const cur = stops[i]
+            if (nowMin >= cur.arrMin && nowMin <= cur.depMin) {
+                return {
+                    mode: 'thsr',
+                    found: true,
+                    vehicles: [{
+                        lat: cur.st.lat,
+                        lng: cur.st.lng,
+                        trainNo,
+                        stationName: useZh ? cur.st.zh : (cur.st.en || cur.st.zh),
+                        status: 'at_station',
+                        delayMinutes: 0,
+                        estimated: true
+                    }]
+                }
+            }
+            const next = stops[i + 1]
+            if (next && nowMin > cur.depMin && nowMin < next.arrMin) {
+                const span = Math.max(1, next.arrMin - cur.depMin)
+                const ratio = Math.min(1, Math.max(0, (nowMin - cur.depMin) / span))
+                return {
+                    mode: 'thsr',
+                    found: true,
+                    vehicles: [{
+                        lat: cur.st.lat + (next.st.lat - cur.st.lat) * ratio,
+                        lng: cur.st.lng + (next.st.lng - cur.st.lng) * ratio,
+                        trainNo,
+                        stationName: useZh ? cur.st.zh : (cur.st.en || cur.st.zh),
+                        nextStationName: useZh ? next.st.zh : (next.st.en || next.st.zh),
+                        status: 'departed',
+                        delayMinutes: 0,
+                        estimated: true
+                    }]
+                }
+            }
+        }
+        return { mode: 'thsr', found: false, vehicles: [], reason: 'not_departed' }
+    }
+
+    if (parsed.mode === 'bus' && parsed.route) {
+        const busScope = parsed.city ? `City/${parsed.city}` : 'InterCity'
+        const raw = await tdxGet(
+            `/v2/Bus/RealTimeByFrequency/${busScope}/${encodeURIComponent(parsed.route)}?$format=JSON`,
+            token,
+            { ttlSec: 30 }
+        )
+        const list = Array.isArray(raw) ? raw : []
+        const vehicles = []
+        for (const b of list) {
+            const lat = Number(b?.BusPosition?.PositionLat)
+            const lng = Number(b?.BusPosition?.PositionLon)
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue
+            vehicles.push({
+                lat,
+                lng,
+                trainNo: String(b?.PlateNumb || '').trim(),
+                stationName: pickLocalizedName(b?.RouteName, useZh, parsed.route),
+                direction: Number.isFinite(Number(b?.Direction)) ? Number(b.Direction) : null,
+                status: 'en_route',
+                delayMinutes: 0,
+                estimated: false,
+                updateTime: b?.GPSTime || ''
+            })
+        }
+        return { mode: 'bus', found: vehicles.length > 0, vehicles }
+    }
+
+    return { mode: parsed.mode || '', found: false, vehicles: [], reason: 'unsupported' }
+}
+
 const queryRouteShape = async (parsed, token, { useZh, t }) => {
     const polylines = []
     const markers = []
@@ -2612,6 +2763,15 @@ async function handleTdxQueryInner(body, langBundle) {
         const ports = Array.from(byName.values())
             .sort((a, b) => a.zh.localeCompare(b.zh, 'zh-Hant'))
         return { status: 200, data: { ports } }
+    }
+    if (body.action === 'live-position') {
+        const query = String(body.query || '').trim()
+        if (!query) return { status: 400, data: { error: t('Missing transit query') } }
+        const parsed = parseTransitQuery(query, t)
+        if (parsed.error) return { status: 400, data: { error: parsed.error } }
+        const token = await getAccessToken(clientId, clientSecret)
+        const data = await queryLivePosition(parsed, String(body.trainNo || '').trim(), token, langBundle)
+        return { status: 200, data }
     }
     if (body.action === 'route-shape') {
         const query = String(body.query || '').trim()

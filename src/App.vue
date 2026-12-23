@@ -2141,7 +2141,7 @@
 />
 
 <TdxModal v-if="tdxModal.isOpen" :ctx="tdxCtx" />
-<TdxDepartureModal v-if="tdxBigDeparture.isOpen" :modal="tdxBigDeparture" :now-tick="tdxNowTick" :get-countdown="(d, delay) => getTdxCountdownText(d, tdxBigDeparture.date, delay)" @close="tdxBigDeparture.isOpen = false" @refresh="refreshTdxBigDeparture" />
+<TdxDepartureModal v-if="tdxBigDeparture.isOpen" :modal="tdxBigDeparture" :now-tick="tdxNowTick" :get-countdown="(d, delay) => getTdxCountdownText(d, tdxBigDeparture.date, delay)" :fetch-map="fetchTdxStandbyMap" @close="tdxBigDeparture.isOpen = false" @refresh="refreshTdxBigDeparture" />
 <MoodPicker v-if="moodPicker.isOpen" :modal="moodPicker" @select="selectMood" @close="closeMoodPicker" />
 <PhotoViewer v-if="photoViewer.isOpen" :viewer="photoViewer" :row-index="photoViewerRowIndex" :total-rows="filteredRows.length" :can-step="canStepPhotoViewer" :can-navigate="canNavigatePhotoViewer" @overlay-click="onPhotoViewerClick" @touch-start="onPhotoViewerTouchStart" @touch-end="onPhotoViewerTouchEnd" @step="stepPhotoViewer" @navigate="navigatePhotoViewer" @clear-all="clearAllPhotosInViewer" @delete-photo="deletePhotoInViewer" @select="selectPhotoViewerIndex" />
 <AttachmentViewer v-if="attachmentViewer.isOpen" :viewer="attachmentViewer" :files="attachmentViewerFiles" :file="attachmentViewerFile" @close="closeAttachmentViewer" @step="stepAttachmentViewer" @download="downloadAttachment" @delete="deleteAttachmentInViewer" />
@@ -6229,6 +6229,7 @@ export default {
         const openTdxTimetableModal = callTdx('openTdxTimetableModal')
         const openTdxBigDeparture = callTdx('openTdxBigDeparture')
         const refreshTdxBigDeparture = callTdx('refreshTdxBigDeparture')
+        const fetchTdxStandbyMap = callTdx('fetchTdxStandbyMap')
         const refreshTdxModal = callTdx('refreshTdxModal')
         const onTdxDateTimeChange = callTdx('onTdxDateTimeChange')
         const startTdxEditMode = callTdx('startTdxEditMode')
@@ -18714,6 +18715,7 @@ export default {
             tdxBigDeparture,
             openTdxBigDeparture,
             refreshTdxBigDeparture,
+            fetchTdxStandbyMap,
             tdxModal,
             tdxMapOpen,
             tdxMapFullscreen,

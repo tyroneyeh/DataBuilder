@@ -1407,6 +1407,37 @@ export function createTdxModule(ctx) {
     }
 
     let tdxMapRenderSeq = 0
+    const fetchTdxStandbyMap = async (query, trainNo = '') => {
+        const cleanQuery = String(query || '').trim()
+        if (!cleanQuery) return null
+        const clientId = tdxClientId.value.trim()
+        const clientSecret = tdxClientSecret.value.trim()
+        const lang = currentLanguage.value || 'en'
+        const cacheKey = `${cleanQuery}|${lang}`
+        const apiBase = globalThis.location?.protocol === 'file:'
+            ? 'https://ty-db.pages.dev/api/tdx'
+            : './api/tdx'
+        const cachedShape = tdxShapeCache.get(cacheKey)
+        const postTdx = (payload) => fetch(apiBase, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ clientId, clientSecret, lang, ...payload })
+        }).then(async (r) => {
+            const j = await r.json().catch(() => ({}))
+            if (!r.ok || j?.error) throw new Error(j?.error || `HTTP ${r.status}`)
+            return j
+        })
+        const [L, shapeRes, liveRes] = await Promise.all([
+            ensureLeafletLoaded(),
+            cachedShape
+                ? Promise.resolve(cachedShape)
+                : postTdx({ action: 'route-shape', query: cleanQuery }),
+            postTdx({ action: 'live-position', query: cleanQuery, trainNo: String(trainNo || '').trim() }).catch(() => ({ found: false, vehicles: [] }))
+        ])
+        if (shapeRes && !cachedShape) tdxShapeCache.set(cacheKey, shapeRes)
+        return { L, shape: shapeRes, live: liveRes }
+    }
+
     const renderTdxRouteMap = async () => {
         const query = String(tdxModal.value.query || '').trim()
         if (!tdxMapOpen.value || !query) return
@@ -1599,6 +1630,7 @@ export function createTdxModule(ctx) {
         resetTdxCustomTimetable,
         openTdxSubtableWorkspace,
         destroyTdxMap,
+        fetchTdxStandbyMap,
         renderTdxRouteMap,
         redrawBusDirectionMap,
         toggleTdxRouteMap,

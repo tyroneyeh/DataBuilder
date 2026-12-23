@@ -24,6 +24,15 @@
         <div class="text-4xl sm:text-5xl font-mono font-bold tabular-nums tracking-tight portrait:hidden">{{ nowClock }}</div>
         <div class="ml-auto flex items-center gap-1.5 relative" @click.stop>
             <button
+                v-if="!standbyLocked && canShowMap"
+                type="button"
+                @click="toggleStandbyMap"
+                class="w-9 h-9 rounded-full flex items-center justify-center text-sm transition-colors"
+                :class="mapOpen ? 'bg-sky-500/25 text-sky-300 hover:bg-sky-500/35' : 'text-gray-400 hover:text-white hover:bg-white/10'"
+                :title="translate('Route map')"
+                :data-tooltip="translate('Route map')"
+            >🗺️</button>
+            <button
                 type="button"
                 @click="toggleAlertMenu"
                 class="h-9 px-2.5 rounded-full flex items-center justify-center gap-1 text-sm transition-colors"
@@ -203,6 +212,50 @@
             </div>
         </div>
     </div>
+    <div
+        v-if="mapOpen"
+        class="absolute inset-x-3 bottom-3 top-16 sm:inset-x-5 sm:bottom-5 z-40 rounded-2xl overflow-hidden bg-gray-900 border border-gray-700 shadow-2xl flex flex-col"
+        @click.stop
+    >
+        <div class="flex items-center justify-between gap-2 px-3 py-2 bg-gray-950/90 border-b border-gray-800 text-xs">
+            <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <span class="font-bold text-sky-300 truncate">{{ mapStatusText }}</span>
+                <span v-if="livePrimaryVehicle?.delayMinutes > 0" class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono font-bold shrink-0">+{{ livePrimaryVehicle.delayMinutes }}m</span>
+                <span v-if="livePrimaryVehicle?.estimated" class="px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 text-[10px] shrink-0">{{ translate('Estimated') }}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+                <button
+                    v-if="livePrimaryVehicle"
+                    type="button"
+                    @click="focusLiveVehicleOnMap"
+                    class="w-7 h-7 rounded-lg flex items-center justify-center bg-gray-800 hover:bg-gray-700 text-gray-200 transition-colors"
+                    :title="translate('Center on train')"
+                >🎯</button>
+                <button
+                    type="button"
+                    :disabled="mapLoading"
+                    @click="refreshStandbyMap(false)"
+                    class="w-7 h-7 rounded-lg flex items-center justify-center bg-gray-800 hover:bg-gray-700 text-gray-200 disabled:opacity-50 transition-colors"
+                    :title="translate('Refresh')"
+                ><span :class="mapLoading ? 'inline-block animate-spin' : ''">🔄</span></button>
+                <button
+                    type="button"
+                    @click="closeStandbyMap"
+                    class="w-7 h-7 rounded-lg flex items-center justify-center bg-gray-800 hover:bg-gray-700 text-gray-200 transition-colors"
+                    :title="translate('Close')"
+                >✕</button>
+            </div>
+        </div>
+        <div class="relative flex-1 w-full min-h-0 bg-gray-900">
+            <div ref="mapContainerEl" class="w-full h-full"></div>
+            <div v-if="mapError" class="absolute inset-0 flex items-center justify-center bg-gray-900/85 text-red-400 text-sm px-4 text-center">
+                {{ mapError }}
+            </div>
+            <div v-else-if="mapLoading && !mapHasRendered" class="absolute inset-0 flex items-center justify-center bg-gray-900/75 text-gray-300 text-sm">
+                ⏳ {{ translate('Loading...') }}
+            </div>
+        </div>
+    </div>
     <video
         v-if="!isIosStandalonePwa"
         ref="pipVideoEl"
@@ -219,7 +272,7 @@
 </template>
 
 <script>
-import { ref, computed, watch, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onUnmounted } from 'vue'
 import { translate } from '../utils.js'
 
 export default {
@@ -227,7 +280,8 @@ export default {
     props: {
         modal: { type: Object, required: true },
         nowTick: { type: Number, default: 0 },
-        getCountdown: { type: Function, required: true }
+        getCountdown: { type: Function, required: true },
+        fetchMap: { type: Function, default: null }
     },
     emits: ['close', 'refresh'],
     setup(props, { emit }) {
@@ -238,6 +292,189 @@ export default {
         const standbyListEl = ref(null)
         const alertMenuEl = ref(null)
         const pipVideoEl = ref(null)
+        const mapContainerEl = ref(null)
+        const mapOpen = ref(false)
+        const mapLoading = ref(false)
+        const mapError = ref('')
+        const mapHasRendered = ref(false)
+        const livePositionData = ref(null)
+        let standbyLeafletMap = null
+        let standbyLayerGroup = null
+        let standbyMapRefreshTimer = null
+        let standbyMapSeq = 0
+
+        const canShowMap = computed(() =>
+            Boolean(props.fetchMap && props.modal?.query && ['tra', 'thsr', 'bus', 'mrt', 'air', 'ship'].includes(props.modal?.mode))
+        )
+        const livePrimaryVehicle = computed(() => {
+            const list = livePositionData.value?.vehicles
+            return Array.isArray(list) && list.length ? list[0] : null
+        })
+        const formatVehicleStatus = (status) => {
+            if (status === 'approaching') return translate('Approaching')
+            if (status === 'at_station') return translate('At station')
+            if (status === 'departed') return translate('Departed')
+            return ''
+        }
+        const mapStatusText = computed(() => {
+            if (mapLoading.value && !livePositionData.value) return `⏳ ${translate('Loading...')}`
+            const live = livePositionData.value
+            const v = livePrimaryVehicle.value
+            const mode = props.modal?.mode
+            const icon = mode === 'thsr' ? '🚄' : (mode === 'bus' ? '🚌' : '🚆')
+            if (v) {
+                if (mode === 'bus') {
+                    const count = live.vehicles.length
+                    return `${icon} ${props.modal?.title || ''} · ${count} ${translate('live vehicles')}`
+                }
+                const stText = v.nextStationName
+                    ? `${v.stationName} → ${v.nextStationName}`
+                    : `${v.stationName || ''}${formatVehicleStatus(v.status) ? `（${formatVehicleStatus(v.status)}）` : ''}`
+                return `${icon}${v.trainNo ? ` #${v.trainNo}` : ''} · ${stText}`
+            }
+            if (live?.reason === 'not_departed') {
+                const no = standbyFocus.value?.trainNo ? ` #${standbyFocus.value.trainNo}` : ''
+                return `${icon}${no} · ${translate('Train not yet departed')}`
+            }
+            return props.modal?.title || translate('Route map')
+        })
+
+        const destroyStandbyMap = () => {
+            if (standbyMapRefreshTimer) {
+                clearInterval(standbyMapRefreshTimer)
+                standbyMapRefreshTimer = null
+            }
+            if (standbyLeafletMap) {
+                try { standbyLeafletMap.remove() } catch {}
+                standbyLeafletMap = null
+                standbyLayerGroup = null
+            }
+            mapHasRendered.value = false
+        }
+
+        const closeStandbyMap = () => {
+            mapOpen.value = false
+            standbyMapSeq++
+            destroyStandbyMap()
+        }
+
+        const focusLiveVehicleOnMap = () => {
+            const v = livePrimaryVehicle.value
+            if (!v || !standbyLeafletMap) return
+            standbyLeafletMap.setView([v.lat, v.lng], Math.max(standbyLeafletMap.getZoom(), 13), { animate: true })
+        }
+
+        const drawStandbyMapLayers = (L, shape, live, fitView = true) => {
+            const el = mapContainerEl.value
+            if (!el) return
+            if (!standbyLeafletMap) {
+                standbyLeafletMap = L.map(el, { zoomControl: true, attributionControl: true })
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 18,
+                    attribution: '&copy; OpenStreetMap'
+                }).addTo(standbyLeafletMap)
+                standbyLayerGroup = L.layerGroup().addTo(standbyLeafletMap)
+            } else {
+                standbyLayerGroup?.clearLayers()
+            }
+            const boundsPts = []
+            for (const pl of (shape?.polylines || [])) {
+                if (!Array.isArray(pl.coords) || pl.coords.length < 2) continue
+                L.polyline(pl.coords, {
+                    color: pl.color || '#2563eb',
+                    weight: pl.dashed ? 3 : 4,
+                    opacity: 0.85,
+                    dashArray: pl.dashed ? '6 6' : null
+                }).addTo(standbyLayerGroup)
+                boundsPts.push(pl.coords[0], pl.coords[pl.coords.length - 1])
+            }
+            for (const mk of (shape?.markers || [])) {
+                if (!Number.isFinite(mk.lat) || !Number.isFinite(mk.lng)) continue
+                const isOrig = mk.kind === 'origin'
+                const isDest = mk.kind === 'destination'
+                const color = isOrig ? '#16a34a' : (isDest ? '#dc2626' : '#0284c7')
+                const dot = L.circleMarker([mk.lat, mk.lng], {
+                    radius: (isOrig || isDest) ? 7 : 5,
+                    color: '#ffffff',
+                    weight: 2,
+                    fillColor: color,
+                    fillOpacity: 1
+                }).addTo(standbyLayerGroup)
+                if (mk.label) {
+                    dot.bindTooltip(String(mk.label), { permanent: isOrig || isDest, direction: 'top', offset: [0, -6] })
+                }
+                boundsPts.push([mk.lat, mk.lng])
+            }
+            const mode = props.modal?.mode
+            const vIconEmoji = mode === 'thsr' ? '🚄' : (mode === 'bus' ? '🚌' : '🚆')
+            for (const v of (live?.vehicles || [])) {
+                if (!Number.isFinite(v.lat) || !Number.isFinite(v.lng)) continue
+                const icon = L.divIcon({
+                    className: 'tdx-live-vehicle-icon',
+                    html: `<div class="tdx-live-pulse"></div><div class="tdx-live-badge">${vIconEmoji}</div>`,
+                    iconSize: [34, 34],
+                    iconAnchor: [17, 17]
+                })
+                const marker = L.marker([v.lat, v.lng], { icon, zIndexOffset: 1000 }).addTo(standbyLayerGroup)
+                const tipParts = []
+                if (v.trainNo) tipParts.push(`#${v.trainNo}`)
+                if (v.nextStationName) tipParts.push(`${v.stationName} → ${v.nextStationName}`)
+                else if (v.stationName) tipParts.push(`${v.stationName}${formatVehicleStatus(v.status) ? ` (${formatVehicleStatus(v.status)})` : ''}`)
+                if (v.delayMinutes > 0) tipParts.push(`+${v.delayMinutes}m`)
+                if (tipParts.length) {
+                    marker.bindTooltip(tipParts.join(' · '), { permanent: mode !== 'bus', direction: 'top', offset: [0, -16] })
+                }
+                boundsPts.push([v.lat, v.lng])
+            }
+            mapHasRendered.value = true
+            setTimeout(() => {
+                if (!standbyLeafletMap) return
+                standbyLeafletMap.invalidateSize()
+                if (fitView && boundsPts.length >= 2) {
+                    standbyLeafletMap.fitBounds(L.latLngBounds(boundsPts), { padding: [36, 36], maxZoom: 14 })
+                } else if (fitView && boundsPts.length === 1) {
+                    standbyLeafletMap.setView(boundsPts[0], 13)
+                }
+            }, 60)
+        }
+
+        const refreshStandbyMap = async (fitView = true) => {
+            if (!mapOpen.value || !props.fetchMap || !props.modal?.query) return
+            const seq = ++standbyMapSeq
+            mapLoading.value = true
+            mapError.value = ''
+            try {
+                const trainNo = String(standbyFocus.value?.trainNo || '').trim()
+                const res = await props.fetchMap(props.modal.query, trainNo)
+                if (seq !== standbyMapSeq || !mapOpen.value || !res) return
+                livePositionData.value = res.live || null
+                await nextTick()
+                drawStandbyMapLayers(res.L, res.shape, res.live, fitView)
+            } catch (err) {
+                if (seq === standbyMapSeq) {
+                    mapError.value = err?.message || 'Map failed to load'
+                }
+            } finally {
+                if (seq === standbyMapSeq) mapLoading.value = false
+            }
+        }
+
+        const toggleStandbyMap = async () => {
+            if (mapOpen.value) {
+                closeStandbyMap()
+                return
+            }
+            alertMenuOpen.value = false
+            mapOpen.value = true
+            livePositionData.value = null
+            await nextTick()
+            await refreshStandbyMap(true)
+            if (mapOpen.value && !standbyMapRefreshTimer) {
+                standbyMapRefreshTimer = setInterval(() => {
+                    if (mapOpen.value && document.visibilityState === 'visible') refreshStandbyMap(false)
+                }, 30000)
+            }
+        }
         const nowClock = ref('')
         const popoutActive = ref(false)
         const pipActive = ref(false)
@@ -1009,6 +1246,7 @@ export default {
                     }, 100)
                 }
             } else {
+                closeStandbyMap()
                 closeStandbyPopout()
                 stopStandbyTimer()
                 stopStandbyAlert()
@@ -1030,8 +1268,13 @@ export default {
             }
         }
         document.addEventListener('visibilitychange', onVisibilityChange)
+        watch(() => standbyFocus.value?.trainNo, (nextNo, prevNo) => {
+            if (mapOpen.value && nextNo !== prevNo) refreshStandbyMap(false)
+        })
+
         onUnmounted(() => {
             document.removeEventListener('visibilitychange', onVisibilityChange)
+            closeStandbyMap()
             closeStandbyPopout()
             stopStandbyTimer()
             stopStandbyAlert()
@@ -1049,7 +1292,9 @@ export default {
             alertMenuOpen, isAlertRinging, alertReason, alertConfig, hasActiveAlert, alertBadgeText,
             toggleAlertMenu, setAlertMinutes, setAlertFixedTime,
             toggleAlertOption, testStandbyAlert, stopStandbyAlert,
-            popoutActive, pipActive, canUsePopout, isIosStandalonePwa, pipVideoEl, toggleStandbyPopout
+            popoutActive, pipActive, canUsePopout, isIosStandalonePwa, pipVideoEl, toggleStandbyPopout,
+            mapContainerEl, mapOpen, mapLoading, mapError, mapHasRendered, canShowMap,
+            livePrimaryVehicle, mapStatusText, toggleStandbyMap, closeStandbyMap, refreshStandbyMap, focusLiveVehicleOnMap
         }
     }
 }
@@ -1071,5 +1316,38 @@ export default {
 
 .standby-alert-ringing {
     box-shadow: inset 0 0 0 6px rgba(239, 68, 68, 0.85);
+}
+
+:deep(.tdx-live-vehicle-icon) {
+    background: transparent !important;
+    border: none !important;
+    position: relative;
+}
+
+:deep(.tdx-live-pulse) {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: rgba(56, 189, 248, 0.45);
+    animation: tdx-live-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+:deep(.tdx-live-badge) {
+    position: absolute;
+    inset: 3px;
+    border-radius: 9999px;
+    background: #0284c7;
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+}
+
+@keyframes tdx-live-ping {
+    0% { transform: scale(0.85); opacity: 0.9; }
+    75%, 100% { transform: scale(1.9); opacity: 0; }
 }
 </style>
