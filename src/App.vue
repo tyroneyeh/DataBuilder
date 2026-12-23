@@ -2113,7 +2113,7 @@
 <WorkspaceModal v-if="workspaceModal.isOpen" ref="workspaceModalRef" :modal="workspaceModal" @submit="submitWorkspaceModal" @close="closeWorkspaceModal" />
 <RecurringModal v-if="recurringModal.isOpen" :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
 <AiPromptModal v-if="aiPromptModal.isOpen" ref="aiPromptModalRef" :modal="aiPromptModal" :source-columns="aiSourceColumns" :can-rerun="canAutoBatchRunAi" @save="saveAiPromptModal" @close="closeAiPromptModal" />
-<CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :answer-eval="cellTextModalAnswerEval" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" @toggle-read-both="toggleCellTextModalReadBoth" @select-answer="selectCellTextModalAnswer" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
+<CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :answer-eval="cellTextModalAnswerEval" :timer-info="cellTextModalTimerInfo" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" @toggle-read-both="toggleCellTextModalReadBoth" @select-answer="selectCellTextModalAnswer" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
 <CalculatorModal v-if="calculatorModal.isOpen" :modal="calculatorModal" @save="saveCalculatorModal" @close="closeCalculatorModal" />
 <BookInfoModal v-if="bookInfoModal.isOpen" :modal="bookInfoModal" @close="closeBookInfoModal" @pick="selectBookResult" @load-more="loadMoreBookResults" @fill="fillBookInfoToCell" @speak="speakBookInfo" @back="backBookInfoResults" />
 <LocationPickerModal v-if="locationPickerModal.isOpen" :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" @search="searchLocationPlaces(false)" @load-more="searchLocationPlaces(true)" />
@@ -3342,6 +3342,18 @@ export default {
             if (!row || !col) return null
             return getAnswerEval(row, col, cellTextModal.value.value)
         })
+        const cellTextModalTimerInfo = computed(() => {
+            if (!cellTextModal.value.isOpen || cellTextModal.value.colType !== 'answer') return null
+            const timerCol = columns.value.find(c => c.type === 'timer')
+            if (!timerCol) return null
+            const row = rows.value.find(r => r.id === cellTextModal.value.rowId)
+            if (!row) return null
+            const val = row[timerCol.id]
+            return {
+                running: isTimerRunning(val),
+                text: formatTimerMs(getTimerElapsedMs(val, timerTick.value))
+            }
+        })
         const cellTextSpeechProgress = reactive({ text: '', charIndex: -1, isSelection: false, target: 'value' })
         const cellModalReadBothPrefs = {}
         let cellSpeechSeq = 0
@@ -3806,9 +3818,13 @@ export default {
         const navigateCellTextModal = async (direction) => {
             const target = getCellTextModalTarget(direction)
             if (!target) return
+            stopQuizAutoTimer(cellTextModal.value.rowId)
             commitCellTextModal()
             await openCellTextModal(target.row, target.col)
-            if (columnReadAloud.active) speakCellTextModalForced()
+            if (columnReadAloud.active) {
+                speakCellTextModalForced()
+                if (target.col.type === 'answer') startQuizAutoTimerForRow(target.row.id)
+            }
         }
         const handleMobileLabelClick = (event, row, col) => {
             if (!col) return
@@ -16088,12 +16104,66 @@ export default {
         const COLUMN_READ_INTERVAL = 1000
         const columnReadAloud = reactive({ active: false, timer: null })
 
+        let quizAutoTimerTarget = null
+        const getQuizTimerCol = () => columns.value.find(c => c.type === 'timer') || null
+        const stopQuizAutoTimer = (rowId = null) => {
+            const targets = []
+            if (quizAutoTimerTarget) targets.push(quizAutoTimerTarget)
+            if (rowId != null) {
+                const timerCol = getQuizTimerCol()
+                if (timerCol && (!quizAutoTimerTarget || quizAutoTimerTarget.rowId !== rowId || quizAutoTimerTarget.colId !== timerCol.id)) {
+                    targets.push({ rowId, colId: timerCol.id })
+                }
+            }
+            quizAutoTimerTarget = null
+            if (!targets.length) return
+            const now = Date.now()
+            let changed = false
+            for (const target of targets) {
+                const row = rows.value.find(r => r.id === target.rowId)
+                if (!row) continue
+                const current = normalizeTimerValue(row[target.colId])
+                if (current.runningSince) {
+                    row[target.colId] = {
+                        elapsed: current.elapsed + Math.max(0, now - current.runningSince),
+                        runningSince: null
+                    }
+                    changed = true
+                }
+            }
+            if (changed) onDataEdited('rows')
+        }
+        const startQuizAutoTimerForRow = (rowId) => {
+            if (!columnReadAloud.active || !cellTextModal.value.isOpen || cellTextModal.value.colType !== 'answer') return
+            const timerCol = getQuizTimerCol()
+            if (!timerCol) return
+            const row = rows.value.find(r => r.id === rowId)
+            if (!row) return
+            if (quizAutoTimerTarget && (quizAutoTimerTarget.rowId !== row.id || quizAutoTimerTarget.colId !== timerCol.id)) {
+                stopQuizAutoTimer()
+            }
+            const current = normalizeTimerValue(row[timerCol.id])
+            if (!current.runningSince) {
+                const now = Date.now()
+                row[timerCol.id] = {
+                    elapsed: current.elapsed,
+                    runningSince: now
+                }
+                timerTick.value = now
+                quizAutoTimerTarget = { rowId: row.id, colId: timerCol.id }
+                onDataEdited('rows')
+            } else {
+                quizAutoTimerTarget = { rowId: row.id, colId: timerCol.id }
+            }
+        }
+
         const stopColumnReadAloud = () => {
             columnReadAloud.active = false
             if (columnReadAloud.timer) {
                 clearTimeout(columnReadAloud.timer)
                 columnReadAloud.timer = null
             }
+            stopQuizAutoTimer(cellTextModal.value.rowId)
             stopCellTextSpeaking()
         }
 
@@ -16136,10 +16206,13 @@ export default {
                 stopColumnReadAloud()
                 return
             }
-            if (!window.speechSynthesis || !cellTextModal.value.isOpen) return
+            if (!cellTextModal.value.isOpen) return
+            if (cellTextModal.value.colType !== 'answer' && !window.speechSynthesis) return
             columnReadAloud.active = true
-            speakCellTextModalForced()
-            if (cellTextModal.value.colType !== 'answer') {
+            if (window.speechSynthesis) speakCellTextModalForced()
+            if (cellTextModal.value.colType === 'answer') {
+                startQuizAutoTimerForRow(cellTextModal.value.rowId)
+            } else {
                 scheduleColumnReadTick()
             }
         }
@@ -16160,6 +16233,7 @@ export default {
                 if (canNavigateCellTextModal(1)) {
                     await navigateCellTextModal(1)
                 } else {
+                    stopQuizAutoTimer(rowId)
                     commitCellTextModal()
                 }
             }, waitForSpeech ? 350 : 600)
@@ -16175,8 +16249,9 @@ export default {
             const prevVal = cellTextModal.value.value
             cellTextModal.value.value = nextVal
             if (nextVal === prevVal) return
+            const hasAnswer = Boolean(String(nextVal || '').trim())
             let spokenAnswer = false
-            if (columnReadAloud.active && String(nextVal || '').trim()) {
+            if (columnReadAloud.active && hasAnswer && window.speechSynthesis) {
                 let answerSpeech = ''
                 if (cellTextModal.value.answerStyle === 'boolean') {
                     answerSpeech = nextVal === 'O' ? translate('True') : (nextVal === 'X' ? translate('False') : String(nextVal))
@@ -16192,9 +16267,16 @@ export default {
                 }
             }
             const ev = cellTextModalAnswerEval.value
-            if (!ev?.isGraded) return
+            if (!ev?.isGraded) {
+                if (columnReadAloud.active && hasAnswer) {
+                    stopQuizAutoTimer(cellTextModal.value.rowId)
+                    scheduleAnswerAutoAdvance(cellTextModal.value.rowId, spokenAnswer)
+                }
+                return
+            }
             if (ev.status === 'correct') {
                 playAnswerSound(true)
+                if (columnReadAloud.active) stopQuizAutoTimer(cellTextModal.value.rowId)
                 scheduleAnswerAutoAdvance(cellTextModal.value.rowId, spokenAnswer)
             } else if (ev.status === 'wrong') {
                 playAnswerSound(false)
@@ -16214,8 +16296,9 @@ export default {
                 if (cur.status === 'correct' && prev?.status !== 'correct') {
                     stopCellTextSpeaking()
                     playAnswerSound(true)
+                    if (columnReadAloud.active) stopQuizAutoTimer(cur.rowId)
                     const ans = String(cellTextModal.value.value || '').trim()
-                    const spoken = Boolean(columnReadAloud.active && ans)
+                    const spoken = Boolean(columnReadAloud.active && ans && window.speechSynthesis)
                     if (spoken) speakCellTextModalForced(ans)
                     scheduleAnswerAutoAdvance(cur.rowId, spoken)
                 }
@@ -18118,6 +18201,7 @@ export default {
             getLookupDisplayValue,
             openLookupWorkspace,
             cellTextModalAnswerEval,
+            cellTextModalTimerInfo,
             barcodeFormatOptions: BARCODE_FORMAT_OPTIONS,
             barcodeFormatHints: BARCODE_FORMAT_HINTS,
             newColDecimals,

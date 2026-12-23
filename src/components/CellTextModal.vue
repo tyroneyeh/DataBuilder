@@ -10,6 +10,13 @@
                 <span v-if="modal.colTypeLabel" class="ml-1.5 text-xs font-normal text-gray-400 dark:text-gray-500 shrink-0">({{ modal.colTypeLabel }})</span>
             </h3>
             <div class="flex items-center gap-1.5 shrink-0">
+                <span
+                    v-if="timerInfo"
+                    class="px-2 py-1 text-xs font-mono font-semibold rounded-md tabular-nums flex items-center gap-1"
+                    :class="timerInfo.running
+                        ? 'bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-300 dark:ring-emerald-700'
+                        : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300'"
+                ><span>⏱️</span><span>{{ timerInfo.text }}</span></span>
                 <button
                     v-if="modal.colType === 'answer' ? modal.sourceValue : (modal.value || (modal.readBoth && modal.sourceValue))"
                     type="button"
@@ -264,6 +271,7 @@ export default {
         rowIndex: { type: Number, default: null },
         photos: { type: Array, default: () => [] },
         answerEval: { type: Object, default: null },
+        timerInfo: { type: Object, default: null },
         speaking: { type: Boolean, default: false },
         canNavigate: { type: Function, required: true },
         autoRead: { type: Boolean, default: false },
