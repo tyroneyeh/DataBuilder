@@ -21,12 +21,13 @@
     * **雙引擎條碼掃描**：支援調用手機原生 `BarcodeDetector API`，秒解 1D 商品條碼與 2D QR Code，並附 JS fallback。
     * **圖片附加 + OCR 辨識**：支援為每一筆資料拍攝或上傳照片，自動壓縮並轉為 Base64 儲存；更可透過 Tesseract OCR 辨識圖片文字並回填欄位。
 * **🛠️ 動態自訂欄位（30+ 種型態）**：
-    * 基礎：文字、密碼、TOTP 一次性密碼、數字、日期、時間、計時器（碼錶）、網址、電話、Email、確認框、分類、評分、心情、進度條、標籤、顏色、條碼顯示、附件、更新時間。
-    * 進階：位置（GPS 定位 + OpenStreetMap / Google Maps 連結）、天氣、翻譯、AI 提示詞、台股股價、匯率換算、**TDX 台灣交通**、**互動白板**、**測驗作答**。
-    * **計算欄位**：支援 `A + B`、`A − B`、`A × B`、`A ÷ B`、`A × B × C`，且**運算欄位可巢狀引用其他運算欄位**，搭配每欄可設定的小數位數（Auto / 0–4 位）自動即時算出小計與總額。
+    * 基礎：文字、密碼、TOTP 一次性密碼、數字、**自動編號**（自訂前綴／起始值／補零位數）、日期、時間、計時器（碼錶）、網址、電話、Email、**書籍（ISBN）**、確認框、分類、評分、心情、進度條、標籤、顏色、條碼顯示、附件、更新時間。
+    * 進階：位置（GPS 定位 + OpenStreetMap / Google Maps 連結）、天氣、翻譯、AI 提示詞、台股股價、匯率換算、**跨工作區查表（Lookup）**、**TDX 台灣交通**、**互動白板**、**測驗作答**。
+    * **計算欄位**：支援 `A + B`、`A − B`、`A × B`、`A ÷ B`、`A × B × C`（加法／減法亦支援**日期與時間運算**），且**運算欄位可巢狀引用其他運算欄位**，搭配每欄可設定的小數位數（Auto / 0–4 位）自動即時算出小計與總額。
     * 欄位刪除時會自動檢查相依性，避免弄壞既有公式。
+* **✨ 內建範例樣板（Sample Templates）**：提供購物清單、記帳、待辦、測驗、通勤、點菜（菜單查表）等範例，首次使用或從工作區 `•••` 選單即可一鍵載入。
 * **📝 測驗作答欄位（Quiz Answer）**：可連結任意答案表工作區，支援**文字、選擇題（數值／文字分組自然排序）、是非題（`O`/`X`）**三種模式與即時／測驗批改；答錯時直接以綠色虛線框標示正解，並內建**答對／答錯音效**、**題目與選項語音播報**及 `Auto ↓` 答對後自動跳下一題。
-* **🚆 TDX 台灣交通欄位（BYOK）**：涵蓋 **高鐵、台鐵（含即時誤點與 1 次轉乘規劃）、捷運／輕軌、公車與公路客運（含起訖直達路線）、航空、渡輪、YouBike 2.0 / 2.0E、路外／路邊停車** 8 大模式；提供高鐵／台鐵／捷運起訖票價、**全螢幕待機發車看板（含防誤觸鎖定、可點選班次、誤點與 10 分鐘緩衝）**、班次與儲存格即時剩餘時間倒數（`⏳ HH:MM`）、起訖自動完成選單、**Leaflet + OpenStreetMap 全螢幕路線線型圖與 KML 匯出**、國定假日感知時刻表、📍 GPS 最近站點定位與自訂時刻表子表。
+* **🚆 TDX 台灣交通欄位（BYOK）**：涵蓋 **高鐵、台鐵（含即時誤點與 1 次轉乘規劃）、捷運／輕軌、公車與公路客運（含起訖直達路線）、航空、渡輪、YouBike 2.0 / 2.0E、路外／路邊停車** 8 大模式；提供高鐵／台鐵／捷運起訖票價、**全螢幕待機發車看板（含防誤觸鎖定、倒數／定時發車提醒、桌機子母視窗置頂、可點選班次、誤點與 10 分鐘緩衝）**、班次與儲存格即時剩餘時間倒數（`⏳ HH:MM`）、起訖自動完成選單、**Leaflet + OpenStreetMap 全螢幕路線線型圖（支援地圖選站與 KML 匯出）**、國定假日感知時刻表、📍 GPS 最近站點定位與自訂時刻表子表。
 * **🎨 互動白板欄位（vue-konva）**：支援畫筆、螢光筆、橡皮擦、直線、箭頭、文字與 **8 種圖形選單**（矩形、圓形、三角形、菱形、六邊形、五角星、愛心、對話框，含填色開關）；支援插入／貼上相片、物件選取移動／縮放／旋轉／刪除、白底／格線／黑底切換、復原重做、匯出 PNG 與手機直向滿版畫布。
 * **⏱️ 計時器 & 📋 智慧貼上 / URL 快速新增**：內建跨頁持續計時的碼錶欄位；支援一鍵剪貼簿智慧貼上新增一筆（JSON、`欄位: 值`、TSV、純文字）與 `/add?json=...` URL 快速新增，方便搭配 iOS Siri 捷徑自動化記帳。
 * **🔢 TOTP 一次性密碼欄位**：貼上 `otpauth://` URI 或 Base32 secret 即自動產生 6 碼驗證碼，附 30 秒倒數進度條與點擊複製，登入 2FA 帳號免切換驗證器 App。
@@ -38,7 +39,7 @@
     * 圓餅圖、堆疊長條圖、趨勢折線圖、日期熱力圖與月曆檢視（支援滑動換月、點擊月份／星期標籤篩選、跨日事件長條與 Google Calendar 雙向同步／國定假日圖層）。
     * 支援日/週/月/季/半年/年多種時間粒度、類別預算 vs 實際進度環、收支結餘顯示、圖例排名/預算迷你環/點擊顯隱、可收合資料表僅列印摘要與 🙈 數值隱私模式。
 * **🧮 Excel 風格編輯體驗**：
-    * 儲存格範圍框選、桌機右鍵 ActionMenu、`Ctrl+C/X/V` 複製/剪下/貼上、`Ctrl+Z/Y` 復原/重做、`Ctrl+A` 全選、週期重複（支援自訂天數與結束日期）。
+    * 儲存格範圍框選、桌機右鍵 ActionMenu、`F2` **計算機／🎯 計分器視窗**、`Ctrl+C/X/V` 複製/剪下/貼上、`Ctrl+Z/Y` 復原/重做、`Ctrl+A` 全選、週期重複（支援自訂天數與結束日期）。
     * 全文篩選 + 各欄位型態篩選（有/無照片、勾選狀態、評分、進度、作答狀態等），篩選列連按兩次 `Ctrl+F` 可呼出瀏覽器原生搜尋。
     * **Monaco Markdown 備註編輯器**（支援可勾選待辦清單、全螢幕展開、即時分欄預覽、搜尋取代）與 ⤢ 展開編輯 Modal（支援 🔊 自動向下語音朗讀與語音同步打字機效果）。
 * **💾 完整資料管理**：JSON / CSV 匯入與匯出（含 BOM 相容 Excel）、同名品項一鍵合併、智慧備註串接（支援 Markdown 渲染）。
@@ -118,12 +119,13 @@ A powerful, ultra-lightweight, and **Serverless** single-page dynamic table and 
     * **Dual-Engine Barcode Scanner**: Uses native `BarcodeDetector API` for lightning-fast 1D/2D scanning, with a JS fallback.
     * **Photo Attachments + OCR**: Take pictures or upload images per row (auto-compressed to Base64), and optionally recognize text via Tesseract OCR back into fields.
 * **🛠️ Dynamic Fields (30+ types)**:
-    * Basics: Text, Password, TOTP one-time password, Number, Date, Time, Timer (stopwatch), URL, Phone, Email, Checkbox, Category, Rating, Mood, Progress, Tags, Color, Barcode display, Attachment, Updated At.
-    * Advanced: Location (GPS + OpenStreetMap / Google Maps), Weather, Translate, AI prompt, TW Stock quotes, Currency Exchange, **TDX Taiwan Transit**, **Interactive Whiteboard**, **Quiz Answer**.
-    * **Calculate columns**: `A + B`, `A − B`, `A × B`, `A ÷ B`, `A × B × C` — calc columns can **nest inside other calc columns**, with per-column decimal places (Auto / 0–4).
+    * Basics: Text, Password, TOTP one-time password, Number, **Auto Number** (prefix, start, zero-padding), Date, Time, Timer (stopwatch), URL, Phone, Email, **Book (ISBN)**, Checkbox, Category, Rating, Mood, Progress, Tags, Color, Barcode display, Attachment, Updated At.
+    * Advanced: Location (GPS + OpenStreetMap / Google Maps), Weather, Translate, AI prompt, TW Stock quotes, Currency Exchange, **Cross-Workspace Lookup**, **TDX Taiwan Transit**, **Interactive Whiteboard**, **Quiz Answer**.
+    * **Calculate columns**: `A + B`, `A − B`, `A × B`, `A ÷ B`, `A × B × C` (`Add`/`Minus` also support **date & time arithmetic**) — calc columns can **nest inside other calc columns**, with per-column decimal places (Auto / 0–4).
     * Deleting a column automatically checks dependents to protect existing formulas.
+* **✨ Built-in Sample Templates**: Starter templates for Shopping, Expense, Todo, Quiz, Commute, and Order/Menu lookup — accessible on first launch or from the workspace `•••` menu.
 * **📝 Quiz Answer Column**: Link to any answer-key workspace with **text, multiple-choice (grouped numeric/text natural sorting), and True/False (`O`/`X`)** modes plus instant/exam grading, dashed green correct-option highlights, **Web Audio correct/wrong sound effects**, **question & choice TTS readout**, and `Auto ↓` auto-advance on correct answers.
-* **🚆 TDX Taiwan Transit Column (BYOK)**: Covers 8 transit modes — **THSR, TRA (with live delays & 1-transfer routing), MRT / LRT, City & InterCity Bus (including direct `From → To` route lookup), Flight, Ferry, YouBike 2.0 / 2.0E, and Off-Street / On-Street Parking** — with OD fare display, **fullscreen Standby Departure Board** (lock toggle, selectable departures, delay + 10m grace window), live departure countdowns (`⏳ HH:MM`), origin/destination autocomplete, **fullscreen Leaflet + OpenStreetMap route maps with KML export**, national holiday-aware schedules, GPS nearest-station auto-locate, and custom timetable sub-tables.
+* **🚆 TDX Taiwan Transit Column (BYOK)**: Covers 8 transit modes — **THSR, TRA (with live delays & 1-transfer routing), MRT / LRT, City & InterCity Bus (including direct `From → To` route lookup), Flight, Ferry, YouBike 2.0 / 2.0E, and Off-Street / On-Street Parking** — with OD fare display, **fullscreen Standby Departure Board** (lock toggle, countdown/fixed-time reminders, desktop Document PiP mini window, selectable departures, delay + 10m grace window), live departure countdowns (`⏳ HH:MM`), origin/destination autocomplete, **fullscreen Leaflet + OpenStreetMap route maps (with station picking & KML export)**, national holiday-aware schedules, GPS nearest-station auto-locate, and custom timetable sub-tables.
 * **🎨 Interactive Whiteboard Column (vue-konva)**: Vector drawing modal with pen, highlighter, eraser, line, arrow, text, and an **8-shape picker** (rectangle, circle, triangle, diamond, hexagon, star, heart, callout, with fill toggle), photo insertion & clipboard image paste, object select/move/resize/rotate/delete, white/grid/dark backgrounds, undo/redo, PNG export, and full-screen portrait mobile canvas.
 * **⏱️ Timer & 📋 Smart Clipboard Paste / URL Quick Add**: Persistent stopwatch column plus one-tap clipboard paste to add rows (JSON, `key: value`, TSV, plain text) and `/add?json=...` URL quick-add parameters for iOS Siri Shortcuts automation.
 * **🔢 TOTP One-Time Password Column**: Paste an `otpauth://` URI or Base32 secret to auto-generate 6-digit codes with a 30-second countdown progress bar and click-to-copy — 2FA codes without switching authenticator apps.
@@ -135,7 +137,7 @@ A powerful, ultra-lightweight, and **Serverless** single-page dynamic table and 
     * Pie, stacked bar, trend line, date heatmap, and calendar view (swipe-to-change-month, clickable month/weekday filter labels, multi-day spanning bars, and 2-way Google Calendar sync + holiday layers).
     * Day/week/month/quarter/half-year/year granularity, category budget-vs-actual rings, income/expense balance, ranked legend with budget mini-donuts, collapsible data table for summary-only printing, and 🙈 privacy mode.
 * **🧮 Excel-Style Editing**:
-    * Range selection, desktop right-click ActionMenu, `Ctrl+C/X/V` copy/cut/paste, `Ctrl+Z/Y` undo/redo, `Ctrl+A` select all, and recurring schedules (with custom day intervals & end dates).
+    * Range selection, desktop right-click ActionMenu, `F2` **Calculator / 🎯 Score Tally modal**, `Ctrl+C/X/V` copy/cut/paste, `Ctrl+Z/Y` undo/redo, `Ctrl+A` select all, and recurring schedules (with custom day intervals & end dates).
     * Full-text filter plus per-type filters (has/no photo, checkbox, rating, progress, quiz status, etc.), with second `Ctrl+F` opening browser native find.
     * **Monaco Markdown Notes** (interactive task-list checkboxes, fullscreen expand, live split preview, find/replace) and ⤢ expand editor modal with 🔊 auto read-down-column & speech-synced typing effect.
 * **💾 Data Management**: JSON/CSV import & export (BOM for Excel), one-click merge of duplicate items with smart note concatenation (with Markdown rendering).
