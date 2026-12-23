@@ -2155,6 +2155,24 @@
     </button>
 
     <button
+        v-show="!isAtTop"
+        @click="scrollToPosition('pageUp')"
+        class="fab-btn"
+        :data-tooltip="translate('Page Up')"
+    >
+        <span class="leading-none text-xs">▲</span>
+    </button>
+
+    <button
+        v-show="!isAtBottom"
+        @click="scrollToPosition('pageDown')"
+        class="fab-btn"
+        :data-tooltip="translate('Page Down')"
+    >
+        <span class="leading-none text-xs">▼</span>
+    </button>
+
+    <button
         v-show="!isAtBottom"
         @click="scrollToPosition"
         class="fab-btn"
@@ -11341,9 +11359,21 @@ export default {
         }
 
         const scrollToPosition = async (direction) => {
-            if (!tableContainer.value) return
+            const el = tableContainer.value
+            if (!el) return
             if (direction === 'top') {
-                tableContainer.value.scrollTop = 0
+                el.scrollTop = 0
+                return
+            }
+            if (direction === 'pageUp' || direction === 'pageDown') {
+                const step = Math.max(120, Math.round(el.clientHeight * 0.85))
+                const delta = direction === 'pageUp' ? -step : step
+                const nextTop = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, el.scrollTop + delta))
+                try {
+                    el.scrollTo({ top: nextTop, behavior: 'smooth' })
+                } catch {
+                    el.scrollTop = nextTop
+                }
                 return
             }
 
