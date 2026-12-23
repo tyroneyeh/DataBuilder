@@ -37,11 +37,11 @@
                 <span v-if="alertBadgeText" class="text-xs font-mono font-bold">{{ alertBadgeText }}</span>
             </button>
             <button
-                v-if="!standbyLocked"
+                v-if="!standbyLocked && canUsePopout"
                 type="button"
                 @click="toggleStandbyPopout"
-                class="hidden [@media(hover:hover)_and_(pointer:fine)]:flex w-9 h-9 rounded-full items-center justify-center text-sm transition-colors"
-                :class="popoutActive ? 'bg-indigo-500/25 text-indigo-300 hover:bg-indigo-500/35' : 'text-gray-400 hover:text-white hover:bg-white/10'"
+                class="w-9 h-9 rounded-full flex items-center justify-center text-sm transition-colors"
+                :class="(popoutActive || pipActive) ? 'bg-indigo-500/25 text-indigo-300 hover:bg-indigo-500/35' : 'text-gray-400 hover:text-white hover:bg-white/10'"
                 :title="translate('Pop out mini window')"
                 :data-tooltip="translate('Pop out mini window')"
             >⧉</button>
@@ -203,6 +203,13 @@
             </div>
         </div>
     </div>
+    <video
+        ref="pipVideoEl"
+        muted
+        playsinline
+        autoplay
+        class="fixed -left-[9999px] top-0 w-px h-px opacity-0 pointer-events-none"
+    ></video>
 </div>
 </Transition>
 </template>
@@ -226,12 +233,27 @@ export default {
         const standbyJitter = ref({ x: 0, y: 0 })
         const standbyListEl = ref(null)
         const alertMenuEl = ref(null)
+        const pipVideoEl = ref(null)
         const nowClock = ref('')
         const popoutActive = ref(false)
+        const pipActive = ref(false)
         let popoutWin = null
+        let pipCanvas = null
+        let pipStream = null
+        let pipKeepAliveTimer = null
+        let pipWebkitListener = null
         const alertMenuOpen = ref(false)
         const isAlertRinging = ref(false)
         const alertReason = ref('')
+
+        const isFinePointerDesktop = () => Boolean(window.matchMedia?.('(hover: hover) and (pointer: fine)').matches)
+        const canUseVideoPip = () => {
+            if (typeof HTMLCanvasElement === 'undefined' || !HTMLCanvasElement.prototype.captureStream) return false
+            if (document.pictureInPictureEnabled) return true
+            const v = pipVideoEl.value || document.createElement('video')
+            return Boolean(typeof v.webkitSupportsPresentationMode === 'function' && v.webkitSupportsPresentationMode('picture-in-picture'))
+        }
+        const canUsePopout = computed(() => Boolean(window.documentPictureInPicture?.requestWindow) || isFinePointerDesktop() || canUseVideoPip())
 
         const ALERT_STORAGE_KEY = 'ty_tdx_standby_alert'
         const normalizeFixedTime = (val) => {
@@ -593,12 +615,192 @@ export default {
 
         const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+        const stopVideoPip = async () => {
+            if (pipKeepAliveTimer) {
+                clearInterval(pipKeepAliveTimer)
+                pipKeepAliveTimer = null
+            }
+            const video = pipVideoEl.value
+            if (video) {
+                if (pipWebkitListener) {
+                    video.removeEventListener('webkitpresentationmodechanged', pipWebkitListener)
+                    pipWebkitListener = null
+                }
+                try {
+                    if (document.pictureInPictureElement === video) {
+                        await document.exitPictureInPicture()
+                    } else if (typeof video.webkitSetPresentationMode === 'function' && video.webkitPresentationMode === 'picture-in-picture') {
+                        video.webkitSetPresentationMode('inline')
+                    }
+                } catch {}
+                try { video.pause() } catch {}
+                video.srcObject = null
+            }
+            if (pipStream) {
+                try { pipStream.getTracks().forEach(t => t.stop()) } catch {}
+                pipStream = null
+            }
+            pipActive.value = false
+        }
+
+        const drawPipCanvas = () => {
+            if (!pipCanvas) return
+            const ctx = pipCanvas.getContext('2d')
+            if (!ctx) return
+            const W = pipCanvas.width
+            const H = pipCanvas.height
+            ctx.fillStyle = '#000000'
+            ctx.fillRect(0, 0, W, H)
+
+            if (isAlertRinging.value) {
+                ctx.strokeStyle = '#ef4444'
+                ctx.lineWidth = 12
+                ctx.strokeRect(6, 6, W - 12, H - 12)
+            }
+
+            const focus = standbyFocus.value
+            const title = props.modal.title || props.modal.query || 'TDX'
+
+            ctx.textBaseline = 'top'
+            ctx.font = '700 28px ui-monospace, SFMono-Regular, Menlo, monospace'
+            ctx.fillStyle = '#e5e7eb'
+            ctx.textAlign = 'left'
+            ctx.fillText(nowClock.value || '', 24, 18)
+
+            ctx.font = '600 22px system-ui, -apple-system, sans-serif'
+            ctx.fillStyle = '#9ca3af'
+            ctx.textAlign = 'right'
+            const maxTitleW = W - 160
+            let dispTitle = title
+            while (dispTitle.length > 4 && ctx.measureText(dispTitle).width > maxTitleW) {
+                dispTitle = dispTitle.slice(0, -2) + '…'
+            }
+            ctx.fillText(dispTitle, W - 24, 22)
+
+            if (focus) {
+                const metaParts = []
+                if (focus.type) metaParts.push(focus.type)
+                if (focus.trainNo) metaParts.push(`#${focus.trainNo}`)
+                if (focus.delayMinutes > 0) metaParts.push(`+${focus.delayMinutes}m`)
+                if (isAlertRinging.value) metaParts.push(`🔔 ${alertReason.value || ''}`.trim())
+                if (metaParts.length) {
+                    ctx.font = '600 22px system-ui, -apple-system, sans-serif'
+                    ctx.fillStyle = focus.delayMinutes > 0 || isAlertRinging.value ? '#fbbf24' : '#9ca3af'
+                    ctx.textAlign = 'center'
+                    ctx.fillText(metaParts.join('  '), W / 2, 64)
+                }
+
+                const cdText = standbyCountdown(focus) || focus.departure || ''
+                ctx.font = '800 124px ui-monospace, SFMono-Regular, Menlo, monospace'
+                ctx.fillStyle = '#dc2626'
+                ctx.textAlign = 'center'
+                ctx.textBaseline = 'middle'
+                ctx.fillText(cdText, W / 2, 162)
+
+                const depLine = focus.arrival ? `${focus.departure} → ${focus.arrival}` : (focus.departure || '')
+                ctx.font = '600 32px ui-monospace, SFMono-Regular, Menlo, monospace'
+                ctx.fillStyle = '#d1d5db'
+                ctx.textBaseline = 'top'
+                ctx.fillText(depLine, W / 2, 234)
+            } else {
+                ctx.font = '600 28px system-ui, -apple-system, sans-serif'
+                ctx.fillStyle = '#6b7280'
+                ctx.textAlign = 'center'
+                ctx.textBaseline = 'middle'
+                ctx.fillText(props.modal.loading ? translate('Loading...') : translate('No upcoming departures found.'), W / 2, 175)
+            }
+
+            const upcoming = standbyItems.value.filter((s, idx) => idx > standbyFocusIdx.value && !isDeparted(s)).slice(0, 3)
+            if (upcoming.length) {
+                ctx.strokeStyle = 'rgba(255,255,255,0.12)'
+                ctx.lineWidth = 1
+                ctx.beginPath()
+                ctx.moveTo(24, 294)
+                ctx.lineTo(W - 24, 294)
+                ctx.stroke()
+
+                const colW = (W - 48) / upcoming.length
+                ctx.textBaseline = 'middle'
+                upcoming.forEach((item, idx) => {
+                    const cx = 24 + colW * idx + colW / 2
+                    const cd = standbyCountdown(item)
+                    ctx.font = '700 22px ui-monospace, SFMono-Regular, Menlo, monospace'
+                    ctx.fillStyle = '#9ca3af'
+                    ctx.textAlign = 'center'
+                    const label = cd ? `${item.departure} (${cd})` : item.departure
+                    ctx.fillText(label, cx, 326)
+                })
+            }
+        }
+
+        const startVideoPip = async () => {
+            const video = pipVideoEl.value
+            if (!video || !canUseVideoPip()) return false
+            if (!pipCanvas) {
+                pipCanvas = document.createElement('canvas')
+                pipCanvas.width = 640
+                pipCanvas.height = 360
+            }
+            drawPipCanvas()
+            if (pipStream) {
+                try { pipStream.getTracks().forEach(t => t.stop()) } catch {}
+            }
+            pipStream = pipCanvas.captureStream(2)
+            video.srcObject = pipStream
+            video.muted = true
+
+            const onLeavePip = () => {
+                if (!pipActive.value) return
+                stopVideoPip()
+            }
+            if (pipWebkitListener) {
+                video.removeEventListener('webkitpresentationmodechanged', pipWebkitListener)
+            }
+            pipWebkitListener = () => {
+                if (video.webkitPresentationMode !== 'picture-in-picture' && pipActive.value) {
+                    stopVideoPip()
+                }
+            }
+            video.addEventListener('leavepictureinpicture', onLeavePip, { once: true })
+            video.addEventListener('webkitpresentationmodechanged', pipWebkitListener)
+
+            try {
+                await video.play()
+                if (video.readyState < 1) {
+                    await new Promise((resolve) => {
+                        const timer = setTimeout(resolve, 1500)
+                        video.addEventListener('loadedmetadata', () => { clearTimeout(timer); resolve() }, { once: true })
+                    })
+                }
+                if (typeof video.requestPictureInPicture === 'function' && document.pictureInPictureEnabled) {
+                    await video.requestPictureInPicture()
+                } else if (typeof video.webkitSupportsPresentationMode === 'function' && video.webkitSupportsPresentationMode('picture-in-picture')) {
+                    video.webkitSetPresentationMode('picture-in-picture')
+                } else {
+                    throw new Error('PiP unsupported')
+                }
+                pipActive.value = true
+                if (pipKeepAliveTimer) clearInterval(pipKeepAliveTimer)
+                pipKeepAliveTimer = setInterval(() => {
+                    if (!pipActive.value) return
+                    drawPipCanvas()
+                }, 5000)
+                return true
+            } catch {
+                await stopVideoPip()
+                return false
+            }
+        }
+
         const closeStandbyPopout = () => {
             if (popoutWin) {
                 try { if (!popoutWin.closed) popoutWin.close() } catch {}
                 popoutWin = null
             }
             popoutActive.value = false
+            if (pipActive.value) {
+                stopVideoPip()
+            }
         }
 
         const renderStandbyPopout = () => {
@@ -703,6 +905,10 @@ export default {
         }
 
         const toggleStandbyPopout = async () => {
+            if (pipActive.value) {
+                await stopVideoPip()
+                return
+            }
             if (popoutWin && !popoutWin.closed) {
                 closeStandbyPopout()
                 return
@@ -713,10 +919,17 @@ export default {
                     win = await window.documentPictureInPicture.requestWindow({ width: 340, height: 380 })
                 } catch {}
             }
-            if (!win) {
+            if (!win && !isFinePointerDesktop()) {
+                const ok = await startVideoPip()
+                if (ok) return
+            }
+            if (!win && isFinePointerDesktop()) {
                 win = window.open('', 'tdx-standby-mini', 'popup=yes,width=340,height=420,resizable=yes,scrollbars=yes')
             }
-            if (!win) return
+            if (!win) {
+                await startVideoPip()
+                return
+            }
             popoutWin = win
             popoutActive.value = true
             initPopoutDocument(win)
@@ -724,8 +937,11 @@ export default {
         }
 
         watch(
-            () => [popoutActive.value, nowClock.value, standbyFocus.value, standbyItems.value, props.modal.loading, props.modal.title, isAlertRinging.value],
-            () => { if (popoutActive.value) renderStandbyPopout() }
+            () => [popoutActive.value, pipActive.value, nowClock.value, standbyFocus.value, standbyItems.value, props.modal.loading, props.modal.title, isAlertRinging.value],
+            () => {
+                if (popoutActive.value) renderStandbyPopout()
+                if (pipActive.value) drawPipCanvas()
+            }
         )
 
         watch(standbyActive, async (active) => {
@@ -753,7 +969,7 @@ export default {
                 nowClock.value = formatStandbyClock(standbyNow.value)
                 startStandbyTimer()
                 requestStandbyWakeLock()
-            } else if (!popoutActive.value) {
+            } else if (!popoutActive.value && !pipActive.value) {
                 stopStandbyTimer()
             }
         }
@@ -777,7 +993,7 @@ export default {
             alertMenuOpen, isAlertRinging, alertReason, alertConfig, hasActiveAlert, alertBadgeText,
             toggleAlertMenu, setAlertMinutes, setAlertFixedTime,
             toggleAlertOption, testStandbyAlert, stopStandbyAlert,
-            popoutActive, toggleStandbyPopout
+            popoutActive, pipActive, canUsePopout, pipVideoEl, toggleStandbyPopout
         }
     }
 }
