@@ -369,41 +369,43 @@
                         class="print:hidden w-7 h-7 flex items-center justify-center rounded-md bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-200 text-xs font-bold transition-colors active:scale-95"
                         aria-label="Next month"
                     >▶</button>
-                    <template v-if="calendarMonthData.isDualMode">
+                    <template v-if="!isChartPrivacyMode">
+                        <template v-if="calendarMonthData.isDualMode">
+                            <span
+                                v-if="calendarMonthData.monthIncome > 0"
+                                class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+                                :title="`${translate('Income')}: ${calendarMonthData.monthIncome.toLocaleString()}`"
+                            >
+                                +{{ formatNumber(calendarMonthData.monthIncome) }}
+                            </span>
+                            <span
+                                v-if="calendarMonthData.monthExpense > 0"
+                                class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-rose-50 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300"
+                                :title="`${translate('Expense')}: ${calendarMonthData.monthExpense.toLocaleString()}`"
+                            >
+                                -{{ formatNumber(calendarMonthData.monthExpense) }}
+                            </span>
+                            <span
+                                v-if="calendarMonthData.monthIncome > 0 && calendarMonthData.monthExpense > 0"
+                                class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums"
+                                :class="calendarMonthData.monthNet > 0
+                                    ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
+                                    : (calendarMonthData.monthNet < 0
+                                        ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                                        : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300')"
+                                :title="`= ${calendarMonthData.monthNet > 0 ? '+' : ''}${calendarMonthData.monthNet.toLocaleString()}`"
+                            >
+                                = {{ `${calendarMonthData.monthNet > 0 ? '+' : ''}${formatNumber(calendarMonthData.monthNet) || '0'}` }}
+                            </span>
+                        </template>
                         <span
-                            v-if="calendarMonthData.monthIncome > 0"
-                            class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
-                            :title="`${translate('Income')}: ${isChartPrivacyMode ? '***' : calendarMonthData.monthIncome.toLocaleString()}`"
+                            v-else-if="calendarMonthData.monthTotal !== 0"
+                            class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
+                            :title="calendarMonthData.monthTotal.toLocaleString()"
                         >
-                            +{{ isChartPrivacyMode ? '***' : formatNumber(calendarMonthData.monthIncome) }}
-                        </span>
-                        <span
-                            v-if="calendarMonthData.monthExpense > 0"
-                            class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-rose-50 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300"
-                            :title="`${translate('Expense')}: ${isChartPrivacyMode ? '***' : calendarMonthData.monthExpense.toLocaleString()}`"
-                        >
-                            -{{ isChartPrivacyMode ? '***' : formatNumber(calendarMonthData.monthExpense) }}
-                        </span>
-                        <span
-                            v-if="calendarMonthData.monthIncome > 0 && calendarMonthData.monthExpense > 0"
-                            class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums"
-                            :class="calendarMonthData.monthNet > 0
-                                ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
-                                : (calendarMonthData.monthNet < 0
-                                    ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
-                                    : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300')"
-                            :title="isChartPrivacyMode ? '***' : `= ${calendarMonthData.monthNet > 0 ? '+' : ''}${calendarMonthData.monthNet.toLocaleString()}`"
-                        >
-                            = {{ isChartPrivacyMode ? '***' : `${calendarMonthData.monthNet > 0 ? '+' : ''}${formatNumber(calendarMonthData.monthNet) || '0'}` }}
+                            {{ formatNumber(calendarMonthData.monthTotal) }}
                         </span>
                     </template>
-                    <span
-                        v-else-if="calendarMonthData.monthTotal !== 0"
-                        class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
-                        :title="isChartPrivacyMode ? '***' : calendarMonthData.monthTotal.toLocaleString()"
-                    >
-                        {{ isChartPrivacyMode ? '***' : formatNumber(calendarMonthData.monthTotal) }}
-                    </span>
                     <span
                         v-if="calendarMonthData.recordedDays > 0"
                         class="text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300"
@@ -618,12 +620,12 @@
                                         :class="{ 'line-through opacity-60': it.done }"
                                     >
                                         <span class="truncate">{{ it.text }}</span>
-                                        <span v-if="it.amount !== null && it.amount !== undefined"
+                                        <span v-if="!isChartPrivacyMode && it.amount !== null && it.amount !== undefined"
                                             class="shrink-0 tabular-nums font-bold"
                                             :class="calendarMonthData.isDualMode
                                                 ? (it.isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')
                                                 : 'text-indigo-600 dark:text-indigo-300'"
-                                        >{{ isChartPrivacyMode ? '***' : formatNumber(it.amount) }}</span>
+                                        >{{ formatNumber(it.amount) }}</span>
                                     </span>
                                     <span
                                         v-if="cell.visibleItems.length > 3"
@@ -640,30 +642,30 @@
                                         :class="{ 'line-through opacity-60': it.done }"
                                     >
                                         <span class="truncate">{{ it.text }}</span>
-                                        <span v-if="it.amount !== null && it.amount !== undefined"
+                                        <span v-if="!isChartPrivacyMode && it.amount !== null && it.amount !== undefined"
                                             class="shrink-0 tabular-nums font-bold"
                                             :class="calendarMonthData.isDualMode
                                                 ? (it.isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')
                                                 : 'text-indigo-600 dark:text-indigo-300'"
-                                        >{{ isChartPrivacyMode ? '***' : formatNumber(it.amount) }}</span>
+                                        >{{ formatNumber(it.amount) }}</span>
                                     </span>
                                 </div>
                             </div>
-                            <template v-else>
+                            <template v-else-if="!isChartPrivacyMode">
                                 <div v-if="cell.inMonth && calendarMonthData.isDualMode && (cell.income > 0 || cell.expense > 0)" class="w-full flex flex-col items-end gap-0.5 mt-0.5 leading-none">
                                     <span
                                         v-if="cell.income > 0"
                                         class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-emerald-600 dark:text-emerald-400 print:text-emerald-700"
-                                    >+{{ isChartPrivacyMode ? '***' : formatNumber(cell.income) }}</span>
+                                    >+{{ formatNumber(cell.income) }}</span>
                                     <span
                                         v-if="cell.expense > 0"
                                         class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-rose-600 dark:text-rose-400 print:text-rose-700"
-                                    >-{{ isChartPrivacyMode ? '***' : formatNumber(cell.expense) }}</span>
+                                    >-{{ formatNumber(cell.expense) }}</span>
                                 </div>
                                 <span
                                     v-else-if="cell.inMonth && !calendarMonthData.isDualMode && cell.amount !== 0"
                                     class="w-full text-right text-[10px] sm:text-xs font-bold tabular-nums leading-tight truncate tracking-tight text-indigo-700 dark:text-indigo-300 print:text-indigo-800"
-                                >{{ isChartPrivacyMode ? '***' : formatNumber(cell.amount) }}</span>
+                                >{{ formatNumber(cell.amount) }}</span>
                             </template>
                         </div>
                     </div>
@@ -722,17 +724,17 @@
                     <div v-if="calendarDetailCell.hasValue || calendarDetailCell.items?.length" class="space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-bold text-gray-400 dark:text-gray-500">📋 {{ translate('Summary') }}</span>
-                            <div class="flex items-center gap-1.5 text-xs font-bold tabular-nums">
+                            <div v-if="!isChartPrivacyMode" class="flex items-center gap-1.5 text-xs font-bold tabular-nums">
                                 <template v-if="calendarMonthData.isDualMode">
                                     <span v-if="calendarDetailCell.income > 0" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-                                        +{{ isChartPrivacyMode ? '***' : calendarDetailCell.income.toLocaleString() }}
+                                        +{{ calendarDetailCell.income.toLocaleString() }}
                                     </span>
                                     <span v-if="calendarDetailCell.expense > 0" class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300">
-                                        -{{ isChartPrivacyMode ? '***' : calendarDetailCell.expense.toLocaleString() }}
+                                        -{{ calendarDetailCell.expense.toLocaleString() }}
                                     </span>
                                 </template>
                                 <span v-else-if="calendarDetailCell.amount !== 0" class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
-                                    {{ isChartPrivacyMode ? '***' : calendarDetailCell.amount.toLocaleString() }}
+                                    {{ calendarDetailCell.amount.toLocaleString() }}
                                 </span>
                             </div>
                         </div>
@@ -746,13 +748,13 @@
                                     <span class="break-words">{{ it.text }}</span>
                                     <span v-if="it.count > 1" class="text-[10px] font-semibold text-gray-400 dark:text-gray-400 shrink-0">×{{ it.count }}</span>
                                 </div>
-                                <span v-if="it.amount !== null && it.amount !== undefined"
+                                <span v-if="!isChartPrivacyMode && it.amount !== null && it.amount !== undefined"
                                     class="shrink-0 font-bold tabular-nums"
                                     :class="calendarMonthData.isDualMode
                                         ? (it.isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')
                                         : 'text-indigo-600 dark:text-indigo-300'"
                                 >
-                                    {{ calendarMonthData.isDualMode ? (it.isIncome ? '+' : '-') : '' }}{{ isChartPrivacyMode ? '***' : (calendarMonthData.isDualMode ? Math.abs(it.amount) : it.amount).toLocaleString() }}
+                                    {{ calendarMonthData.isDualMode ? (it.isIncome ? '+' : '-') : '' }}{{ (calendarMonthData.isDualMode ? Math.abs(it.amount) : it.amount).toLocaleString() }}
                                 </span>
                             </div>
                         </div>
