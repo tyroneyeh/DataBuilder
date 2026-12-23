@@ -100,7 +100,7 @@
         </div>
         <div v-else-if="modal.colType === 'answer' && modal.answerStyle === 'choice' && modal.answerOptions?.length" class="flex flex-col gap-2 my-1 max-h-[45vh] overflow-y-auto pr-0.5">
             <button
-                v-for="opt in modal.answerOptions"
+                v-for="(opt, optIdx) in modal.answerOptions"
                 :key="opt.value"
                 type="button"
                 @click="$emit('selectAnswer', opt.value)"
@@ -116,6 +116,7 @@
                         : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:border-fuchsia-300 dark:hover:border-fuchsia-600')"
             >
                 <span class="whitespace-pre-wrap break-words">{{ opt.label }}</span>
+                <kbd v-if="getChoiceShortcut(opt, optIdx)" class="hidden sm:inline-flex shrink-0 px-1.5 py-0.5 text-[11px] font-mono font-semibold rounded border border-gray-300 dark:border-gray-500 bg-gray-100/80 dark:bg-gray-600/80 text-gray-500 dark:text-gray-300">{{ getChoiceShortcut(opt, optIdx) }}</kbd>
             </button>
         </div>
         <input
@@ -250,7 +251,7 @@
 </template>
 
 <script>
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { translate, parseAnswerChoiceMatch, splitTextByHighlightRanges } from '../utils.js'
 import { BARCODE_FORMAT_HINTS } from '../constants.js'
 import { barcodeDirective } from '../barcode.js'
@@ -270,7 +271,7 @@ export default {
         speechProgress: { type: Object, default: () => ({ text: '', charIndex: -1, isSelection: false, target: 'value' }) }
     },
     emits: ['save', 'close', 'navigate', 'speak', 'copy', 'viewPhoto', 'unlockPassword', 'toggleAutoRead', 'toggleReadBoth', 'selectAnswer'],
-    setup(props, { expose }) {
+    setup(props, { emit, expose }) {
         const inputRef = ref(null)
         const sourceInputRef = ref(null)
         const formatHints = BARCODE_FORMAT_HINTS
@@ -460,7 +461,87 @@ export default {
         const autoHighlightTarget = computed(() => autoHighlight.value.target)
         const autoHighlightParts = computed(() => autoHighlight.value.parts)
 
-        return { translate, inputRef, sourceInputRef, autoResize, autoResizeSource, formatHints, typing, typedText, skipTypingEffect, isExpectedChoice, autoHighlightTarget, autoHighlightParts }
+        const getChoiceShortcut = (opt, idx) => {
+            const val = String(opt?.value || '').trim()
+            if (/^[A-Za-z1-9]$/.test(val)) return val.toUpperCase()
+            return idx < 9 ? String(idx + 1) : ''
+        }
+
+        const onAnswerKeydown = (e) => {
+            if (!props.modal.isOpen || props.modal.colType !== 'answer') return
+            if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+            const style = props.modal.answerStyle
+            if (style !== 'boolean' && style !== 'choice') return
+            const active = document.activeElement
+            if (active && (
+                active.isContentEditable ||
+                active.tagName === 'TEXTAREA' ||
+                active.tagName === 'SELECT' ||
+                (active.tagName === 'INPUT' && !['checkbox', 'radio', 'button'].includes(active.type))
+            )) return
+
+            const key = String(e.key || '')
+            if (key === 'Escape') {
+                e.preventDefault()
+                emit('close')
+                return
+            }
+            if (key === 'ArrowUp' || key === 'ArrowLeft') {
+                if (props.canNavigate(-1)) {
+                    e.preventDefault()
+                    emit('navigate', -1)
+                }
+                return
+            }
+            if (key === 'ArrowDown' || key === 'ArrowRight') {
+                if (props.canNavigate(1)) {
+                    e.preventDefault()
+                    emit('navigate', 1)
+                }
+                return
+            }
+
+            if (style === 'boolean') {
+                const lower = key.toLowerCase()
+                if (lower === 'o') {
+                    e.preventDefault()
+                    emit('selectAnswer', props.modal.value === 'O' ? '' : 'O')
+                } else if (lower === 'x') {
+                    e.preventDefault()
+                    emit('selectAnswer', props.modal.value === 'X' ? '' : 'X')
+                }
+                return
+            }
+
+            if (style === 'choice' && props.modal.answerOptions?.length) {
+                const opts = props.modal.answerOptions
+                if (/^[1-9]$/.test(key)) {
+                    const matched = opts.find(o => String(o.value || '').trim() === key) || opts[Number(key) - 1]
+                    if (matched) {
+                        e.preventDefault()
+                        emit('selectAnswer', matched.value)
+                    }
+                    return
+                }
+                if (/^[a-zA-Z]$/.test(key)) {
+                    const lower = key.toLowerCase()
+                    const matched = opts.find(o => String(o.value || '').trim().toLowerCase() === lower)
+                    if (matched) {
+                        e.preventDefault()
+                        emit('selectAnswer', matched.value)
+                    }
+                }
+            }
+        }
+
+        onMounted(() => {
+            window.addEventListener('keydown', onAnswerKeydown)
+        })
+        onUnmounted(() => {
+            window.removeEventListener('keydown', onAnswerKeydown)
+        })
+
+        return { translate, inputRef, sourceInputRef, autoResize, autoResizeSource, formatHints, typing, typedText, skipTypingEffect, isExpectedChoice, autoHighlightTarget, autoHighlightParts, getChoiceShortcut }
     }
 }
 </script>
