@@ -7857,6 +7857,19 @@ export default {
             return result
         })
 
+        const pinnedNewRowIds = ref(new Set())
+        const pinRowsIfFiltered = (rowIds) => {
+            if (!Array.isArray(rowIds) || !rowIds.length) return
+            const hasActiveFilter = isAnyFilterActive.value
+                || yearFilters.value.some(y => !y.active)
+                || monthFilters.value.some(m => !m.active)
+                || isCollapseFutureEnabled.value
+            if (!hasActiveFilter) return
+            const next = new Set(pinnedNewRowIds.value)
+            rowIds.forEach(id => { if (id != null) next.add(id) })
+            pinnedNewRowIds.value = next
+        }
+
         const filteredRows = computed(() => {
             let result = chartBaseRows.value
             const catColId = selectedChartCatColId.value
@@ -7871,6 +7884,17 @@ export default {
                             : translate('Uncategorized')
                         return !hiddenCategories.has(catValue)
                     })
+                }
+            }
+
+            if (pinnedNewRowIds.value.size > 0) {
+                const included = new Set(result.map(r => r.id))
+                const missingPinned = new Set()
+                pinnedNewRowIds.value.forEach(id => {
+                    if (!included.has(id)) missingPinned.add(id)
+                })
+                if (missingPinned.size > 0) {
+                    result = rows.value.filter(r => included.has(r.id) || missingPinned.has(r.id))
                 }
             }
 
@@ -8357,7 +8381,12 @@ export default {
         watch(currentStorageKey, () => {
             savedPreFilterScroll = null
             pendingRestoreScroll = null
+            if (pinnedNewRowIds.value.size > 0) pinnedNewRowIds.value = new Set()
         })
+
+        watch([appliedFilters, dateRangeFilters, selectedChartDate, selectedChartWeekday, hiddenCategoryNames], () => {
+            if (pinnedNewRowIds.value.size > 0) pinnedNewRowIds.value = new Set()
+        }, { deep: true })
 
         watch(isAnyFilterActive, (active, wasActive) => {
             if (active && !wasActive) {
@@ -11494,6 +11523,7 @@ export default {
                     rows.value = [...rows.value, newRow]
                 }
             }
+            pinRowsIfFiltered([newRowId])
             onDataEdited()
             if (isAppending) {
                 if (insertedBeforeFuture) {
@@ -11741,6 +11771,7 @@ export default {
                 rows.value = [...rows.value, ...newRowsToInsert]
             }
 
+            pinRowsIfFiltered(newRowsToInsert.map(r => r.id))
             onDataEdited()
 
             let firstNewIdx = -1
@@ -12189,6 +12220,7 @@ export default {
                 ]
             }
 
+            pinRowsIfFiltered([clonedRow.id])
             onDataEdited()
             if (isAppendToEnd) {
                 if (insertedBeforeFuture) {
@@ -15157,6 +15189,7 @@ export default {
         }
 
         const clearAllFilters = () => {
+            if (pinnedNewRowIds.value.size > 0) pinnedNewRowIds.value = new Set()
             Object.keys(columnFilters.value).forEach(key => {
                 columnFilters.value[key] = ''
             })
