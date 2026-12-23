@@ -207,8 +207,9 @@
         ref="pipVideoEl"
         muted
         playsinline
+        webkit-playsinline
         autoplay
-        class="fixed -left-[9999px] top-0 w-px h-px opacity-0 pointer-events-none"
+        class="fixed left-0 bottom-0 w-2 h-2 opacity-[0.01] pointer-events-none"
     ></video>
 </div>
 </Transition>
@@ -242,6 +243,9 @@ export default {
         let pipStream = null
         let pipKeepAliveTimer = null
         let pipWebkitListener = null
+        let pipLeaveListener = null
+        let pipFrameToggle = false
+        let pipHasEnteredWebkit = false
         const alertMenuOpen = ref(false)
         const isAlertRinging = ref(false)
         const alertReason = ref('')
@@ -615,7 +619,7 @@ export default {
 
         const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-        const stopVideoPip = async () => {
+        const stopVideoPip = async (keepPrewarm = false) => {
             if (pipKeepAliveTimer) {
                 clearInterval(pipKeepAliveTimer)
                 pipKeepAliveTimer = null
@@ -626,6 +630,10 @@ export default {
                     video.removeEventListener('webkitpresentationmodechanged', pipWebkitListener)
                     pipWebkitListener = null
                 }
+                if (pipLeaveListener) {
+                    video.removeEventListener('leavepictureinpicture', pipLeaveListener)
+                    pipLeaveListener = null
+                }
                 try {
                     if (document.pictureInPictureElement === video) {
                         await document.exitPictureInPicture()
@@ -633,14 +641,39 @@ export default {
                         video.webkitSetPresentationMode('inline')
                     }
                 } catch {}
-                try { video.pause() } catch {}
-                video.srcObject = null
+                if (!keepPrewarm) {
+                    try { video.pause() } catch {}
+                    video.srcObject = null
+                }
             }
-            if (pipStream) {
+            if (!keepPrewarm && pipStream) {
                 try { pipStream.getTracks().forEach(t => t.stop()) } catch {}
                 pipStream = null
             }
+            pipHasEnteredWebkit = false
             pipActive.value = false
+        }
+
+        const ensurePipStreamReady = () => {
+            const video = pipVideoEl.value
+            if (!video || !canUseVideoPip()) return false
+            if (!pipCanvas) {
+                pipCanvas = document.createElement('canvas')
+                pipCanvas.width = 640
+                pipCanvas.height = 360
+            }
+            drawPipCanvas()
+            if (!pipStream || !pipStream.active) {
+                if (pipStream) {
+                    try { pipStream.getTracks().forEach(t => t.stop()) } catch {}
+                }
+                pipStream = pipCanvas.captureStream(10)
+            }
+            if (video.srcObject !== pipStream) {
+                video.srcObject = pipStream
+            }
+            video.muted = true
+            return true
         }
 
         const drawPipCanvas = () => {
@@ -651,6 +684,11 @@ export default {
             const H = pipCanvas.height
             ctx.fillStyle = '#000000'
             ctx.fillRect(0, 0, W, H)
+
+            // 1px keepalive pulse so iOS WebKit MediaStream never stalls
+            pipFrameToggle = !pipFrameToggle
+            ctx.fillStyle = pipFrameToggle ? '#020202' : '#000000'
+            ctx.fillRect(W - 2, H - 2, 2, 2)
 
             if (isAlertRinging.value) {
                 ctx.strokeStyle = '#ef4444'
@@ -731,63 +769,72 @@ export default {
                     ctx.fillText(label, cx, 326)
                 })
             }
+            const track = pipStream?.getVideoTracks?.()?.[0]
+            if (track && typeof track.requestFrame === 'function') {
+                try { track.requestFrame() } catch {}
+            }
         }
 
         const startVideoPip = async () => {
             const video = pipVideoEl.value
-            if (!video || !canUseVideoPip()) return false
-            if (!pipCanvas) {
-                pipCanvas = document.createElement('canvas')
-                pipCanvas.width = 640
-                pipCanvas.height = 360
-            }
-            drawPipCanvas()
-            if (pipStream) {
-                try { pipStream.getTracks().forEach(t => t.stop()) } catch {}
-            }
-            pipStream = pipCanvas.captureStream(2)
-            video.srcObject = pipStream
-            video.muted = true
+            if (!video || !ensurePipStreamReady()) return false
 
-            const onLeavePip = () => {
+            if (pipLeaveListener) video.removeEventListener('leavepictureinpicture', pipLeaveListener)
+            if (pipWebkitListener) video.removeEventListener('webkitpresentationmodechanged', pipWebkitListener)
+
+            pipHasEnteredWebkit = false
+            pipLeaveListener = () => {
                 if (!pipActive.value) return
-                stopVideoPip()
-            }
-            if (pipWebkitListener) {
-                video.removeEventListener('webkitpresentationmodechanged', pipWebkitListener)
+                stopVideoPip(true)
             }
             pipWebkitListener = () => {
-                if (video.webkitPresentationMode !== 'picture-in-picture' && pipActive.value) {
-                    stopVideoPip()
+                const mode = video.webkitPresentationMode
+                if (mode === 'picture-in-picture') {
+                    pipHasEnteredWebkit = true
+                    pipActive.value = true
+                } else if (pipHasEnteredWebkit && pipActive.value) {
+                    stopVideoPip(true)
                 }
             }
-            video.addEventListener('leavepictureinpicture', onLeavePip, { once: true })
+            video.addEventListener('leavepictureinpicture', pipLeaveListener)
             video.addEventListener('webkitpresentationmodechanged', pipWebkitListener)
 
+            const useWebkitPip = typeof video.webkitSupportsPresentationMode === 'function'
+                && video.webkitSupportsPresentationMode('picture-in-picture')
+                && typeof video.webkitSetPresentationMode === 'function'
+
             try {
-                await video.play()
-                if (video.readyState < 1) {
-                    await new Promise((resolve) => {
-                        const timer = setTimeout(resolve, 1500)
-                        video.addEventListener('loadedmetadata', () => { clearTimeout(timer); resolve() }, { once: true })
-                    })
-                }
-                if (typeof video.requestPictureInPicture === 'function' && document.pictureInPictureEnabled) {
-                    await video.requestPictureInPicture()
-                } else if (typeof video.webkitSupportsPresentationMode === 'function' && video.webkitSupportsPresentationMode('picture-in-picture')) {
-                    video.webkitSetPresentationMode('picture-in-picture')
-                } else {
-                    throw new Error('PiP unsupported')
-                }
-                pipActive.value = true
                 if (pipKeepAliveTimer) clearInterval(pipKeepAliveTimer)
                 pipKeepAliveTimer = setInterval(() => {
                     if (!pipActive.value) return
                     drawPipCanvas()
-                }, 5000)
+                }, 1000)
+
+                const playPromise = video.play()
+                if (useWebkitPip) {
+                    if (video.readyState < 1) {
+                        await playPromise.catch(() => {})
+                    } else {
+                        playPromise.catch(() => {})
+                    }
+                    video.webkitSetPresentationMode('picture-in-picture')
+                } else if (typeof video.requestPictureInPicture === 'function' && document.pictureInPictureEnabled) {
+                    await playPromise.catch(() => {})
+                    if (video.readyState < 1) {
+                        await new Promise((resolve) => {
+                            const timer = setTimeout(resolve, 1500)
+                            video.addEventListener('loadedmetadata', () => { clearTimeout(timer); resolve() }, { once: true })
+                        })
+                    }
+                    await video.requestPictureInPicture()
+                } else {
+                    throw new Error('PiP unsupported')
+                }
+                pipActive.value = true
+                drawPipCanvas()
                 return true
             } catch {
-                await stopVideoPip()
+                await stopVideoPip(true)
                 return false
             }
         }
@@ -798,8 +845,8 @@ export default {
                 popoutWin = null
             }
             popoutActive.value = false
-            if (pipActive.value) {
-                stopVideoPip()
+            if (pipActive.value || pipStream) {
+                stopVideoPip(false)
             }
         }
 
@@ -952,6 +999,13 @@ export default {
                 selectedStandbyKey.value = ''
                 startStandbyTimer()
                 requestStandbyWakeLock()
+                if (!isFinePointerDesktop() && canUseVideoPip()) {
+                    setTimeout(() => {
+                        if (standbyActive.value && ensurePipStreamReady()) {
+                            pipVideoEl.value?.play?.().catch(() => {})
+                        }
+                    }, 100)
+                }
             } else {
                 closeStandbyPopout()
                 stopStandbyTimer()
