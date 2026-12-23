@@ -204,6 +204,7 @@
         </div>
     </div>
     <video
+        v-if="!isIosStandalonePwa"
         ref="pipVideoEl"
         muted
         playsinline
@@ -211,7 +212,7 @@
         autoplay
         width="640"
         height="360"
-        class="fixed left-0 top-0 w-80 h-[180px] -z-10 pointer-events-none"
+        class="fixed left-0 top-0 w-80 h-[180px] opacity-[0.001] -z-10 pointer-events-none"
     ></video>
 </div>
 </Transition>
@@ -253,13 +254,15 @@ export default {
         const alertReason = ref('')
 
         const isFinePointerDesktop = () => Boolean(window.matchMedia?.('(hover: hover) and (pointer: fine)').matches)
+        const isIosStandalonePwa = Boolean(typeof navigator !== 'undefined' && navigator.standalone === true)
         const canUseVideoPip = () => {
+            if (isIosStandalonePwa) return false
             if (typeof HTMLCanvasElement === 'undefined' || !HTMLCanvasElement.prototype.captureStream) return false
             if (document.pictureInPictureEnabled) return true
             const v = pipVideoEl.value || document.createElement('video')
             return Boolean(typeof v.webkitSupportsPresentationMode === 'function' && v.webkitSupportsPresentationMode('picture-in-picture'))
         }
-        const canUsePopout = computed(() => Boolean(window.documentPictureInPicture?.requestWindow) || isFinePointerDesktop() || canUseVideoPip())
+        const canUsePopout = computed(() => !isIosStandalonePwa && (Boolean(window.documentPictureInPicture?.requestWindow) || isFinePointerDesktop() || canUseVideoPip()))
 
         const ALERT_STORAGE_KEY = 'ty_tdx_standby_alert'
         const normalizeFixedTime = (val) => {
@@ -1046,7 +1049,7 @@ export default {
             alertMenuOpen, isAlertRinging, alertReason, alertConfig, hasActiveAlert, alertBadgeText,
             toggleAlertMenu, setAlertMinutes, setAlertFixedTime,
             toggleAlertOption, testStandbyAlert, stopStandbyAlert,
-            popoutActive, pipActive, canUsePopout, pipVideoEl, toggleStandbyPopout
+            popoutActive, pipActive, canUsePopout, isIosStandalonePwa, pipVideoEl, toggleStandbyPopout
         }
     }
 }
