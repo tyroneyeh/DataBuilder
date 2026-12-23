@@ -99,16 +99,14 @@
                     >
                         <span>{{ m.month.toString().padStart(2, '0') }}</span>
                         <span
-                            v-if="m.isSum && (m.isDualMode ? (m.income > 0 || m.expense > 0) : m.value !== 0)"
+                            v-if="!isChartPrivacyMode && m.isSum && (m.isDualMode ? (m.income > 0 || m.expense > 0) : m.value !== 0)"
                             class="text-[10px] font-semibold opacity-85 tabular-nums leading-none mt-0.5"
                         >
-                            {{ isChartPrivacyMode
-                                ? '***'
-                                : (m.isDualMode
-                                    ? (m.income > 0 && m.expense > 0
-                                        ? `${m.net > 0 ? '+' : ''}${formatNumber(m.net) || '0'}`
-                                        : (m.income > 0 ? `+${formatNumber(m.income)}` : `-${formatNumber(m.expense)}`))
-                                    : formatNumber(m.value)) }}
+                            {{ m.isDualMode
+                                ? (m.income > 0 && m.expense > 0
+                                    ? `${m.net > 0 ? '+' : ''}${formatNumber(m.net) || '0'}`
+                                    : (m.income > 0 ? `+${formatNumber(m.income)}` : `-${formatNumber(m.expense)}`))
+                                : formatNumber(m.value) }}
                         </span>
                     </button>
                 </div>
