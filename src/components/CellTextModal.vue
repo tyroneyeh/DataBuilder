@@ -44,8 +44,12 @@
                     🔊 {{ translate('Speak') }}
                 </label>
             </div>
+            <div
+                v-if="autoHighlightTarget === 'source' && autoHighlightParts.length"
+                class="text-sm text-gray-700 dark:text-gray-200 whitespace-pre-wrap break-words overflow-y-auto max-h-40"
+            ><template v-for="(part, idx) in autoHighlightParts" :key="idx"><mark v-if="part.highlight" class="bg-emerald-200/85 dark:bg-emerald-700/60 text-emerald-950 dark:text-emerald-50 rounded px-0.5 font-semibold">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></div>
             <textarea
-                v-if="modal.sourceEditable"
+                v-else-if="modal.sourceEditable"
                 ref="sourceInputRef"
                 v-model="modal.sourceValue"
                 rows="1"
@@ -129,6 +133,10 @@
             class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 flex-1"
         >
         <div
+            v-else-if="autoHighlightTarget === 'value' && autoHighlightParts.length"
+            class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md w-full text-base bg-white dark:bg-gray-700 dark:text-white min-h-[1rem] max-h-[80vh] overflow-y-auto whitespace-pre-wrap break-words"
+        ><template v-for="(part, idx) in autoHighlightParts" :key="idx"><mark v-if="part.highlight" class="bg-emerald-200/85 dark:bg-emerald-700/60 text-emerald-950 dark:text-emerald-50 rounded px-0.5 font-semibold">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></div>
+        <div
             v-else-if="typing"
             class="border border-gray-300 dark:border-gray-600 px-3 py-2 rounded-md w-full text-base bg-white dark:bg-gray-700 dark:text-white min-h-[1rem] max-h-[80vh] overflow-y-auto cursor-text whitespace-pre-wrap break-words"
             @click="skipTypingEffect"
@@ -157,8 +165,12 @@
                     🔊 {{ translate('Speak') }}
                 </label>
             </div>
+            <div
+                v-if="autoHighlightTarget === 'source' && autoHighlightParts.length"
+                class="text-sm text-gray-700 dark:text-gray-200 whitespace-pre-wrap break-words overflow-y-auto max-h-40"
+            ><template v-for="(part, idx) in autoHighlightParts" :key="idx"><mark v-if="part.highlight" class="bg-emerald-200/85 dark:bg-emerald-700/60 text-emerald-950 dark:text-emerald-50 rounded px-0.5 font-semibold">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></div>
             <textarea
-                v-if="modal.sourceEditable"
+                v-else-if="modal.sourceEditable"
                 ref="sourceInputRef"
                 v-model="modal.sourceValue"
                 rows="1"
@@ -239,7 +251,7 @@
 
 <script>
 import { ref, computed, watch, nextTick } from 'vue'
-import { translate } from '../utils.js'
+import { translate, parseAnswerChoiceMatch, splitTextByHighlightRanges } from '../utils.js'
 import { BARCODE_FORMAT_HINTS } from '../constants.js'
 import { barcodeDirective } from '../barcode.js'
 
@@ -432,7 +444,23 @@ export default {
             return Boolean(exp) && (exp === val || exp === label || (text && exp === text))
         }
 
-        return { translate, inputRef, sourceInputRef, autoResize, autoResizeSource, formatHints, typing, typedText, skipTypingEffect, isExpectedChoice }
+        const autoHighlight = computed(() => {
+            if (!props.autoRead || props.modal.colType === 'answer') return { target: '', parts: [] }
+            const role = props.modal.answerPairRole
+            if (role !== 'question' && role !== 'answer') return { target: '', parts: [] }
+            const qText = role === 'question' ? props.modal.value : props.modal.sourceValue
+            const aText = role === 'question' ? props.modal.sourceValue : props.modal.value
+            const match = parseAnswerChoiceMatch(qText, aText)
+            if (!match?.ranges?.length) return { target: '', parts: [] }
+            return {
+                target: role === 'question' ? 'value' : 'source',
+                parts: splitTextByHighlightRanges(qText, match.ranges)
+            }
+        })
+        const autoHighlightTarget = computed(() => autoHighlight.value.target)
+        const autoHighlightParts = computed(() => autoHighlight.value.parts)
+
+        return { translate, inputRef, sourceInputRef, autoResize, autoResizeSource, formatHints, typing, typedText, skipTypingEffect, isExpectedChoice, autoHighlightTarget, autoHighlightParts }
     }
 }
 </script>

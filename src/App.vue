@@ -2253,7 +2253,7 @@ const SummaryPanel = defineAsyncComponent(() => import('./components/SummaryPane
 const BudgetPanel = defineAsyncComponent(() => import('./components/BudgetPanel.vue'))
 const FeaturesPanel = defineAsyncComponent(() => import('./components/FeaturesPanel.vue'))
 const SettingsPanel = defineAsyncComponent(() => import('./components/SettingsPanel.vue'))
-import { loadScript, currentLanguage, loadLocale, translate, debounce, SimpleDB, defaultColors, getAttachmentIcon, formatAttachmentSize, downloadAttachment } from './utils.js'
+import { loadScript, currentLanguage, loadLocale, translate, debounce, SimpleDB, defaultColors, getAttachmentIcon, formatAttachmentSize, downloadAttachment, normalizeChoiceKey, parseAnswerChoiceMatch } from './utils.js'
 import { barcodeDirective, loadQRCode } from './barcode.js'
 import { calculateInlineMath } from './modules/calcExpr.js'
 import { fetchTwYearHolidays, getCachedTwYearHolidays, isTwOfficeHoliday, parseHolidayWorkspaceData, resolveDayHolidays, buildTwHolidayImportRows } from './tw-holidays.js'
@@ -3440,64 +3440,8 @@ export default {
             }
             return lang || currentLanguage.value || 'en-US'
         }
-        const normalizeChoiceKey = (str) => {
-            const circled = '①②③④⑤⑥⑦⑧⑨⑩'
-            return String(str || '')
-                .trim()
-                .replace(/[\uFF01-\uFF5E]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
-                .replace(/[①-⑩]/g, ch => String(circled.indexOf(ch) + 1))
-                .toUpperCase()
-        }
-        const extractAnswerChoiceSpeech = (questionText, answerText) => {
-            const q = String(questionText || '').trim()
-            const a = String(answerText || '').trim()
-            if (!q || !a) return null
-            const answerKeys = a.split(/[,，、/\s]+/).map(normalizeChoiceKey).filter(Boolean)
-            if (!answerKeys.length) return null
-
-            const patterns = [
-                /[（(]\s*([0-9０-９]{1,2}|[A-Za-zＡ-Ｚ])\s*[）)]/g,
-                /([①-⑩])/g,
-                /(?:^|[\s：:。？?!！\n])([0-9０-９]{1,2}|[A-Za-zＡ-Ｚ])[.、)）]\s*/g
-            ]
-            let matches = []
-            for (const re of patterns) {
-                const found = []
-                let m
-                while ((m = re.exec(q)) !== null) {
-                    const full = m[0]
-                    const key = normalizeChoiceKey(m[1])
-                    const leadLen = (re === patterns[2] && m.index > 0 && /^[\s：:。？?!！\n]/.test(full)) ? 1 : 0
-                    found.push({
-                        key,
-                        start: m.index + leadLen,
-                        end: m.index + full.length
-                    })
-                }
-                const distinctKeys = new Set(found.map(x => x.key))
-                if (distinctKeys.size >= 2) {
-                    matches = found
-                    break
-                }
-            }
-            if (matches.length < 2) return null
-
-            const optionMap = new Map()
-            for (let i = 0; i < matches.length; i++) {
-                const cur = matches[i]
-                const nextStart = i + 1 < matches.length ? matches[i + 1].start : q.length
-                const body = q.slice(cur.end, nextStart).trim()
-                if (body && !optionMap.has(cur.key)) optionMap.set(cur.key, body)
-            }
-            const picked = answerKeys.map(k => optionMap.get(k)).filter(Boolean)
-            if (picked.length !== answerKeys.length) return null
-
-            const stem = q.slice(0, matches[0].start).trim()
-            const joinedOpt = picked.join('、')
-            if (!stem) return joinedOpt
-            const needsSpace = /[A-Za-z0-9]$/.test(stem) && /^[A-Za-z0-9]/.test(joinedOpt)
-            return needsSpace ? `${stem} ${joinedOpt}` : `${stem}${joinedOpt}`
-        }
+        const extractAnswerChoiceSpeech = (questionText, answerText) =>
+            parseAnswerChoiceMatch(questionText, answerText)?.speech || null
         const formatBooleanAnswerSpeech = (text) => {
             const raw = String(text || '').trim()
             if (!raw) return ''

@@ -327,3 +327,92 @@ export const downloadAttachment = (file) => {
     link.click()
     link.remove()
 }
+
+export const normalizeChoiceKey = (str) => {
+    const circled = '①②③④⑤⑥⑦⑧⑨⑩'
+    return String(str || '')
+        .trim()
+        .replace(/[\uFF01-\uFF5E]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+        .replace(/[①-⑩]/g, ch => String(circled.indexOf(ch) + 1))
+        .toUpperCase()
+}
+
+export const parseAnswerChoiceMatch = (questionText, answerText) => {
+    const rawQ = String(questionText || '')
+    const q = rawQ.trim()
+    const a = String(answerText || '').trim()
+    if (!q || !a) return null
+    const answerKeys = a.split(/[,，、/\s]+/).map(normalizeChoiceKey).filter(Boolean)
+    if (!answerKeys.length) return null
+
+    const leadOffset = rawQ.indexOf(q)
+    const patterns = [
+        /[（(]\s*([0-9０-９]{1,2}|[A-Za-zＡ-Ｚ])\s*[）)]/g,
+        /([①-⑩])/g,
+        /(?:^|[\s：:。？?!！\n])([0-9０-９]{1,2}|[A-Za-zＡ-Ｚ])[.、)）]\s*/g
+    ]
+    let matches = []
+    for (const re of patterns) {
+        const found = []
+        let m
+        while ((m = re.exec(q)) !== null) {
+            const full = m[0]
+            const key = normalizeChoiceKey(m[1])
+            const leadLen = (re === patterns[2] && m.index > 0 && /^[\s：:。？?!！\n]/.test(full)) ? 1 : 0
+            found.push({
+                key,
+                start: m.index + leadLen,
+                end: m.index + full.length
+            })
+        }
+        const distinctKeys = new Set(found.map(x => x.key))
+        if (distinctKeys.size >= 2) {
+            matches = found
+            break
+        }
+    }
+    if (matches.length < 2) return null
+
+    const optionMap = new Map()
+    for (let i = 0; i < matches.length; i++) {
+        const cur = matches[i]
+        const nextStart = i + 1 < matches.length ? matches[i + 1].start : q.length
+        const rawSlice = q.slice(cur.end, nextStart)
+        const body = rawSlice.trim()
+        if (body && !optionMap.has(cur.key)) {
+            const trailingSpaces = rawSlice.length - rawSlice.trimEnd().length
+            optionMap.set(cur.key, {
+                body,
+                start: leadOffset + cur.start,
+                end: leadOffset + nextStart - trailingSpaces
+            })
+        }
+    }
+    const picked = answerKeys.map(k => optionMap.get(k)).filter(Boolean)
+    if (picked.length !== answerKeys.length) return null
+
+    const stem = q.slice(0, matches[0].start).trim()
+    const joinedOpt = picked.map(p => p.body).join('、')
+    const needsSpace = Boolean(stem) && /[A-Za-z0-9]$/.test(stem) && /^[A-Za-z0-9]/.test(joinedOpt)
+    const speech = !stem ? joinedOpt : (needsSpace ? `${stem} ${joinedOpt}` : `${stem}${joinedOpt}`)
+    const ranges = picked
+        .map(p => ({ start: p.start, end: p.end }))
+        .sort((x, y) => x.start - y.start)
+    return { speech, ranges }
+}
+
+export const splitTextByHighlightRanges = (text, ranges) => {
+    const str = String(text || '')
+    if (!str || !Array.isArray(ranges) || !ranges.length) return []
+    const parts = []
+    let cursor = 0
+    for (const r of ranges) {
+        const s = Math.max(cursor, Math.min(str.length, r.start))
+        const e = Math.max(s, Math.min(str.length, r.end))
+        if (s > cursor) parts.push({ text: str.slice(cursor, s), highlight: false })
+        if (e > s) parts.push({ text: str.slice(s, e), highlight: true })
+        cursor = e
+    }
+    if (cursor < str.length) parts.push({ text: str.slice(cursor), highlight: false })
+    return parts
+}
