@@ -10325,7 +10325,7 @@ export default {
         const importFromGoogleSheets = callGoogleSync('importFromGoogleSheets')
         const checkAndAutoSync = callGoogleSync('checkAndAutoSync')
         const checkAndAutoSyncAll = (force = false) => {
-            if (!force && (!isAutoSyncEnabled.value || !sheetImportUrl.value.trim() || !googleClientId.value.trim())) return Promise.resolve()
+            if (!force && (!isAutoSyncEnabled.value || (!sheetImportUrl.value.trim() && !googleCalendarPullId.value) || !googleClientId.value.trim())) return Promise.resolve()
             return ensureGoogleSyncModule().then(m => m.checkAndAutoSyncAll(force))
         }
         const deleteCalendarEventById = callGoogleSync('deleteCalendarEventById')

@@ -1272,7 +1272,7 @@ export function createGoogleSyncModule(ctx) {
 
         if (gcalDue) {
             try {
-                if (await syncGoogleCalendarToWorkspace(null, { silent: !force })) synced = true
+                if (await syncGoogleCalendarToWorkspace(null, { silent: !force, fromToday: true })) synced = true
             } catch (error) {
                 console.warn('Auto Google Calendar sync failed:', error)
             }
@@ -1824,7 +1824,7 @@ export function createGoogleSyncModule(ctx) {
         } catch {}
     }
 
-    const syncGoogleCalendarToWorkspace = async (targetYear = null, { silent = false } = {}) => {
+    const syncGoogleCalendarToWorkspace = async (targetYear = null, { silent = false, fromToday = false } = {}) => {
         if (!googleClientId.value.trim()) {
             if (!silent) showConfirm(translate('Please enter Google Client ID.'), 1)
             return
@@ -1834,8 +1834,9 @@ export function createGoogleSyncModule(ctx) {
             await fetchGoogleCalendarList()
             if (!googleCalendarPullId.value) return
         }
+        const nowDate = new Date()
         const rawYear = (typeof targetYear === 'number' || typeof targetYear === 'string') ? targetYear : googleCalendarPullYear.value
-        const yearNum = parseInt(rawYear, 10) || new Date().getFullYear()
+        const yearNum = parseInt(rawYear, 10) || nowDate.getFullYear()
         const calId = googleCalendarPullId.value
         const calName = googleCalendarPullName.value || translate('Google Calendar')
 
@@ -1843,8 +1844,12 @@ export function createGoogleSyncModule(ctx) {
         if (!silent) googleCalendarSyncMessage.value = ''
         try {
             const token = await getValidGoogleToken(!silent, { requireCalendarRead: true })
-            const timeMin = new Date(yearNum, 0, 1, 0, 0, 0).toISOString()
-            const timeMax = new Date(yearNum + 1, 0, 1, 0, 0, 0).toISOString()
+            const timeMin = fromToday
+                ? new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate(), 0, 0, 0).toISOString()
+                : new Date(yearNum, 0, 1, 0, 0, 0).toISOString()
+            const timeMax = fromToday
+                ? new Date(nowDate.getFullYear() + 1, nowDate.getMonth(), nowDate.getDate(), 23, 59, 59).toISOString()
+                : new Date(yearNum + 1, 0, 1, 0, 0, 0).toISOString()
             const allEvents = []
             let pageToken = ''
             do {
@@ -1968,7 +1973,7 @@ export function createGoogleSyncModule(ctx) {
             storedGcalWsKey.value = wsKey
             localStorage.setItem(GCAL_PULL_WS_STORAGE, wsKey)
             localStorage.setItem(GCAL_LAST_SYNC_STORAGE, String(now))
-            markGcalYearSynced(calId, String(yearNum))
+            if (!fromToday) markGcalYearSynced(calId, String(yearNum))
             if (!silent) {
                 googleCalendarSyncMessage.value = translate('Synced {added} new, {updated} updated ({ws})')
                     .replace('{added}', String(addedCount))
@@ -1977,8 +1982,8 @@ export function createGoogleSyncModule(ctx) {
             }
             return true
         } catch (err) {
+            console.warn('Sync Google Calendar failed:', err)
             if (!silent) {
-                console.error('Sync Google Calendar failed:', err)
                 googleCalendarSyncMessage.value = err?.message || String(err)
             }
         } finally {
