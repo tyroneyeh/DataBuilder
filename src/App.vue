@@ -320,7 +320,11 @@
         <tbody v-for="(row, index) in visibleRows"
             :key="'data-' + currentStorageKey + '-' + row.id"
             :ref="(el) => observeRow(el, row.id)"
-            class="block sm:table-row-group print:table-row-group mb-4 sm:mb-0 print:mb-0 bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent print:bg-transparent rounded-lg shadow-sm sm:shadow-none print:shadow-none border border-gray-200 dark:border-gray-700 sm:border-none print:border-none relative select-none print:break-inside-avoid">
+            class="block sm:table-row-group print:table-row-group mb-4 sm:mb-0 print:mb-0 bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent print:bg-transparent rounded-lg shadow-sm sm:shadow-none print:shadow-none border border-gray-200 dark:border-gray-700 sm:border-none print:border-none relative select-none print:break-inside-avoid transition-colors duration-150"
+            :class="{
+                'random-pick-rolling': isRandomPicking && randomPickRowId === row.id,
+                'random-pick-winner': !isRandomPicking && randomPickWinnerId === row.id
+            }">
             <tr v-if="columns.length > 0 || !((isPrinting && row.isExpanded && row.note) || (!isPrinting && row.isExpanded))"
                 class="hover:bg-gray-50 dark:hover:bg-gray-700/50 print:hover:bg-transparent transition-colors group sm:table-row print:table-row relative"
                 :class="columns.length === 0 ? 'flex items-center' : 'block'"
@@ -1911,12 +1915,22 @@
             </div>
         </div>
 
-        <div v-if="!isPrinting" class="flex items-center justify-center bottom-0 right-0 border-gray-300 dark:border-gray-600 px-4 min-h-[38px] bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700 shrink-0 w-full sm:flex-1"
+        <div v-if="!isPrinting" class="flex items-center justify-center gap-1.5 bottom-0 right-0 border-gray-300 dark:border-gray-600 px-2 sm:px-3 min-h-[38px] bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700 shrink-0 w-full sm:flex-1"
             :style="{'--col-width': colWidths[columns.length + 1] ? colWidths[columns.length + 1] + 'px' : 'auto'}">
             <button
+                v-if="filteredRows.length > 0"
+                type="button"
+                @click.stop="pickRandomRow"
+                class="flex items-center justify-center gap-1 text-sm sm:text-xs font-bold text-amber-700 hover:text-amber-800 dark:text-amber-300 dark:hover:text-amber-200 transition-colors px-3 py-2 sm:py-1.5 bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 rounded-md border border-amber-200 dark:border-amber-800 shadow-sm active:scale-95 flex-1 sm:flex-initial"
+                :data-tooltip="translate('Random Pick')"
+                :title="translate('Random Pick')"
+            ><span :class="isRandomPicking ? 'inline-block animate-spin' : 'inline-block'">🎲</span></button>
+            <button
                 v-show="isAnyFilterActive"
+                type="button"
                 @click.stop="clearAllFilters"
-                class="flex items-center justify-center gap-1 mx-auto text-sm sm:text-xs font-bold text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 transition-colors px-3 py-2 sm:py-1.5 bg-red-100 hover:bg-red-200 dark:bg-red-900/40 dark:hover:bg-red-900/60 rounded-md border border-red-200 dark:border-red-800 shadow-sm active:scale-95 w-full"
+                class="flex items-center justify-center gap-1 text-sm sm:text-xs font-bold text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 transition-colors px-3 py-2 sm:py-1.5 bg-red-100 hover:bg-red-200 dark:bg-red-900/40 dark:hover:bg-red-900/60 rounded-md border border-red-200 dark:border-red-800 shadow-sm active:scale-95 flex-1 sm:flex-initial"
+                :data-tooltip="translate('Clear All Filters')"
                 :title="translate('Clear All Filters')"
             >✖</button>
         </div>
@@ -8382,6 +8396,7 @@ export default {
             savedPreFilterScroll = null
             pendingRestoreScroll = null
             if (pinnedNewRowIds.value.size > 0) pinnedNewRowIds.value = new Set()
+            clearRandomPickTimers()
         })
 
         watch([appliedFilters, dateRangeFilters, selectedChartDate, selectedChartWeekday, hiddenCategoryNames], () => {
@@ -15188,6 +15203,86 @@ export default {
             columnFilters.value[colId] = ''
         }
 
+        const isRandomPicking = ref(false)
+        const randomPickRowId = ref(null)
+        const randomPickWinnerId = ref(null)
+        let randomPickTimer = null
+        let randomPickWinnerTimer = null
+        let lastRandomPickId = null
+
+        const clearRandomPickTimers = () => {
+            if (randomPickTimer) {
+                clearTimeout(randomPickTimer)
+                randomPickTimer = null
+            }
+            if (randomPickWinnerTimer) {
+                clearTimeout(randomPickWinnerTimer)
+                randomPickWinnerTimer = null
+            }
+            isRandomPicking.value = false
+            randomPickRowId.value = null
+            randomPickWinnerId.value = null
+        }
+
+        const pickRandomRow = async () => {
+            const list = filteredRows.value
+            if (!list.length) return
+            if (!isTableOpen.value) {
+                isTableOpen.value = true
+                await nextTick()
+            }
+            clearRandomPickTimers()
+
+            let finalIdx = Math.floor(Math.random() * list.length)
+            if (list.length > 1 && list[finalIdx]?.id === lastRandomPickId) {
+                finalIdx = (finalIdx + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length
+            }
+            const finalRow = list[finalIdx]
+            lastRandomPickId = finalRow.id
+
+            const finishPick = async () => {
+                isRandomPicking.value = false
+                randomPickRowId.value = null
+                const idxNow = filteredRows.value.findIndex(r => r.id === finalRow.id)
+                if (idxNow === -1) return
+                selectEntireRows(idxNow, idxNow)
+                await jumpTableToRow(finalRow.id)
+                randomPickWinnerId.value = finalRow.id
+                randomPickWinnerTimer = setTimeout(() => {
+                    randomPickWinnerId.value = null
+                    randomPickWinnerTimer = null
+                }, 1800)
+            }
+
+            if (list.length === 1) {
+                await finishPick()
+                return
+            }
+
+            // Use currently visible rows (or up to 20 candidates) for crisp roulette hopping
+            const pool = visibleRows.value.length > 1 ? visibleRows.value : list
+            const delays = [45, 50, 60, 75, 95, 120, 155, 200, 260]
+            let step = 0
+            let prevHopId = null
+            isRandomPicking.value = true
+
+            const runStep = () => {
+                if (step >= delays.length) {
+                    finishPick()
+                    return
+                }
+                let hop = pool[Math.floor(Math.random() * pool.length)]
+                if (pool.length > 1 && hop?.id === prevHopId) {
+                    hop = pool[(pool.indexOf(hop) + 1) % pool.length]
+                }
+                prevHopId = hop?.id ?? null
+                randomPickRowId.value = prevHopId
+                const delay = delays[step++]
+                randomPickTimer = setTimeout(runStep, delay)
+            }
+            runStep()
+        }
+
         const clearAllFilters = () => {
             if (pinnedNewRowIds.value.size > 0) pinnedNewRowIds.value = new Set()
             Object.keys(columnFilters.value).forEach(key => {
@@ -18575,6 +18670,10 @@ export default {
             dateRangeOpenState,
             clearFilter,
             clearAllFilters,
+            isRandomPicking,
+            randomPickRowId,
+            randomPickWinnerId,
+            pickRandomRow,
             isAnyFilterActive,
             filterMatchMode,
             draftFilterText,

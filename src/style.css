@@ -195,3 +195,36 @@ html.is-processing,
 html.is-processing * {
     cursor: wait !important;
 }
+
+@keyframes randomPickWinner {
+    0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.75); }
+    45% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.35); }
+    100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+
+.random-pick-rolling,
+.random-pick-rolling > tr > td {
+    background-color: rgb(224 231 255 / 0.85) !important;
+}
+.dark .random-pick-rolling,
+.dark .random-pick-rolling > tr > td {
+    background-color: rgb(49 46 129 / 0.5) !important;
+}
+.random-pick-rolling {
+    outline: 2px solid rgb(99 102 241 / 0.85);
+    outline-offset: -2px;
+}
+
+.random-pick-winner,
+.random-pick-winner > tr > td {
+    background-color: rgb(254 243 199 / 0.85) !important;
+}
+.dark .random-pick-winner,
+.dark .random-pick-winner > tr > td {
+    background-color: rgb(120 53 15 / 0.45) !important;
+}
+.random-pick-winner {
+    outline: 2px solid rgb(245 158 11);
+    outline-offset: -2px;
+    animation: randomPickWinner 0.65s ease-out 2;
+}
