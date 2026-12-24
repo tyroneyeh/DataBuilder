@@ -5,7 +5,7 @@
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-5 transform transition-all flex flex-col max-h-[85vh]">
         <div class="flex items-center justify-between gap-2 mb-2">
             <h3 class="text-base font-bold text-gray-900 dark:text-white flex items-center min-w-0 truncate">
-                <span class="mr-1.5">{{ tdxModal.mode === 'bike' ? '🚲' : (tdxModal.mode === 'tourism' ? '🏖️' : (tdxModal.mode === 'ev' ? '⚡' : (tdxModal.mode === 'parking' ? '🅿️' : (tdxModal.mode === 'bus' ? '🚌' : (tdxModal.mode === 'mrt' ? '🚇' : (tdxModal.mode === 'air' ? '✈️' : (tdxModal.mode === 'ship' ? '⛴️' : (tdxModal.mode === 'tra' ? '🚆' : '🚅')))))))) }}</span>
+                <span class="mr-1.5">{{ tdxModal.mode === 'bike' ? '🚲' : (tdxModal.mode === 'road' ? '🛣️' : (tdxModal.mode === 'tourism' ? '🏖️' : (tdxModal.mode === 'ev' ? '⚡' : (tdxModal.mode === 'parking' ? '🅿️' : (tdxModal.mode === 'bus' ? '🚌' : (tdxModal.mode === 'mrt' ? '🚇' : (tdxModal.mode === 'air' ? '✈️' : (tdxModal.mode === 'ship' ? '⛴️' : (tdxModal.mode === 'tra' ? '🚆' : '🚅'))))))))) }}</span>
                 <span class="truncate">{{ tdxModal.title || translate('TDX Transit') }}</span>
             </h3>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -132,6 +132,11 @@
                     @click="setTdxPickerMode('tourism')"
                     :class="tdxPicker.mode === 'tourism' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
                 >🏖️ {{ translate('Tourism') }}</button>
+                <button
+                    type="button"
+                    @click="setTdxPickerMode('road')"
+                    :class="tdxPicker.mode === 'road' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
+                >🛣️ {{ translate('Road Traffic') }}</button>
             </div>
             <div v-if="tdxPicker.mode === 'thsr'" class="flex items-center gap-1.5">
                 <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
@@ -311,6 +316,24 @@
                     <option v-for="p in tdxShipPorts" :key="'ship-p-' + p.zh" :value="isTdxZhLocale ? p.zh : (p.en || p.zh)"></option>
                 </datalist>
             </div>
+            <div v-else-if="tdxPicker.mode === 'road'" class="space-y-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                    <div class="flex shrink-0 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-md">
+                        <button type="button" @click="tdxPicker.roadScope = 'freeway'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.roadScope === 'freeway' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('Freeway') }}</button>
+                        <button type="button" @click="tdxPicker.roadScope = 'highway'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.roadScope === 'highway' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('Highway') }}</button>
+                        <button type="button" @click="tdxPicker.roadScope = 'city'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.roadScope === 'city' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('City') }}</button>
+                    </div>
+                    <select v-if="tdxPicker.roadScope === 'city'" v-model="tdxPicker.roadCity" class="w-24 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
+                        <option v-for="c in TDX_BUS_CITIES.filter(x => x.code !== 'InterCity' && x.code !== 'TaiwanTrip')" :key="'road-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
+                    </select>
+                    <div class="relative flex-1 min-w-[120px]">
+                        <input v-model="tdxPicker.roadKeyword" type="text" :placeholder="translate('Road / Interchange (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
+                        <button v-if="tdxPicker.roadKeyword" type="button" @click="tdxPicker.roadKeyword = ''" class="tdx-clear-btn">✖</button>
+                    </div>
+                    <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="tdx-search-btn">🔍</button>
+                </div>
+            </div>
             <div v-else-if="tdxPicker.mode === 'tourism'" class="space-y-1.5">
                 <div class="flex flex-wrap items-center gap-1.5">
                     <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
@@ -374,6 +397,12 @@
                     <button v-if="tdxPicker.bikeKeyword" type="button" @click="tdxPicker.bikeKeyword = ''" class="tdx-clear-btn">✖</button>
                 </div>
                 <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="tdx-search-btn">🔍</button>
+            </div>
+        </div>
+        <div v-if="tdxPicker.mode === 'road' && tdxModal.mode === 'road' && !tdxModal.loading && !tdxModal.error && (tdxModal.items.length || tdxModal.scheduleItems.length)" class="mb-2 shrink-0">
+            <div class="grid grid-cols-2 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-lg *:py-1 *:px-2 *:text-xs *:font-bold *:rounded-md *:transition-all">
+                <button type="button" @click="tdxRoadTab = 'live'" :class="tdxRoadTab === 'live' ? 'bg-white dark:bg-gray-600 text-emerald-600 dark:text-emerald-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'">🚦 {{ translate('Road Traffic') }} ({{ tdxModal.items.length }})</button>
+                <button type="button" @click="tdxRoadTab = 'cctv'" :class="tdxRoadTab === 'cctv' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'">📹 {{ translate('CCTV') }} ({{ tdxModal.scheduleItems.length }})</button>
             </div>
         </div>
         <div v-if="tdxPicker.mode === 'air' && tdxModal.mode === 'air' && !tdxModal.loading && !tdxModal.error && tdxModal.items.some(i => i.direction === 0) && tdxModal.items.some(i => i.direction === 1)" class="mb-2">
@@ -582,7 +611,7 @@
                 {{ tdxModal.error }}
             </div>
             <div v-else-if="!tdxVisibleItems.length" class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-                {{ tdxModal.mode === tdxPicker.mode ? translate((tdxModal.mode === 'parking' || tdxModal.mode === 'bike' || tdxModal.mode === 'ev' || tdxModal.mode === 'tourism') ? 'No matching data found.' : 'No upcoming departures found.') : '' }}
+                {{ tdxModal.mode === tdxPicker.mode ? translate((tdxModal.mode === 'parking' || tdxModal.mode === 'bike' || tdxModal.mode === 'ev' || tdxModal.mode === 'tourism' || tdxModal.mode === 'road') ? 'No matching data found.' : 'No upcoming departures found.') : '' }}
             </div>
             <template v-else-if="tdxModal.mode === 'bike'">
                 <div
@@ -628,6 +657,109 @@
                                 ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-300'
                                 : 'bg-sky-50 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'"
                         >{{ item.returnText }}</span>
+                    </div>
+                </div>
+            </template>
+            <template v-else-if="tdxModal.mode === 'road' && tdxRoadTab === 'live'">
+                <div
+                    v-for="(item, idx) in tdxVisibleItems"
+                    :key="'tdx-road-live-' + idx"
+                    @click="fillTdxOptionalKeyword('road', item.name)"
+                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-center justify-between gap-2 transition-colors cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700"
+                >
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                            <span class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ item.name }}</span>
+                            <span v-if="item.direction" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-200/80 dark:bg-gray-600 text-gray-700 dark:text-gray-200 shrink-0">{{ item.direction }}</span>
+                        </div>
+                        <div v-if="item.mile || item.travelMin" class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 font-mono">
+                            <span v-if="item.mile">{{ item.mile }}</span>
+                            <span v-if="item.mile && item.travelMin"> · </span>
+                            <span v-if="item.travelMin">⏱ ~{{ item.travelMin }}m</span>
+                        </div>
+                    </div>
+                    <span
+                        class="text-xs font-mono font-bold px-2 py-1 rounded-full shrink-0 whitespace-nowrap"
+                        :class="item.level >= 4
+                            ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200'
+                            : (item.level === 3
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'
+                                : (item.level === 2
+                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+                                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'))"
+                    >{{ item.statusText }}</span>
+                </div>
+            </template>
+            <template v-else-if="tdxModal.mode === 'road' && tdxRoadTab === 'cctv'">
+                <div
+                    v-for="(item, idx) in tdxVisibleItems"
+                    :key="'tdx-road-cctv-' + idx"
+                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 space-y-2 transition-colors"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0 flex-1 cursor-pointer" @click="fillTdxOptionalKeyword('road', item.name)">
+                            <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                <span class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ item.name }}</span>
+                                <span v-if="item.direction" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-200/80 dark:bg-gray-600 text-gray-700 dark:text-gray-200 shrink-0">{{ item.direction }}</span>
+                                <span v-if="item.distance != null" class="text-[11px] font-mono text-rose-600 dark:text-rose-400 shrink-0">{{ item.distance < 1000 ? `${item.distance}m` : `${(item.distance / 1000).toFixed(1)}km` }}</span>
+                                <a
+                                    v-if="item.lat != null && item.lng != null"
+                                    :href="`https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    @click.stop
+                                    class="text-xs text-sky-600 dark:text-sky-400 hover:underline shrink-0"
+                                    title="Google Maps"
+                                >🗺️</a>
+                            </div>
+                            <div v-if="item.mile" class="text-[11px] font-mono text-gray-400 dark:text-gray-500 mt-0.5">{{ item.mile }}</div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button
+                                type="button"
+                                @click="toggleCctvPreview(item.id || String(idx))"
+                                class="px-2 py-1 rounded-md text-xs font-bold transition-colors"
+                                :class="expandedCctvId === (item.id || String(idx))
+                                    ? 'bg-sky-600 text-white'
+                                    : 'bg-sky-100 hover:bg-sky-200 dark:bg-sky-900/40 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300'"
+                            >📹 {{ expandedCctvId === (item.id || String(idx)) ? translate('Hide') : translate('View') }}</button>
+                            <a
+                                v-if="item.streamUrl || item.imageUrl"
+                                :href="item.streamUrl || item.imageUrl"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="px-2 py-1 rounded-md text-xs font-bold bg-gray-200/80 hover:bg-gray-300 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-700 dark:text-gray-200 transition-colors"
+                                title="Open stream"
+                            >🔗</a>
+                        </div>
+                    </div>
+                    <div v-if="expandedCctvId === (item.id || String(idx))" class="rounded-lg overflow-hidden bg-black aspect-video flex items-center justify-center relative">
+                        <video
+                            v-if="/\.(?:mp4|webm|ogg|m3u8)(?:$|\?)/i.test(item.streamUrl || '')"
+                            :ref="setCctvMediaEl"
+                            :src="item.streamUrl"
+                            controls
+                            autoplay
+                            muted
+                            playsinline
+                            class="w-full h-full object-contain"
+                        ></video>
+                        <img
+                            v-else-if="item.streamUrl || item.imageUrl"
+                            :ref="setCctvMediaEl"
+                            :src="getCctvDisplayUrl(item)"
+                            :alt="item.name"
+                            referrerpolicy="no-referrer"
+                            class="w-full h-full object-contain"
+                            @error="onCctvImgError($event, item)"
+                        >
+                        <a
+                            v-if="item.streamUrl || item.imageUrl"
+                            :href="item.streamUrl || item.imageUrl"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="absolute bottom-2 right-2 px-2 py-1 rounded bg-black/70 hover:bg-black/90 text-white text-[11px] font-semibold"
+                        >🔗 {{ translate('Open in new tab') }}</a>
                     </div>
                 </div>
             </template>
@@ -990,7 +1122,7 @@
 </template>
 
 <script>
-import { ref, watch, nextTick } from 'vue'
+import { ref, watch, nextTick, onUnmounted } from 'vue'
 import { translate } from '../utils.js'
 
 export default {
@@ -1012,7 +1144,7 @@ export default {
             const el = tdxResultsScroll.value
             const modal = ctx.tdxModal.value
             if (!el || modal.loading || modal.error || ctx.tdxEditMode.value) return
-            if (modal.mode === 'bike' || modal.mode === 'parking' || modal.mode === 'ev' || modal.mode === 'tourism') return
+            if (modal.mode === 'bike' || modal.mode === 'parking' || modal.mode === 'ev' || modal.mode === 'tourism' || modal.mode === 'road') return
             const { todayDate, currentTime } = ctx.getDate()
             if (modal.date && modal.date !== todayDate) return
             const nowMatch = String(currentTime || '').match(/^(\d{1,2}):(\d{2})/)
@@ -1038,11 +1170,77 @@ export default {
         watch(() => ctx.tdxModal.value.loading, (loading, prev) => {
             if (prev && !loading) scrollTdxResultsToNow()
         })
-        watch([() => ctx.tdxMrtTab.value, () => ctx.tdxBusTab.value, () => ctx.tdxAirDirection.value, () => ctx.tdxBusDirection.value], () => {
+        const expandedCctvId = ref('')
+        const cctvFallbackToImg = ref({})
+        const cctvTick = ref(0)
+        let cctvRefreshTimer = null
+        let cctvMediaEl = null
+        const EMPTY_GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+        const setCctvMediaEl = (el) => {
+            if (el) cctvMediaEl = el
+        }
+        const stopActiveCctvStream = () => {
+            if (cctvRefreshTimer) {
+                clearInterval(cctvRefreshTimer)
+                cctvRefreshTimer = null
+            }
+            const el = cctvMediaEl
+            cctvMediaEl = null
+            if (!el) return
+            try {
+                if (el.tagName === 'VIDEO') {
+                    el.pause()
+                    el.removeAttribute('src')
+                    el.load()
+                } else if (el.tagName === 'IMG') {
+                    el.src = EMPTY_GIF
+                    el.removeAttribute('src')
+                }
+            } catch {}
+        }
+        const toggleCctvPreview = (id) => {
+            const nextId = expandedCctvId.value === id ? '' : id
+            stopActiveCctvStream()
+            expandedCctvId.value = nextId
+            if (expandedCctvId.value) {
+                cctvTick.value = Date.now()
+                cctvRefreshTimer = setInterval(() => {
+                    if (document.visibilityState === 'visible') cctvTick.value = Date.now()
+                }, 3000)
+            }
+        }
+        const getCctvDisplayUrl = (item) => {
+            const key = item.id || item.name
+            const useSnapshot = !item.streamUrl || cctvFallbackToImg.value[key]
+            const base = useSnapshot ? (item.imageUrl || item.streamUrl) : item.streamUrl
+            if (!base) return ''
+            if (!useSnapshot && !/\.(?:jpe?g|png)(?:$|\?)/i.test(base)) return base
+            const sep = base.includes('?') ? '&' : '?'
+            return `${base}${sep}_t=${cctvTick.value}`
+        }
+        const onCctvImgError = (e, item) => {
+            const key = item.id || item.name
+            if (item.streamUrl && item.imageUrl && !cctvFallbackToImg.value[key]) {
+                cctvFallbackToImg.value = { ...cctvFallbackToImg.value, [key]: true }
+            } else {
+                e.target.style.display = 'none'
+            }
+        }
+        watch([() => ctx.tdxMrtTab.value, () => ctx.tdxRoadTab.value, () => ctx.tdxBusTab.value, () => ctx.tdxAirDirection.value, () => ctx.tdxBusDirection.value], () => {
+            stopActiveCctvStream()
+            expandedCctvId.value = ''
             scrollTdxResultsToNow()
         })
+        watch(() => ctx.tdxModal.value.isOpen, (open) => {
+            if (!open) {
+                stopActiveCctvStream()
+                expandedCctvId.value = ''
+            }
+        })
 
-        return { ...ctx, translate, tdxResultsScroll }
+        onUnmounted(stopActiveCctvStream)
+
+        return { ...ctx, translate, tdxResultsScroll, expandedCctvId, setCctvMediaEl, toggleCctvPreview, getCctvDisplayUrl, onCctvImgError }
     }
 }
 </script>

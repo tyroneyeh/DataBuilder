@@ -4475,7 +4475,7 @@ export default {
             }
             return traStationsLoadPromise
         }
-        const isTdxLiveAvailabilityMode = (mode) => mode === 'bike' || mode === 'parking' || mode === 'ev' || mode === 'tourism'
+        const isTdxLiveAvailabilityMode = (mode) => mode === 'bike' || mode === 'parking' || mode === 'ev' || mode === 'tourism' || mode === 'road'
         const isTdxLiveAvailabilityQuery = (q) => /^(?:youbike|ubike|bike|單車|单车|腳踏車|脚踏车|自行車|自行车|停車|停车场|停車場|停车|車位|车位|parking)\b/i.test(String(q || '').trim())
         const stripLiveTdxCacheEntries = (obj) => {
             if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {}
@@ -4533,6 +4533,9 @@ export default {
             tourismCity: 'Taipei',
             tourismScope: 'attraction',
             tourismKeyword: '',
+            roadCity: 'Taipei',
+            roadScope: 'freeway',
+            roadKeyword: '',
             bikeCity: 'Taipei',
             bikeKeyword: '',
             userLat: null,
@@ -4736,6 +4739,7 @@ export default {
         const tdxBusDirection = ref(0)
         const tdxBusTab = ref('live')
         const tdxMrtTab = ref('live')
+        const tdxRoadTab = ref('live')
         const tdxAirDirection = ref(0)
         const tdxMapOpen = ref(false)
         const tdxMapFullscreen = ref(false)
@@ -4786,6 +4790,7 @@ export default {
             tdxModal.value.mode !== 'parking' &&
             tdxModal.value.mode !== 'ev' &&
             tdxModal.value.mode !== 'tourism' &&
+            tdxModal.value.mode !== 'road' &&
             tdxModal.value.mode !== 'bike' &&
             Boolean(tdxModal.value.query)
         )
@@ -4805,6 +4810,11 @@ export default {
             }
             if (tdxModal.value.mode === 'mrt') {
                 return tdxMrtTab.value === 'schedule'
+                    ? (tdxModal.value.scheduleItems || [])
+                    : (tdxModal.value.items || [])
+            }
+            if (tdxModal.value.mode === 'road') {
+                return tdxRoadTab.value === 'cctv'
                     ? (tdxModal.value.scheduleItems || [])
                     : (tdxModal.value.items || [])
             }
@@ -6097,12 +6107,15 @@ export default {
             const mode = cached?.mode || (
                 /^(?:youbike|ubike|bike|單車|单车|腳踏車|脚踏车|自行車|自行车)\b/i.test(query)
                     ? 'bike'
-                    : (/^(?:觀光|观光|景點|景点|餐飲|餐饮|美食|節慶|节庆|活動|活动|tourism|attraction|scenic|restaurant|dining|event)\b/i.test(query)
-                        ? 'tourism'
-                        : (/^(?:充電樁|充电桩|充電站|充电站|電動車充電|电动车充电|ev|charging)\b/i.test(query)
-                            ? 'ev'
-                            : (/^(?:停車|停车场|停車場|停车|車位|车位|parking)\b/i.test(query) ? 'parking' : '')))
+                    : (/^(?:即時路況|实时路况|路況|路况|國道路況|国道路况|cctv|影像|攝影機|摄影机|road|traffic|freeway)\b/i.test(query)
+                        ? 'road'
+                        : (/^(?:觀光|观光|景點|景点|餐飲|餐饮|美食|節慶|节庆|活動|活动|tourism|attraction|scenic|restaurant|dining|event)\b/i.test(query)
+                            ? 'tourism'
+                            : (/^(?:充電樁|充电桩|充電站|充电站|電動車充電|电动车充电|ev|charging)\b/i.test(query)
+                                ? 'ev'
+                                : (/^(?:停車|停车场|停車場|停车|車位|车位|parking)\b/i.test(query) ? 'parking' : ''))))
             )
+            if (mode === 'road') return translate('Road Traffic')
             if (mode === 'tourism') return translate('Tourism')
             if (mode === 'ev') return translate('EV Charging')
             if (mode === 'parking') return translate('Parking')
@@ -6126,7 +6139,7 @@ export default {
                     countdown = getTdxCountdownText(target.departure, cached.date, target.delayMinutes)
                 }
             }
-            const icon = cached.mode === 'bike' ? '🚲' : (cached.mode === 'tourism' ? '🏖️' : (cached.mode === 'ev' ? '⚡' : (cached.mode === 'parking' ? '🅿️' : (cached.mode === 'bus' ? '🚌' : (cached.mode === 'mrt' ? '🚇' : (cached.mode === 'air' ? '✈️' : (cached.mode === 'ship' ? '⛴️' : (cached.mode === 'tra' ? '🚆' : '🚅'))))))))
+            const icon = cached.mode === 'bike' ? '🚲' : (cached.mode === 'road' ? '🛣️' : (cached.mode === 'tourism' ? '🏖️' : (cached.mode === 'ev' ? '⚡' : (cached.mode === 'parking' ? '🅿️' : (cached.mode === 'bus' ? '🚌' : (cached.mode === 'mrt' ? '🚇' : (cached.mode === 'air' ? '✈️' : (cached.mode === 'ship' ? '⛴️' : (cached.mode === 'tra' ? '🚆' : '🚅')))))))))
             const delaySuffix = target.delayMinutes > 0 ? ` +${target.delayMinutes}m` : ''
             const countdownSuffix = countdown ? ` ⏳${countdown}` : ''
             return `${icon} ${target.departure}${delaySuffix}${countdownSuffix}`
@@ -6214,6 +6227,7 @@ export default {
                             tdxModal,
                             tdxMrtStationsMap,
                             tdxMrtTab,
+                            tdxRoadTab,
                             tdxPicker,
                             tdxShipPorts,
                             tdxSubtableCache,
@@ -18288,7 +18302,7 @@ export default {
 
         const tdxCtx = {
             tdxModal, tdxPicker, tdxLocating, tdxVisibleItems, tdxEditMode, tdxEditDraft,
-            tdxMrtTab, tdxBusTab, tdxAirDirection, tdxBusDirection, tdxActiveSubtableKey,
+            tdxMrtTab, tdxRoadTab, tdxBusTab, tdxAirDirection, tdxBusDirection, tdxActiveSubtableKey,
             tdxMapData, tdxMapOpen, tdxMapError, tdxMapLoading, tdxMapFullscreen,
             tdxMapContainer, tdxMapPickMode, tdxMapPickTarget, tdxGoogleMapsUrl, tdxTraDropdownEl, tdxTraDropdownField,
             tdxCurrentMrtStations, tdxCurrentBusStops, tdxShipPorts,
@@ -18809,6 +18823,7 @@ export default {
             tdxBusDirection,
             tdxBusTab,
             tdxMrtTab,
+            tdxRoadTab,
             tdxAirDirection,
             tdxVisibleItems,
             tdxPicker,

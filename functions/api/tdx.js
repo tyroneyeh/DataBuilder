@@ -37,6 +37,13 @@ const TDX_I18N = {
         'Attractions': '景點',
         'Dining': '餐飲',
         'Events': '活動',
+        'Road Traffic': '即時路況',
+        'Highway': '省道',
+        'CCTV': '即時影像',
+        'Smooth': '順暢',
+        'Busy': '車多',
+        'Congested': '壅塞',
+        'Enter road scope (e.g. Road Freeway)': '請輸入路況範圍（例如：路況 國道 國道1號）',
         'Enter city (e.g. Tourism Taipei)': '請輸入縣市（例如：景點 臺北）',
         'Freeway': '國道',
         'Rail Station': '軌道車站',
@@ -106,6 +113,13 @@ const TDX_I18N = {
         'Attractions': '景点',
         'Dining': '餐饮',
         'Events': '活动',
+        'Road Traffic': '实时路况',
+        'Highway': '省道',
+        'CCTV': '实时影像',
+        'Smooth': '顺畅',
+        'Busy': '车多',
+        'Congested': '拥堵',
+        'Enter road scope (e.g. Road Freeway)': '请输入路况范围（例如：路况 国道）',
         'Enter city (e.g. Tourism Taipei)': '请输入县市（例如：景点 台北）',
         'Freeway': '国道',
         'Rail Station': '轨道车站',
@@ -170,6 +184,12 @@ const TDX_I18N = {
         'Attractions': 'スポット',
         'Dining': 'グルメ',
         'Events': 'イベント',
+        'Road Traffic': '道路交通',
+        'Highway': '国道',
+        'CCTV': 'ライブカメラ',
+        'Smooth': '順調',
+        'Busy': '混雑',
+        'Congested': '渋滞',
         'Freeway': '高速SA',
         'Rail Station': '駅',
         'chargers': '基',
@@ -220,6 +240,12 @@ const TDX_I18N = {
         'Attractions': '명소',
         'Dining': '맛집',
         'Events': '축제',
+        'Road Traffic': '도로교통',
+        'Highway': '국도',
+        'CCTV': 'CCTV',
+        'Smooth': '원활',
+        'Busy': '서행',
+        'Congested': '정체',
         'Freeway': '고속도로',
         'Rail Station': '철도역',
         'chargers': '기',
@@ -668,6 +694,49 @@ const parseTransitQuery = (rawQuery, t) => {
             }
         }
         return { mode: 'bike', error: t('Enter city (e.g. YouBike Taipei Station)') }
+    }
+
+    const roadMatch = q.match(/^(?:即時路況|实时路况|路況|路况|國道路況|国道路况|cctv|影像|攝影機|摄影机|road|traffic|freeway)(?:\s+(.*))?$/i)
+    if (roadMatch) {
+        const prefix = q.split(/\s+/)[0]
+        const wantCctv = /^(?:cctv|影像|攝影機|摄影机)$/i.test(prefix)
+        const rest = String(roadMatch[1] || '').trim()
+        const tokens = rest.split(/\s+/).filter(Boolean)
+        let roadScope = 'freeway'
+        let city = 'Freeway'
+        let cityLabel = ''
+        let keyword = ''
+        if (/^(?:國道路況|国道路况|freeway)$/i.test(prefix)) {
+            roadScope = 'freeway'
+            city = 'Freeway'
+            keyword = rest
+        } else if (tokens.length >= 1) {
+            const first = tokens[0]
+            if (/^(?:國道|国道|高速公路|freeway)$/i.test(first)) {
+                roadScope = 'freeway'
+                city = 'Freeway'
+                cityLabel = first
+                keyword = tokens.slice(1).join(' ')
+            } else if (/^(?:省道|公路|快速道路|highway)$/i.test(first)) {
+                roadScope = 'highway'
+                city = 'Highway'
+                cityLabel = first
+                keyword = tokens.slice(1).join(' ')
+            } else {
+                const resolvedCity = resolveBusCity(first)
+                if (resolvedCity && resolvedCity !== 'InterCity' && resolvedCity !== 'TaiwanTrip') {
+                    roadScope = 'city'
+                    city = resolvedCity
+                    cityLabel = first
+                    keyword = tokens.slice(1).join(' ')
+                } else {
+                    roadScope = 'freeway'
+                    city = 'Freeway'
+                    keyword = rest
+                }
+            }
+        }
+        return { mode: 'road', roadScope, roadTab: wantCctv ? 'cctv' : 'live', city, cityLabel, keyword }
     }
 
     const tourismMatch = q.match(/^(?:觀光景點|观光景点|景點|景点|觀光餐飲|观光餐饮|餐飲|餐饮|美食|節慶活動|节庆活动|節慶|节庆|活動|活动|觀光|观光|tourism|attraction|scenic|restaurant|dining|event)\s+(.+)$/i)
@@ -2040,6 +2109,139 @@ const queryTourism = async (parsed, date, time, token, { useZh, t }, userCoords 
     }
 }
 
+const queryRoad = async (parsed, date, time, token, { useZh, t }, userCoords = null) => {
+    const scopePath = parsed.roadScope === 'city'
+        ? `City/${parsed.city}`
+        : (parsed.roadScope === 'highway' ? 'Highway' : 'Freeway')
+    const [liveRes, secRes, cctvRes] = await Promise.allSettled([
+        tdxGet(`/v2/Road/Traffic/Live/${scopePath}?$format=JSON`, token, { ttlSec: 60 }),
+        tdxGet(`/v2/Road/Traffic/Section/${scopePath}?$format=JSON`, token, { ttlSec: TTL_7D }),
+        tdxGet(`/v2/Road/Traffic/CCTV/${scopePath}?$format=JSON`, token, { ttlSec: TTL_1D })
+    ])
+    if (liveRes.status === 'rejected' && cctvRes.status === 'rejected') {
+        throw liveRes.reason || cctvRes.reason
+    }
+
+    const secMap = new Map()
+    if (secRes.status === 'fulfilled') {
+        for (const s of unwrapTdxList(secRes.value)) {
+            const sid = String(s?.SectionID || '').trim()
+            if (sid) secMap.set(sid, s)
+        }
+    }
+
+    const kwZh = normalizeZh(parsed.keyword || '')
+    const kwEn = String(parsed.keyword || '').trim().toLowerCase()
+    const hasCoords = Boolean(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lng))
+    const dirLabel = (d) => {
+        const u = String(d || '').trim().toUpperCase()
+        if (u === 'N') return useZh ? '北向' : 'N'
+        if (u === 'S') return useZh ? '南向' : 'S'
+        if (u === 'E') return useZh ? '東向' : 'E'
+        if (u === 'W') return useZh ? '西向' : 'W'
+        return u
+    }
+
+    const rawLive = liveRes.status === 'fulfilled' ? unwrapTdxList(liveRes.value) : []
+    const liveMapped = rawLive.map(lv => {
+        const id = String(lv?.SectionID || '').trim()
+        const sec = secMap.get(id)
+        const roadName = extractEvText(sec?.RoadName || lv?.RoadName, useZh)
+        const secName = extractEvText(sec?.SectionName || lv?.SectionName, useZh)
+        const startEnd = sec?.RoadSection
+            ? [sec.RoadSection.Start, sec.RoadSection.End].filter(Boolean).join(' → ')
+            : ''
+        const name = secName || (roadName && startEnd ? `${roadName} ${startEnd}` : (roadName || id))
+        const direction = dirLabel(sec?.RoadDirection || lv?.RoadDirection)
+        const mile = sec?.SectionMile?.StartKM && sec?.SectionMile?.EndKM
+            ? `${sec.SectionMile.StartKM}–${sec.SectionMile.EndKM}`
+            : ''
+        const speedNum = Number(lv?.TravelSpeed)
+        const speed = Number.isFinite(speedNum) && speedNum >= 0 ? Math.round(speedNum) : null
+        const ttSec = Number(lv?.TravelTime)
+        const travelMin = Number.isFinite(ttSec) && ttSec > 0 ? Math.max(1, Math.round(ttSec / 60)) : null
+        const congNum = Number(lv?.CongestionLevel)
+        const level = Number.isFinite(congNum) && congNum > 0
+            ? congNum
+            : (speed === null ? 0 : (speed < 20 ? 4 : (speed < 40 ? 3 : (speed < 60 ? 2 : 1))))
+        const statusText = speed !== null ? `${speed} km/h` : t('No data')
+        return {
+            id, name, roadName, direction, mile, speed, travelMin, level, statusText,
+            departure: statusText, arrival: name, type: t('Road Traffic'),
+            note: [direction, mile, travelMin ? `~${travelMin}m` : ''].filter(Boolean).join(' · ')
+        }
+    }).filter(x => x.name && (x.speed !== null || x.travelMin !== null))
+
+    const filteredLive = kwZh
+        ? liveMapped.filter(x =>
+            normalizeZh(x.name).includes(kwZh) ||
+            normalizeZh(x.roadName).includes(kwZh) ||
+            x.name.toLowerCase().includes(kwEn)
+        )
+        : liveMapped
+
+    // Sort congested / slowest first so traffic jams stand out immediately
+    filteredLive.sort((a, b) => {
+        const sA = a.speed === null ? 999 : a.speed
+        const sB = b.speed === null ? 999 : b.speed
+        return sA - sB
+    })
+
+    const rawCctv = cctvRes.status === 'fulfilled' ? unwrapTdxList(cctvRes.value) : []
+    const cctvMapped = rawCctv.map(c => {
+        const id = String(c?.CCTVID || '').trim()
+        const roadName = extractEvText(c?.RoadName, useZh)
+        const sub = c?.RoadSection
+            ? [c.RoadSection.Start, c.RoadSection.End].filter(Boolean).join(' → ')
+            : extractEvText(c?.SurveillanceDescription, useZh)
+        const mile = String(c?.LocationMile || '').trim()
+        const direction = dirLabel(c?.RoadDirection)
+        const name = [roadName, sub || mile].filter(Boolean).join(' ') || id
+        const lat = Number.isFinite(Number(c?.PositionLat)) ? Number(c.PositionLat) : null
+        const lng = Number.isFinite(Number(c?.PositionLon)) ? Number(c.PositionLon) : null
+        const distance = (hasCoords && lat !== null && lng !== null) ? haversineMeters(userCoords.lat, userCoords.lng, lat, lng) : null
+        const streamUrl = /^https?:\/\//i.test(String(c?.VideoStreamURL || '')) ? String(c.VideoStreamURL) : ''
+        const imageUrl = /^https?:\/\//i.test(String(c?.VideoImageURL || '')) ? String(c.VideoImageURL) : ''
+        return {
+            id, name, roadName, direction, mile, lat, lng, distance, streamUrl, imageUrl,
+            departure: mile || direction || 'CCTV', arrival: name, type: t('CCTV'),
+            note: [direction, mile].filter(Boolean).join(' · ')
+        }
+    }).filter(x => x.name && (x.streamUrl || x.imageUrl))
+
+    const filteredCctv = kwZh
+        ? cctvMapped.filter(x =>
+            normalizeZh(x.name).includes(kwZh) ||
+            normalizeZh(x.roadName).includes(kwZh) ||
+            normalizeZh(x.mile).includes(kwZh) ||
+            x.name.toLowerCase().includes(kwEn)
+        )
+        : cctvMapped
+
+    filteredCctv.sort((a, b) => {
+        if (hasCoords) {
+            const dA = a.distance === null ? Infinity : a.distance
+            const dB = b.distance === null ? Infinity : b.distance
+            if (dA !== dB) return dA - dB
+        }
+        return a.name.localeCompare(b.name, undefined, { numeric: true })
+    })
+
+    const scopeDisplay = parsed.roadScope === 'city'
+        ? (useZh ? parsed.cityLabel : parsed.city)
+        : (parsed.roadScope === 'highway' ? t('Highway') : t('Freeway'))
+    return {
+        mode: 'road',
+        roadTab: parsed.roadTab || 'live',
+        title: `${t('Road Traffic')} ${scopeDisplay}${parsed.keyword ? ` (${parsed.keyword})` : ''}`,
+        date,
+        baseTime: time,
+        totalCount: filteredLive.length,
+        items: filteredLive.slice(0, 150),
+        scheduleItems: filteredCctv.slice(0, 120)
+    }
+}
+
 const haversineMeters = (lat1, lng1, lat2, lng2) => {
     const toRad = (d) => (d * Math.PI) / 180
     const R = 6371000
@@ -3359,6 +3561,11 @@ async function handleTdxQueryInner(body, langBundle) {
         result = await queryAir(parsed, date, time, limit, token, langBundle)
     } else if (parsed.mode === 'ship') {
         result = await queryShip(parsed, date, time, limit, token, langBundle)
+    } else if (parsed.mode === 'road') {
+        const userCoords = (Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)))
+            ? { lat: Number(body.lat), lng: Number(body.lng) }
+            : null
+        result = await queryRoad(parsed, date, time, token, langBundle, userCoords)
     } else if (parsed.mode === 'tourism') {
         const userCoords = (Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)))
             ? { lat: Number(body.lat), lng: Number(body.lng) }
