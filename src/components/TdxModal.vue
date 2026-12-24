@@ -753,13 +753,6 @@
                             class="w-full h-full object-contain"
                             @error="onCctvImgError($event, item)"
                         >
-                        <a
-                            v-if="item.streamUrl || item.imageUrl"
-                            :href="item.streamUrl || item.imageUrl"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="absolute bottom-2 right-2 px-2 py-1 rounded bg-black/70 hover:bg-black/90 text-white text-[11px] font-semibold"
-                        >🔗 {{ translate('Open in new tab') }}</a>
                     </div>
                 </div>
             </template>
