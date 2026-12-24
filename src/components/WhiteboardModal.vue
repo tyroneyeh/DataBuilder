@@ -7,13 +7,133 @@
             class="bg-white dark:bg-gray-800 shadow-2xl flex flex-col overflow-hidden transition-all"
             :class="isFullscreen ? 'w-full h-[100dvh] rounded-none' : 'w-full h-[100dvh] rounded-none sm:max-w-4xl sm:h-[85vh] sm:rounded-xl sm:border sm:border-gray-200 dark:sm:border-gray-700'"
         >
-            <!-- Header -->
-            <div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/90 shrink-0">
-                <div class="flex items-center gap-2 min-w-0">
+            <!-- Header & Toolbar -->
+            <div ref="headerRef" class="relative flex items-center justify-between gap-2 px-3 py-2 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/90 shrink-0 text-xs">
+                <div ref="headerTitleRef" class="flex items-center gap-1.5 min-w-0 shrink-0">
                     <span class="text-base">🎨</span>
-                    <h3 class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ title || translate('Whiteboard') }}</h3>
+                    <h3 class="text-sm font-bold text-gray-900 dark:text-white truncate max-w-[96px] sm:max-w-[150px]">{{ title || translate('Whiteboard') }}</h3>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
+
+                <input
+                    ref="imageInputRef"
+                    type="file"
+                    accept="image/*"
+                    class="hidden"
+                    @change="onImageFileSelected"
+                >
+
+                <!-- Inline Toolbar (progressive fit) -->
+                <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                    <!-- Group 1: Tools -->
+                    <div v-if="toolbarFitLevel >= 1" class="flex items-center gap-0.5 bg-gray-100 dark:bg-gray-700/70 p-0.5 rounded-lg shrink-0">
+                        <button
+                            v-for="t in tools"
+                            :key="t.id"
+                            type="button"
+                            @click="activeTool = t.id; shapeMenuOpen = false"
+                            class="px-2 py-1 rounded-md font-medium transition-all"
+                            :class="activeTool === t.id
+                                ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
+                                : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
+                            :title="translate(t.label)"
+                        >{{ t.icon }}</button>
+                        <div class="relative">
+                            <button
+                                type="button"
+                                @click.stop="toggleShapeMenu"
+                                class="px-2 py-1 rounded-md font-medium transition-all inline-flex items-center gap-0.5"
+                                :class="isShapeToolActive
+                                    ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
+                                    : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
+                                :title="translate(activeShapeDef.label)"
+                            >
+                                <span>{{ activeShapeDef.icon }}</span>
+                                <span class="text-[9px] opacity-70">▾</span>
+                            </button>
+                            <div
+                                v-if="shapeMenuOpen"
+                                class="absolute left-0 top-full mt-1 z-40 p-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg w-44"
+                                @click.stop
+                            >
+                                <div class="grid grid-cols-4 gap-1">
+                                    <button
+                                        v-for="s in shapeTools"
+                                        :key="s.id"
+                                        type="button"
+                                        @click="selectShapeTool(s.id)"
+                                        class="h-8 rounded-md flex items-center justify-center text-sm transition-colors"
+                                        :class="activeTool === s.id
+                                            ? 'bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 ring-1 ring-sky-400'
+                                            : 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200'"
+                                        :title="translate(s.label)"
+                                    >{{ s.icon }}</button>
+                                </div>
+                                <label class="mt-1.5 pt-1.5 border-t border-gray-100 dark:border-gray-700 flex items-center gap-1.5 px-1 text-[11px] text-gray-600 dark:text-gray-300 cursor-pointer select-none">
+                                    <input v-model="shapeFilled" type="checkbox" class="rounded text-sky-600">
+                                    <span>{{ translate('Fill') }}</span>
+                                </label>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            @click="triggerImagePicker"
+                            class="px-2 py-1 rounded-md font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-all"
+                            :title="translate('Photo')"
+                        >🖼️</button>
+                    </div>
+
+                    <!-- Group 2: Colors -->
+                    <div v-if="toolbarFitLevel >= 2" class="flex items-center gap-1 shrink-0">
+                        <button
+                            v-for="c in palette"
+                            :key="c"
+                            type="button"
+                            @click="strokeColor = c; activeTool === 'eraser' && (activeTool = 'pen')"
+                            class="w-5 h-5 rounded-full border transition-transform active:scale-90"
+                            :class="strokeColor === c ? 'ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-gray-800 scale-110' : 'border-gray-300 dark:border-gray-600'"
+                            :style="{ backgroundColor: c }"
+                        ></button>
+                        <input
+                            v-model="strokeColor"
+                            type="color"
+                            class="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0"
+                            @input="activeTool === 'eraser' && (activeTool = 'pen')"
+                        >
+                    </div>
+
+                    <!-- Group 3: Stroke width -->
+                    <div v-if="toolbarFitLevel >= 3" class="flex items-center gap-1 bg-gray-100 dark:bg-gray-700/70 px-1.5 py-0.5 rounded-lg shrink-0">
+                        <button
+                            v-for="w in strokeWidths"
+                            :key="w"
+                            type="button"
+                            @click="strokeWidth = w"
+                            class="w-6 h-6 rounded flex items-center justify-center transition-colors"
+                            :class="strokeWidth === w ? 'bg-white dark:bg-gray-600 shadow-xs' : 'hover:bg-gray-200/70 dark:hover:bg-gray-600/50'"
+                            :title="`${w}px`"
+                        >
+                            <span
+                                class="rounded-full bg-gray-800 dark:bg-gray-100 block"
+                                :style="{ width: `${Math.min(14, Math.max(3, w))}px`, height: `${Math.min(14, Math.max(3, w))}px` }"
+                            ></span>
+                        </button>
+                    </div>
+
+                    <!-- Overflow trigger (...) -->
+                    <button
+                        v-if="toolbarFitLevel < 3"
+                        type="button"
+                        @click.stop="toolbarMenuOpen = !toolbarMenuOpen; shapeMenuOpen = false"
+                        class="px-2 py-1 text-xs font-bold rounded border transition-colors shrink-0"
+                        :class="toolbarMenuOpen
+                            ? 'border-sky-400 bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300'
+                            : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600'"
+                        :title="translate('Tools')"
+                    >⋯</button>
+                </div>
+
+                <!-- Right Actions (always pinned top-right) -->
+                <div ref="headerActionsRef" class="flex items-center gap-1.5 shrink-0">
                     <button
                         v-if="selectedId"
                         type="button"
@@ -54,7 +174,7 @@
                         @click="exportPng"
                         class="px-2 py-1 text-xs font-medium rounded border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
                         title="PNG"
-                    >⬇ PNG</button>
+                    >⬇<span class="hidden sm:inline"> PNG</span></button>
                     <button
                         type="button"
                         @click="toggleFullscreen"
@@ -62,109 +182,107 @@
                         :title="isFullscreen ? translate('Exit Fullscreen') : translate('Fullscreen')"
                     >{{ isFullscreen ? '✕' : '⛶' }}</button>
                 </div>
-            </div>
 
-            <!-- Toolbar -->
-            <div class="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shrink-0 text-xs">
-                <!-- Tools -->
-                <div class="flex items-center gap-0.5 bg-gray-100 dark:bg-gray-700/70 p-0.5 rounded-lg">
-                    <button
-                        v-for="t in tools"
-                        :key="t.id"
-                        type="button"
-                        @click="activeTool = t.id; shapeMenuOpen = false"
-                        class="px-2 py-1 rounded-md font-medium transition-all"
-                        :class="activeTool === t.id
-                            ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
-                            : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
-                        :title="translate(t.label)"
-                    >{{ t.icon }}</button>
-                    <div class="relative">
+                <!-- Floating Overflow Toolbar Popover -->
+                <div
+                    v-if="toolbarMenuOpen && toolbarFitLevel < 3"
+                    class="absolute left-3 right-3 sm:left-auto sm:right-3 top-full mt-1 z-30 p-2.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-xl flex flex-wrap items-center gap-2"
+                    @click.stop
+                >
+                    <!-- Overflow Group 1: Tools -->
+                    <div v-if="toolbarFitLevel < 1" class="flex flex-wrap items-center gap-0.5 bg-gray-100 dark:bg-gray-700/70 p-0.5 rounded-lg">
                         <button
+                            v-for="t in tools"
+                            :key="'ov-' + t.id"
                             type="button"
-                            @click.stop="toggleShapeMenu"
-                            class="px-2 py-1 rounded-md font-medium transition-all inline-flex items-center gap-0.5"
-                            :class="isShapeToolActive
+                            @click="activeTool = t.id; shapeMenuOpen = false; toolbarMenuOpen = false"
+                            class="px-2 py-1 rounded-md font-medium transition-all"
+                            :class="activeTool === t.id
                                 ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
                                 : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
-                            :title="translate(activeShapeDef.label)"
-                        >
-                            <span>{{ activeShapeDef.icon }}</span>
-                            <span class="text-[9px] opacity-70">▾</span>
-                        </button>
-                        <div
-                            v-if="shapeMenuOpen"
-                            class="absolute left-0 top-full mt-1 z-30 p-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg w-44"
-                        >
-                            <div class="grid grid-cols-4 gap-1">
-                                <button
-                                    v-for="s in shapeTools"
-                                    :key="s.id"
-                                    type="button"
-                                    @click="selectShapeTool(s.id)"
-                                    class="h-8 rounded-md flex items-center justify-center text-sm transition-colors"
-                                    :class="activeTool === s.id
-                                        ? 'bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 ring-1 ring-sky-400'
-                                        : 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200'"
-                                    :title="translate(s.label)"
-                                >{{ s.icon }}</button>
+                            :title="translate(t.label)"
+                        >{{ t.icon }}</button>
+                        <div class="relative">
+                            <button
+                                type="button"
+                                @click.stop="toggleShapeMenu"
+                                class="px-2 py-1 rounded-md font-medium transition-all inline-flex items-center gap-0.5"
+                                :class="isShapeToolActive
+                                    ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
+                                    : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
+                                :title="translate(activeShapeDef.label)"
+                            >
+                                <span>{{ activeShapeDef.icon }}</span>
+                                <span class="text-[9px] opacity-70">▾</span>
+                            </button>
+                            <div
+                                v-if="shapeMenuOpen"
+                                class="absolute left-0 top-full mt-1 z-40 p-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg w-44"
+                                @click.stop
+                            >
+                                <div class="grid grid-cols-4 gap-1">
+                                    <button
+                                        v-for="s in shapeTools"
+                                        :key="'ovs-' + s.id"
+                                        type="button"
+                                        @click="selectShapeTool(s.id)"
+                                        class="h-8 rounded-md flex items-center justify-center text-sm transition-colors"
+                                        :class="activeTool === s.id
+                                            ? 'bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 ring-1 ring-sky-400'
+                                            : 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200'"
+                                        :title="translate(s.label)"
+                                    >{{ s.icon }}</button>
+                                </div>
+                                <label class="mt-1.5 pt-1.5 border-t border-gray-100 dark:border-gray-700 flex items-center gap-1.5 px-1 text-[11px] text-gray-600 dark:text-gray-300 cursor-pointer select-none">
+                                    <input v-model="shapeFilled" type="checkbox" class="rounded text-sky-600">
+                                    <span>{{ translate('Fill') }}</span>
+                                </label>
                             </div>
-                            <label class="mt-1.5 pt-1.5 border-t border-gray-100 dark:border-gray-700 flex items-center gap-1.5 px-1 text-[11px] text-gray-600 dark:text-gray-300 cursor-pointer select-none">
-                                <input v-model="shapeFilled" type="checkbox" class="rounded text-sky-600">
-                                <span>{{ translate('Fill') }}</span>
-                            </label>
                         </div>
+                        <button
+                            type="button"
+                            @click="toolbarMenuOpen = false; triggerImagePicker()"
+                            class="px-2 py-1 rounded-md font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-all"
+                            :title="translate('Photo')"
+                        >🖼️</button>
                     </div>
-                    <button
-                        type="button"
-                        @click="triggerImagePicker"
-                        class="px-2 py-1 rounded-md font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-all"
-                        :title="translate('Photo')"
-                    >🖼️</button>
-                    <input
-                        ref="imageInputRef"
-                        type="file"
-                        accept="image/*"
-                        class="hidden"
-                        @change="onImageFileSelected"
-                    >
-                </div>
 
-                <!-- Colors -->
-                <div class="flex items-center gap-1">
-                    <button
-                        v-for="c in palette"
-                        :key="c"
-                        type="button"
-                        @click="strokeColor = c; activeTool === 'eraser' && (activeTool = 'pen')"
-                        class="w-5 h-5 rounded-full border transition-transform active:scale-90"
-                        :class="strokeColor === c ? 'ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-gray-800 scale-110' : 'border-gray-300 dark:border-gray-600'"
-                        :style="{ backgroundColor: c }"
-                    ></button>
-                    <input
-                        v-model="strokeColor"
-                        type="color"
-                        class="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0"
-                        @input="activeTool === 'eraser' && (activeTool = 'pen')"
-                    >
-                </div>
+                    <!-- Overflow Group 2: Colors -->
+                    <div v-if="toolbarFitLevel < 2" class="flex items-center gap-1">
+                        <button
+                            v-for="c in palette"
+                            :key="'ovc-' + c"
+                            type="button"
+                            @click="strokeColor = c; activeTool === 'eraser' && (activeTool = 'pen')"
+                            class="w-5 h-5 rounded-full border transition-transform active:scale-90"
+                            :class="strokeColor === c ? 'ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-gray-800 scale-110' : 'border-gray-300 dark:border-gray-600'"
+                            :style="{ backgroundColor: c }"
+                        ></button>
+                        <input
+                            v-model="strokeColor"
+                            type="color"
+                            class="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0"
+                            @input="activeTool === 'eraser' && (activeTool = 'pen')"
+                        >
+                    </div>
 
-                <!-- Stroke width -->
-                <div class="flex items-center gap-1 bg-gray-100 dark:bg-gray-700/70 px-1.5 py-0.5 rounded-lg">
-                    <button
-                        v-for="w in strokeWidths"
-                        :key="w"
-                        type="button"
-                        @click="strokeWidth = w"
-                        class="w-6 h-6 rounded flex items-center justify-center transition-colors"
-                        :class="strokeWidth === w ? 'bg-white dark:bg-gray-600 shadow-xs' : 'hover:bg-gray-200/70 dark:hover:bg-gray-600/50'"
-                        :title="`${w}px`"
-                    >
-                        <span
-                            class="rounded-full bg-gray-800 dark:bg-gray-100 block"
-                            :style="{ width: `${Math.min(14, Math.max(3, w))}px`, height: `${Math.min(14, Math.max(3, w))}px` }"
-                        ></span>
-                    </button>
+                    <!-- Overflow Group 3: Stroke width -->
+                    <div v-if="toolbarFitLevel < 3" class="flex items-center gap-1 bg-gray-100 dark:bg-gray-700/70 px-1.5 py-0.5 rounded-lg">
+                        <button
+                            v-for="w in strokeWidths"
+                            :key="'ovw-' + w"
+                            type="button"
+                            @click="strokeWidth = w"
+                            class="w-6 h-6 rounded flex items-center justify-center transition-colors"
+                            :class="strokeWidth === w ? 'bg-white dark:bg-gray-600 shadow-xs' : 'hover:bg-gray-200/70 dark:hover:bg-gray-600/50'"
+                            :title="`${w}px`"
+                        >
+                            <span
+                                class="rounded-full bg-gray-800 dark:bg-gray-100 block"
+                                :style="{ width: `${Math.min(14, Math.max(3, w))}px`, height: `${Math.min(14, Math.max(3, w))}px` }"
+                            ></span>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -394,12 +512,30 @@ const backgrounds = [
 ]
 
 const containerRef = ref(null)
+const headerRef = ref(null)
+const headerTitleRef = ref(null)
+const headerActionsRef = ref(null)
 const stageRef = ref(null)
 const drawLayerRef = ref(null)
 const transformerRef = ref(null)
 const textInputRef = ref(null)
 const imageInputRef = ref(null)
 const imageCache = ref({})
+const toolbarMenuOpen = ref(false)
+const toolbarFitLevel = ref(3)
+
+const updateToolbarFit = () => {
+    const header = headerRef.value
+    if (!header) return
+    const titleW = headerTitleRef.value?.offsetWidth || 0
+    const actionsW = headerActionsRef.value?.offsetWidth || 0
+    const avail = header.clientWidth - titleW - actionsW - 44
+    if (avail >= 640) toolbarFitLevel.value = 3
+    else if (avail >= 560) toolbarFitLevel.value = 2
+    else if (avail >= 355) toolbarFitLevel.value = 1
+    else toolbarFitLevel.value = 0
+    if (toolbarFitLevel.value >= 3) toolbarMenuOpen.value = false
+}
 
 const ensureImageLoaded = (src) => {
     if (!src || imageCache.value[src]) return
@@ -423,6 +559,7 @@ const selectShapeTool = (id) => {
     lastShapeTool.value = id
     activeTool.value = id
     shapeMenuOpen.value = false
+    toolbarMenuOpen.value = false
 }
 const selectedId = ref(null)
 const transformerConfig = {
@@ -524,7 +661,10 @@ watch([selectedId, activeTool, items], () => {
     if (activeTool.value !== 'select' && selectedId.value) {
         selectedId.value = null
     }
-    nextTick(syncTransformer)
+    nextTick(() => {
+        syncTransformer()
+        updateToolbarFit()
+    })
 })
 
 const selectItem = (id, e) => {
@@ -874,6 +1014,7 @@ const getLogicalPointer = (e) => {
 const handlePointerDown = (e) => {
     if (e?.evt?.button && e.evt.button !== 0) return
     shapeMenuOpen.value = false
+    toolbarMenuOpen.value = false
     if (activeTool.value === 'select') {
         const stage = e?.target?.getStage?.()
         if (e?.target === stage) {
@@ -1087,6 +1228,7 @@ const updateStageSize = () => {
         }
     }
     stageSize.value = { width: Math.floor(availW), height: Math.floor(availH) }
+    updateToolbarFit()
 }
 
 const toggleFullscreen = async () => {
