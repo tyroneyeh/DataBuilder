@@ -1037,6 +1037,16 @@ const onPaste = (e) => {
             }
         }
     }
+    const files = e?.clipboardData?.files
+    if (files) {
+        for (const file of files) {
+            if (file?.type?.startsWith('image/')) {
+                e.preventDefault()
+                insertImageFile(file)
+                return
+            }
+        }
+    }
     if (copiedItem) {
         e.preventDefault()
         pasteCopiedItem()

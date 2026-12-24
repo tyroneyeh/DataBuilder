@@ -17042,6 +17042,7 @@ export default {
             }
 
             if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return
+            if (whiteboardModal.value.isOpen) return
 
             if (e.key === 'Escape') {
                 if (e.__escBlurred) return
