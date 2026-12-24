@@ -372,6 +372,14 @@ export function createTdxModule(ctx) {
                 if (nearest) {
                     tdxPicker.value.airAirport = nearest.code
                 }
+            } else if (tdxPicker.value.mode === 'ev') {
+                tdxPicker.value.userLat = lat
+                tdxPicker.value.userLng = lng
+                if (tdxPicker.value.evScope === 'city') {
+                    const nearest = findNearestItemByCoords(TDX_BUS_CITIES, lat, lng)
+                    if (nearest) tdxPicker.value.evCity = nearest.code
+                }
+                tdxPicker.value.evKeyword = ''
             } else if (tdxPicker.value.mode === 'parking') {
                 tdxPicker.value.userLat = lat
                 tdxPicker.value.userLng = lng
@@ -737,6 +745,9 @@ export function createTdxModule(ctx) {
                 parkingCity: 'Taipei',
                 parkingScope: 'offstreet',
                 parkingKeyword: '',
+                evCity: 'Taipei',
+                evScope: 'city',
+                evKeyword: '',
                 bikeCity: 'Taipei',
                 bikeKeyword: '',
                 userLat: null,
@@ -754,6 +765,29 @@ export function createTdxModule(ctx) {
                 tdxPicker.value.bikeKeyword = tokens.slice(1).join(' ')
             } else {
                 tdxPicker.value.bikeKeyword = tokens.join(' ')
+            }
+            return
+        }
+        const evM = q.match(/^(?:充電樁|充电桩|充電站|充电站|電動車充電|电动车充电|ev|charging)\s+(.+)$/i)
+        if (evM) {
+            const tokens = evM[1].trim().split(/\s+/).filter(Boolean)
+            const first = tokens[0] || ''
+            tdxPicker.value.mode = 'ev'
+            if (/^(?:國道|国道|高速公路|服務區|服务区|freeway|highway)$/i.test(first)) {
+                tdxPicker.value.evScope = 'freeway'
+                tdxPicker.value.evKeyword = tokens.slice(1).join(' ')
+            } else if (/^(?:車站|车站|軌道|轨道|高鐵|台鐵|捷運|rail|railstation|station)$/i.test(first)) {
+                tdxPicker.value.evScope = 'rail'
+                tdxPicker.value.evKeyword = tokens.slice(1).join(' ')
+            } else {
+                const cityCode = matchBusCity(first)
+                tdxPicker.value.evScope = 'city'
+                if (cityCode && cityCode !== 'InterCity') {
+                    tdxPicker.value.evCity = cityCode
+                    tdxPicker.value.evKeyword = tokens.slice(1).join(' ')
+                } else {
+                    tdxPicker.value.evKeyword = tokens.join(' ')
+                }
             }
             return
         }
@@ -908,6 +942,15 @@ export function createTdxModule(ctx) {
             const kw = String(p.bikeKeyword || '').trim()
             return `YouBike ${cityText}${kw ? ' ' + kw : ''}`
         }
+        if (p.mode === 'ev') {
+            const kw = String(p.evKeyword || '').trim()
+            const prefix = zh ? '充電樁' : 'EV'
+            if (p.evScope === 'freeway') return `${prefix} ${zh ? '國道' : 'Freeway'}${kw ? ' ' + kw : ''}`
+            if (p.evScope === 'rail') return `${prefix} ${zh ? '車站' : 'Rail'}${kw ? ' ' + kw : ''}`
+            const cityObj = TDX_BUS_CITIES.find(c => c.code === p.evCity)
+            const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : p.evCity
+            return `${prefix} ${cityText}${kw ? ' ' + kw : ''}`
+        }
         if (p.mode === 'parking') {
             const cityObj = TDX_BUS_CITIES.find(c => c.code === p.parkingCity)
             const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : p.parkingCity
@@ -962,6 +1005,8 @@ export function createTdxModule(ctx) {
             tdxPicker.value.bikeKeyword = text
         } else if (mode === 'parking') {
             tdxPicker.value.parkingKeyword = text
+        } else if (mode === 'ev') {
+            tdxPicker.value.evKeyword = text
         } else if (mode === 'mrt-station') {
             tdxPicker.value.mrtStation = text
         } else if (mode === 'bus-route') {
@@ -1100,7 +1145,7 @@ export function createTdxModule(ctx) {
             cached = result
         }
         const mode = cached?.mode || ''
-        if (mode === 'bike' || mode === 'parking') {
+        if (mode === 'bike' || mode === 'parking' || mode === 'ev') {
             tdxBigDeparture.isOpen = false
             openTdxTimetableModal(row, col)
             return

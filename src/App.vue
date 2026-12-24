@@ -4474,7 +4474,7 @@ export default {
             }
             return traStationsLoadPromise
         }
-        const isTdxLiveAvailabilityMode = (mode) => mode === 'bike' || mode === 'parking'
+        const isTdxLiveAvailabilityMode = (mode) => mode === 'bike' || mode === 'parking' || mode === 'ev'
         const isTdxLiveAvailabilityQuery = (q) => /^(?:youbike|ubike|bike|單車|单车|腳踏車|脚踏车|自行車|自行车|停車|停车场|停車場|停车|車位|车位|parking)\b/i.test(String(q || '').trim())
         const stripLiveTdxCacheEntries = (obj) => {
             if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {}
@@ -4526,6 +4526,9 @@ export default {
             parkingCity: 'Taipei',
             parkingScope: 'offstreet',
             parkingKeyword: '',
+            evCity: 'Taipei',
+            evScope: 'city',
+            evKeyword: '',
             bikeCity: 'Taipei',
             bikeKeyword: '',
             userLat: null,
@@ -4777,6 +4780,7 @@ export default {
         })
         const tdxCanEditTimetable = computed(() =>
             tdxModal.value.mode !== 'parking' &&
+            tdxModal.value.mode !== 'ev' &&
             tdxModal.value.mode !== 'bike' &&
             Boolean(tdxModal.value.query)
         )
@@ -6088,8 +6092,11 @@ export default {
             const mode = cached?.mode || (
                 /^(?:youbike|ubike|bike|單車|单车|腳踏車|脚踏车|自行車|自行车)\b/i.test(query)
                     ? 'bike'
-                    : (/^(?:停車|停车场|停車場|停车|車位|车位|parking)\b/i.test(query) ? 'parking' : '')
+                    : (/^(?:充電樁|充电桩|充電站|充电站|電動車充電|电动车充电|ev|charging)\b/i.test(query)
+                        ? 'ev'
+                        : (/^(?:停車|停车场|停車場|停车|車位|车位|parking)\b/i.test(query) ? 'parking' : ''))
             )
+            if (mode === 'ev') return translate('EV Charging')
             if (mode === 'parking') return translate('Parking')
             if (mode === 'bike') return translate('YouBike')
             return translate('Timetable')
@@ -6111,7 +6118,7 @@ export default {
                     countdown = getTdxCountdownText(target.departure, cached.date, target.delayMinutes)
                 }
             }
-            const icon = cached.mode === 'bike' ? '🚲' : (cached.mode === 'parking' ? '🅿️' : (cached.mode === 'bus' ? '🚌' : (cached.mode === 'mrt' ? '🚇' : (cached.mode === 'air' ? '✈️' : (cached.mode === 'ship' ? '⛴️' : (cached.mode === 'tra' ? '🚆' : '🚅'))))))
+            const icon = cached.mode === 'bike' ? '🚲' : (cached.mode === 'ev' ? '⚡' : (cached.mode === 'parking' ? '🅿️' : (cached.mode === 'bus' ? '🚌' : (cached.mode === 'mrt' ? '🚇' : (cached.mode === 'air' ? '✈️' : (cached.mode === 'ship' ? '⛴️' : (cached.mode === 'tra' ? '🚆' : '🚅')))))))
             const delaySuffix = target.delayMinutes > 0 ? ` +${target.delayMinutes}m` : ''
             const countdownSuffix = countdown ? ` ⏳${countdown}` : ''
             return `${icon} ${target.departure}${delaySuffix}${countdownSuffix}`

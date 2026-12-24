@@ -32,6 +32,11 @@ const TDX_I18N = {
         'Ferry': '渡輪',
         'On-street': '路邊',
         'Parking': '停車',
+        'EV Charging': '充電樁',
+        'Freeway': '國道',
+        'Rail Station': '軌道車站',
+        'chargers': '槍',
+        'Enter city (e.g. EV Taipei)': '請輸入縣市（例如：充電樁 臺北）',
         'YouBike': 'YouBike',
         'Rent {n}': '可借 {n}',
         'Return {n}': '可還 {n}',
@@ -91,6 +96,11 @@ const TDX_I18N = {
         'Ferry': '渡轮',
         'On-street': '路边',
         'Parking': '停车',
+        'EV Charging': '充电桩',
+        'Freeway': '国道',
+        'Rail Station': '轨道车站',
+        'chargers': '枪',
+        'Enter city (e.g. EV Taipei)': '请输入县市（例如：充电桩 台北）',
         'YouBike': 'YouBike',
         'Rent {n}': '可借 {n}',
         'Return {n}': '可还 {n}',
@@ -145,6 +155,10 @@ const TDX_I18N = {
         'TRA': '台鉄',
         'Bus': 'バス',
         'Parking': '駐車場',
+        'EV Charging': 'EV充電',
+        'Freeway': '高速SA',
+        'Rail Station': '駅',
+        'chargers': '基',
         'YouBike': 'YouBike',
         'Rent {n}': '貸出 {n}',
         'Return {n}': '返却 {n}',
@@ -187,6 +201,10 @@ const TDX_I18N = {
         'TRA': '대만철도',
         'Bus': '버스',
         'Parking': '주차',
+        'EV Charging': 'EV충전',
+        'Freeway': '고속도로',
+        'Rail Station': '철도역',
+        'chargers': '기',
         'YouBike': 'YouBike',
         'Rent {n}': '대여 {n}',
         'Return {n}': '반납 {n}',
@@ -631,6 +649,25 @@ const parseTransitQuery = (rawQuery, t) => {
             }
         }
         return { mode: 'bike', error: t('Enter city (e.g. YouBike Taipei Station)') }
+    }
+
+    const evMatch = q.match(/^(?:充電樁|充电桩|充電站|充电站|電動車充電|电动车充电|ev|charging)\s+(.+)$/i)
+    if (evMatch) {
+        const tokens = evMatch[1].trim().split(/\s+/).filter(Boolean)
+        if (tokens.length >= 1) {
+            const first = tokens[0]
+            if (/^(?:國道|国道|高速公路|服務區|服务区|freeway|highway)$/i.test(first)) {
+                return { mode: 'ev', evScope: 'freeway', city: 'Freeway', cityLabel: first, keyword: tokens.slice(1).join(' ') }
+            }
+            if (/^(?:車站|车站|軌道|轨道|高鐵|台鐵|捷運|rail|railstation|station)$/i.test(first)) {
+                return { mode: 'ev', evScope: 'rail', city: 'RailStation', cityLabel: first, keyword: tokens.slice(1).join(' ') }
+            }
+            const city = resolveBusCity(first)
+            if (city && city !== 'InterCity') {
+                return { mode: 'ev', evScope: 'city', city, cityLabel: first, keyword: tokens.slice(1).join(' ') }
+            }
+        }
+        return { mode: 'ev', error: t('Enter city (e.g. EV Taipei)') }
     }
 
     const parkingMatch = q.match(/^(?:路邊停車|路边停车|onstreet|on-street|停車|停车场|停車場|停车|車位|车位|parking)\s+(.+)$/i)
@@ -1596,6 +1633,225 @@ const queryParking = async (parsed, date, time, limit, token, { useZh, t }, user
     return {
         mode: 'parking',
         title: `${isOnStreet ? `${t('On-street')} ` : ''}${t('Parking')} ${cityDisplay}${parsed.keyword ? ` (${parsed.keyword})` : ''}`,
+        date,
+        baseTime: time,
+        totalCount: filtered.length,
+        items
+    }
+}
+
+const EV_CONNECTOR_TYPE_MAP = {
+    '1': 'J1772',
+    '2': 'CCS1',
+    '3': 'CCS2',
+    '4': 'CHAdeMO',
+    '5': 'TPC',
+    '6': 'Type2',
+    '7': 'GB/T AC',
+    '8': 'GB/T DC',
+    '9': 'NACS'
+}
+
+const unwrapTdxList = (raw) => {
+    if (Array.isArray(raw)) return raw
+    if (raw && typeof raw === 'object') {
+        for (const v of Object.values(raw)) {
+            if (Array.isArray(v)) return v
+        }
+    }
+    return []
+}
+
+const normalizeEvConnectorType = (raw) => {
+    const s = String(raw ?? '').trim()
+    if (!s) return ''
+    if (EV_CONNECTOR_TYPE_MAP[s]) return EV_CONNECTOR_TYPE_MAP[s]
+    return s.replace(/^IEC_62196_T1$/i, 'J1772').replace(/^IEC_62196_T2$/i, 'Type2')
+}
+
+const extractEvText = (val, useZh = true) => {
+    if (val === null || val === undefined) return ''
+    if (typeof val === 'string') return val.trim()
+    if (typeof val === 'number') return String(val)
+    if (Array.isArray(val)) {
+        return val.map(v => extractEvText(v, useZh)).filter(Boolean).join(', ')
+    }
+    if (typeof val === 'object') {
+        if ('Zh_tw' in val || 'En' in val) {
+            return String(useZh ? (val.Zh_tw || val.En || '') : (val.En || val.Zh_tw || '')).trim()
+        }
+        if (val.Address) return extractEvText(val.Address, useZh)
+        if (val.Description) return extractEvText(val.Description, useZh)
+        const addrKeys = ['City', 'Town', 'District', 'Road', 'Street', 'Section', 'Lane', 'Alley', 'No', 'Floor', 'Room']
+        const addrParts = addrKeys.map(k => extractEvText(val[k], useZh)).filter(Boolean)
+        if (addrParts.length) return addrParts.join('')
+        if (val.StartTime && val.EndTime) return `${val.StartTime}-${val.EndTime}`
+        const fallback = Object.values(val)
+            .filter(v => typeof v === 'string' && v.trim())
+            .map(v => v.trim())
+        return fallback.join(' ')
+    }
+    return ''
+}
+
+const queryEv = async (parsed, date, time, token, { useZh, t }, userCoords = null) => {
+    const scopePath = parsed.evScope === 'freeway'
+        ? 'Freeway'
+        : (parsed.evScope === 'rail' ? 'RailStation' : `City/${parsed.city}`)
+    const [stationRes, connRes, liveRes, rateRes, timeRes] = await Promise.allSettled([
+        tdxGet(`/v1/EV/Station/${scopePath}?$format=JSON`, token, { ttlSec: TTL_7D }),
+        tdxGet(`/v1/EV/Connector/${scopePath}?$format=JSON`, token, { ttlSec: TTL_7D }),
+        tdxGet(`/v1/EV/ConnectorLiveStatus/${scopePath}?$format=JSON`, token, { ttlSec: 60 }),
+        tdxGet(`/v1/EV/ChargingRate/${scopePath}?$format=JSON`, token, { ttlSec: TTL_7D }),
+        tdxGet(`/v1/EV/ServiceTime/${scopePath}?$format=JSON`, token, { ttlSec: TTL_7D })
+    ])
+    if (stationRes.status === 'rejected') throw stationRes.reason
+    const stations = unwrapTdxList(stationRes.value)
+    const connectorsByStation = new Map()
+    if (connRes.status === 'fulfilled') {
+        for (const c of unwrapTdxList(connRes.value)) {
+            const sid = String(c?.StationID || '').trim()
+            if (!sid) continue
+            const arr = connectorsByStation.get(sid) || []
+            arr.push(c)
+            connectorsByStation.set(sid, arr)
+        }
+    }
+    const liveByStation = new Map()
+    if (liveRes.status === 'fulfilled') {
+        for (const lv of unwrapTdxList(liveRes.value)) {
+            const sid = String(lv?.StationID || '').trim()
+            if (!sid) continue
+            const cur = liveByStation.get(sid) || { avail: 0, busy: 0, fault: 0, total: 0 }
+            const st = String(lv?.ConnectorStatus ?? lv?.Status ?? '').trim().toLowerCase()
+            cur.total++
+            if (st === '1' || st === 'available' || st === 'idle' || st === 'free') cur.avail++
+            else if (st === '2' || st === 'charging' || st === 'occupied' || st === 'inuse') cur.busy++
+            else if (st === '3' || st === '4' || st === 'faulted' || st === 'unavailable' || st === 'offline') cur.fault++
+            liveByStation.set(sid, cur)
+        }
+    }
+    const rateByStation = new Map()
+    if (rateRes.status === 'fulfilled') {
+        for (const r of unwrapTdxList(rateRes.value)) {
+            const sid = String(r?.StationID || '').trim()
+            if (!sid) continue
+            const arr = rateByStation.get(sid) || []
+            arr.push(r)
+            rateByStation.set(sid, arr)
+        }
+    }
+    const serviceByStation = new Map()
+    if (timeRes.status === 'fulfilled') {
+        for (const st of unwrapTdxList(timeRes.value)) {
+            const sid = String(st?.StationID || '').trim()
+            if (!sid || serviceByStation.has(sid)) continue
+            const desc = extractEvText(st?.ServiceTime || st?.Description || st?.OpenTime, useZh)
+            if (desc) serviceByStation.set(sid, desc)
+            else if (st?.StartTime && st?.EndTime) serviceByStation.set(sid, `${st.StartTime}-${st.EndTime}`)
+        }
+    }
+
+    const kwZh = normalizeZh(parsed.keyword || '')
+    const kwEn = String(parsed.keyword || '').trim().toLowerCase()
+    const hasCoords = Boolean(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lng))
+
+    const mapped = stations.map(st => {
+        const id = String(st?.StationID || '').trim()
+        const nameObj = st?.StationName
+        const nameZh = typeof nameObj === 'string' ? nameObj.trim() : String(nameObj?.Zh_tw || '').trim()
+        const nameEn = typeof nameObj === 'string' ? '' : String(nameObj?.En || '').trim()
+        const name = useZh ? (nameZh || nameEn) : (nameEn || nameZh)
+        const address = extractEvText(st?.Location?.Address || st?.Address || st?.Location, useZh)
+        const operator = pickLocalizedName(st?.OperatorName, useZh, String(st?.OperatorID || '').trim())
+        const description = extractEvText(st?.Description, useZh)
+        const pos = st?.StationPosition || st?.Position || st
+        const lat = Number.isFinite(Number(pos?.PositionLat)) ? Number(pos.PositionLat) : null
+        const lng = Number.isFinite(Number(pos?.PositionLon)) ? Number(pos.PositionLon) : null
+        const distance = (hasCoords && lat !== null && lng !== null) ? haversineMeters(userCoords.lat, userCoords.lng, lat, lng) : null
+
+        const rawConns = connectorsByStation.get(id) || []
+        const specMap = new Map()
+        for (const c of rawConns) {
+            const cType = normalizeEvConnectorType(c?.ConnectorType ?? c?.Type)
+            const kwNum = Number(c?.OutputPower ?? c?.MaxPower ?? c?.Power)
+            const kw = Number.isFinite(kwNum) && kwNum > 0 ? Math.round(kwNum * 10) / 10 : null
+            const rawCur = String(c?.CurrentType ?? c?.PowerType ?? '').toUpperCase()
+            const isDc = rawCur.includes('DC') || rawCur === '2' || /CCS|CHADEMO|TPC|NACS|GB\/T DC/i.test(cType) || (kw !== null && kw >= 30)
+            const current = isDc ? 'DC' : 'AC'
+            const key = `${current}|${cType}|${kw || ''}`
+            const existing = specMap.get(key)
+            if (existing) existing.count++
+            else specMap.set(key, { type: cType || current, current, kw, isDc, count: 1 })
+        }
+        const specs = Array.from(specMap.values()).sort((a, b) => (b.isDc - a.isDc) || ((b.kw || 0) - (a.kw || 0)))
+
+        const rates = rateByStation.get(id) || []
+        let rateText = extractEvText(st?.ChargingRate || st?.ParkingRate, useZh)
+        if (!rateText && rates.length) {
+            const prices = rates.map(r => Number(r?.Price ?? r?.Rate)).filter(n => Number.isFinite(n) && n >= 0)
+            const textDesc = rates.map(r => extractEvText(r?.Description || r?.ChargingRate, useZh)).find(Boolean)
+            if (prices.length) {
+                const minP = Math.min(...prices)
+                const maxP = Math.max(...prices)
+                rateText = minP === maxP ? `$${minP}/kWh` : `$${minP}–${maxP}/kWh`
+            } else if (textDesc) {
+                rateText = textDesc
+            }
+        }
+        const serviceTime = serviceByStation.get(id) || extractEvText(st?.ServiceTime, useZh)
+        const live = liveByStation.get(id)
+        const spacesNum = Number(st?.Spaces ?? st?.ChargingPoints)
+        const total = live?.total || rawConns.length || (Number.isFinite(spacesNum) && spacesNum > 0 ? Math.round(spacesNum) : null)
+        const available = live ? live.avail : null
+        let statusText = t('No data')
+        let previewText = t('No data')
+        if (available !== null && total) {
+            statusText = available === 0 ? `${t('Full')} (0/${total})` : t('Available {avail} / {total}', { avail: available, total })
+            previewText = `${available}/${total}`
+        } else if (total) {
+            statusText = `${total} ${t('chargers')}`
+            previewText = `${total}`
+        }
+        const specsSummary = specs.map(s => `${s.current} ${s.type}${s.kw ? ` ${s.kw}kW` : ''} ×${s.count}`).join(' · ')
+        return {
+            id, name, nameZh, nameEn, address, operator, description, serviceTime, rateText, specs,
+            lat, lng, distance, available, total, statusText,
+            departure: previewText, arrival: name, type: t('EV Charging'),
+            note: [specsSummary, rateText, serviceTime, address].filter(Boolean).join(' | ')
+        }
+    }).filter(x => x.name)
+
+    const filtered = kwZh
+        ? mapped.filter(x => {
+            const specStr = x.specs.map(s => `${s.current} ${s.type} ${s.isDc ? '快充' : '慢充'} ${s.kw || ''}`).join(' ')
+            return normalizeZh(x.nameZh).includes(kwZh) ||
+                x.nameEn.toLowerCase().includes(kwEn) ||
+                normalizeZh(x.address).includes(kwZh) ||
+                normalizeZh(x.operator).includes(kwZh) ||
+                normalizeZh(specStr).toLowerCase().includes(kwEn)
+        })
+        : mapped
+
+    filtered.sort((a, b) => {
+        if (hasCoords) {
+            const dA = a.distance === null ? Infinity : a.distance
+            const dB = b.distance === null ? Infinity : b.distance
+            if (dA !== dB) return dA - dB
+        }
+        const avA = a.available === null ? -1 : a.available
+        const avB = b.available === null ? -1 : b.available
+        if (avA !== avB) return avB - avA
+        return (b.total || 0) - (a.total || 0)
+    })
+
+    const items = filtered.map(({ nameZh, nameEn, ...rest }) => rest)
+    const scopeDisplay = parsed.evScope === 'freeway'
+        ? t('Freeway')
+        : (parsed.evScope === 'rail' ? t('Rail Station') : (useZh ? parsed.cityLabel : parsed.city))
+    return {
+        mode: 'ev',
+        title: `${t('EV Charging')} ${scopeDisplay}${parsed.keyword ? ` (${parsed.keyword})` : ''}`,
         date,
         baseTime: time,
         totalCount: filtered.length,
@@ -2846,6 +3102,11 @@ async function handleTdxQueryInner(body, langBundle) {
         result = await queryAir(parsed, date, time, limit, token, langBundle)
     } else if (parsed.mode === 'ship') {
         result = await queryShip(parsed, date, time, limit, token, langBundle)
+    } else if (parsed.mode === 'ev') {
+        const userCoords = (Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)))
+            ? { lat: Number(body.lat), lng: Number(body.lng) }
+            : null
+        result = await queryEv(parsed, date, time, token, langBundle, userCoords)
     } else if (parsed.mode === 'parking') {
         const userCoords = (Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)))
             ? { lat: Number(body.lat), lng: Number(body.lng) }

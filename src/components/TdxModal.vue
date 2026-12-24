@@ -5,7 +5,7 @@
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-5 transform transition-all flex flex-col max-h-[85vh]">
         <div class="flex items-center justify-between gap-2 mb-2">
             <h3 class="text-base font-bold text-gray-900 dark:text-white flex items-center min-w-0 truncate">
-                <span class="mr-1.5">{{ tdxModal.mode === 'bike' ? '🚲' : (tdxModal.mode === 'parking' ? '🅿️' : (tdxModal.mode === 'bus' ? '🚌' : (tdxModal.mode === 'mrt' ? '🚇' : (tdxModal.mode === 'air' ? '✈️' : (tdxModal.mode === 'ship' ? '⛴️' : (tdxModal.mode === 'tra' ? '🚆' : '🚅')))))) }}</span>
+                <span class="mr-1.5">{{ tdxModal.mode === 'bike' ? '🚲' : (tdxModal.mode === 'ev' ? '⚡' : (tdxModal.mode === 'parking' ? '🅿️' : (tdxModal.mode === 'bus' ? '🚌' : (tdxModal.mode === 'mrt' ? '🚇' : (tdxModal.mode === 'air' ? '✈️' : (tdxModal.mode === 'ship' ? '⛴️' : (tdxModal.mode === 'tra' ? '🚆' : '🚅'))))))) }}</span>
                 <span class="truncate">{{ tdxModal.title || translate('TDX Transit') }}</span>
             </h3>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -122,6 +122,11 @@
                     @click="setTdxPickerMode('parking')"
                     :class="tdxPicker.mode === 'parking' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
                 >🅿️ {{ translate('Parking') }}</button>
+                <button
+                    type="button"
+                    @click="setTdxPickerMode('ev')"
+                    :class="tdxPicker.mode === 'ev' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
+                >⚡ {{ translate('EV Charging') }}</button>
             </div>
             <div v-if="tdxPicker.mode === 'thsr'" class="flex items-center gap-1.5">
                 <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
@@ -300,6 +305,24 @@
                 <datalist id="tdx-ship-port-list">
                     <option v-for="p in tdxShipPorts" :key="'ship-p-' + p.zh" :value="isTdxZhLocale ? p.zh : (p.en || p.zh)"></option>
                 </datalist>
+            </div>
+            <div v-else-if="tdxPicker.mode === 'ev'" class="space-y-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                    <div class="flex shrink-0 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-md">
+                        <button type="button" @click="tdxPicker.evScope = 'city'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.evScope === 'city' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('City') }}</button>
+                        <button type="button" @click="tdxPicker.evScope = 'freeway'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.evScope === 'freeway' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('Freeway') }}</button>
+                        <button type="button" @click="tdxPicker.evScope = 'rail'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.evScope === 'rail' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('Rail Station') }}</button>
+                    </div>
+                    <select v-if="tdxPicker.evScope === 'city'" v-model="tdxPicker.evCity" class="w-24 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
+                        <option v-for="c in TDX_BUS_CITIES.filter(x => x.code !== 'InterCity')" :key="'ev-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
+                    </select>
+                    <div class="relative flex-1 min-w-[120px]">
+                        <input v-model="tdxPicker.evKeyword" type="text" :placeholder="translate('Station / CCS1 / DC (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
+                        <button v-if="tdxPicker.evKeyword" type="button" @click="tdxPicker.evKeyword = ''" class="tdx-clear-btn">✖</button>
+                    </div>
+                    <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="tdx-search-btn">🔍</button>
+                </div>
             </div>
             <div v-else-if="tdxPicker.mode === 'parking'" class="space-y-1.5">
                 <div class="flex items-center gap-1.5">
@@ -518,7 +541,7 @@
                 {{ tdxModal.error }}
             </div>
             <div v-else-if="!tdxVisibleItems.length" class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-                {{ tdxModal.mode === tdxPicker.mode ? translate((tdxModal.mode === 'parking' || tdxModal.mode === 'bike') ? 'No matching data found.' : 'No upcoming departures found.') : '' }}
+                {{ tdxModal.mode === tdxPicker.mode ? translate((tdxModal.mode === 'parking' || tdxModal.mode === 'bike' || tdxModal.mode === 'ev') ? 'No matching data found.' : 'No upcoming departures found.') : '' }}
             </div>
             <template v-else-if="tdxModal.mode === 'bike'">
                 <div
@@ -565,6 +588,56 @@
                                 : 'bg-sky-50 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'"
                         >{{ item.returnText }}</span>
                     </div>
+                </div>
+            </template>
+            <template v-else-if="tdxModal.mode === 'ev'">
+                <div
+                    v-for="(item, idx) in tdxVisibleItems"
+                    :key="'tdx-ev-' + idx"
+                    @click="fillTdxOptionalKeyword('ev', item.name)"
+                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-start justify-between gap-2 transition-colors cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700"
+                >
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                            <span class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ item.name }}</span>
+                            <span v-if="item.operator" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-gray-200/80 dark:bg-gray-600 text-gray-600 dark:text-gray-200 shrink-0">{{ item.operator }}</span>
+                            <span v-if="item.distance != null" class="text-[11px] font-mono text-rose-600 dark:text-rose-400 shrink-0">{{ item.distance < 1000 ? `${item.distance}m` : `${(item.distance / 1000).toFixed(1)}km` }}</span>
+                            <a
+                                v-if="item.lat != null && item.lng != null"
+                                :href="`https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                @click.stop
+                                class="text-xs text-sky-600 dark:text-sky-400 hover:underline shrink-0"
+                                title="Google Maps"
+                            >🗺️</a>
+                        </div>
+                        <div v-if="item.specs?.length" class="flex flex-wrap gap-1 mt-1">
+                            <span
+                                v-for="(sp, si) in item.specs"
+                                :key="'sp-' + si"
+                                class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded"
+                                :class="sp.isDc
+                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200'
+                                    : 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200'"
+                            >{{ sp.isDc ? '⚡' : '🔌' }} {{ sp.current }} {{ sp.type }}{{ sp.kw ? ` ${sp.kw}kW` : '' }} ×{{ sp.count }}</span>
+                        </div>
+                        <div v-if="item.rateText || item.serviceTime" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                            <span v-if="item.rateText">💰 {{ item.rateText }}</span>
+                            <span v-if="item.serviceTime">🕒 {{ item.serviceTime }}</span>
+                        </div>
+                        <div v-if="item.address" class="text-[11px] text-gray-400 dark:text-gray-500 truncate mt-0.5">{{ item.address }}</div>
+                    </div>
+                    <span
+                        class="text-xs font-bold px-2 py-1 rounded-full shrink-0 whitespace-nowrap"
+                        :class="item.available === 0
+                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'
+                            : (item.available !== null && item.available !== undefined
+                                ? (item.available <= 2
+                                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
+                                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300')
+                                : 'bg-gray-200 text-gray-600 dark:bg-gray-600 dark:text-gray-300')"
+                    >{{ item.statusText || item.departure }}</span>
                 </div>
             </template>
             <template v-else-if="tdxModal.mode === 'parking'">
@@ -841,7 +914,7 @@ export default {
             const el = tdxResultsScroll.value
             const modal = ctx.tdxModal.value
             if (!el || modal.loading || modal.error || ctx.tdxEditMode.value) return
-            if (modal.mode === 'bike' || modal.mode === 'parking') return
+            if (modal.mode === 'bike' || modal.mode === 'parking' || modal.mode === 'ev') return
             const { todayDate, currentTime } = ctx.getDate()
             if (modal.date && modal.date !== todayDate) return
             const nowMatch = String(currentTime || '').match(/^(\d{1,2}):(\d{2})/)
