@@ -1103,6 +1103,7 @@ export function createTdxModule(ctx) {
             cachedAt: null,
             isCustom: false,
             fares: [],
+            alerts: [],
             travelMinutes: null,
             items: [],
             scheduleItems: [],
@@ -1132,6 +1133,7 @@ export function createTdxModule(ctx) {
             cachedAt: result.cachedAt || null,
             isCustom: Boolean(result.isCustom),
             fares: Array.isArray(result.fares) ? result.fares : [],
+            alerts: Array.isArray(result.alerts) ? result.alerts : [],
             travelMinutes: Number(result.travelMinutes) > 0 ? Number(result.travelMinutes) : null,
             items: Array.isArray(result.items) ? result.items : [],
             scheduleItems: Array.isArray(result.scheduleItems) ? result.scheduleItems : [],
@@ -1170,6 +1172,7 @@ export function createTdxModule(ctx) {
         tdxBigDeparture.date = ''
         tdxBigDeparture.item = null
         tdxBigDeparture.list = []
+        tdxBigDeparture.alerts = []
         let cached = findCachedTdxResult(row, col, false)
         if (!cached) {
             const result = await fetchTdxTimetable(row, col, false)
@@ -1192,6 +1195,7 @@ export function createTdxModule(ctx) {
         tdxBigDeparture.title = cached?.title || query
         tdxBigDeparture.date = cached?.date || ''
         tdxBigDeparture.list = list
+        tdxBigDeparture.alerts = Array.isArray(cached?.alerts) ? cached.alerts : []
         tdxBigDeparture.item = getTdxNextDepartureItem(list, cached?.date)
         tdxBigDeparture.loading = false
     }
@@ -1215,6 +1219,7 @@ export function createTdxModule(ctx) {
         tdxBigDeparture.title = result?.title || tdxBigDeparture.title
         tdxBigDeparture.date = result?.date || tdxBigDeparture.date
         tdxBigDeparture.list = list
+        tdxBigDeparture.alerts = Array.isArray(result?.alerts) ? result.alerts : []
         tdxBigDeparture.item = getTdxNextDepartureItem(list, tdxBigDeparture.date)
         tdxBigDeparture.loading = false
     }

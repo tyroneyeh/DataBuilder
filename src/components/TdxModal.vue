@@ -493,6 +493,24 @@
             </div>
         </div>
         </Teleport>
+        <details v-if="tdxModal.alerts?.length && !tdxModal.loading && !tdxModal.error && !tdxEditMode" class="mb-2 shrink-0 rounded-lg bg-rose-50/90 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-xs overflow-hidden">
+            <summary class="px-3 py-2 flex items-center gap-1.5 cursor-pointer select-none font-bold text-rose-700 dark:text-rose-300 list-none leading-snug">
+                <span class="shrink-0">⚠️</span>
+                <span class="truncate flex-1">{{ translate('Service Alert') }}：{{ tdxModal.alerts[0].title }}</span>
+                <span v-if="tdxModal.alerts.length > 1" class="px-1.5 py-0.5 rounded-full bg-rose-200/80 dark:bg-rose-800/80 text-[10px] font-mono shrink-0">+{{ tdxModal.alerts.length - 1 }}</span>
+                <span class="text-[10px] text-rose-400 shrink-0">▼</span>
+            </summary>
+            <div class="px-2.5 pb-2 pt-1 space-y-1.5 border-t border-rose-200/70 dark:border-rose-800/50 max-h-36 overflow-y-auto">
+                <div v-for="(al, aIdx) in tdxModal.alerts" :key="'tdx-al-' + aIdx" class="space-y-0.5">
+                    <div class="flex items-center gap-1.5 font-semibold text-rose-800 dark:text-rose-200">
+                        <span class="flex-1">{{ al.title }}</span>
+                        <a v-if="al.url" :href="al.url" target="_blank" rel="noopener noreferrer" class="text-sky-600 dark:text-sky-400 hover:underline shrink-0">🔗</a>
+                    </div>
+                    <div v-if="al.description" class="text-[11px] text-rose-700/90 dark:text-rose-300/90 whitespace-pre-wrap leading-snug">{{ al.description }}</div>
+                    <div v-if="al.updateTime" class="text-[10px] font-mono text-rose-400 dark:text-rose-400/70">{{ al.updateTime }}</div>
+                </div>
+            </div>
+        </details>
         <div v-if="(tdxModal.fares?.length || tdxModal.travelMinutes > 0) && !tdxModal.loading && !tdxModal.error && !tdxEditMode" class="mb-2 flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50/80 dark:bg-amber-900/20 border border-amber-200/80 dark:border-amber-800/60 text-xs">
             <span class="shrink-0">🎫</span>
             <span

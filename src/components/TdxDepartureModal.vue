@@ -165,6 +165,19 @@
         </div>
     </div>
     <div class="flex-1 flex flex-col items-center justify-center gap-4 px-6 min-h-0" :class="isAlertRinging && alertConfig.shake ? 'standby-shake-anim' : ''">
+        <details v-if="modal.alerts?.length" @click.stop class="w-full max-w-xl shrink-0 rounded-xl bg-rose-950/75 border border-rose-700/70 text-xs text-left overflow-hidden">
+            <summary class="px-3 py-2 flex items-center gap-1.5 cursor-pointer select-none font-bold text-rose-300 list-none leading-snug">
+                <span class="shrink-0">⚠️</span>
+                <span class="truncate flex-1">{{ modal.alerts[0].title }}</span>
+                <span v-if="modal.alerts.length > 1" class="px-1.5 py-0.5 rounded-full bg-rose-800/80 text-[10px] font-mono shrink-0">+{{ modal.alerts.length - 1 }}</span>
+            </summary>
+            <div class="px-3 pb-2 pt-1 space-y-1.5 border-t border-rose-800/60 max-h-36 overflow-y-auto text-rose-200/90">
+                <div v-for="(al, aIdx) in modal.alerts" :key="'sb-al-' + aIdx" class="space-y-0.5">
+                    <div class="font-semibold">{{ al.title }}</div>
+                    <div v-if="al.description" class="text-[11px] text-rose-300/85 whitespace-pre-wrap leading-snug">{{ al.description }}</div>
+                </div>
+            </div>
+        </details>
         <button
             v-if="isAlertRinging"
             type="button"

@@ -3109,6 +3109,77 @@ export async function onRequestOptions() {
     return new Response(null, { status: 204, headers: CORS_HEADERS })
 }
 
+const isNormalServiceAlert = (item) => {
+    const level = Number(item?.Level)
+    const status = Number(item?.Status)
+    const title = extractEvText(item?.Title || item?.Headline, true)
+    const desc = extractEvText(item?.Description || item?.Detail, true)
+    const combined = `${title} ${desc}`.trim()
+    if (!combined) return true
+    const hasDisruption = /延誤|誤點|停駛|中斷|異常|故障|事故|改道|施工|暫停|封閉|取消|受阻|慢行|delay|suspend|disrupt|cancel|fault|closed/i.test(combined)
+    if (!hasDisruption && (level === 1 || status === 1 || /(?:正常營運|營運正常|正常行駛|全線正常|\bnormal\b)/i.test(combined))) {
+        return true
+    }
+    return false
+}
+
+const queryServiceAlerts = async (parsed, token, useZh) => {
+    let path = ''
+    if (parsed.mode === 'thsr') {
+        path = '/v2/Rail/THSR/AlertInfo?$format=JSON'
+    } else if (parsed.mode === 'tra') {
+        path = '/v3/Rail/TRA/Alert?$format=JSON'
+    } else if (parsed.mode === 'mrt' && parsed.system) {
+        path = `/v2/Rail/Metro/Alert/${parsed.system}?$format=JSON`
+    } else if (parsed.mode === 'bus' && parsed.city && parsed.city !== 'TaiwanTrip') {
+        const scope = parsed.city === 'InterCity' ? 'InterCity' : `City/${parsed.city}`
+        path = `/v2/Bus/Alert/${scope}?$format=JSON`
+    } else {
+        return []
+    }
+    try {
+        const raw = await tdxGet(path, token, { ttlSec: 60 })
+        const list = unwrapTdxList(raw)
+        const nowMs = Date.now()
+        const routeKw = parsed.mode === 'bus' && parsed.route ? normalizeZh(parsed.route) : ''
+        const alerts = []
+        const seen = new Set()
+        for (const item of list) {
+            if (!item || typeof item !== 'object') continue
+            if (isNormalServiceAlert(item)) continue
+            const endRaw = item.EndTime || item.EndTimet || item.PublishEndTime
+            if (endRaw) {
+                const endTs = Date.parse(endRaw)
+                if (Number.isFinite(endTs) && endTs < nowMs) continue
+            }
+            const title = extractEvText(item.Title || item.Headline, useZh)
+            const description = extractEvText(item.Description || item.Detail, useZh)
+            const headline = title || description
+            if (!headline || seen.has(headline)) continue
+            if (routeKw) {
+                const scopeRoutes = Array.isArray(item.Scope?.Routes) ? item.Scope.Routes : []
+                const mentionsRoute = scopeRoutes.some(r => normalizeZh(extractEvText(r?.RouteName || r, true)) === routeKw)
+                    || normalizeZh(`${title} ${description}`).includes(routeKw)
+                if (scopeRoutes.length > 0 && !mentionsRoute) continue
+            }
+            seen.add(headline)
+            const levelNum = Number(item.Level)
+            const url = /^https?:\/\//i.test(String(item.AlertURL || item.Url || '')) ? String(item.AlertURL || item.Url) : ''
+            alerts.push({
+                title: title || headline.slice(0, 60),
+                description: description && description !== title ? description : '',
+                level: Number.isFinite(levelNum) ? levelNum : 2,
+                url,
+                updateTime: String(item.UpdateTime || item.PublishTime || '').slice(0, 16).replace('T', ' ')
+            })
+            if (alerts.length >= 5) break
+        }
+        return alerts
+    } catch {
+        return []
+    }
+}
+
 export async function handleTdxQuery(body) {
     const langBundle = createTdxI18n(body?.lang)
     const { t } = langBundle
@@ -3267,6 +3338,11 @@ async function handleTdxQueryInner(body, langBundle) {
     const token = await getAccessToken(clientId, clientSecret)
     const skipFare = Boolean(body.skipFare)
     const isHoliday = Boolean(body.isHoliday)
+    const alertModes = new Set(['thsr', 'tra', 'mrt', 'bus'])
+    const alertsPromise = alertModes.has(parsed.mode)
+        ? queryServiceAlerts(parsed, token, langBundle.useZh)
+        : Promise.resolve([])
+
     let result
     if (parsed.mode === 'thsr') {
         result = await queryThsr(parsed, date, time, limit, token, langBundle)
@@ -3306,6 +3382,8 @@ async function handleTdxQueryInner(body, langBundle) {
     } else {
         return { status: 400, data: { error: t('Unsupported transit mode') } }
     }
+    const alerts = await alertsPromise
+    if (alerts.length) result.alerts = alerts
     return { status: 200, data: result }
 }
 
