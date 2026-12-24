@@ -372,6 +372,12 @@ export function createTdxModule(ctx) {
                 if (nearest) {
                     tdxPicker.value.airAirport = nearest.code
                 }
+            } else if (tdxPicker.value.mode === 'tourism') {
+                tdxPicker.value.userLat = lat
+                tdxPicker.value.userLng = lng
+                const nearest = findNearestItemByCoords(TDX_BUS_CITIES, lat, lng)
+                if (nearest) tdxPicker.value.tourismCity = nearest.code
+                tdxPicker.value.tourismKeyword = ''
             } else if (tdxPicker.value.mode === 'ev') {
                 tdxPicker.value.userLat = lat
                 tdxPicker.value.userLng = lng
@@ -748,6 +754,9 @@ export function createTdxModule(ctx) {
                 evCity: 'Taipei',
                 evScope: 'city',
                 evKeyword: '',
+                tourismCity: 'Taipei',
+                tourismScope: 'attraction',
+                tourismKeyword: '',
                 bikeCity: 'Taipei',
                 bikeKeyword: '',
                 userLat: null,
@@ -765,6 +774,23 @@ export function createTdxModule(ctx) {
                 tdxPicker.value.bikeKeyword = tokens.slice(1).join(' ')
             } else {
                 tdxPicker.value.bikeKeyword = tokens.join(' ')
+            }
+            return
+        }
+        const tourismM = q.match(/^(?:觀光景點|观光景点|景點|景点|觀光餐飲|观光餐饮|餐飲|餐饮|美食|節慶活動|节庆活动|節慶|节庆|活動|活动|觀光|观光|tourism|attraction|scenic|restaurant|dining|event)\s+(.+)$/i)
+        if (tourismM) {
+            const prefix = q.split(/\s+/)[0]
+            const tokens = tourismM[1].trim().split(/\s+/).filter(Boolean)
+            const cityCode = matchBusCity(tokens[0])
+            tdxPicker.value.mode = 'tourism'
+            tdxPicker.value.tourismScope = /^(?:觀光餐飲|观光餐饮|餐飲|餐饮|美食|restaurant|dining)$/i.test(prefix)
+                ? 'restaurant'
+                : (/^(?:節慶活動|节庆活动|節慶|节庆|活動|活动|event)$/i.test(prefix) ? 'event' : 'attraction')
+            if (cityCode && cityCode !== 'InterCity' && cityCode !== 'TaiwanTrip') {
+                tdxPicker.value.tourismCity = cityCode
+                tdxPicker.value.tourismKeyword = tokens.slice(1).join(' ')
+            } else {
+                tdxPicker.value.tourismKeyword = tokens.join(' ')
             }
             return
         }
@@ -942,6 +968,15 @@ export function createTdxModule(ctx) {
             const kw = String(p.bikeKeyword || '').trim()
             return `YouBike ${cityText}${kw ? ' ' + kw : ''}`
         }
+        if (p.mode === 'tourism') {
+            const cityObj = TDX_BUS_CITIES.find(c => c.code === p.tourismCity)
+            const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : p.tourismCity
+            const kw = String(p.tourismKeyword || '').trim()
+            const prefix = p.tourismScope === 'restaurant'
+                ? (zh ? '餐飲' : 'Restaurant')
+                : (p.tourismScope === 'event' ? (zh ? '活動' : 'Event') : (zh ? '景點' : 'Attraction'))
+            return `${prefix} ${cityText}${kw ? ' ' + kw : ''}`
+        }
         if (p.mode === 'ev') {
             const kw = String(p.evKeyword || '').trim()
             const prefix = zh ? '充電樁' : 'EV'
@@ -1007,6 +1042,8 @@ export function createTdxModule(ctx) {
             tdxPicker.value.parkingKeyword = text
         } else if (mode === 'ev') {
             tdxPicker.value.evKeyword = text
+        } else if (mode === 'tourism') {
+            tdxPicker.value.tourismKeyword = text
         } else if (mode === 'mrt-station') {
             tdxPicker.value.mrtStation = text
         } else if (mode === 'bus-route') {
@@ -1145,7 +1182,7 @@ export function createTdxModule(ctx) {
             cached = result
         }
         const mode = cached?.mode || ''
-        if (mode === 'bike' || mode === 'parking' || mode === 'ev') {
+        if (mode === 'bike' || mode === 'parking' || mode === 'ev' || mode === 'tourism') {
             tdxBigDeparture.isOpen = false
             openTdxTimetableModal(row, col)
             return

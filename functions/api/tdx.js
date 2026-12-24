@@ -33,6 +33,11 @@ const TDX_I18N = {
         'On-street': '路邊',
         'Parking': '停車',
         'EV Charging': '充電樁',
+        'Tourism': '觀光',
+        'Attractions': '景點',
+        'Dining': '餐飲',
+        'Events': '活動',
+        'Enter city (e.g. Tourism Taipei)': '請輸入縣市（例如：景點 臺北）',
         'Freeway': '國道',
         'Rail Station': '軌道車站',
         'chargers': '槍',
@@ -97,6 +102,11 @@ const TDX_I18N = {
         'On-street': '路边',
         'Parking': '停车',
         'EV Charging': '充电桩',
+        'Tourism': '观光',
+        'Attractions': '景点',
+        'Dining': '餐饮',
+        'Events': '活动',
+        'Enter city (e.g. Tourism Taipei)': '请输入县市（例如：景点 台北）',
         'Freeway': '国道',
         'Rail Station': '轨道车站',
         'chargers': '枪',
@@ -156,6 +166,10 @@ const TDX_I18N = {
         'Bus': 'バス',
         'Parking': '駐車場',
         'EV Charging': 'EV充電',
+        'Tourism': '観光',
+        'Attractions': 'スポット',
+        'Dining': 'グルメ',
+        'Events': 'イベント',
         'Freeway': '高速SA',
         'Rail Station': '駅',
         'chargers': '基',
@@ -202,6 +216,10 @@ const TDX_I18N = {
         'Bus': '버스',
         'Parking': '주차',
         'EV Charging': 'EV충전',
+        'Tourism': '관광',
+        'Attractions': '명소',
+        'Dining': '맛집',
+        'Events': '축제',
         'Freeway': '고속도로',
         'Rail Station': '철도역',
         'chargers': '기',
@@ -514,7 +532,7 @@ const tdxGet = async (path, token, { ttlSec = 0 } = {}) => {
             } catch {}
         }
 
-        const url = `${TDX_API_BASE}${path}`
+        const url = path.startsWith('/api/') ? `https://tdx.transportdata.tw${path}` : `${TDX_API_BASE}${path}`
         let lastErr = null
         for (let attempt = 0; attempt < 3; attempt++) {
             await paceTdxRequest(token)
@@ -650,6 +668,22 @@ const parseTransitQuery = (rawQuery, t) => {
             }
         }
         return { mode: 'bike', error: t('Enter city (e.g. YouBike Taipei Station)') }
+    }
+
+    const tourismMatch = q.match(/^(?:觀光景點|观光景点|景點|景点|觀光餐飲|观光餐饮|餐飲|餐饮|美食|節慶活動|节庆活动|節慶|节庆|活動|活动|觀光|观光|tourism|attraction|scenic|restaurant|dining|event)\s+(.+)$/i)
+    if (tourismMatch) {
+        const prefix = q.split(/\s+/)[0]
+        const scope = /^(?:觀光餐飲|观光餐饮|餐飲|餐饮|美食|restaurant|dining)$/i.test(prefix)
+            ? 'restaurant'
+            : (/^(?:節慶活動|节庆活动|節慶|节庆|活動|活动|event)$/i.test(prefix) ? 'event' : 'attraction')
+        const tokens = tourismMatch[1].trim().split(/\s+/).filter(Boolean)
+        if (tokens.length >= 1) {
+            const city = resolveBusCity(tokens[0])
+            if (city && city !== 'InterCity' && city !== 'TaiwanTrip') {
+                return { mode: 'tourism', tourismScope: scope, city, cityLabel: tokens[0], keyword: tokens.slice(1).join(' ') }
+            }
+        }
+        return { mode: 'tourism', error: t('Enter city (e.g. Tourism Taipei)') }
     }
 
     const evMatch = q.match(/^(?:充電樁|充电桩|充電站|充电站|電動車充電|电动车充电|ev|charging)\s+(.+)$/i)
@@ -1864,6 +1898,125 @@ const queryEv = async (parsed, date, time, token, { useZh, t }, userCoords = nul
     return {
         mode: 'ev',
         title: `${t('EV Charging')} ${scopeDisplay}${parsed.keyword ? ` (${parsed.keyword})` : ''}`,
+        date,
+        baseTime: time,
+        totalCount: filtered.length,
+        items
+    }
+}
+
+const TOURISM_CITY_ZH_MAP = {
+    Taipei: '臺北市', NewTaipei: '新北市', Taoyuan: '桃園市', Taichung: '臺中市',
+    Tainan: '臺南市', Kaohsiung: '高雄市', Keelung: '基隆市', Hsinchu: '新竹市',
+    HsinchuCounty: '新竹縣', MiaoliCounty: '苗栗縣', ChanghuaCounty: '彰化縣',
+    NantouCounty: '南投縣', YunlinCounty: '雲林縣', Chiayi: '嘉義市',
+    ChiayiCounty: '嘉義縣', PingtungCounty: '屏東縣', YilanCounty: '宜蘭縣',
+    HualienCounty: '花蓮縣', TaitungCounty: '臺東縣', PenghuCounty: '澎湖縣',
+    KinmenCounty: '金門縣', LienchiangCounty: '連江縣'
+}
+
+const queryTourism = async (parsed, date, time, token, { useZh, t }, userCoords = null) => {
+    const scope = parsed.tourismScope || 'attraction'
+    const resource = scope === 'restaurant' ? 'Restaurant' : (scope === 'event' ? 'Event' : 'Attraction')
+    const cityZh = TOURISM_CITY_ZH_MAP[parsed.city] || parsed.cityLabel || parsed.city
+    const cityAlt = cityZh.replace(/臺/g, '台')
+    const filterExpr = cityAlt !== cityZh
+        ? `(PostalAddress/City eq '${cityZh}' or PostalAddress/City eq '${cityAlt}')`
+        : `PostalAddress/City eq '${cityZh}'`
+    const ttlSec = scope === 'event' ? TTL_1D : TTL_7D
+    const raw = await tdxGet(
+        `/api/tourism/service/odata/V2/Tourism/${resource}?$filter=${encodeURIComponent(filterExpr)}&$top=500&$format=JSON`,
+        token,
+        { ttlSec }
+    )
+    const list = unwrapTdxList(raw)
+    const kwZh = normalizeZh(parsed.keyword || '')
+    const kwEn = String(parsed.keyword || '').trim().toLowerCase()
+    const hasCoords = Boolean(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lng))
+    const todayIso = getTaipeiNow().date
+
+    const mapped = list.map(item => {
+        const id = String(item?.AttractionID || item?.RestaurantID || item?.EventID || item?.ID || '').trim()
+        const rawName = item?.AttractionName || item?.RestaurantName || item?.EventName || item?.Name
+        const name = extractEvText(rawName, useZh)
+        const nameZh = typeof rawName === 'string' ? rawName.trim() : String(rawName?.Zh_tw || name).trim()
+        const nameEn = typeof rawName === 'string' ? '' : String(rawName?.En || '').trim()
+        const description = extractEvText(item?.Description || item?.Summary, useZh)
+        const addrObj = item?.PostalAddress
+        const address = addrObj
+            ? [addrObj.City, addrObj.Town, addrObj.StreetAddress].map(v => extractEvText(v, useZh)).filter(Boolean).join('')
+            : extractEvText(item?.Address, useZh)
+        const town = extractEvText(addrObj?.Town, useZh)
+        const pos = item?.Position || item?.GeoPosition || item
+        const lat = Number.isFinite(Number(pos?.PositionLat ?? pos?.Lat)) ? Number(pos?.PositionLat ?? pos?.Lat) : null
+        const lng = Number.isFinite(Number(pos?.PositionLon ?? pos?.Lon ?? pos?.Lng)) ? Number(pos?.PositionLon ?? pos?.Lon ?? pos?.Lng) : null
+        const distance = (hasCoords && lat !== null && lng !== null) ? haversineMeters(userCoords.lat, userCoords.lng, lat, lng) : null
+
+        const telList = Array.isArray(item?.Telephones) ? item.Telephones : []
+        const phone = String(telList[0]?.Tel || item?.Phone || '').trim()
+        const website = String(item?.WebsiteUrl || item?.Website || '').trim()
+        const openTime = extractEvText(item?.ServiceTimeInfo || item?.OpenTime || item?.ServiceTimes, useZh)
+        const ticketInfo = extractEvText(item?.TicketInfo || item?.FeeInfo, useZh)
+        const startDate = String(item?.StartDateTime || item?.StartTime || '').slice(0, 10)
+        const endDate = String(item?.EndDateTime || item?.EndTime || '').slice(0, 10)
+        const dateRange = startDate && endDate
+            ? (startDate === endDate ? startDate : `${startDate} ~ ${endDate}`)
+            : (startDate || endDate)
+
+        const imgs = Array.isArray(item?.Images) ? item.Images : []
+        const rawImg = imgs[0]?.URL || imgs[0]?.Url || item?.Picture?.PictureUrl1 || ''
+        const image = /^https?:\/\//i.test(String(rawImg)) ? String(rawImg) : ''
+
+        const classes = Array.isArray(item?.AttractionClasses)
+            ? item.AttractionClasses
+            : (Array.isArray(item?.RestaurantClasses) ? item.RestaurantClasses : (Array.isArray(item?.EventClasses) ? item.EventClasses : []))
+        const category = classes.map(c => extractEvText(c?.Name || c, useZh)).filter(Boolean).slice(0, 2).join(' · ')
+
+        return {
+            id, name, nameZh, nameEn, description, address, town, phone, website,
+            openTime, ticketInfo, dateRange, startDate, endDate, image, category,
+            lat, lng, distance,
+            departure: dateRange || town || category || cityZh,
+            arrival: name,
+            type: scope === 'restaurant' ? t('Dining') : (scope === 'event' ? t('Events') : t('Attractions')),
+            note: [dateRange, openTime, address, phone].filter(Boolean).join(' | ')
+        }
+    }).filter(x => x.name)
+
+    let filtered = kwZh
+        ? mapped.filter(x =>
+            normalizeZh(x.nameZh).includes(kwZh) ||
+            x.nameEn.toLowerCase().includes(kwEn) ||
+            normalizeZh(x.address).includes(kwZh) ||
+            normalizeZh(x.category).includes(kwZh) ||
+            normalizeZh(x.description).includes(kwZh)
+        )
+        : mapped
+
+    if (scope === 'event') {
+        const upcoming = filtered.filter(x => !x.endDate || x.endDate >= todayIso)
+        if (upcoming.length) filtered = upcoming
+    }
+
+    filtered.sort((a, b) => {
+        if (scope === 'event' && (a.startDate || b.startDate)) {
+            const cmp = (a.startDate || '9999-99-99').localeCompare(b.startDate || '9999-99-99')
+            if (cmp !== 0) return cmp
+        }
+        if (hasCoords) {
+            const dA = a.distance === null ? Infinity : a.distance
+            const dB = b.distance === null ? Infinity : b.distance
+            if (dA !== dB) return dA - dB
+        }
+        return (b.image ? 1 : 0) - (a.image ? 1 : 0)
+    })
+
+    const items = filtered.slice(0, 200).map(({ nameZh, nameEn, ...rest }) => rest)
+    const scopeLabel = scope === 'restaurant' ? t('Dining') : (scope === 'event' ? t('Events') : t('Attractions'))
+    const cityDisplay = useZh ? (parsed.cityLabel || cityZh) : parsed.city
+    return {
+        mode: 'tourism',
+        title: `${scopeLabel} ${cityDisplay}${parsed.keyword ? ` (${parsed.keyword})` : ''}`,
         date,
         baseTime: time,
         totalCount: filtered.length,
@@ -3114,6 +3267,11 @@ async function handleTdxQueryInner(body, langBundle) {
         result = await queryAir(parsed, date, time, limit, token, langBundle)
     } else if (parsed.mode === 'ship') {
         result = await queryShip(parsed, date, time, limit, token, langBundle)
+    } else if (parsed.mode === 'tourism') {
+        const userCoords = (Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)))
+            ? { lat: Number(body.lat), lng: Number(body.lng) }
+            : null
+        result = await queryTourism(parsed, date, time, token, langBundle, userCoords)
     } else if (parsed.mode === 'ev') {
         const userCoords = (Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)))
             ? { lat: Number(body.lat), lng: Number(body.lng) }
