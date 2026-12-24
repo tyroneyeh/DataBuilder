@@ -15246,7 +15246,6 @@ export default {
                 randomPickRowId.value = null
                 const idxNow = filteredRows.value.findIndex(r => r.id === finalRow.id)
                 if (idxNow === -1) return
-                selectEntireRows(idxNow, idxNow)
                 await jumpTableToRow(finalRow.id)
                 randomPickWinnerId.value = finalRow.id
                 randomPickWinnerTimer = setTimeout(() => {
