@@ -1344,19 +1344,24 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }, { isHoli
             ? `${busPrefix}/Route/${busScope}?$format=JSON`
             : `${busPrefix}/Route/${busScope}?$select=RouteName,DepartureStopNameZh,DepartureStopNameEn,DestinationStopNameZh,DestinationStopNameEn&$format=JSON`
         const routeList = await tdxGet(routeListUrl, token, { ttlSec: TTL_7D })
-        const rawList = Array.isArray(routeList) ? routeList : []
+        const rawList = unwrapTdxList(routeList)
         const seen = new Set()
         const items = []
         for (const r of rawList) {
-            const nameObj = isTaiwanTrip ? (r?.TaiwanTripName || r?.RouteName) : r?.RouteName
-            const routeZh = String(nameObj?.Zh_tw || '').trim()
-            const routeEn = String(nameObj?.En || '').trim()
-            const routeName = useZh ? (routeZh || routeEn) : (routeEn || routeZh)
+            const subTripName = Array.isArray(r?.SubRoutes)
+                ? r.SubRoutes.map(sr => sr?.TaiwanTripName).find(Boolean)
+                : null
+            const rawTripName = isTaiwanTrip ? (r?.TaiwanTripName || subTripName || r?.RouteName) : r?.RouteName
+            const routeName = extractEvText(rawTripName, useZh) || extractEvText(r?.RouteName, useZh)
             if (!routeName || seen.has(routeName)) continue
             seen.add(routeName)
+            const routeCode = isTaiwanTrip ? extractEvText(r?.RouteName, useZh) : ''
             const depStop = useZh ? (r.DepartureStopNameZh || r.DepartureStopNameEn || '') : (r.DepartureStopNameEn || r.DepartureStopNameZh || '')
             const destStop = useZh ? (r.DestinationStopNameZh || r.DestinationStopNameEn || '') : (r.DestinationStopNameEn || r.DestinationStopNameZh || '')
-            const note = depStop && destStop ? `${depStop} ↔ ${destStop}` : (destStop || depStop)
+            const endpoints = depStop && destStop ? `${depStop} ↔ ${destStop}` : (destStop || depStop)
+            const note = (routeCode && routeCode !== routeName)
+                ? (endpoints ? `${routeCode} · ${endpoints}` : routeCode)
+                : endpoints
             items.push({
                 kind: 'route',
                 routeName,
@@ -1383,8 +1388,19 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }, { isHoli
         tdxGet(`${busPrefix}/Route/${busScope}/${encodedRoute}?$format=JSON${exactFilter}`, token, { ttlSec: TTL_7D }),
         tdxGet(`${busPrefix}/Schedule/${busScope}/${encodedRoute}?$format=JSON${exactFilter}`, token, { ttlSec: TTL_1D })
     ])
-    if (etaRes.status === 'rejected') throw etaRes.reason
-    const etaList = Array.isArray(etaRes.value) ? etaRes.value : []
+    if (etaRes.status === 'rejected' && !isTaiwanTrip) throw etaRes.reason
+    let etaList = etaRes.status === 'fulfilled' ? unwrapTdxList(etaRes.value) : []
+    if (isTaiwanTrip && !etaList.length) {
+        const allEta = unwrapTdxList(await tdxGet(`${busPrefix}/EstimatedTimeOfArrival/${busScope}?$format=JSON`, token, { ttlSec: 60 }))
+        const targetZh = normalizeZh(parsed.route)
+        const targetEn = parsed.route.toLowerCase()
+        etaList = allEta.filter(e => {
+            const tn = normalizeZh(extractEvText(e?.TaiwanTripName, true))
+            const rn = normalizeZh(extractEvText(e?.RouteName, true))
+            const en = extractEvText(e?.TaiwanTripName || e?.RouteName, false).toLowerCase()
+            return tn === targetZh || rn === targetZh || tn.includes(targetZh) || en.includes(targetEn)
+        })
+    }
 
     let depStop = ''
     let destStop = ''
