@@ -4396,6 +4396,7 @@ export default {
         const googleMapsKey = ref(localStorage.getItem('ty_google_maps_key') || '')
         const tdxClientId = ref(localStorage.getItem('ty_tdx_client_id') || '')
         const tdxClientSecret = ref(localStorage.getItem('ty_tdx_client_secret') || '')
+        const moenvApiKey = ref(localStorage.getItem('ty_moenv_api_key') || '')
         const tdxLoadingCells = ref({})
         const TDX_THSR_STATIONS = [
             { id: '0990', zh: '南港', en: 'Nangang', lat: 25.0531, lng: 121.6070 },
@@ -4475,7 +4476,7 @@ export default {
             }
             return traStationsLoadPromise
         }
-        const isTdxLiveAvailabilityMode = (mode) => mode === 'bike' || mode === 'parking' || mode === 'ev' || mode === 'tourism' || mode === 'road'
+        const isTdxLiveAvailabilityMode = (mode) => mode === 'bike' || mode === 'parking' || mode === 'ev' || mode === 'tourism' || mode === 'road' || mode === 'amenity'
         const isTdxLiveAvailabilityQuery = (q) => /^(?:youbike|ubike|bike|單車|单车|腳踏車|脚踏车|自行車|自行车|停車|停车场|停車場|停车|車位|车位|parking)\b/i.test(String(q || '').trim())
         const stripLiveTdxCacheEntries = (obj) => {
             if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {}
@@ -4536,6 +4537,9 @@ export default {
             roadCity: 'Taipei',
             roadScope: 'freeway',
             roadKeyword: '',
+            amenityCity: 'Taipei',
+            amenityScope: 'toilet',
+            amenityKeyword: '',
             bikeCity: 'Taipei',
             bikeKeyword: '',
             userLat: null,
@@ -5963,6 +5967,7 @@ export default {
         watch(googleMapsKey, (newVal) => syncLocalStorageKey('ty_google_maps_key', newVal))
         watch(tdxClientId, (newVal) => syncLocalStorageKey('ty_tdx_client_id', newVal))
         watch(tdxClientSecret, (newVal) => syncLocalStorageKey('ty_tdx_client_secret', newVal))
+        watch(moenvApiKey, (newVal) => syncLocalStorageKey('ty_moenv_api_key', newVal))
 
         const saveTdxCache = (cacheKey, data) => {
             const entry = { ...data, cachedAt: Date.now() }
@@ -6107,14 +6112,17 @@ export default {
             const mode = cached?.mode || (
                 /^(?:youbike|ubike|bike|單車|单车|腳踏車|脚踏车|自行車|自行车)\b/i.test(query)
                     ? 'bike'
-                    : (/^(?:即時路況|实时路况|路況|路况|國道路況|国道路况|cctv|影像|攝影機|摄影机|road|traffic|freeway)\b/i.test(query)
-                        ? 'road'
-                        : (/^(?:觀光|观光|景點|景点|餐飲|餐饮|美食|節慶|节庆|活動|活动|tourism|attraction|scenic|restaurant|dining|event)\b/i.test(query)
-                            ? 'tourism'
-                            : (/^(?:充電樁|充电桩|充電站|充电站|電動車充電|电动车充电|ev|charging)\b/i.test(query)
-                                ? 'ev'
-                                : (/^(?:停車|停车场|停車場|停车|車位|车位|parking)\b/i.test(query) ? 'parking' : ''))))
+                    : (/^(?:公廁|公厕|廁所|厕所|洗手間|洗手间|飲水機|饮水机|飲水|饮水|奉茶|加水站|toilet|toilets|restroom|restrooms|water|drinking|amenity)\b/i.test(query)
+                        ? 'amenity'
+                        : (/^(?:即時路況|实时路况|路況|路况|國道路況|国道路况|cctv|影像|攝影機|摄影机|road|traffic|freeway)\b/i.test(query)
+                            ? 'road'
+                            : (/^(?:觀光|观光|景點|景点|餐飲|餐饮|美食|節慶|节庆|活動|活动|tourism|attraction|scenic|restaurant|dining|event)\b/i.test(query)
+                                ? 'tourism'
+                                : (/^(?:充電樁|充电桩|充電站|充电站|電動車充電|电动车充电|ev|charging)\b/i.test(query)
+                                    ? 'ev'
+                                    : (/^(?:停車|停车场|停車場|停车|車位|车位|parking)\b/i.test(query) ? 'parking' : '')))))
             )
+            if (mode === 'amenity') return translate('Amenities')
             if (mode === 'road') return translate('Road Traffic')
             if (mode === 'tourism') return translate('Tourism')
             if (mode === 'ev') return translate('EV Charging')
@@ -6211,6 +6219,7 @@ export default {
                             tdxBusTab,
                             tdxClientId,
                             tdxClientSecret,
+                            moenvApiKey,
                             tdxEditDraft,
                             tdxEditMode,
                             tdxFareCache,
@@ -18295,7 +18304,7 @@ export default {
             newLookupWorkspace, newLookupKeyColId, newLookupTargetKeyColId, newLookupValueColId, lookupWorkspaceCols, createLookupWorkspaceForCol,
             newColAiPrompt, newColDecimals, newAutoNumPrefix, newAutoNumStart, newAutoNumPad, formatAutoNumber, newColLabel, newColTargetLang, newColType, numberColumns, calcOperandColumns, isCalcOptionDisabled, 
             playTestSound, rows, savedKeysList, shareSettings, sheetImportUrl, showGistTokenTips, 
-            stockSourceCol, summarySettings, tdxClientId, tdxClientSecret, toggleDarkMode, 
+            stockSourceCol, summarySettings, tdxClientId, tdxClientSecret, moenvApiKey, toggleDarkMode, 
             toggleDefaultShareTotalPeriod, translatableColumns, translate, translateSourceCol, 
             translateTargetLangOptions, typeOptions, voiceSettings, weatherSourceCol, weatherSourceColumns
         }
@@ -18787,6 +18796,7 @@ export default {
             googleMapsKey,
             tdxClientId,
             tdxClientSecret,
+            moenvApiKey,
             tdxLoadingCells,
             tdxNowTick,
             tdxBigDeparture,

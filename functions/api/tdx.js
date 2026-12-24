@@ -40,6 +40,20 @@ const TDX_I18N = {
         'Road Traffic': '即時路況',
         'Highway': '省道',
         'CCTV': '即時影像',
+        'Amenities': '公廁/飲水',
+        'Restrooms': '公廁',
+        'Water Dispenser': '飲水機',
+        'Nearby': '附近',
+        'Wheelchair': '無障礙',
+        'Changing table': '尿布檯',
+        'Free': '免費',
+        'Paid': '收費',
+        'Customers only': '限顧客',
+        'Indoor': '室內',
+        'Bottle refill': '可裝瓶',
+        'Hot water': '熱水',
+        'Cold water': '冷水',
+        'Overpass API unavailable': '開放地圖查詢暫時無回應，請稍後再試',
         'Smooth': '順暢',
         'Busy': '車多',
         'Congested': '壅塞',
@@ -116,6 +130,20 @@ const TDX_I18N = {
         'Road Traffic': '实时路况',
         'Highway': '省道',
         'CCTV': '实时影像',
+        'Amenities': '公厕/饮水',
+        'Restrooms': '公厕',
+        'Water Dispenser': '饮水机',
+        'Nearby': '附近',
+        'Wheelchair': '无障碍',
+        'Changing table': '尿布台',
+        'Free': '免费',
+        'Paid': '收费',
+        'Customers only': '限顾客',
+        'Indoor': '室内',
+        'Bottle refill': '可装瓶',
+        'Hot water': '热水',
+        'Cold water': '冷水',
+        'Overpass API unavailable': '开放地图查询暂时无响应，请稍后再试',
         'Smooth': '顺畅',
         'Busy': '车多',
         'Congested': '拥堵',
@@ -187,6 +215,19 @@ const TDX_I18N = {
         'Road Traffic': '道路交通',
         'Highway': '国道',
         'CCTV': 'ライブカメラ',
+        'Amenities': 'トイレ/給水',
+        'Restrooms': 'トイレ',
+        'Water Dispenser': '給水機',
+        'Nearby': '現在地付近',
+        'Wheelchair': 'バリアフリー',
+        'Changing table': 'おむつ台',
+        'Free': '無料',
+        'Paid': '有料',
+        'Customers only': '利用者専用',
+        'Indoor': '屋内',
+        'Bottle refill': '給水可',
+        'Hot water': 'お湯',
+        'Cold water': '冷水',
         'Smooth': '順調',
         'Busy': '混雑',
         'Congested': '渋滞',
@@ -243,6 +284,19 @@ const TDX_I18N = {
         'Road Traffic': '도로교통',
         'Highway': '국도',
         'CCTV': 'CCTV',
+        'Amenities': '화장실/음수대',
+        'Restrooms': '공중화장실',
+        'Water Dispenser': '음수대',
+        'Nearby': '주변',
+        'Wheelchair': '장애인 접근',
+        'Changing table': '기저귀 교환대',
+        'Free': '무료',
+        'Paid': '유료',
+        'Customers only': '이용객 전용',
+        'Indoor': '실내',
+        'Bottle refill': '보틀 리필',
+        'Hot water': '온수',
+        'Cold water': '냉수',
         'Smooth': '원활',
         'Busy': '서행',
         'Congested': '정체',
@@ -737,6 +791,35 @@ const parseTransitQuery = (rawQuery, t) => {
             }
         }
         return { mode: 'road', roadScope, roadTab: wantCctv ? 'cctv' : 'live', city, cityLabel, keyword }
+    }
+
+    const amenityMatch = q.match(/^(?:公廁|公厕|廁所|厕所|洗手間|洗手间|飲水機|饮水机|飲水|饮水|奉茶|加水站|toilet|toilets|restroom|restrooms|water|drinking|amenity)(?:\s+(.*))?$/i)
+    if (amenityMatch) {
+        const prefix = q.split(/\s+/)[0]
+        const scope = /^(?:飲水機|饮水机|飲水|饮水|奉茶|加水站|water|drinking)$/i.test(prefix) ? 'water' : 'toilet'
+        const rest = String(amenityMatch[1] || '').trim()
+        const tokens = rest ? rest.split(/\s+/).filter(Boolean) : []
+        let city = 'Taipei'
+        let cityLabel = ''
+        let keyword = ''
+        if (tokens.length >= 1) {
+            const first = tokens[0]
+            if (/^(?:附近|周邊|周边|nearby|near)$/i.test(first)) {
+                city = ''
+                cityLabel = first
+                keyword = tokens.slice(1).join(' ')
+            } else {
+                const resolvedCity = resolveBusCity(first)
+                if (resolvedCity && resolvedCity !== 'InterCity' && resolvedCity !== 'TaiwanTrip') {
+                    city = resolvedCity
+                    cityLabel = first
+                    keyword = tokens.slice(1).join(' ')
+                } else {
+                    keyword = rest
+                }
+            }
+        }
+        return { mode: 'amenity', amenityScope: scope, city, cityLabel, keyword }
     }
 
     const tourismMatch = q.match(/^(?:觀光景點|观光景点|景點|景点|觀光餐飲|观光餐饮|餐飲|餐饮|美食|節慶活動|节庆活动|節慶|节庆|活動|活动|觀光|观光|tourism|attraction|scenic|restaurant|dining|event)\s+(.+)$/i)
@@ -2242,6 +2325,273 @@ const queryRoad = async (parsed, date, time, token, { useZh, t }, userCoords = n
     }
 }
 
+const TAIWAN_CITY_CENTER_COORDS = {
+    Taipei: { lat: 25.0478, lng: 121.5170 },
+    NewTaipei: { lat: 25.0120, lng: 121.4657 },
+    Keelung: { lat: 25.1283, lng: 121.7419 },
+    Taoyuan: { lat: 24.9892, lng: 121.3135 },
+    Hsinchu: { lat: 24.8015, lng: 120.9716 },
+    HsinchuCounty: { lat: 24.8270, lng: 121.0129 },
+    MiaoliCounty: { lat: 24.5602, lng: 120.8214 },
+    Taichung: { lat: 24.1369, lng: 120.6850 },
+    ChanghuaCounty: { lat: 24.0816, lng: 120.5385 },
+    NantouCounty: { lat: 23.9157, lng: 120.6639 },
+    YunlinCounty: { lat: 23.7092, lng: 120.5433 },
+    Chiayi: { lat: 23.4791, lng: 120.4412 },
+    ChiayiCounty: { lat: 23.4589, lng: 120.2929 },
+    Tainan: { lat: 22.9971, lng: 120.2129 },
+    Kaohsiung: { lat: 22.6396, lng: 120.3026 },
+    PingtungCounty: { lat: 22.6690, lng: 120.4862 },
+    YilanCounty: { lat: 24.7545, lng: 121.7582 },
+    HualienCounty: { lat: 23.9929, lng: 121.6011 },
+    TaitungCounty: { lat: 22.7583, lng: 121.1444 },
+    PenghuCounty: { lat: 23.5696, lng: 119.5664 },
+    KinmenCounty: { lat: 24.4321, lng: 118.3171 },
+    LienchiangCounty: { lat: 26.1506, lng: 119.9289 }
+}
+
+const OVERPASS_MIRRORS = [
+    'https://overpass.private.coffee/api/interpreter',
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+    'https://overpass.openstreetmap.fr/api/interpreter',
+    'https://overpass-api.de/api/interpreter'
+]
+
+const fetchOverpassAmenities = async (scope, centerLat, centerLng, radiusMeters) => {
+    const cacheKey = `/__osm_amenity/${scope}/${centerLat.toFixed(2)},${centerLng.toFixed(2)}/${radiusMeters}`
+    const mem = tdxMemCache.get(cacheKey)
+    if (mem && mem.expiresAt > Date.now()) return mem.data
+
+    const dLat = radiusMeters / 111320
+    const dLng = radiusMeters / (111320 * Math.max(0.2, Math.cos((centerLat * Math.PI) / 180)))
+    const bbox = `${(centerLat - dLat).toFixed(4)},${(centerLng - dLng).toFixed(4)},${(centerLat + dLat).toFixed(4)},${(centerLng + dLng).toFixed(4)}`
+    const bodyQuery = scope === 'water'
+        ? `[out:json][timeout:10];(node["amenity"="drinking_water"](${bbox});way["amenity"="drinking_water"](${bbox});node["drinking_water"="yes"]["amenity"!="toilets"](${bbox}););out center qt 160;`
+        : `[out:json][timeout:10];(node["amenity"="toilets"](${bbox});way["amenity"="toilets"](${bbox}););out center qt 160;`
+
+    const payload = `data=${encodeURIComponent(bodyQuery)}`
+    const controllers = OVERPASS_MIRRORS.map(() => new AbortController())
+    const tryMirror = async (mirror, idx) => {
+        const timer = setTimeout(() => controllers[idx].abort(), 9500)
+        try {
+            const resp = await fetch(mirror, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                    'Accept': 'application/json',
+                    'User-Agent': 'TY-DataBuilder/1.0'
+                },
+                body: payload,
+                signal: controllers[idx].signal
+            })
+            if (!resp.ok) throw new Error(`Overpass HTTP ${resp.status}`)
+            const data = await resp.json()
+            if (!Array.isArray(data?.elements)) throw new Error('Invalid Overpass JSON')
+            return data.elements
+        } finally {
+            clearTimeout(timer)
+        }
+    }
+
+    try {
+        const elements = await Promise.any(OVERPASS_MIRRORS.map((m, i) => tryMirror(m, i)))
+        controllers.forEach(c => { try { c.abort() } catch {} })
+        setMemCache(cacheKey, elements, 21600)
+        return elements
+    } catch (aggErr) {
+        const firstReason = Array.isArray(aggErr?.errors) ? aggErr.errors.find(Boolean) : aggErr
+        throw firstReason || new Error('Overpass API unavailable')
+    }
+}
+
+const extractMoenvRecords = (data) => {
+    if (Array.isArray(data)) return data
+    if (Array.isArray(data?.records)) return data.records
+    if (Array.isArray(data?.result?.records)) return data.result.records
+    return []
+}
+
+const fetchMoenvToilets = async (cityZh, apiKey) => {
+    if (!apiKey || !cityZh) return null
+    const cacheKey = `/__moenv_toilet/${cityZh}`
+    const mem = tdxMemCache.get(cacheKey)
+    if (mem && mem.expiresAt > Date.now()) return mem.data
+
+    const targetNorm = normalizeZh(cityZh)
+    const cityVariants = [cityZh]
+    const alt = cityZh.replace(/臺/g, '台')
+    if (alt !== cityZh) cityVariants.push(alt)
+
+    // Try MOENV v2 filters with both lowercase and capitalized field names
+    for (const fieldName of ['county', 'County']) {
+        for (const c of cityVariants) {
+            try {
+                const url = `https://data.moenv.gov.tw/api/v2/fac_p_07?format=json&limit=1000&filters=${fieldName},EQ,${encodeURIComponent(c)}&api_key=${encodeURIComponent(apiKey)}`
+                const resp = await fetch(url, { headers: { 'Accept': 'application/json' }, signal: AbortSignal.timeout(9000) })
+                if (!resp.ok) continue
+                const data = await resp.json()
+                const records = extractMoenvRecords(data)
+                if (records.length) {
+                    const matched = records.filter(r => normalizeZh(r?.county ?? r?.County ?? '') === targetNorm)
+                    const finalList = matched.length ? matched : records
+                    setMemCache(cacheKey, finalList, TTL_1D)
+                    return finalList
+                }
+            } catch {}
+        }
+    }
+
+    // Fallback: fetch unfiltered page and filter by county locally
+    try {
+        const url = `https://data.moenv.gov.tw/api/v2/fac_p_07?format=json&limit=1000&offset=0&api_key=${encodeURIComponent(apiKey)}`
+        const resp = await fetch(url, { headers: { 'Accept': 'application/json' }, signal: AbortSignal.timeout(9000) })
+        if (resp.ok) {
+            const data = await resp.json()
+            const records = extractMoenvRecords(data)
+            const matched = records.filter(r => normalizeZh(r?.county ?? r?.County ?? '') === targetNorm)
+            if (matched.length) {
+                setMemCache(cacheKey, matched, TTL_1D)
+                return matched
+            }
+        }
+    } catch {}
+    return null
+}
+
+const queryAmenity = async (parsed, date, time, { useZh, t }, userCoords = null, env = null, bodyMoenvKey = '') => {
+    const scope = parsed.amenityScope === 'water' ? 'water' : 'toilet'
+    const hasCoords = Boolean(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lng))
+    const cityCode = parsed.city || 'Taipei'
+    const cityZh = TOURISM_CITY_ZH_MAP[cityCode] || parsed.cityLabel || cityCode
+    const center = hasCoords ? userCoords : (TAIWAN_CITY_CENTER_COORDS[cityCode] || TAIWAN_CITY_CENTER_COORDS.Taipei)
+    const radius = hasCoords ? 2000 : (parsed.keyword ? 5500 : 3500)
+    const kwZh = normalizeZh(parsed.keyword || '')
+    const kwEn = String(parsed.keyword || '').trim().toLowerCase()
+    const defaultName = scope === 'water' ? t('Water Dispenser') : t('Restrooms')
+
+    let mapped = []
+    const moenvKey = String(bodyMoenvKey || env?.MOENV_API_KEY || '').trim()
+    if (scope === 'toilet' && moenvKey && parsed.city) {
+        const records = await fetchMoenvToilets(cityZh, moenvKey)
+        if (records && records.length) {
+            mapped = records.map(r => {
+                const rawLat = r?.latitude ?? r?.Latitude
+                const rawLng = r?.longitude ?? r?.Longitude
+                const lat = Number.isFinite(Number(rawLat)) ? Number(rawLat) : null
+                const lng = Number.isFinite(Number(rawLng)) ? Number(rawLng) : null
+                const name = String(r?.name ?? r?.Name ?? '').trim() || defaultName
+                const address = String(r?.address ?? r?.Address ?? '').trim()
+                const grade = String(r?.grade ?? r?.Grade ?? '').trim()
+                const typeText = [r?.type ?? r?.Type, r?.type2 ?? r?.Type2].map(v => String(v || '').trim()).filter(Boolean).join(' · ')
+                const badges = []
+                if (grade) badges.push(grade)
+                const diaperVal = String(r?.diaper ?? r?.Diaper ?? '')
+                if (Number(diaperVal) > 0 || /有|是|yes/i.test(diaperVal)) badges.push(`👶 ${t('Changing table')}`)
+                if (/無障礙/.test(typeText)) badges.push(`♿ ${t('Wheelchair')}`)
+                const distance = (hasCoords && lat !== null && lng !== null) ? haversineMeters(userCoords.lat, userCoords.lng, lat, lng) : null
+                const centerDist = (lat !== null && lng !== null) ? haversineMeters(center.lat, center.lng, lat, lng) : Infinity
+                return {
+                    id: String(r?.number ?? r?.Number ?? `${lat},${lng}`),
+                    name, address,
+                    category: typeText,
+                    operator: String(r?.administration ?? r?.Administration ?? r?.exec ?? r?.Exec ?? '').trim(),
+                    openTime: '',
+                    badges,
+                    source: '環境部',
+                    amenityScope: scope,
+                    lat, lng, distance, _centerDist: centerDist,
+                    departure: grade || typeText || defaultName,
+                    arrival: name,
+                    type: defaultName,
+                    note: [grade, typeText, address].filter(Boolean).join(' | ')
+                }
+            })
+        }
+    }
+
+    if (!mapped.length) {
+        const elements = await fetchOverpassAmenities(scope, center.lat, center.lng, radius)
+        mapped = elements.map(el => {
+            const tags = el?.tags || {}
+            const lat = Number.isFinite(Number(el?.lat ?? el?.center?.lat)) ? Number(el?.lat ?? el?.center?.lat) : null
+            const lng = Number.isFinite(Number(el?.lon ?? el?.center?.lon)) ? Number(el?.lon ?? el?.center?.lon) : null
+            if (lat === null || lng === null) return null
+            const rawName = useZh
+                ? (tags['name:zh'] || tags['name:zh-Hant'] || tags.name || tags.operator || tags['addr:street'] || '')
+                : (tags['name:en'] || tags.name || tags.operator || tags['addr:street'] || '')
+            const locationHint = [tags['addr:district'] || tags['addr:suburb'], tags['addr:street']].filter(Boolean).join('')
+            const name = String(rawName || '').trim() || (locationHint ? `${defaultName} (${locationHint})` : defaultName)
+            const address = String(
+                tags['addr:full'] ||
+                [tags['addr:city'], tags['addr:district'] || tags['addr:suburb'], tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join('')
+            ).trim()
+            const badges = []
+            if (tags.wheelchair === 'yes') badges.push(`♿ ${t('Wheelchair')}`)
+            if (tags.changing_table === 'yes' || tags.diaper === 'yes') badges.push(`👶 ${t('Changing table')}`)
+            if (tags.fee === 'no') badges.push(t('Free'))
+            else if (tags.fee === 'yes') badges.push(t('Paid'))
+            if (tags.access === 'customers') badges.push(t('Customers only'))
+            if (tags.indoor === 'yes') badges.push(t('Indoor'))
+            if (scope === 'water') {
+                if (tags.hot_water === 'yes') badges.push(`🔥 ${t('Hot water')}`)
+                if (tags.cold_water === 'yes') badges.push(`❄️ ${t('Cold water')}`)
+                if (tags.bottle === 'yes') badges.push(`🧴 ${t('Bottle refill')}`)
+            }
+            if (tags.level) badges.push(`${tags.level}F`.replace(/FF$/i, 'F'))
+            const operator = String(tags.operator || '').trim()
+            const openTime = String(tags.opening_hours || '').trim()
+            const description = String(tags.description || tags.note || '').trim()
+            const distance = hasCoords ? haversineMeters(userCoords.lat, userCoords.lng, lat, lng) : null
+            const centerDist = haversineMeters(center.lat, center.lng, lat, lng)
+            return {
+                id: `${el.type || 'node'}-${el.id}`,
+                name, address, operator, openTime, description, badges,
+                source: 'OSM',
+                amenityScope: scope,
+                lat, lng, distance, _centerDist: centerDist,
+                departure: badges[0] || defaultName,
+                arrival: name,
+                type: defaultName,
+                note: [badges.join(' · '), openTime, address, operator].filter(Boolean).join(' | ')
+            }
+        }).filter(Boolean)
+    }
+
+    const filtered = kwZh
+        ? mapped.filter(x =>
+            normalizeZh(x.name).includes(kwZh) ||
+            x.name.toLowerCase().includes(kwEn) ||
+            normalizeZh(x.address).includes(kwZh) ||
+            normalizeZh(x.operator).includes(kwZh) ||
+            normalizeZh(x.description || '').includes(kwZh) ||
+            normalizeZh((x.badges || []).join(' ')).includes(kwZh)
+        )
+        : mapped
+
+    filtered.sort((a, b) => {
+        if (hasCoords) {
+            const dA = a.distance === null ? Infinity : a.distance
+            const dB = b.distance === null ? Infinity : b.distance
+            if (dA !== dB) return dA - dB
+        }
+        return (a._centerDist ?? Infinity) - (b._centerDist ?? Infinity)
+    })
+
+    const items = filtered.slice(0, 150).map(({ _centerDist, ...rest }) => rest)
+    const locDisplay = hasCoords && !parsed.city
+        ? t('Nearby')
+        : (useZh ? (parsed.cityLabel || cityZh) : cityCode)
+    return {
+        mode: 'amenity',
+        amenityScope: scope,
+        title: `${defaultName} ${locDisplay}${parsed.keyword ? ` (${parsed.keyword})` : ''}`,
+        date,
+        baseTime: time,
+        totalCount: filtered.length,
+        items
+    }
+}
+
 const haversineMeters = (lat1, lng1, lat2, lng2) => {
     const toRad = (d) => (d * Math.PI) / 180
     const R = 6371000
@@ -3382,11 +3732,11 @@ const queryServiceAlerts = async (parsed, token, useZh) => {
     }
 }
 
-export async function handleTdxQuery(body) {
+export async function handleTdxQuery(body, env = null) {
     const langBundle = createTdxI18n(body?.lang)
     const { t } = langBundle
     try {
-        return await handleTdxQueryInner(body, langBundle)
+        return await handleTdxQueryInner(body, langBundle, env)
     } catch (err) {
         if (err?.isGuestLimit || err?.message === 'TDX_GUEST_LIMIT') {
             return { status: 429, data: { error: t('TDX guest daily limit reached. Please set TDX Client ID & Client Secret in Settings.') } }
@@ -3395,7 +3745,7 @@ export async function handleTdxQuery(body) {
     }
 }
 
-async function handleTdxQueryInner(body, langBundle) {
+async function handleTdxQueryInner(body, langBundle, env = null) {
     const { t } = langBundle
     if (!body || typeof body !== 'object') {
         return { status: 400, data: { error: t('Invalid JSON request body') } }
@@ -3537,6 +3887,15 @@ async function handleTdxQueryInner(body, langBundle) {
     const rawLimit = Number(body.limit)
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.floor(rawLimit) : 0
 
+    if (parsed.mode === 'amenity') {
+        const userCoords = (Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)))
+            ? { lat: Number(body.lat), lng: Number(body.lng) }
+            : null
+        const bodyMoenvKey = String(body.moenvApiKey || '').trim()
+        const result = await queryAmenity(parsed, date, time, langBundle, userCoords, env, bodyMoenvKey)
+        return { status: 200, data: result }
+    }
+
     const token = await getAccessToken(clientId, clientSecret)
     const skipFare = Boolean(body.skipFare)
     const isHoliday = Boolean(body.isHoliday)
@@ -3598,7 +3957,7 @@ export async function onRequestPost(context) {
     let body = null
     try {
         body = await context.request.json().catch(() => null)
-        const { status, data } = await handleTdxQuery(body)
+        const { status, data } = await handleTdxQuery(body, context?.env || null)
         return jsonResponse(data, status)
     } catch (err) {
         const { t } = createTdxI18n(body?.lang || 'en')

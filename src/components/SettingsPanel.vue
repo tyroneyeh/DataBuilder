@@ -573,6 +573,25 @@
                 </div>
 
                 <div class="settings-card">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <h4 class="font-bold text-sm text-gray-700 dark:text-gray-300">🚻 {{ translate('MOENV API Key') }} ({{ translate('Restrooms') }})</h4>
+                    </div>
+                    <div class="relative w-full flex items-center">
+                        <input v-model="moenvApiKey" type="password" autocomplete="new-password" placeholder="MOENV API Key" class="w-full border border-gray-300 dark:border-gray-600 pl-3 pr-10 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-400 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-white placeholder-gray-400 shadow-inner">
+                        <button
+                            v-if="moenvApiKey"
+                            @click="moenvApiKey = ''"
+                            class="input-clear-btn"
+                            :title="translate('Clear')"
+                        >✖</button>
+                    </div>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                        {{ translate('Optional: Use Taiwan MOENV nationwide restroom data (FAC_P_07). Defaults to free OpenStreetMap.') }}
+                        <a href="https://data.moenv.gov.tw/" target="_blank" rel="noopener noreferrer" class="text-sky-600 dark:text-sky-400 hover:underline ml-1">MOENV Open Data ↗</a>
+                    </p>
+                </div>
+
+                <div class="settings-card">
                     <div class="text-sm font-extrabold flex items-center gap-2 text-gray-800 dark:text-white transition-colors">
                         <span>🐙 {{ translate('GitHub Gist Sync Settings') }}</span>
                         <button

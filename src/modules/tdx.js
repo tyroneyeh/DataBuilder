@@ -40,6 +40,7 @@ export function createTdxModule(ctx) {
         tdxBusTab,
         tdxClientId,
         tdxClientSecret,
+        moenvApiKey,
         tdxEditDraft,
         tdxEditMode,
         tdxFareCache,
@@ -97,6 +98,8 @@ export function createTdxModule(ctx) {
                 ? 'https://ty-db.pages.dev/api/tdx'
                 : './api/tdx'
             const reqBody = { clientId, clientSecret, query, date, time, lang }
+            const moenvKey = String(moenvApiKey?.value || '').trim()
+            if (moenvKey) reqBody.moenvApiKey = moenvKey
             const inferredMode = inferTdxModeFromQuery(query)
             if (inferredMode === 'bus' || inferredMode === 'mrt') {
                 reqBody.isHoliday = await resolveIsOfficeHoliday(date)
@@ -381,6 +384,12 @@ export function createTdxModule(ctx) {
                     if (nearest) tdxPicker.value.roadCity = nearest.code
                 }
                 tdxPicker.value.roadKeyword = ''
+            } else if (tdxPicker.value.mode === 'amenity') {
+                tdxPicker.value.userLat = lat
+                tdxPicker.value.userLng = lng
+                const nearest = findNearestItemByCoords(TDX_BUS_CITIES, lat, lng)
+                if (nearest) tdxPicker.value.amenityCity = nearest.code
+                tdxPicker.value.amenityKeyword = ''
             } else if (tdxPicker.value.mode === 'tourism') {
                 tdxPicker.value.userLat = lat
                 tdxPicker.value.userLng = lng
@@ -769,6 +778,9 @@ export function createTdxModule(ctx) {
                 roadCity: 'Taipei',
                 roadScope: 'freeway',
                 roadKeyword: '',
+                amenityCity: 'Taipei',
+                amenityScope: 'toilet',
+                amenityKeyword: '',
                 bikeCity: 'Taipei',
                 bikeKeyword: '',
                 userLat: null,
@@ -786,6 +798,26 @@ export function createTdxModule(ctx) {
                 tdxPicker.value.bikeKeyword = tokens.slice(1).join(' ')
             } else {
                 tdxPicker.value.bikeKeyword = tokens.join(' ')
+            }
+            return
+        }
+        const amenityM = q.match(/^(?:公廁|公厕|廁所|厕所|洗手間|洗手间|飲水機|饮水机|飲水|饮水|奉茶|加水站|toilet|toilets|restroom|restrooms|water|drinking|amenity)(?:\s+(.*))?$/i)
+        if (amenityM) {
+            const prefix = q.split(/\s+/)[0]
+            const rest = String(amenityM[1] || '').trim()
+            const tokens = rest ? rest.split(/\s+/).filter(Boolean) : []
+            tdxPicker.value.mode = 'amenity'
+            tdxPicker.value.amenityScope = /^(?:飲水機|饮水机|飲水|饮水|奉茶|加水站|water|drinking)$/i.test(prefix) ? 'water' : 'toilet'
+            if (tokens.length >= 1) {
+                const cityCode = matchBusCity(tokens[0])
+                if (cityCode && cityCode !== 'InterCity' && cityCode !== 'TaiwanTrip') {
+                    tdxPicker.value.amenityCity = cityCode
+                    tdxPicker.value.amenityKeyword = tokens.slice(1).join(' ')
+                } else {
+                    tdxPicker.value.amenityKeyword = rest
+                }
+            } else {
+                tdxPicker.value.amenityKeyword = ''
             }
             return
         }
@@ -1022,6 +1054,15 @@ export function createTdxModule(ctx) {
             }
             return `${prefix} ${zh ? '國道' : 'Freeway'}${kw ? ' ' + kw : ''}`
         }
+        if (p.mode === 'amenity') {
+            const cityObj = TDX_BUS_CITIES.find(c => c.code === p.amenityCity)
+            const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : p.amenityCity
+            const kw = String(p.amenityKeyword || '').trim()
+            const prefix = p.amenityScope === 'water'
+                ? (zh ? '飲水機' : 'Water')
+                : (zh ? '公廁' : 'Restroom')
+            return `${prefix} ${cityText}${kw ? ' ' + kw : ''}`
+        }
         if (p.mode === 'tourism') {
             const cityObj = TDX_BUS_CITIES.find(c => c.code === p.tourismCity)
             const cityText = cityObj ? (zh ? cityObj.zh : cityObj.code) : p.tourismCity
@@ -1100,6 +1141,8 @@ export function createTdxModule(ctx) {
             tdxPicker.value.tourismKeyword = text
         } else if (mode === 'road') {
             tdxPicker.value.roadKeyword = text
+        } else if (mode === 'amenity') {
+            tdxPicker.value.amenityKeyword = text
         } else if (mode === 'mrt-station') {
             tdxPicker.value.mrtStation = text
         } else if (mode === 'bus-route') {
@@ -1247,7 +1290,7 @@ export function createTdxModule(ctx) {
             cached = result
         }
         const mode = cached?.mode || ''
-        if (mode === 'bike' || mode === 'parking' || mode === 'ev' || mode === 'tourism' || mode === 'road') {
+        if (mode === 'bike' || mode === 'parking' || mode === 'ev' || mode === 'tourism' || mode === 'road' || mode === 'amenity') {
             tdxBigDeparture.isOpen = false
             openTdxTimetableModal(row, col)
             return
