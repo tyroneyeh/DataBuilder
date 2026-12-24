@@ -315,7 +315,7 @@
                         <button type="button" @click="tdxPicker.evScope = 'rail'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.evScope === 'rail' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('Rail Station') }}</button>
                     </div>
                     <select v-if="tdxPicker.evScope === 'city'" v-model="tdxPicker.evCity" class="w-24 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <option v-for="c in TDX_BUS_CITIES.filter(x => x.code !== 'InterCity')" :key="'ev-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
+                        <option v-for="c in TDX_BUS_CITIES.filter(x => x.code !== 'InterCity' && x.code !== 'TaiwanTrip')" :key="'ev-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
                     </select>
                     <div class="relative flex-1 min-w-[120px]">
                         <input v-model="tdxPicker.evKeyword" type="text" :placeholder="translate('Station / CCS1 / DC (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
@@ -328,7 +328,7 @@
                 <div class="flex items-center gap-1.5">
                     <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                     <select v-model="tdxPicker.parkingCity" class="w-24 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <option v-for="c in TDX_BUS_CITIES.filter(x => x.code !== 'InterCity')" :key="'park-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
+                        <option v-for="c in TDX_BUS_CITIES.filter(x => x.code !== 'InterCity' && x.code !== 'TaiwanTrip')" :key="'park-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
                     </select>
                     <div class="flex shrink-0 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-md">
                         <button type="button" @click="tdxPicker.parkingScope = 'offstreet'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.parkingScope !== 'onstreet' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('Off-street') }}</button>
@@ -344,7 +344,7 @@
             <div v-else class="flex items-center gap-1.5">
                 <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                 <select v-model="tdxPicker.bikeCity" class="w-28 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                    <option v-for="c in TDX_BUS_CITIES.filter(x => x.code !== 'InterCity')" :key="'bike-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
+                    <option v-for="c in TDX_BUS_CITIES.filter(x => x.code !== 'InterCity' && x.code !== 'TaiwanTrip')" :key="'bike-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
                 </select>
                 <div class="relative flex-1 min-w-0">
                     <input v-model="tdxPicker.bikeKeyword" type="text" :placeholder="translate('Stop (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">

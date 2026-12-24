@@ -527,7 +527,7 @@ export function createTdxModule(ctx) {
 
     const pickTdxBusStopAt = async (lat, lng) => {
         const city = String(tdxPicker.value.busCity || '').trim()
-        if (!city || city === 'InterCity') return
+        if (!city || city === 'InterCity' || city === 'TaiwanTrip') return
         const clientId = tdxClientId.value.trim()
         const clientSecret = tdxClientSecret.value.trim()
         if (!clientId || !clientSecret) {
@@ -782,7 +782,7 @@ export function createTdxModule(ctx) {
             } else {
                 const cityCode = matchBusCity(first)
                 tdxPicker.value.evScope = 'city'
-                if (cityCode && cityCode !== 'InterCity') {
+                if (cityCode && cityCode !== 'InterCity' && cityCode !== 'TaiwanTrip') {
                     tdxPicker.value.evCity = cityCode
                     tdxPicker.value.evKeyword = tokens.slice(1).join(' ')
                 } else {
@@ -798,7 +798,7 @@ export function createTdxModule(ctx) {
             const cityCode = matchBusCity(tokens[0])
             tdxPicker.value.mode = 'parking'
             tdxPicker.value.parkingScope = isOnStreet ? 'onstreet' : 'offstreet'
-            if (cityCode && cityCode !== 'InterCity') {
+            if (cityCode && cityCode !== 'InterCity' && cityCode !== 'TaiwanTrip') {
                 tdxPicker.value.parkingCity = cityCode
                 tdxPicker.value.parkingKeyword = tokens.slice(1).join(' ')
             } else {

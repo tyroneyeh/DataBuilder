@@ -4434,7 +4434,8 @@ export default {
             { code: 'KinmenCounty', zh: '金門縣', en: 'Kinmen', lat: 24.4493, lng: 118.3767 },
             { code: 'PenghuCounty', zh: '澎湖縣', en: 'Penghu', lat: 23.5712, lng: 119.5793 },
             { code: 'LienchiangCounty', zh: '連江縣', en: 'Lienchiang', lat: 26.1505, lng: 119.9499 },
-            { code: 'InterCity', zh: '公路客運', en: 'InterCity', lat: null, lng: null }
+            { code: 'InterCity', zh: '公路客運', en: 'InterCity', lat: null, lng: null },
+            { code: 'TaiwanTrip', zh: '台灣好行', en: 'TaiwanTrip', lat: null, lng: null }
         ]
         const TDX_AIRPORTS = [
             { code: 'TPE', zh: '桃園', en: 'Taoyuan', lat: 25.0777, lng: 121.2328 },

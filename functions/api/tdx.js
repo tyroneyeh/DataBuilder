@@ -349,7 +349,8 @@ const BUS_CITY_ALIASES = [
     ['KinmenCounty', ['金門', '金門縣', 'kinmen', 'kinmencounty']],
     ['PenghuCounty', ['澎湖', '澎湖縣', 'penghu', 'penghucounty']],
     ['LienchiangCounty', ['連江', '連江縣', '馬祖', 'lienchiang', 'lienchiangcounty']],
-    ['InterCity', ['公路客運', '國道客運', '客運', '公路', '國道', 'intercity']]
+    ['InterCity', ['公路客運', '國道客運', '客運', '公路', '國道', 'intercity']],
+    ['TaiwanTrip', ['台灣好行', '臺灣好行', '台湾好行', '好行', 'taiwantrip']]
 ]
 
 const AIRPORT_ALIASES = [
@@ -663,7 +664,7 @@ const parseTransitQuery = (rawQuery, t) => {
                 return { mode: 'ev', evScope: 'rail', city: 'RailStation', cityLabel: first, keyword: tokens.slice(1).join(' ') }
             }
             const city = resolveBusCity(first)
-            if (city && city !== 'InterCity') {
+            if (city && city !== 'InterCity' && city !== 'TaiwanTrip') {
                 return { mode: 'ev', evScope: 'city', city, cityLabel: first, keyword: tokens.slice(1).join(' ') }
             }
         }
@@ -676,7 +677,7 @@ const parseTransitQuery = (rawQuery, t) => {
         const tokens = parkingMatch[1].trim().split(/\s+/).filter(Boolean)
         if (tokens.length >= 1) {
             const city = resolveBusCity(tokens[0])
-            if (city && city !== 'InterCity') {
+            if (city && city !== 'InterCity' && city !== 'TaiwanTrip') {
                 return {
                     mode: 'parking',
                     parkingScope: isOnStreet ? 'onstreet' : 'offstreet',
@@ -1192,8 +1193,15 @@ const queryTra = async (parsed, date, time, limit, token, { useZh, t }, { skipFa
     }
 }
 
+const getBusApiScope = (city) => {
+    if (city === 'TaiwanTrip') return { prefix: '/v2/Tourism/Bus', scope: 'TaiwanTrip' }
+    if (city === 'InterCity') return { prefix: '/v2/Bus', scope: 'InterCity' }
+    return { prefix: '/v2/Bus', scope: `City/${city}` }
+}
+
 const queryBus = async (parsed, date, time, limit, token, { useZh, t }, { isHoliday = false } = {}) => {
-    const busScope = parsed.city === 'InterCity' ? 'InterCity' : `City/${parsed.city}`
+    const isTaiwanTrip = parsed.city === 'TaiwanTrip'
+    const { prefix: busPrefix, scope: busScope } = getBusApiScope(parsed.city)
     if (!parsed.route && parsed.originStop) {
         const originRaw = String(parsed.originStop || '').trim()
         const destRaw = String(parsed.destStop || '').trim()
@@ -1205,7 +1213,7 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }, { isHoli
             conds.push(`contains(s/StopName/En,'${originRaw.replace(/'/g, "''")}')`)
         }
         const filter = encodeURIComponent(`Stops/any(s:${conds.join(' or ')})`)
-        const rawRoutes = await tdxGet(`/v2/Bus/StopOfRoute/${busScope}?$select=RouteName,Direction,Stops&$filter=${filter}&$format=JSON`, token, { ttlSec: TTL_7D })
+        const rawRoutes = await tdxGet(`${busPrefix}/StopOfRoute/${busScope}?$select=RouteName,Direction,Stops&$filter=${filter}&$format=JSON`, token, { ttlSec: TTL_7D })
         const list = Array.isArray(rawRoutes) ? rawRoutes : []
 
         const oZh = normalizeZh(originRaw)
@@ -1298,13 +1306,17 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }, { isHoli
         }
     }
     if (!parsed.route) {
-        const routeList = await tdxGet(`/v2/Bus/Route/${busScope}?$select=RouteName,DepartureStopNameZh,DepartureStopNameEn,DestinationStopNameZh,DestinationStopNameEn&$format=JSON`, token, { ttlSec: TTL_7D })
+        const routeListUrl = isTaiwanTrip
+            ? `${busPrefix}/Route/${busScope}?$format=JSON`
+            : `${busPrefix}/Route/${busScope}?$select=RouteName,DepartureStopNameZh,DepartureStopNameEn,DestinationStopNameZh,DestinationStopNameEn&$format=JSON`
+        const routeList = await tdxGet(routeListUrl, token, { ttlSec: TTL_7D })
         const rawList = Array.isArray(routeList) ? routeList : []
         const seen = new Set()
         const items = []
         for (const r of rawList) {
-            const routeZh = String(r?.RouteName?.Zh_tw || '').trim()
-            const routeEn = String(r?.RouteName?.En || '').trim()
+            const nameObj = isTaiwanTrip ? (r?.TaiwanTripName || r?.RouteName) : r?.RouteName
+            const routeZh = String(nameObj?.Zh_tw || '').trim()
+            const routeEn = String(nameObj?.En || '').trim()
             const routeName = useZh ? (routeZh || routeEn) : (routeEn || routeZh)
             if (!routeName || seen.has(routeName)) continue
             seen.add(routeName)
@@ -1331,11 +1343,11 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }, { isHoli
         }
     }
     const encodedRoute = encodeURIComponent(parsed.route)
-    const exactFilter = encodeURIComponent(`RouteName/Zh_tw eq '${parsed.route.replace(/'/g, "''")}'`)
+    const exactFilter = isTaiwanTrip ? '' : `&$filter=${encodeURIComponent(`RouteName/Zh_tw eq '${parsed.route.replace(/'/g, "''")}'`)}`
     const [etaRes, routeRes, scheduleRes] = await Promise.allSettled([
-        tdxGet(`/v2/Bus/EstimatedTimeOfArrival/${busScope}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token, { ttlSec: 60 }),
-        tdxGet(`/v2/Bus/Route/${busScope}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token, { ttlSec: TTL_7D }),
-        tdxGet(`/v2/Bus/Schedule/${busScope}/${encodedRoute}?$filter=${exactFilter}&$format=JSON`, token, { ttlSec: TTL_1D })
+        tdxGet(`${busPrefix}/EstimatedTimeOfArrival/${busScope}/${encodedRoute}?$format=JSON${exactFilter}`, token, { ttlSec: 60 }),
+        tdxGet(`${busPrefix}/Route/${busScope}/${encodedRoute}?$format=JSON${exactFilter}`, token, { ttlSec: TTL_7D }),
+        tdxGet(`${busPrefix}/Schedule/${busScope}/${encodedRoute}?$format=JSON${exactFilter}`, token, { ttlSec: TTL_1D })
     ])
     if (etaRes.status === 'rejected') throw etaRes.reason
     const etaList = Array.isArray(etaRes.value) ? etaRes.value : []
@@ -2529,9 +2541,9 @@ const queryLivePosition = async (parsed, rawTrainNo, token, { useZh }) => {
     }
 
     if (parsed.mode === 'bus' && parsed.route) {
-        const busScope = parsed.city ? `City/${parsed.city}` : 'InterCity'
+        const { prefix: busPrefix, scope: busScope } = getBusApiScope(parsed.city || 'InterCity')
         const raw = await tdxGet(
-            `/v2/Bus/RealTimeByFrequency/${busScope}/${encodeURIComponent(parsed.route)}?$format=JSON`,
+            `${busPrefix}/RealTimeByFrequency/${busScope}/${encodeURIComponent(parsed.route)}?$format=JSON`,
             token,
             { ttlSec: 30 }
         )
@@ -2678,13 +2690,13 @@ const queryRouteShape = async (parsed, token, { useZh, t }) => {
     }
 
     if (parsed.mode === 'bus') {
-        const busScope = parsed.city === 'InterCity' ? 'InterCity' : `City/${parsed.city}`
+        const { prefix: busPrefix, scope: busScope } = getBusApiScope(parsed.city)
         if (parsed.route) {
             title = `${t('Bus')} ${parsed.cityLabel || parsed.city} ${parsed.route}`
             const [shapeRes, stopsRes] = await Promise.allSettled([
-                tdxGet(`/v2/Bus/Shape/${busScope}/${encodeURIComponent(parsed.route)}?$format=JSON`, token, { ttlSec: TTL_7D }),
+                tdxGet(`${busPrefix}/Shape/${busScope}/${encodeURIComponent(parsed.route)}?$format=JSON`, token, { ttlSec: TTL_7D }),
                 parsed.stop
-                    ? tdxGet(`/v2/Bus/StopOfRoute/${busScope}/${encodeURIComponent(parsed.route)}?$select=RouteName,Direction,Stops&$format=JSON`, token, { ttlSec: TTL_7D })
+                    ? tdxGet(`${busPrefix}/StopOfRoute/${busScope}/${encodeURIComponent(parsed.route)}?$select=RouteName,Direction,Stops&$format=JSON`, token, { ttlSec: TTL_7D })
                     : Promise.resolve(null)
             ])
             const exactRoute = (nameObj) => {
@@ -2731,7 +2743,7 @@ const queryRouteShape = async (parsed, token, { useZh, t }) => {
         const origStop = String(parsed.originStop || '').trim()
         const destStop = String(parsed.destStop || '').trim()
         title = `${t('Bus')} ${parsed.cityLabel || parsed.city} ${origStop}${destStop ? ` → ${destStop}` : ''}`
-        const rawStops = await tdxGet(`/v2/Bus/Stop/${busScope}?$select=StopName,StopPosition&$format=JSON`, token, { ttlSec: TTL_7D })
+        const rawStops = await tdxGet(`${busPrefix}/Stop/${busScope}?$select=StopName,StopPosition&$format=JSON`, token, { ttlSec: TTL_7D })
         const list = Array.isArray(rawStops) ? rawStops : []
         const findStop = (kw) => {
             if (!kw) return null
@@ -2768,7 +2780,7 @@ const queryRouteShape = async (parsed, token, { useZh, t }) => {
                     conds.push(`contains(s/StopName/En,'${origStop.replace(/'/g, "''")}')`)
                 }
                 const stopFilter = encodeURIComponent(`Stops/any(s:${conds.join(' or ')})`)
-                const rawRoutes = await tdxGet(`/v2/Bus/StopOfRoute/${busScope}?$select=RouteName,Direction,Stops&$filter=${stopFilter}&$format=JSON`, token, { ttlSec: TTL_7D })
+                const rawRoutes = await tdxGet(`${busPrefix}/StopOfRoute/${busScope}?$select=RouteName,Direction,Stops&$filter=${stopFilter}&$format=JSON`, token, { ttlSec: TTL_7D })
                 const routeList = Array.isArray(rawRoutes) ? rawRoutes : []
                 const oZh = normalizeZh(origStop)
                 const oEn = origStop.toLowerCase()
@@ -2807,7 +2819,7 @@ const queryRouteShape = async (parsed, token, { useZh, t }) => {
                 const palette = ['#0284c7', '#10b981', '#f59e0b']
                 await Promise.all(cands.map(async (c, idx) => {
                     try {
-                        const shape = await tdxGet(`/v2/Bus/Shape/${busScope}/${encodeURIComponent(c.name)}?$format=JSON`, token, { ttlSec: TTL_7D })
+                        const shape = await tdxGet(`${busPrefix}/Shape/${busScope}/${encodeURIComponent(c.name)}?$format=JSON`, token, { ttlSec: TTL_7D })
                         const shapeList = Array.isArray(shape) ? shape : []
                         const exact = (n) => {
                             const rz = normalizeZh(n?.Zh_tw || '')
@@ -2985,8 +2997,8 @@ async function handleTdxQueryInner(body, langBundle) {
         const city = resolveBusCity(body.city) || String(body.city || '').trim()
         if (!city) return { status: 400, data: { error: t('Invalid JSON request body') } }
         const token = await getAccessToken(clientId, clientSecret)
-        const scope = city === 'InterCity' ? 'InterCity' : `City/${city}`
-        const raw = await tdxGet(`/v2/Bus/Stop/${scope}?$select=StopName,StopPosition&$format=JSON`, token, { ttlSec: TTL_7D })
+        const { prefix: busPrefix, scope } = getBusApiScope(city)
+        const raw = await tdxGet(`${busPrefix}/Stop/${scope}?$select=StopName,StopPosition&$format=JSON`, token, { ttlSec: TTL_7D })
         const list = Array.isArray(raw) ? raw : []
         const byName = new Map()
         for (const s of list) {
