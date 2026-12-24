@@ -15210,6 +15210,38 @@ export default {
         let randomPickTimer = null
         let randomPickWinnerTimer = null
         let lastRandomPickId = null
+        let lastRandomPickKey = null
+
+        const randomIndex = (len) => {
+            if (len <= 1) return 0
+            if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+                const buf = new Uint32Array(1)
+                const limit = Math.floor(0x100000000 / len) * len
+                let val
+                do {
+                    crypto.getRandomValues(buf)
+                    val = buf[0]
+                } while (val >= limit)
+                return val % len
+            }
+            return Math.floor(Math.random() * len)
+        }
+
+        const getRandomPickGroupKey = (row, keyCols) => {
+            if (keyCols.length) {
+                const parts = keyCols.map(col => {
+                    const v = row?.[col.id]
+                    if (Array.isArray(v)) {
+                        return v.map(x => String(x ?? '').trim().toLowerCase()).filter(Boolean).sort().join(',')
+                    }
+                    return String(v ?? '').trim().toLowerCase()
+                })
+                if (parts.some(Boolean)) return parts.join('\u001f')
+            }
+            const note = String(row?.note ?? '').trim().toLowerCase()
+            if (note) return `note:${note}`
+            return `id:${row?.id}`
+        }
 
         const clearRandomPickTimers = () => {
             if (randomPickTimer) {
@@ -15234,11 +15266,30 @@ export default {
             }
             clearRandomPickTimers()
 
-            let finalIdx = Math.floor(Math.random() * list.length)
-            if (list.length > 1 && list[finalIdx]?.id === lastRandomPickId) {
-                finalIdx = (finalIdx + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length
+            const keyColTypes = new Set(['text', 'category', 'location', 'book', 'url', 'tel', 'email', 'tags', 'translate', 'ai', 'tdx', 'lookup', 'barcode'])
+            const keyCols = columns.value.filter(c => keyColTypes.has(c.type))
+            const groupMap = new Map()
+            for (const row of list) {
+                const key = getRandomPickGroupKey(row, keyCols)
+                let bucket = groupMap.get(key)
+                if (!bucket) {
+                    bucket = []
+                    groupMap.set(key, bucket)
+                }
+                bucket.push(row)
             }
-            const finalRow = list[finalIdx]
+            const groups = Array.from(groupMap.entries())
+            let groupIdx = randomIndex(groups.length)
+            if (groups.length > 1 && groups[groupIdx][0] === lastRandomPickKey) {
+                groupIdx = (groupIdx + 1 + randomIndex(groups.length - 1)) % groups.length
+            }
+            const [pickedKey, bucket] = groups[groupIdx]
+            let rowIdx = randomIndex(bucket.length)
+            if (bucket.length > 1 && bucket[rowIdx]?.id === lastRandomPickId) {
+                rowIdx = (rowIdx + 1 + randomIndex(bucket.length - 1)) % bucket.length
+            }
+            const finalRow = bucket[rowIdx]
+            lastRandomPickKey = pickedKey
             lastRandomPickId = finalRow.id
 
             const finishPick = async () => {
