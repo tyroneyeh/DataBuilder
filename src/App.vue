@@ -1926,7 +1926,7 @@
                 :title="translate('Random Pick')"
             ><span :class="isRandomPicking ? 'inline-block animate-spin' : 'inline-block'">🎲</span></button>
             <button
-                v-show="isAnyFilterActive"
+                v-show="isAnyFilterActive || randomPickWinnerId !== null"
                 type="button"
                 @click.stop="clearAllFilters"
                 class="flex items-center justify-center gap-1 text-sm sm:text-xs font-bold text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 transition-colors px-3 py-2 sm:py-1.5 bg-red-100 hover:bg-red-200 dark:bg-red-900/40 dark:hover:bg-red-900/60 rounded-md border border-red-200 dark:border-red-800 shadow-sm active:scale-95 flex-1 sm:flex-initial"
@@ -15248,10 +15248,6 @@ export default {
                 if (idxNow === -1) return
                 await jumpTableToRow(finalRow.id)
                 randomPickWinnerId.value = finalRow.id
-                randomPickWinnerTimer = setTimeout(() => {
-                    randomPickWinnerId.value = null
-                    randomPickWinnerTimer = null
-                }, 1800)
             }
 
             if (list.length === 1) {
@@ -15284,6 +15280,7 @@ export default {
         }
 
         const clearAllFilters = () => {
+            clearRandomPickTimers()
             if (pinnedNewRowIds.value.size > 0) pinnedNewRowIds.value = new Set()
             Object.keys(columnFilters.value).forEach(key => {
                 columnFilters.value[key] = ''
