@@ -19,7 +19,14 @@ export const evaluateMathExpression = (expr) => {
             i += 2
             continue
         }
-        if ('+-*/%^()'.includes(ch)) {
+        if (ch === '%') {
+            const rest = expr.slice(i + 1).trimStart()
+            const isModulo = rest.length > 0 && /[0-9.(]/.test(rest[0])
+            tokens.push(isModulo ? { type: 'op', value: '%' } : { type: 'pct' })
+            i++
+            continue
+        }
+        if ('+-*/^()'.includes(ch)) {
             tokens.push({ type: 'op', value: ch })
             i++
             continue
@@ -33,32 +40,36 @@ export const evaluateMathExpression = (expr) => {
     const consume = () => tokens[pos++]
 
     const parseExpr = () => {
-        let left = parseTerm()
+        let left = parseTerm().value
         while (peek()?.type === 'op' && (peek().value === '+' || peek().value === '-')) {
             const op = consume().value
             const right = parseTerm()
-            left = op === '+' ? left + right : left - right
+            const delta = right.isPercent ? left * right.value : right.value
+            left = op === '+' ? left + delta : left - delta
         }
         return left
     }
 
     const parseTerm = () => {
-        let left = parseFactor()
+        let node = parseFactor()
+        let left = node.value
+        let isPercent = node.isPercent
         while (peek()?.type === 'op' && (peek().value === '*' || peek().value === '/' || peek().value === '%')) {
             const op = consume().value
-            const right = parseFactor()
+            const right = parseFactor().value
+            isPercent = false
             if (op === '*') left *= right
             else if (op === '/') left /= right
             else left %= right
         }
-        return left
+        return { value: left, isPercent }
     }
 
     const parseFactor = () => {
         if (peek()?.type === 'op' && (peek().value === '+' || peek().value === '-')) {
             const op = consume().value
-            const val = parseFactor()
-            return op === '-' ? -val : val
+            const node = parseFactor()
+            return { value: op === '-' ? -node.value : node.value, isPercent: node.isPercent }
         }
         return parsePower()
     }
@@ -67,27 +78,34 @@ export const evaluateMathExpression = (expr) => {
         const base = parsePrimary()
         if (peek()?.type === 'op' && (peek().value === '^' || peek().value === '**')) {
             consume()
-            const exp = parseFactor()
-            return Math.pow(base, exp)
+            const exp = parseFactor().value
+            return { value: Math.pow(base.value, exp), isPercent: false }
         }
         return base
     }
 
     const parsePrimary = () => {
         const token = peek()
-        if (!token) return NaN
+        if (!token) return { value: NaN, isPercent: false }
+        let value = NaN
         if (token.type === 'num') {
             consume()
-            return token.value
-        }
-        if (token.type === 'op' && token.value === '(') {
+            value = token.value
+        } else if (token.type === 'op' && token.value === '(') {
             consume()
-            const val = parseExpr()
-            if (peek()?.type !== 'op' || peek().value !== ')') return NaN
+            value = parseExpr()
+            if (peek()?.type !== 'op' || peek().value !== ')') return { value: NaN, isPercent: false }
             consume()
-            return val
+        } else {
+            return { value: NaN, isPercent: false }
         }
-        return NaN
+        let isPercent = false
+        while (peek()?.type === 'pct') {
+            consume()
+            value /= 100
+            isPercent = true
+        }
+        return { value, isPercent }
     }
 
     const result = parseExpr()
@@ -97,8 +115,7 @@ export const evaluateMathExpression = (expr) => {
 export const calculateInlineMath = (safeString) => {
     if (safeString === null || safeString === undefined || safeString === '') return ''
     const originalString = String(safeString)
-    const normalized = originalString.replaceAll(/%(?![0-9(eE])/g, '/100')
-    const result = evaluateMathExpression(normalized)
+    const result = evaluateMathExpression(originalString)
     if (!Number.isFinite(result)) return originalString
     return Number(result.toPrecision(12))
 }
