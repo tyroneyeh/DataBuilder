@@ -1584,11 +1584,18 @@ export function createTdxModule(ctx) {
             const isDimmed = isBusDirMode && (pl.direction === 0 || pl.direction === 1) && pl.direction !== activeDir
             const line = L.polyline(pl.coords, {
                 color: pl.color || '#0284c7',
-                weight: isDimmed ? 2.5 : 4,
-                opacity: isDimmed ? 0.28 : 0.92,
+                weight: isDimmed ? 2.5 : (pl.weight || 4),
+                opacity: isDimmed ? 0.28 : 0.88,
                 dashArray: isDimmed ? '4 6' : (pl.dashed ? '6 6' : null)
             }).addTo(map)
             if (pl.label) line.bindTooltip(pl.label, { sticky: true })
+            if (pl.routeName && shapeData.mode === 'bus') {
+                line.on('click', (ev) => {
+                    L.DomEvent.stopPropagation(ev)
+                    fillTdxOptionalKeyword('bus-route', pl.routeName)
+                    applyTdxPickerAndSearch()
+                })
+            }
             pl.coords.forEach(pt => {
                 allBounds.push(pt)
                 if (!isDimmed) activeBounds.push(pt)

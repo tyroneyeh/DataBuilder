@@ -3537,6 +3537,35 @@ const queryRouteShape = async (parsed, token, { useZh, t }) => {
         // Bus OD stops without route
         const origStop = String(parsed.originStop || '').trim()
         const destStop = String(parsed.destStop || '').trim()
+        if (!origStop && !destStop) {
+            title = `${t('Bus')} ${parsed.cityLabel || parsed.city}`
+            const rawShapes = await tdxGet(`${busPrefix}/Shape/${busScope}?$format=JSON`, token, { ttlSec: TTL_7D })
+            const shapeList = unwrapTdxList(rawShapes)
+            const palette = ['#0284c7', '#10b981', '#f59e0b', '#e11d48', '#8b5cf6', '#06b6d4', '#84cc16', '#f97316', '#ec4899', '#6366f1', '#14b8a6', '#eab308']
+            const seenRoutes = new Set()
+            let colorIdx = 0
+            for (const s of shapeList) {
+                const routeLabel = extractEvText(s?.TaiwanTripName || s?.RouteName, useZh)
+                    || String(s?.RouteID || '').trim()
+                if (!routeLabel || seenRoutes.has(routeLabel)) continue
+                const segs = parseWktGeometry(s?.Geometry)
+                if (!segs.length) continue
+                seenRoutes.add(routeLabel)
+                const color = palette[colorIdx % palette.length]
+                colorIdx++
+                for (const seg of segs) {
+                    polylines.push({
+                        coords: simplifyPolyline(seg, 60),
+                        color,
+                        weight: 3,
+                        label: routeLabel,
+                        routeName: routeLabel
+                    })
+                }
+                if (seenRoutes.size >= 120) break
+            }
+            return { mode: 'bus', title, polylines, markers }
+        }
         title = `${t('Bus')} ${parsed.cityLabel || parsed.city} ${origStop}${destStop ? ` → ${destStop}` : ''}`
         const rawStops = await tdxGet(`${busPrefix}/Stop/${busScope}?$select=StopName,StopPosition&$format=JSON`, token, { ttlSec: TTL_7D })
         const list = Array.isArray(rawStops) ? rawStops : []
