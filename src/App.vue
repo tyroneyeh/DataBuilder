@@ -38,7 +38,10 @@
                                 : 'text-gray-700 dark:text-gray-200'
                         ]"
                     >
-                        <span class="truncate">{{ key }}</span>
+                        <span class="truncate flex items-center gap-1">
+                            <span v-if="isPlatformBioAvailable && isWorkspaceBiometricLocked(key)" class="shrink-0 text-xs">🔒</span>
+                            <span class="truncate">{{ key }}</span>
+                        </span>
                         <span v-if="key === currentStorageKey" class="shrink-0 text-xs">✓</span>
                     </button>
                     <div
@@ -48,27 +51,28 @@
                 </div>
             </div>
             <button
-                v-if="canUndo"
+                v-if="canUndo && !isCurrentWorkspaceLocked"
                 type="button"
                 @click="undo"
                 class="text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 active:bg-indigo-100 dark:active:bg-gray-700 px-2.5 sm:py-2 rounded transition-colors font-bold leading-none outline-none shrink-0"
                 :data-tooltip="translate('Undo') + ' (Ctrl+Z)'"
             >↩</button>
             <button
-                v-if="canRedo"
+                v-if="canRedo && !isCurrentWorkspaceLocked"
                 type="button"
                 @click="redo"
                 class="text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 active:bg-indigo-100 dark:active:bg-gray-700 px-2.5 sm:py-2 rounded transition-colors font-bold leading-none outline-none shrink-0"
                 :data-tooltip="translate('Redo') + ' (Ctrl+Shift+Z)'"
             >↪</button>
             <button
-                v-if="columns.length > 0"
+                v-if="columns.length > 0 && !isCurrentWorkspaceLocked"
                 type="button"
                 @click="pasteRowFromClipboard"
                 class="text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 active:bg-indigo-100 dark:active:bg-gray-700 px-2.5 sm:py-2 rounded transition-colors leading-none outline-none shrink-0"
                 :data-tooltip="translate('Paste to add a row')"
             >📋</button>
             <button
+                v-if="!isCurrentWorkspaceLocked"
                 type="button"
                 @click="addRow()"
                 class="text-green-600 hover:text-green-700 dark:text-green-500 dark:hover:text-green-400 active:bg-green-100 dark:active:bg-gray-700 px-2.5 sm:py-2 rounded transition-colors font-bold text-lg leading-none outline-none shrink-0"
@@ -90,11 +94,12 @@
                 class="absolute right-0 top-full w-[160px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-xl rounded-md z-[99] flex flex-col overflow-hidden transform origin-top-right"
             >
                 <button type="button" @click="openWorkspaceModal('add')" class="ws-menu-item text-gray-700 dark:text-gray-200 hover:bg-gray-100">➕ {{ translate('Add') }}</button>
-                <button type="button" @click="openWorkspaceModal('rename')" class="ws-menu-item text-gray-700 dark:text-gray-200 hover:bg-gray-100">✏️ {{ translate('Rename') }}</button>
-                <button type="button" @click="deleteWorkspace" class="ws-menu-item text-red-600 dark:text-red-400 hover:bg-red-50">✖ {{ translate('Delete') }}</button>
-                <button type="button" @click="mergeDuplicates()" class="ws-menu-item ws-menu-divider text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50">🔀 {{ translate('Merge Duplicates') }}</button>
-                <button type="button" @click="toggleAllNotes" class="ws-menu-item text-blue-600 dark:text-blue-400 hover:bg-blue-50">{{ areAllExpanded ? '🔼 ' + translate('Collapse All Notes') : '🔽 ' + translate('Expand All Notes') }}</button>
-                <button type="button" @click="clearStorage" class="ws-menu-item text-red-600 dark:text-red-400 hover:bg-red-50">🗑️ {{ translate('Clear Data') }}</button>
+                <button v-if="!isCurrentWorkspaceLocked" type="button" @click="openWorkspaceModal('rename')" class="ws-menu-item text-gray-700 dark:text-gray-200 hover:bg-gray-100">✏️ {{ translate('Rename') }}</button>
+                <button v-if="isPlatformBioAvailable" type="button" @click="toggleWorkspaceBiometricLock" :disabled="workspaceBioPending" class="ws-menu-item text-amber-600 dark:text-amber-400 hover:bg-amber-50">{{ isWorkspaceBiometricLocked(currentStorageKey) ? '🔓 ' + translate('Unlock Workspace') : '🔒 ' + translate('Biometric Lock') }}</button>
+                <button v-if="!isCurrentWorkspaceLocked" type="button" @click="deleteWorkspace" class="ws-menu-item text-red-600 dark:text-red-400 hover:bg-red-50">✖ {{ translate('Delete') }}</button>
+                <button v-if="!isCurrentWorkspaceLocked" type="button" @click="mergeDuplicates()" class="ws-menu-item ws-menu-divider text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50">🔀 {{ translate('Merge Duplicates') }}</button>
+                <button v-if="!isCurrentWorkspaceLocked" type="button" @click="toggleAllNotes" class="ws-menu-item text-blue-600 dark:text-blue-400 hover:bg-blue-50">{{ areAllExpanded ? '🔼 ' + translate('Collapse All Notes') : '🔽 ' + translate('Expand All Notes') }}</button>
+                <button v-if="!isCurrentWorkspaceLocked" type="button" @click="clearStorage" class="ws-menu-item text-red-600 dark:text-red-400 hover:bg-red-50">🗑️ {{ translate('Clear Data') }}</button>
                 <button type="button" @click="openSampleTemplatesFromMenu" class="ws-menu-item ws-menu-divider text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50">✨ {{ translate('Sample Templates') }}</button>
                 <button type="button" @click="startOnboardingTour(true)" class="ws-menu-item text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50">📖 {{ translate('User Guide') }}</button>
             </div>
@@ -104,6 +109,21 @@
 
 </div>
 
+<div v-if="isCurrentWorkspaceLocked" class="my-8 mx-auto max-w-sm px-6 py-10 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg text-center flex flex-col items-center gap-3 print:hidden">
+    <div class="w-16 h-16 rounded-full bg-amber-50 dark:bg-amber-900/30 flex items-center justify-center text-3xl">🔒</div>
+    <div class="text-lg font-extrabold text-gray-900 dark:text-white break-all">{{ currentStorageKey }}</div>
+    <p class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">{{ translate('This workspace is protected by biometric authentication.') }}</p>
+    <button
+        type="button"
+        @click="unlockCurrentWorkspace"
+        :disabled="workspaceBioPending"
+        class="mt-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-md transition-all disabled:opacity-60 flex items-center gap-2"
+    >
+        <span :class="workspaceBioPending ? 'animate-spin' : ''">{{ workspaceBioPending ? '⏳' : '🔓' }}</span>
+        <span>{{ translate('Verify & Unlock') }}</span>
+    </button>
+</div>
+<template v-else>
 <h3 v-if="isPrinting" class="font-bold text-center">{{ currentStorageKey }}</h3>
 
 <SummaryPanel v-if="hasOpenedSummary" :ctx="summaryCtx" />
@@ -2088,6 +2108,7 @@
     </div>
 </div>
 </div>
+</template>
 <OnboardingTour v-if="onboardingTour.isOpen" :tour="onboardingTour" :steps="onboardingTourSteps" :is-printing="isPrinting" @close="closeOnboardingTour" @prev="prevOnboardingStep" @next="nextOnboardingStep" />
 <SamplePickerModal v-if="samplePickerModal.isOpen" :modal="samplePickerModal" :lang="currentLanguage" @confirm="confirmSamplePicker" @skip="skipSamplePicker" />
 <div v-if="gcalRecurringScopeModal.isOpen"
@@ -3602,19 +3623,52 @@ export default {
         }
         
         const WEBAUTHN_CRED_KEY = 'ty_webauthn_platform_cred_id'
+        const BIO_LOCKED_WORKSPACES_KEY = 'ty_bio_locked_workspaces'
         const BIO_VERIFY_GRACE_MS = 5 * 60 * 1000
         let biometricVerifiedAt = 0
         const isBioGraceActive = () => Date.now() - biometricVerifiedAt < BIO_VERIFY_GRACE_MS
+        const isPlatformBioAvailable = ref(false)
+        const isPlatformBioChecked = ref(false)
+        const biometricLockedWorkspaces = ref((() => {
+            try {
+                const raw = localStorage.getItem(BIO_LOCKED_WORKSPACES_KEY)
+                const arr = raw ? JSON.parse(raw) : []
+                return Array.isArray(arr) ? arr.filter(k => typeof k === 'string' && k) : []
+            } catch {
+                return []
+            }
+        })())
+        const unlockedBioWorkspaces = reactive(new Set())
+        const workspaceBioPending = ref(false)
+        watch(biometricLockedWorkspaces, (list) => {
+            try {
+                if (list && list.length) localStorage.setItem(BIO_LOCKED_WORKSPACES_KEY, JSON.stringify(list))
+                else localStorage.removeItem(BIO_LOCKED_WORKSPACES_KEY)
+            } catch {}
+        }, { deep: true })
+
+        const isWorkspaceBiometricLocked = (key) => Boolean(key && biometricLockedWorkspaces.value.includes(key))
+        const isCurrentWorkspaceLocked = computed(() => Boolean(
+            currentStorageKey.value &&
+            biometricLockedWorkspaces.value.includes(currentStorageKey.value) &&
+            !unlockedBioWorkspaces.has(currentStorageKey.value) &&
+            (!isPlatformBioChecked.value || isPlatformBioAvailable.value)
+        ))
 
         const platformAuthenticatorAvailablePromise = (async () => {
             try {
                 if (typeof PublicKeyCredential === 'undefined' || !navigator.credentials) return false
                 if (PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
-                    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+                    const ok = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+                    isPlatformBioAvailable.value = Boolean(ok)
+                    return ok
                 }
+                isPlatformBioAvailable.value = true
                 return true
             } catch {
                 return false
+            } finally {
+                isPlatformBioChecked.value = true
             }
         })()
 
@@ -3664,8 +3718,8 @@ export default {
             localStorage.setItem(WEBAUTHN_CRED_KEY, credId)
         }
 
-        const verifyUserWithBiometrics = async () => {
-            if (isBioGraceActive()) return true
+        const verifyUserWithBiometrics = async (force = false) => {
+            if (!force && isBioGraceActive()) return true
             if (typeof PublicKeyCredential === 'undefined' || !navigator.credentials) return true
             if (!(await platformAuthenticatorAvailablePromise)) return true
 
@@ -3699,6 +3753,37 @@ export default {
                     localStorage.removeItem(WEBAUTHN_CRED_KEY)
                 }
                 return false
+            }
+        }
+        const unlockCurrentWorkspace = async () => {
+            const key = currentStorageKey.value
+            if (!key || !isCurrentWorkspaceLocked.value || workspaceBioPending.value) return
+            workspaceBioPending.value = true
+            try {
+                const verified = await verifyUserWithBiometrics(true)
+                if (verified) unlockedBioWorkspaces.add(key)
+            } finally {
+                workspaceBioPending.value = false
+            }
+        }
+
+        const toggleWorkspaceBiometricLock = async () => {
+            isWorkspaceMenuOpen.value = false
+            const key = currentStorageKey.value
+            if (!key || !isPlatformBioAvailable.value || workspaceBioPending.value) return
+            workspaceBioPending.value = true
+            try {
+                const verified = await verifyUserWithBiometrics(true)
+                if (!verified) return
+                if (biometricLockedWorkspaces.value.includes(key)) {
+                    biometricLockedWorkspaces.value = biometricLockedWorkspaces.value.filter(k => k !== key)
+                    unlockedBioWorkspaces.delete(key)
+                } else {
+                    biometricLockedWorkspaces.value = [...biometricLockedWorkspaces.value, key]
+                    unlockedBioWorkspaces.add(key)
+                }
+            } finally {
+                workspaceBioPending.value = false
             }
         }
         const onCellPasswordClick = async (row, col) => {
@@ -8808,6 +8893,13 @@ export default {
             }
             localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
             googleSyncEnabledWorkspaces.value = googleSyncEnabledWorkspaces.value.map(key => key === oldKey ? newName : key)
+            if (biometricLockedWorkspaces.value.includes(oldKey)) {
+                biometricLockedWorkspaces.value = biometricLockedWorkspaces.value.map(key => key === oldKey ? newName : key)
+                if (unlockedBioWorkspaces.has(oldKey)) {
+                    unlockedBioWorkspaces.delete(oldKey)
+                    unlockedBioWorkspaces.add(newName)
+                }
+            }
 
             currentStorageKey.value = newName
             tempKey.value = newName
@@ -8838,6 +8930,10 @@ export default {
             }
             localStorage.setItem('TY_TABLE_MASTER_KEY_LIST', JSON.stringify(savedKeysList.value))
             googleSyncEnabledWorkspaces.value = googleSyncEnabledWorkspaces.value.filter(key => key !== targetKey)
+            if (biometricLockedWorkspaces.value.includes(targetKey)) {
+                biometricLockedWorkspaces.value = biometricLockedWorkspaces.value.filter(key => key !== targetKey)
+                unlockedBioWorkspaces.delete(targetKey)
+            }
 
             debouncedSave.cancel()
             saveScrollPosition.cancel()
@@ -17749,6 +17845,7 @@ export default {
                 relativeNowTick.value = Date.now()
                 biometricVerifiedAt = 0
                 unlockedPasswordCells.clear()
+                unlockedBioWorkspaces.clear()
                 processRecurringRows(true)
                 checkAndAutoSyncAll()
                 flushPendingCalendarSyncs(false)
@@ -18366,6 +18463,12 @@ export default {
             changeStorageKey,
             savedKeysList,
             isWorkspaceMenuOpen,
+            isPlatformBioAvailable,
+            isWorkspaceBiometricLocked,
+            isCurrentWorkspaceLocked,
+            workspaceBioPending,
+            unlockCurrentWorkspace,
+            toggleWorkspaceBiometricLock,
             workspaceModalRef,
             workspaceModal,
             openWorkspaceModal,
