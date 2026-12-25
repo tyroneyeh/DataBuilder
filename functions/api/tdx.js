@@ -2437,51 +2437,86 @@ const extractMoenvRecords = (data) => {
     return []
 }
 
-const fetchMoenvToilets = async (cityZh, apiKey) => {
-    if (!apiKey || !cityZh) return null
-    const cacheKey = `/__moenv_toilet/${cityZh}`
+const MOENV_COUNTY_CODE_MAP = {
+    Taipei: '63000',
+    Kaohsiung: '64000',
+    NewTaipei: '65000',
+    Taichung: '66000',
+    Tainan: '67000',
+    Taoyuan: '68000',
+    YilanCounty: '10002',
+    HsinchuCounty: '10004',
+    MiaoliCounty: '10005',
+    ChanghuaCounty: '10007',
+    NantouCounty: '10008',
+    YunlinCounty: '10009',
+    ChiayiCounty: '10010',
+    PingtungCounty: '10013',
+    TaitungCounty: '10014',
+    HualienCounty: '10015',
+    PenghuCounty: '10016',
+    Keelung: '10017',
+    Hsinchu: '10018',
+    Chiayi: '10020',
+    KinmenCounty: '09020',
+    LienchiangCounty: '09007'
+}
+
+const fetchMoenvToilets = async (cityCode, cityZh, apiKey) => {
+    if (!apiKey || (!cityCode && !cityZh)) return { records: null, error: '' }
+    const countyCode = MOENV_COUNTY_CODE_MAP[cityCode] || ''
+    const cacheKey = `/__moenv_toilet/${countyCode || cityZh}`
     const mem = tdxMemCache.get(cacheKey)
-    if (mem && mem.expiresAt > Date.now()) return mem.data
+    if (mem && mem.expiresAt > Date.now()) return { records: mem.data, error: '' }
 
     const targetNorm = normalizeZh(cityZh)
-    const cityVariants = [cityZh]
-    const alt = cityZh.replace(/臺/g, '台')
-    if (alt !== cityZh) cityVariants.push(alt)
+    const filterValues = []
+    if (countyCode) filterValues.push(countyCode)
+    if (cityZh) {
+        filterValues.push(cityZh)
+        const alt = cityZh.replace(/臺/g, '台')
+        if (alt !== cityZh) filterValues.push(alt)
+    }
+    const isCountyMatch = (r) => {
+        const val = String(r?.county ?? r?.County ?? '').trim()
+        if (!val) return false
+        if (countyCode && val === countyCode) return true
+        return normalizeZh(val) === targetNorm
+    }
+    let lastError = ''
 
-    // Try MOENV v2 filters with both lowercase and capitalized field names
-    for (const fieldName of ['county', 'County']) {
-        for (const c of cityVariants) {
+    // Try MOENV v2 filters with county code first, then county name
+    for (const val of filterValues) {
+        for (const fieldName of ['county', 'County']) {
             try {
-                const url = `https://data.moenv.gov.tw/api/v2/fac_p_07?format=json&limit=1000&filters=${fieldName},EQ,${encodeURIComponent(c)}&api_key=${encodeURIComponent(apiKey)}`
-                const resp = await fetch(url, { headers: { 'Accept': 'application/json' }, signal: AbortSignal.timeout(9000) })
-                if (!resp.ok) continue
+                const url = `https://data.moenv.gov.tw/api/v2/fac_p_07?format=json&limit=1000&filters=${fieldName},EQ,${encodeURIComponent(val)}&api_key=${encodeURIComponent(apiKey)}`
+                const resp = await fetch(url, {
+                    headers: { 'Accept': 'application/json', 'User-Agent': 'TY-DataBuilder/1.0' },
+                    signal: AbortSignal.timeout(9000)
+                })
+                if (!resp.ok) {
+                    const txt = await resp.text().catch(() => '')
+                    lastError = `HTTP ${resp.status}${txt ? `: ${txt.slice(0, 120)}` : ''}`
+                    continue
+                }
                 const data = await resp.json()
                 const records = extractMoenvRecords(data)
                 if (records.length) {
-                    const matched = records.filter(r => normalizeZh(r?.county ?? r?.County ?? '') === targetNorm)
-                    const finalList = matched.length ? matched : records
-                    setMemCache(cacheKey, finalList, TTL_1D)
-                    return finalList
+                    const matched = records.filter(isCountyMatch)
+                    if (matched.length) {
+                        setMemCache(cacheKey, matched, TTL_1D)
+                        return { records: matched, error: '' }
+                    }
                 }
-            } catch {}
+                const apiMsg = String(data?.message || data?.error || data?.Message || '').trim()
+                if (apiMsg) lastError = apiMsg
+            } catch (err) {
+                lastError = err?.cause?.code || err?.code || err?.message || 'Fetch failed'
+            }
         }
     }
 
-    // Fallback: fetch unfiltered page and filter by county locally
-    try {
-        const url = `https://data.moenv.gov.tw/api/v2/fac_p_07?format=json&limit=1000&offset=0&api_key=${encodeURIComponent(apiKey)}`
-        const resp = await fetch(url, { headers: { 'Accept': 'application/json' }, signal: AbortSignal.timeout(9000) })
-        if (resp.ok) {
-            const data = await resp.json()
-            const records = extractMoenvRecords(data)
-            const matched = records.filter(r => normalizeZh(r?.county ?? r?.County ?? '') === targetNorm)
-            if (matched.length) {
-                setMemCache(cacheKey, matched, TTL_1D)
-                return matched
-            }
-        }
-    } catch {}
-    return null
+    return { records: null, error: lastError || `0 matched for ${cityZh} (${countyCode || 'no code'})` }
 }
 
 const queryAmenity = async (parsed, date, time, { useZh, t }, userCoords = null, env = null, bodyMoenvKey = '') => {
@@ -2496,15 +2531,20 @@ const queryAmenity = async (parsed, date, time, { useZh, t }, userCoords = null,
     const defaultName = scope === 'water' ? t('Water Dispenser') : t('Restrooms')
 
     let mapped = []
+    let moenvError = ''
     const moenvKey = String(bodyMoenvKey || env?.MOENV_API_KEY || '').trim()
     if (scope === 'toilet' && moenvKey && parsed.city) {
-        const records = await fetchMoenvToilets(cityZh, moenvKey)
+        const moenvRes = await fetchMoenvToilets(cityCode, cityZh, moenvKey)
+        const records = moenvRes?.records
+        moenvError = moenvRes?.error || ''
         if (records && records.length) {
             mapped = records.map(r => {
-                const rawLat = r?.latitude ?? r?.Latitude
-                const rawLng = r?.longitude ?? r?.Longitude
-                const lat = Number.isFinite(Number(rawLat)) ? Number(rawLat) : null
-                const lng = Number.isFinite(Number(rawLng)) ? Number(rawLng) : null
+                const rawLat = r?.latitude ?? r?.Latitude ?? r?.lat ?? r?.Lat
+                const rawLng = r?.longitude ?? r?.Longitude ?? r?.lng ?? r?.lon ?? r?.Lon
+                const parsedLat = rawLat !== '' && rawLat != null ? Number(rawLat) : NaN
+                const parsedLng = rawLng !== '' && rawLng != null ? Number(rawLng) : NaN
+                const lat = Number.isFinite(parsedLat) && parsedLat !== 0 ? parsedLat : null
+                const lng = Number.isFinite(parsedLng) && parsedLng !== 0 ? parsedLng : null
                 const name = String(r?.name ?? r?.Name ?? '').trim() || defaultName
                 const address = String(r?.address ?? r?.Address ?? '').trim()
                 const grade = String(r?.grade ?? r?.Grade ?? '').trim()
@@ -2607,7 +2647,7 @@ const queryAmenity = async (parsed, date, time, { useZh, t }, userCoords = null,
     const locDisplay = hasCoords && !parsed.city
         ? t('Nearby')
         : (useZh ? (parsed.cityLabel || cityZh) : cityCode)
-    return {
+    const result = {
         mode: 'amenity',
         amenityScope: scope,
         title: `${defaultName} ${locDisplay}${parsed.keyword ? ` (${parsed.keyword})` : ''}`,
@@ -2616,6 +2656,14 @@ const queryAmenity = async (parsed, date, time, { useZh, t }, userCoords = null,
         totalCount: filtered.length,
         items
     }
+    if (moenvError) {
+        result.alerts = [{
+            title: `MOENV API: ${moenvError}`,
+            description: useZh ? '環境部 API 未回傳資料，已自動改用 OpenStreetMap。' : 'MOENV API unavailable; fell back to OpenStreetMap.',
+            level: 2
+        }]
+    }
+    return result
 }
 
 const haversineMeters = (lat1, lng1, lat2, lng2) => {

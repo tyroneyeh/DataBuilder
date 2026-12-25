@@ -105,6 +105,27 @@ export function createTdxModule(ctx) {
                 reqBody.isHoliday = await resolveIsOfficeHoliday(date)
             }
             if (cachedFareEntry) reqBody.skipFare = true
+            if (tdxPicker.value.userLat == null || tdxPicker.value.userLng == null) {
+                const activeMode = tdxPicker.value.mode || inferredMode
+                if (['amenity', 'tourism', 'ev', 'parking', 'bike', 'road'].includes(activeMode) && navigator?.geolocation) {
+                    try {
+                        const perm = navigator.permissions ? await navigator.permissions.query({ name: 'geolocation' }) : null
+                        if (perm?.state === 'granted') {
+                            const pos = await new Promise((resolve, reject) => {
+                                navigator.geolocation.getCurrentPosition(resolve, reject, {
+                                    enableHighAccuracy: false,
+                                    timeout: 2500,
+                                    maximumAge: 180000
+                                })
+                            })
+                            if (Number.isFinite(pos?.coords?.latitude) && Number.isFinite(pos?.coords?.longitude)) {
+                                tdxPicker.value.userLat = pos.coords.latitude
+                                tdxPicker.value.userLng = pos.coords.longitude
+                            }
+                        }
+                    } catch {}
+                }
+            }
             if (tdxPicker.value.userLat != null && tdxPicker.value.userLng != null) {
                 reqBody.lat = tdxPicker.value.userLat
                 reqBody.lng = tdxPicker.value.userLng
