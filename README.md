@@ -26,12 +26,12 @@
     * **計算欄位**：支援 `A + B`、`A − B`、`A × B`、`A ÷ B`、`A × B × C`（加法／減法亦支援**日期與時間運算**），且**運算欄位可巢狀引用其他運算欄位**，搭配每欄可設定的小數位數（Auto / 0–4 位）自動即時算出小計與總額。
     * 欄位刪除時會自動檢查相依性，避免弄壞既有公式。
 * **✨ 內建範例樣板（Sample Templates）**：提供購物清單、記帳、待辦、測驗、通勤、點菜（菜單查表）等範例，首次使用或從工作區 `•••` 選單即可一鍵載入。
-* **📝 測驗作答欄位（Quiz Answer）**：可連結任意答案表工作區，支援**文字、選擇題（數值／文字分組自然排序）、是非題（`O`/`X`）**三種模式與即時／測驗批改；答錯時直接以綠色虛線框標示正解，並內建**答對／答錯音效**、**題目與選項語音播報**及 `Auto ↓` 答對後自動跳下一題。
-* **🚆 TDX 台灣交通欄位（BYOK）**：涵蓋 **高鐵、台鐵（含即時誤點與 1 次轉乘規劃）、捷運／輕軌、公車與公路客運（含起訖直達路線）、航空、渡輪、YouBike 2.0 / 2.0E、路外／路邊停車** 8 大模式；提供高鐵／台鐵／捷運起訖票價、**全螢幕待機發車看板（含防誤觸鎖定、倒數／定時發車提醒、桌機子母視窗置頂、可點選班次、誤點與 10 分鐘緩衝）**、班次與儲存格即時剩餘時間倒數（`⏳ HH:MM`）、起訖自動完成選單、**Leaflet + OpenStreetMap 全螢幕路線線型圖（支援地圖選站與 KML 匯出）**、國定假日感知時刻表、📍 GPS 最近站點定位與自訂時刻表子表。
+* **📝 測驗作答欄位（Quiz Answer）**：可連結任意答案表工作區，支援**文字、選擇題（數值／文字分組自然排序）、是非題（`O`/`X`）**三種模式與即時／測驗批改；答錯時直接以綠色虛線框標示正解，並內建**鍵盤快捷鍵**、**自動切換列計時器**、**答對／答錯音效**、**正解題目語音播報（是非題唸對／錯）**與 `Auto ↓` 自動標亮正解文字並跳下一題。
+* **🚆 TDX 台灣交通與生活查詢欄位（BYOK）**：涵蓋 **高鐵、台鐵（含即時誤點與 1 次轉乘規劃）、捷運／輕軌、公車／公路客運／台灣好行（含起訖直達路線與全路線地圖點擊切換）、航空、渡輪、YouBike 2.0 / 2.0E、路外／路邊停車、⚡ EV 充電樁（規格／費率／即時空位）、🏖️ 觀光（景點／餐飲／活動含詳細連結）、🛣️ 即時路況與 CCTV 影像、🚻 公廁與飲水機（OSM + 選填環境部 `FAC_P_07` API Key）** 12 大模式；提供**即時營運通阻橫幅**、高鐵／台鐵／捷運起訖票價、**全螢幕待機發車看板（含即時列車／公車路線地圖、防誤觸鎖定、倒數／定時發車提醒、桌機與行動子母視窗置頂、可點選班次、誤點與 10 分鐘緩衝）**、班次與儲存格即時剩餘時間倒數（`⏳ HH:MM`）、**Leaflet + OpenStreetMap 全螢幕路線圖（支援地圖選站與 KML 匯出）**、國定假日感知時刻表、📍 GPS 自動定位與距離排序，以及自訂時刻表子表。
 * **🎨 互動白板欄位（vue-konva）**：支援畫筆、螢光筆、橡皮擦、直線、箭頭、文字與 **8 種圖形選單**（矩形、圓形、三角形、菱形、六邊形、五角星、愛心、對話框，含填色開關）；支援插入／貼上相片、物件選取移動／縮放／旋轉／刪除、白底／格線／黑底切換、復原重做、匯出 PNG 與手機直向滿版畫布。
 * **⏱️ 計時器 & 📋 智慧貼上 / URL 快速新增**：內建跨頁持續計時的碼錶欄位；支援一鍵剪貼簿智慧貼上新增一筆（JSON、`欄位: 值`、TSV、純文字）與 `/add?json=...` URL 快速新增，方便搭配 iOS Siri 捷徑自動化記帳。
 * **🔢 TOTP 一次性密碼欄位**：貼上 `otpauth://` URI 或 Base32 secret 即自動產生 6 碼驗證碼，附 30 秒倒數進度條與點擊複製，登入 2FA 帳號免切換驗證器 App。
-* **🔐 密碼欄位 + 生物辨識**：密碼欄位預設遮蔽，點擊時透過 **WebAuthn** 喚起 Face ID / Touch ID / Android 生物辨識解鎖；驗證成功後 5 分鐘內免重複驗證，匯出 JSON/CSV 時亦會把關。
+* **🔐 密碼欄位 & 工作區生物辨識鎖**：密碼欄位預設遮蔽，點擊時透過 **WebAuthn** 喚起 Face ID / Touch ID / Android 生物辨識解鎖（5 分鐘寬限期，匯出 JSON/CSV 亦會把關）；並支援在工作區 `•••` 選單為個別工作區啟用**生物驗證鎖定**，未驗證前完全隱藏資料並於退回背景時自動重鎖。
 * **🔗 革命性的無伺服器分享**：
     * **整表分享 & 分段 QR Code 傳輸**：將整張表格壓縮編碼產生分享連結或**分段多碼 QR Code**，並支援在 PWA 內直接以 1080p 相機掃描匯入。
     * **單筆分享**：支援針對「特定一列資料」產生專屬 QR Code，對方掃描即可將該筆資料匯入他的設備。
@@ -39,8 +39,8 @@
     * 圓餅圖、堆疊長條圖、趨勢折線圖、日期熱力圖與月曆檢視（支援滑動換月、點擊月份／星期標籤篩選、跨日事件長條與 Google Calendar 雙向同步／國定假日圖層）。
     * 支援日/週/月/季/半年/年多種時間粒度、類別預算 vs 實際進度環、收支結餘顯示、圖例排名/預算迷你環/點擊顯隱、可收合資料表僅列印摘要與 🙈 數值隱私模式。
 * **🧮 Excel 風格編輯體驗**：
-    * 儲存格範圍框選、桌機右鍵 ActionMenu、`F2` **計算機／🎯 計分器視窗**、`Ctrl+C/X/V` 複製/剪下/貼上、`Ctrl+Z/Y` 復原/重做、`Ctrl+A` 全選、週期重複（支援自訂天數與結束日期）。
-    * 全文篩選 + 各欄位型態篩選（有/無照片、勾選狀態、評分、進度、作答狀態等），篩選列連按兩次 `Ctrl+F` 可呼出瀏覽器原生搜尋。
+    * 儲存格範圍框選、桌機右鍵 ActionMenu、`F2` **計算機（含 5/10/50/100/500/1000 快捷金額與相對百分比運算）／🎯 計分器視窗**、`Ctrl+C/X/V` 複製/剪下/貼上、`Ctrl+Z/Y` 復原/重做、`Ctrl+A` 全選、週期重複（支援自訂天數與結束日期）、浮動捲動（頂端／上一頁／下一頁／底端）。
+    * 全文篩選 + 各欄位型態篩選（有/無照片、勾選狀態、評分、進度、作答狀態等），支援**🎲 隨機挑選（去重等機率輪盤動畫）**、篩選時保留剛新增／貼上列，篩選列連按兩次 `Ctrl+F` 可呼出瀏覽器原生搜尋。
     * **Monaco Markdown 備註編輯器**（支援可勾選待辦清單、全螢幕展開、即時分欄預覽、搜尋取代）與 ⤢ 展開編輯 Modal（支援 🔊 自動向下語音朗讀與語音同步打字機效果）。
 * **💾 完整資料管理**：JSON / CSV 匯入與匯出（含 BOM 相容 Excel）、同名品項一鍵合併、智慧備註串接（支援 Markdown 渲染）。
 * **🐙 GitHub Gist 雲端同步 (BYOS)**：
@@ -124,12 +124,12 @@ A powerful, ultra-lightweight, and **Serverless** single-page dynamic table and 
     * **Calculate columns**: `A + B`, `A − B`, `A × B`, `A ÷ B`, `A × B × C` (`Add`/`Minus` also support **date & time arithmetic**) — calc columns can **nest inside other calc columns**, with per-column decimal places (Auto / 0–4).
     * Deleting a column automatically checks dependents to protect existing formulas.
 * **✨ Built-in Sample Templates**: Starter templates for Shopping, Expense, Todo, Quiz, Commute, and Order/Menu lookup — accessible on first launch or from the workspace `•••` menu.
-* **📝 Quiz Answer Column**: Link to any answer-key workspace with **text, multiple-choice (grouped numeric/text natural sorting), and True/False (`O`/`X`)** modes plus instant/exam grading, dashed green correct-option highlights, **Web Audio correct/wrong sound effects**, **question & choice TTS readout**, and `Auto ↓` auto-advance on correct answers.
-* **🚆 TDX Taiwan Transit Column (BYOK)**: Covers 8 transit modes — **THSR, TRA (with live delays & 1-transfer routing), MRT / LRT, City & InterCity Bus (including direct `From → To` route lookup), Flight, Ferry, YouBike 2.0 / 2.0E, and Off-Street / On-Street Parking** — with OD fare display, **fullscreen Standby Departure Board** (lock toggle, countdown/fixed-time reminders, desktop Document PiP mini window, selectable departures, delay + 10m grace window), live departure countdowns (`⏳ HH:MM`), origin/destination autocomplete, **fullscreen Leaflet + OpenStreetMap route maps (with station picking & KML export)**, national holiday-aware schedules, GPS nearest-station auto-locate, and custom timetable sub-tables.
+* **📝 Quiz Answer Column**: Link to any answer-key workspace with **text, multiple-choice (grouped numeric/text natural sorting), and True/False (`O`/`X`)** modes plus instant/exam grading, **keyboard shortcuts**, **auto-starting row timers**, dashed green correct-option highlights, **Web Audio correct/wrong sound effects**, **correct-option TTS readout**, and `Auto ↓` auto-highlighting + auto-advance on correct answers.
+* **🚆 TDX Taiwan Transit & Local Lookup Column (BYOK)**: Covers 12 modes — **THSR, TRA (with live delays & 1-transfer routing), MRT / LRT, City / InterCity / TaiwanTrip Bus (including direct `From → To` route lookup & interactive all-routes map), Flight, Ferry, YouBike 2.0 / 2.0E, Off-Street / On-Street Parking, ⚡ EV Charging (connector specs, rates & live availability), 🏖️ Tourism (Attractions, Dining, Events with detail links), 🛣️ Road Traffic & Live CCTV, and 🚻 Public Restrooms & Water Dispensers (OSM + optional Taiwan MOENV `FAC_P_07` API Key)** — with **real-time Service Alert banners**, OD fare display, **fullscreen Standby Departure Board** (live train/bus route map, lock toggle, countdown/fixed-time reminders, desktop & mobile PiP mini window, selectable departures, delay + 10m grace window), live departure countdowns (`⏳ HH:MM`), **fullscreen Leaflet + OpenStreetMap route maps (with station picking & KML export)**, national holiday-aware schedules, GPS auto-locate & distance sorting, and custom timetable sub-tables.
 * **🎨 Interactive Whiteboard Column (vue-konva)**: Vector drawing modal with pen, highlighter, eraser, line, arrow, text, and an **8-shape picker** (rectangle, circle, triangle, diamond, hexagon, star, heart, callout, with fill toggle), photo insertion & clipboard image paste, object select/move/resize/rotate/delete, white/grid/dark backgrounds, undo/redo, PNG export, and full-screen portrait mobile canvas.
 * **⏱️ Timer & 📋 Smart Clipboard Paste / URL Quick Add**: Persistent stopwatch column plus one-tap clipboard paste to add rows (JSON, `key: value`, TSV, plain text) and `/add?json=...` URL quick-add parameters for iOS Siri Shortcuts automation.
 * **🔢 TOTP One-Time Password Column**: Paste an `otpauth://` URI or Base32 secret to auto-generate 6-digit codes with a 30-second countdown progress bar and click-to-copy — 2FA codes without switching authenticator apps.
-* **🔐 Password Fields + Biometrics**: Password cells are masked by default; tapping triggers **WebAuthn** (Face ID / Touch ID / Android biometrics) to unlock. Verified sessions stay unlocked for 5 minutes, and JSON/CSV exports are gated by the same check.
+* **🔐 Password Fields & Per-Workspace Biometric Lock**: Password cells are masked by default; tapping triggers **WebAuthn** (Face ID / Touch ID / Android biometrics) to unlock (5-minute grace window, also gating JSON/CSV exports). Individual workspaces can also be protected with a **Biometric Lock** from the workspace `•••` menu, hiding all workspace data until verified and auto-locking when returning from background.
 * **🔗 Revolutionary Serverless Sharing**:
     * **Full Table & Chunked QR Transfer**: Compress and encode tables into sharing links or **chunked multi-QR codes**, with an **in-PWA 1080p QR import scanner** for offline transfer.
     * **Single Row Share**: Generate a QR Code for a single row so others can scan and import it directly.
@@ -137,8 +137,8 @@ A powerful, ultra-lightweight, and **Serverless** single-page dynamic table and 
     * Pie, stacked bar, trend line, date heatmap, and calendar view (swipe-to-change-month, clickable month/weekday filter labels, multi-day spanning bars, and 2-way Google Calendar sync + holiday layers).
     * Day/week/month/quarter/half-year/year granularity, category budget-vs-actual rings, income/expense balance, ranked legend with budget mini-donuts, collapsible data table for summary-only printing, and 🙈 privacy mode.
 * **🧮 Excel-Style Editing**:
-    * Range selection, desktop right-click ActionMenu, `F2` **Calculator / 🎯 Score Tally modal**, `Ctrl+C/X/V` copy/cut/paste, `Ctrl+Z/Y` undo/redo, `Ctrl+A` select all, and recurring schedules (with custom day intervals & end dates).
-    * Full-text filter plus per-type filters (has/no photo, checkbox, rating, progress, quiz status, etc.), with second `Ctrl+F` opening browser native find.
+    * Range selection, desktop right-click ActionMenu, `F2` **Calculator (with quick amount buttons `5/10/50/100/500/1000` & relative percentage math) / 🎯 Score Tally modal**, `Ctrl+C/X/V` copy/cut/paste, `Ctrl+Z/Y` undo/redo, `Ctrl+A` select all, recurring schedules (with custom day intervals & end dates), and floating Page Up/Down scroll controls.
+    * Full-text filter plus per-type filters (has/no photo, checkbox, rating, progress, quiz status, etc.), **🎲 Random Row Picker** (deduplicated equal-probability roulette animation), pinned newly added/pasted rows while filtered, and second `Ctrl+F` opening browser native find.
     * **Monaco Markdown Notes** (interactive task-list checkboxes, fullscreen expand, live split preview, find/replace) and ⤢ expand editor modal with 🔊 auto read-down-column & speech-synced typing effect.
 * **💾 Data Management**: JSON/CSV import & export (BOM for Excel), one-click merge of duplicate items with smart note concatenation (with Markdown rendering).
 * **🐙 GitHub Gist Cloud Sync (BYOS)**:
