@@ -386,19 +386,21 @@ export default {
             }, 20)
         }
 
-        const autoResize = () => {
-            const el = inputRef.value
+        const resizeTextarea = (el) => {
             if (!el || el.tagName !== 'TEXTAREA') return
+            const cs = getComputedStyle(el)
+            const borderY = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0)
+            const maxH = parseFloat(cs.maxHeight) || Infinity
+            el.style.overflowY = 'hidden'
             el.style.height = 'auto'
-            el.style.height = `${el.scrollHeight}px`
+            const needed = Math.ceil(el.scrollHeight + borderY)
+            el.style.height = `${needed}px`
+            el.style.overflowY = needed > maxH ? 'auto' : 'hidden'
         }
 
-        const autoResizeSource = () => {
-            const el = sourceInputRef.value
-            if (!el || el.tagName !== 'TEXTAREA') return
-            el.style.height = 'auto'
-            el.style.height = `${el.scrollHeight}px`
-        }
+        const autoResize = () => resizeTextarea(inputRef.value)
+
+        const autoResizeSource = () => resizeTextarea(sourceInputRef.value)
 
         watch(() => [props.modal.isOpen, props.modal.rowId, props.modal.colId], ([open]) => {
             if (open) {
