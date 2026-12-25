@@ -1,7 +1,7 @@
 {
   "name": "ty-data-builder",
   "private": true,
-  "version": "1.14.83",
+  "version": "1.14.84",
   "type": "module",
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
@@ -31,6 +31,7 @@
     "monaco-editor": "^0.58.0",
     "qrcode": "^1.5.4",
     "tesseract.js": "^7.0.0",
+    "tyme4ts": "^1.5.7",
     "vue": "^3.5.48",
     "vue-konva": "^4.0.1",
     "workbox-window": "^7.4.1"

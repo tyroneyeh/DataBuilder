@@ -419,13 +419,19 @@
                             type="button"
                             @click="isCalendarLayersMenuOpen = !isCalendarLayersMenuOpen"
                             class="h-[26px] px-2 rounded-md text-[11px] font-bold flex items-center gap-1 border transition-colors whitespace-nowrap"
-                            :class="(isCalendarHolidaysVisible || (googleCalendarPullWsKey && isGoogleCalendarOverlayEnabled))
+                            :class="(isCalendarHolidaysVisible || isCalendarAlmanacVisible || (googleCalendarPullWsKey && isGoogleCalendarOverlayEnabled))
                                 ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-700 hover:bg-indigo-100 dark:hover:bg-indigo-900/60'
                                 : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
                             :data-tooltip="translate('Layers')"
                         >🗂️ {{ translate('Layers') }}</button>
                         <div v-if="isCalendarLayersMenuOpen" @click="isCalendarLayersMenuOpen = false" class="fixed inset-0 z-40"></div>
                         <div v-if="isCalendarLayersMenuOpen" class="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-56 max-w-[calc(100vw-2rem)] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-xl p-2 z-50 space-y-1.5 text-xs">
+                            <div class="flex items-center justify-between gap-2 px-1.5 py-1 rounded hover:bg-gray-50 dark:hover:bg-gray-700/60">
+                                <label class="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1 text-gray-700 dark:text-gray-200 font-medium">
+                                    <input type="checkbox" v-model="isCalendarAlmanacVisible" class="w-3.5 h-3.5 text-amber-500 rounded border-gray-300 dark:border-gray-600 cursor-pointer shrink-0">
+                                    <span class="truncate">🏮 {{ translate('Lunar') }}</span>
+                                </label>
+                            </div>
                             <div class="flex items-center justify-between gap-2 px-1.5 py-1 rounded hover:bg-gray-50 dark:hover:bg-gray-700/60">
                                 <label class="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1 text-gray-700 dark:text-gray-200 font-medium">
                                     <input type="checkbox" v-model="isCalendarHolidaysVisible" class="w-3.5 h-3.5 text-rose-500 rounded border-gray-300 dark:border-gray-600 cursor-pointer shrink-0">
@@ -566,6 +572,17 @@
                                                 : 'text-gray-600 dark:text-gray-300 print:text-gray-700')))"
                             >{{ cell.day }}</span>
                             <span
+                                v-if="cell.inMonth && isCalendarAlmanacVisible && calendarAlmanacMap[cell.dateStr]"
+                                class="w-full text-center text-[8px] sm:text-[9px] leading-tight truncate mt-0.5"
+                                :class="calendarAlmanacMap[cell.dateStr].shortKind === 'festival'
+                                    ? 'text-rose-500 dark:text-rose-400 font-semibold'
+                                    : (calendarAlmanacMap[cell.dateStr].shortKind === 'term'
+                                        ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                                        : (calendarAlmanacMap[cell.dateStr].shortKind === 'month'
+                                            ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                                            : 'text-gray-400 dark:text-gray-500'))"
+                            >{{ calendarAlmanacMap[cell.dateStr].shortLabel }}</span>
+                            <span
                                 v-for="(badge, bIdx) in (cell.inMonth ? (cell.holidayBadges || []).slice(0, 2) : [])"
                                 :key="bIdx"
                                 class="w-full text-center text-[8px] sm:text-[9px] leading-tight truncate font-medium mt-0.5"
@@ -691,6 +708,31 @@
                     >✖</button>
                 </div>
                 <div class="p-4 overflow-y-auto space-y-3 text-sm">
+                    <div v-if="isCalendarAlmanacVisible && calendarDetailAlmanac" class="space-y-1.5">
+                        <div class="text-xs font-bold text-gray-400 dark:text-gray-500">🏮 {{ translate('Almanac') }}</div>
+                        <div class="px-3 py-2.5 rounded-lg border bg-amber-50/60 border-amber-200/80 dark:bg-amber-950/30 dark:border-amber-800/60 text-xs space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="font-bold text-amber-900 dark:text-amber-200 text-sm">{{ translate('Lunar') }} {{ calendarDetailAlmanac.lunarDateText }}</span>
+                                <span v-if="calendarDetailAlmanac.festival" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 text-[10px] font-bold">{{ calendarDetailAlmanac.festival }}</span>
+                                <span v-if="calendarDetailAlmanac.term" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300 text-[10px] font-bold">{{ calendarDetailAlmanac.term }}</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-amber-800/90 dark:text-amber-300/90">
+                                <span>{{ calendarDetailAlmanac.ganzhiText }}</span>
+                                <span v-if="calendarDetailAlmanac.duty">· {{ calendarDetailAlmanac.duty }}{{ translate('Day') }}</span>
+                                <span v-if="calendarDetailAlmanac.sound">· {{ calendarDetailAlmanac.sound }}</span>
+                                <span v-if="calendarDetailAlmanac.chongSha">· {{ calendarDetailAlmanac.chongSha }}</span>
+                            </div>
+                            <div v-if="calendarDetailAlmanac.recommends?.length" class="flex items-start gap-1.5 pt-0.5">
+                                <span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold shrink-0 leading-none mt-0.5">{{ translate('Auspicious') }}</span>
+                                <span class="text-gray-700 dark:text-gray-200 leading-relaxed">{{ calendarDetailAlmanac.recommends.join(' · ') }}</span>
+                            </div>
+                            <div v-if="calendarDetailAlmanac.avoids?.length" class="flex items-start gap-1.5">
+                                <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold shrink-0 leading-none mt-0.5">{{ translate('Taboo') }}</span>
+                                <span class="text-gray-700 dark:text-gray-200 leading-relaxed">{{ calendarDetailAlmanac.avoids.join(' · ') }}</span>
+                            </div>
+                        </div>
+                    </div>
+
                     <div v-if="calendarDetailCell.holidayBadges?.length" class="space-y-1.5">
                         <div class="text-xs font-bold text-gray-400 dark:text-gray-500">🎉 {{ translate('Holidays') }}</div>
                         <div v-for="(badge, idx) in calendarDetailCell.holidayBadges" :key="'h-' + idx"
@@ -785,7 +827,7 @@
 </template>
 
 <script>
-import { computed, nextTick, onMounted, ref, unref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, unref, watch } from 'vue'
 import { translate } from '../utils.js'
 
 export default {
@@ -796,11 +838,44 @@ export default {
     setup(props) {
         const isCalendarLayersMenuOpen = ref(false)
         const calendarDetailCell = ref(null)
+        const isCalendarAlmanacVisible = ref((() => {
+            try { return localStorage.getItem('ty_calendar_almanac_visible') !== '0' } catch { return true }
+        })())
+        watch(isCalendarAlmanacVisible, (val) => {
+            try { localStorage.setItem('ty_calendar_almanac_visible', val ? '1' : '0') } catch {}
+        })
+        const almanacModule = shallowRef(null)
+        let almanacLoadPromise = null
+        const ensureAlmanacModule = () => {
+            if (almanacModule.value) return Promise.resolve(almanacModule.value)
+            if (!almanacLoadPromise) {
+                almanacLoadPromise = import('../modules/almanac.js')
+                    .then((mod) => {
+                        almanacModule.value = mod
+                        return mod
+                    })
+                    .catch(() => null)
+            }
+            return almanacLoadPromise
+        }
+        const useTraditionalAlmanac = computed(() => unref(props.ctx.currentLanguage) !== 'zh-CN')
+        const calendarAlmanacMap = computed(() => {
+            if (!isCalendarAlmanacVisible.value || !almanacModule.value) return {}
+            const cells = unref(props.ctx.calendarMonthData)?.cells || []
+            const dateStrs = cells.filter(c => c?.inMonth && c.dateStr).map(c => c.dateStr)
+            return almanacModule.value.getMonthAlmanacMap(dateStrs, useTraditionalAlmanac.value)
+        })
+        const calendarDetailAlmanac = computed(() => {
+            const cell = calendarDetailCell.value
+            if (!cell || !isCalendarAlmanacVisible.value || !almanacModule.value) return null
+            return calendarAlmanacMap.value[cell.dateStr] || almanacModule.value.getAlmanacInfo(cell.dateStr, useTraditionalAlmanac.value)
+        })
         const handleCalendarCellClick = (cell) => {
             if (!cell || !cell.inMonth) return
             const wasSelected = unref(props.ctx.selectedChartDate) === cell.dayKey
             const hasDateCol = Boolean(unref(props.ctx.selectedChartDateColId))
             const hasDetail = Boolean(
+                (isCalendarAlmanacVisible.value && calendarAlmanacMap.value[cell.dateStr]) ||
                 (cell.holidayBadges && cell.holidayBadges.length) ||
                 (cell.gcalEvents && cell.gcalEvents.length) ||
                 (cell.items && cell.items.length) ||
@@ -958,7 +1033,14 @@ export default {
                 if (loaded && open) syncChartWhenMounted()
             }
         )
-        return { ...props.ctx, translate, calendarDetailCell, calendarOnlyMode, calendarWeeks, handleCalendarCellClick, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
+        watch(
+            () => [isCalendarViewMode.value, isCalendarAlmanacVisible.value, Boolean(unref(props.ctx.isHeatmapChartOpen))],
+            ([calMode, visible, open]) => {
+                if (calMode && visible && open) ensureAlmanacModule()
+            },
+            { immediate: true }
+        )
+        return { ...props.ctx, translate, calendarDetailCell, calendarDetailAlmanac, calendarAlmanacMap, isCalendarAlmanacVisible, calendarOnlyMode, calendarWeeks, handleCalendarCellClick, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
     }
 }
 </script>
