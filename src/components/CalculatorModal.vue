@@ -24,6 +24,13 @@
             <div class="font-mono text-white truncate tabular-nums" :class="mode === 'score' ? 'text-3xl font-bold' : 'text-2xl'">{{ mode === 'score' ? scoreDisplayText : displayText }}</div>
         </div>
         <template v-if="mode === 'calc'">
+            <div class="grid grid-cols-6 gap-1 mb-2">
+                <button v-for="amt in quickAmounts" :key="amt" type="button"
+                    @click="pressQuickAmount(amt)"
+                    class="h-8 rounded-md text-xs font-mono font-bold bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-200/80 dark:border-amber-800/60 transition-colors active:scale-95">
+                    {{ amt }}
+                </button>
+            </div>
             <div class="grid grid-cols-4 gap-1.5">
                 <button v-for="k in keys" :key="k.label" type="button"
                     @click="press(k)"
@@ -170,6 +177,7 @@ export default {
         const recentScoreLogs = computed(() => scoreHistory.value.slice(-8))
 
         const OP_LABEL = { '+': '+', '-': '−', '*': '×', '/': '÷', '%': '%' }
+        const quickAmounts = [5, 10, 50, 100, 500, 1000]
 
         const keys = [
             { label: 'C', act: 'clear', cls: 'bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/60' },
@@ -214,6 +222,20 @@ export default {
         }
 
         const endsWithOperator = () => /[+\-*/%]$/.test(expr.value)
+
+        const pressQuickAmount = (amt) => {
+            const text = String(amt)
+            if (justEvaluated.value || !expr.value || expr.value === '0') {
+                expr.value = text
+                justEvaluated.value = false
+                return
+            }
+            if (/[+\-*/]$/.test(expr.value)) {
+                expr.value += text
+                return
+            }
+            expr.value += `+${text}`
+        }
 
         const press = (k) => {
             if (k.act === 'clear') {
@@ -338,7 +360,7 @@ export default {
         onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
         return {
-            keys, displayText, previewText, press, done, close, translate,
+            keys, quickAmounts, displayText, previewText, press, pressQuickAmount, done, close, translate,
             mode, switchMode, customStep, scoreHistory, recentScoreLogs,
             scoreDisplayText, scoreSubText, addScore, addCustomStep, undoScore, resetScore
         }
