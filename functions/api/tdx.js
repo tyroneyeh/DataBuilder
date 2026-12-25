@@ -2092,11 +2092,17 @@ const queryTourism = async (parsed, date, time, token, { useZh, t }, userCoords 
         ? `(PostalAddress/City eq '${cityZh}' or PostalAddress/City eq '${cityAlt}')`
         : `PostalAddress/City eq '${cityZh}'`
     const ttlSec = scope === 'event' ? TTL_1D : TTL_7D
-    const raw = await tdxGet(
-        `/api/tourism/service/odata/V2/Tourism/${resource}?$filter=${encodeURIComponent(filterExpr)}&$top=500&$format=JSON`,
-        token,
-        { ttlSec }
-    )
+    const baseUrl = `/api/tourism/service/odata/V2/Tourism/${resource}?$filter=${encodeURIComponent(filterExpr)}&$top=500&$format=JSON`
+    let raw
+    if (scope === 'event') {
+        try {
+            raw = await tdxGet(`${baseUrl}&$orderby=${encodeURIComponent('EndDateTime desc')}`, token, { ttlSec })
+        } catch {
+            raw = await tdxGet(baseUrl, token, { ttlSec })
+        }
+    } else {
+        raw = await tdxGet(baseUrl, token, { ttlSec })
+    }
     const list = unwrapTdxList(raw)
     const kwZh = normalizeZh(parsed.keyword || '')
     const kwEn = String(parsed.keyword || '').trim().toLowerCase()
@@ -2122,11 +2128,29 @@ const queryTourism = async (parsed, date, time, token, { useZh, t }, userCoords 
 
         const telList = Array.isArray(item?.Telephones) ? item.Telephones : []
         const phone = String(telList[0]?.Tel || item?.Phone || '').trim()
-        const website = String(item?.WebsiteUrl || item?.Website || '').trim()
+        const rawWebsite = String(
+            item?.WebsiteUrl ||
+            item?.WebsiteURL ||
+            item?.Website ||
+            item?.RegistrationUrl ||
+            item?.BookingUrl ||
+            item?.ReferenceUrl ||
+            item?.SourceUrl ||
+            item?.OfficialUrl ||
+            item?.Url ||
+            item?.URL ||
+            (Array.isArray(item?.Websites) ? (item.Websites[0]?.URL || item.Websites[0]?.Url || (typeof item.Websites[0] === 'string' ? item.Websites[0] : '')) : '') ||
+            (Array.isArray(item?.SocialUrls) ? (item.SocialUrls[0]?.URL || item.SocialUrls[0]?.Url || (typeof item.SocialUrls[0] === 'string' ? item.SocialUrls[0] : '')) : '') ||
+            ''
+        ).trim()
+        const website = /^https?:\/\//i.test(rawWebsite)
+            ? rawWebsite
+            : (/^www\./i.test(rawWebsite) ? `https://${rawWebsite}` : '')
+        const detailUrl = website || `https://www.google.com/search?q=${encodeURIComponent(`${name} ${cityZh}`)}`
         const openTime = extractEvText(item?.ServiceTimeInfo || item?.OpenTime || item?.ServiceTimes, useZh)
         const ticketInfo = extractEvText(item?.TicketInfo || item?.FeeInfo, useZh)
-        const startDate = String(item?.StartDateTime || item?.StartTime || '').slice(0, 10)
-        const endDate = String(item?.EndDateTime || item?.EndTime || '').slice(0, 10)
+        const startDate = String(item?.StartDateTime || item?.StartTime || item?.StartDate || item?.EventDate || '').slice(0, 10)
+        const endDate = String(item?.EndDateTime || item?.EndTime || item?.EndDate || '').slice(0, 10)
         const dateRange = startDate && endDate
             ? (startDate === endDate ? startDate : `${startDate} ~ ${endDate}`)
             : (startDate || endDate)
@@ -2141,7 +2165,7 @@ const queryTourism = async (parsed, date, time, token, { useZh, t }, userCoords 
         const category = classes.map(c => extractEvText(c?.Name || c, useZh)).filter(Boolean).slice(0, 2).join(' · ')
 
         return {
-            id, name, nameZh, nameEn, description, address, town, phone, website,
+            id, name, nameZh, nameEn, description, address, town, phone, website, detailUrl,
             openTime, ticketInfo, dateRange, startDate, endDate, image, category,
             lat, lng, distance,
             departure: dateRange || town || category || cityZh,
@@ -2162,8 +2186,10 @@ const queryTourism = async (parsed, date, time, token, { useZh, t }, userCoords 
         : mapped
 
     if (scope === 'event') {
-        const upcoming = filtered.filter(x => !x.endDate || x.endDate >= todayIso)
-        if (upcoming.length) filtered = upcoming
+        filtered = filtered.filter(x => {
+            const effectiveEnd = x.endDate || x.startDate
+            return !effectiveEnd || effectiveEnd >= todayIso
+        })
     }
 
     filtered.sort((a, b) => {

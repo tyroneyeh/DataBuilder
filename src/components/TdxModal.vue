@@ -845,14 +845,14 @@
                                 title="Google Maps"
                             >🗺️</a>
                             <a
-                                v-if="item.website"
-                                :href="item.website"
+                                v-if="item.website || item.detailUrl"
+                                :href="item.website || item.detailUrl"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 @click.stop
-                                class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
-                                title="Website"
-                            >🔗</a>
+                                class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/40 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 transition-colors shrink-0"
+                                :title="item.website || translate('Details')"
+                            >{{ item.website ? '🔗' : '🔍' }} {{ translate('Details') }}</a>
                             <a
                                 v-if="item.phone"
                                 :href="`tel:${item.phone}`"
