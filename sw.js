@@ -203,6 +203,7 @@ async function staleWhileRevalidateNavigation(event) {
     if (cachedResponse) {
         event.waitUntil((async () => {
             try {
+                await new Promise((resolve) => setTimeout(resolve, 1200))
                 const response = await fetchWithTimeout(APP_SHELL_URL, VERSION_CHECK_TIMEOUT_MS)
                 if (response && response.ok && response.type === 'basic') {
                     const responseToCache = response.redirected
@@ -239,7 +240,10 @@ async function staleWhileRevalidateNavigation(event) {
                     headers: response.headers
                 })
                 : response.clone()
-            event.waitUntil(putInCache(APP_SHELL_URL, responseToCache.clone()))
+            event.waitUntil(Promise.allSettled([
+                putInCache(APP_SHELL_URL, responseToCache.clone()),
+                precacheShellAssets(responseToCache.clone())
+            ]))
             return responseToCache
         }
         return response
@@ -252,7 +256,10 @@ self.addEventListener('install', (event) => {
     event.waitUntil((async () => {
         try {
             const res = await fetch(new Request(APP_SHELL_URL, { cache: 'no-cache', credentials: 'same-origin' }))
-            await putInCache(APP_SHELL_URL, res)
+            if (res && res.ok) {
+                await putInCache(APP_SHELL_URL, res.clone())
+                await precacheShellAssets(res.clone())
+            }
         } catch {}
         await self.skipWaiting()
     })())
