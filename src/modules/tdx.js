@@ -1591,6 +1591,7 @@ export function createTdxModule(ctx) {
             if (pl.label) line.bindTooltip(pl.label, { sticky: true })
             if (pl.routeName && shapeData.mode === 'bus') {
                 line.on('click', (ev) => {
+                    if (tdxMapPickMode.value) return
                     L.DomEvent.stopPropagation(ev)
                     const currentRoute = String(tdxPicker.value.busRoute || '').trim().toLowerCase()
                     const clickedRoute = String(pl.routeName || '').trim().toLowerCase()
