@@ -1592,7 +1592,15 @@ export function createTdxModule(ctx) {
             if (pl.routeName && shapeData.mode === 'bus') {
                 line.on('click', (ev) => {
                     L.DomEvent.stopPropagation(ev)
-                    fillTdxOptionalKeyword('bus-route', pl.routeName)
+                    const currentRoute = String(tdxPicker.value.busRoute || '').trim().toLowerCase()
+                    const clickedRoute = String(pl.routeName || '').trim().toLowerCase()
+                    if (currentRoute && currentRoute === clickedRoute) {
+                        tdxPicker.value.busRoute = ''
+                        tdxPicker.value.busStop = ''
+                        tdxPicker.value.busDestStop = ''
+                    } else {
+                        fillTdxOptionalKeyword('bus-route', pl.routeName)
+                    }
                     applyTdxPickerAndSearch()
                 })
             }

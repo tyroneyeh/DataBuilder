@@ -3507,7 +3507,7 @@ const queryRouteShape = async (parsed, token, { useZh, t }) => {
                     const color = dir === 1 ? '#10b981' : '#0284c7'
                     const dirLabel = dir === 1 ? t('Inbound') : t('Outbound')
                     for (const seg of parseWktGeometry(s?.Geometry)) {
-                        polylines.push({ coords: simplifyPolyline(seg, 220), color, direction: dir, label: `${parsed.route} (${dirLabel})` })
+                        polylines.push({ coords: simplifyPolyline(seg, 220), color, direction: dir, label: `${parsed.route} (${dirLabel})`, routeName: parsed.route })
                     }
                 })
             }

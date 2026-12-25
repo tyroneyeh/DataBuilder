@@ -266,7 +266,7 @@
                     </select>
                     <div class="relative" :class="tdxPicker.busRoute.trim() ? 'w-20 shrink-0' : 'flex-1 min-w-0'">
                         <input v-model="tdxPicker.busRoute" type="text" :placeholder="translate('Route')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="w-full text-xs pl-2 pr-5 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
-                        <button v-if="tdxPicker.busRoute" type="button" @click="tdxPicker.busRoute = ''" class="absolute right-0.5 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
+                        <button v-if="tdxPicker.busRoute" type="button" @click="tdxPicker.busRoute = ''; if (tdxMapOpen) { tdxPicker.busStop = ''; tdxPicker.busDestStop = ''; applyTdxPickerAndSearch() }" class="absolute right-0.5 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-red-500 px-0.5">✖</button>
                     </div>
                     <div v-if="tdxPicker.busRoute.trim()" class="relative flex-1 min-w-[80px]">
                         <input v-model="tdxPicker.busStop" list="tdx-bus-stop-list" type="text" :placeholder="translate('Stop (optional)')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
