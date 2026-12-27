@@ -74,6 +74,14 @@
                 <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Sunset') }}:</span>
                 <span class="font-mono font-medium text-gray-700 dark:text-gray-200 tabular-nums">🌇 {{ displaySunset }}</span>
             </div>
+            <div v-if="displayMoonrise || displayMoonset" class="flex items-center gap-1 min-w-0">
+                <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Moonrise') }}:</span>
+                <span class="font-mono font-medium text-gray-700 dark:text-gray-200 tabular-nums">🌕 {{ displayMoonrise || '—' }}</span>
+            </div>
+            <div v-if="displayMoonrise || displayMoonset" class="flex items-center gap-1 min-w-0">
+                <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Moonset') }}:</span>
+                <span class="font-mono font-medium text-gray-700 dark:text-gray-200 tabular-nums">🌘 {{ displayMoonset || '—' }}</span>
+            </div>
             <div v-if="activeInfo.constellation" class="flex items-center gap-1 min-w-0">
                 <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Constellation') }}:</span>
                 <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.constellation }}</span>
@@ -262,6 +270,14 @@
                     <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Sunset') }}:</span>
                     <span class="font-mono font-medium text-gray-700 dark:text-gray-200 tabular-nums">🌇 {{ displaySunset }}</span>
                 </div>
+                <div v-if="displayMoonrise || displayMoonset" class="flex items-center gap-1 min-w-0">
+                    <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Moonrise') }}:</span>
+                    <span class="font-mono font-medium text-gray-700 dark:text-gray-200 tabular-nums">🌕 {{ displayMoonrise || '—' }}</span>
+                </div>
+                <div v-if="displayMoonrise || displayMoonset" class="flex items-center gap-1 min-w-0">
+                    <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Moonset') }}:</span>
+                    <span class="font-mono font-medium text-gray-700 dark:text-gray-200 tabular-nums">🌘 {{ displayMoonset || '—' }}</span>
+                </div>
                 <div v-if="activeInfo.constellation" class="flex items-center gap-1 min-w-0">
                     <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Constellation') }}:</span>
                     <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.constellation }}</span>
@@ -403,6 +419,8 @@ export default {
         })
         const displaySunrise = computed(() => sunOverride.value?.sunrise || activeInfo.value?.sunrise || '')
         const displaySunset = computed(() => sunOverride.value?.sunset || activeInfo.value?.sunset || '')
+        const displayMoonrise = computed(() => (sunOverride.value ? sunOverride.value.moonrise : activeInfo.value?.moonrise) || '')
+        const displayMoonset = computed(() => (sunOverride.value ? sunOverride.value.moonset : activeInfo.value?.moonset) || '')
 
         let weatherReqSeq = 0
         const loadWeatherForDate = async (dateStr, coords = null) => {
@@ -484,7 +502,7 @@ export default {
         onUnmounted(() => {
             if (!props.inline) window.removeEventListener('keydown', onKeydown)
         })
-        return { translate, activeInfo, isExpanded, geoLoading, locationName, weatherDetailUrl, weatherWindText, displaySunrise, displaySunset, weatherInfo, requestGeoLocation }
+        return { translate, activeInfo, isExpanded, geoLoading, locationName, weatherDetailUrl, weatherWindText, displaySunrise, displaySunset, displayMoonrise, displayMoonset, weatherInfo, requestGeoLocation }
     }
 }
 </script>

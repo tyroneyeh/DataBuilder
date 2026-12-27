@@ -1,5 +1,5 @@
 import { SolarDay, SolarTime } from 'tyme4ts'
-import { getTimes as getSunCalcTimes } from 'suncalc'
+import { getTimes as getSunCalcTimes, getMoonTimes as getSunCalcMoonTimes } from 'suncalc'
 import { DEFAULT_WEATHER_GEO, getSavedWeatherGeo } from './weather.js'
 
 export const getSunTimes = (dateStr, coords = null) => {
@@ -10,6 +10,7 @@ export const getSunTimes = (dateStr, coords = null) => {
     try {
         const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0)
         const t = getSunCalcTimes(dt, geo.lat, geo.lng)
+        const mt = getSunCalcMoonTimes(dt, geo.lat, geo.lng)
         const fmt = (d) => (d && !Number.isNaN(d.getTime())
             ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
             : '')
@@ -18,6 +19,8 @@ export const getSunTimes = (dateStr, coords = null) => {
             sunset: fmt(t.sunset),
             dawn: fmt(t.dawn),
             dusk: fmt(t.dusk),
+            moonrise: fmt(mt?.rise),
+            moonset: fmt(mt?.set),
             hasCustomGeo: Boolean(saved)
         }
     } catch {
@@ -251,6 +254,8 @@ export const getAlmanacInfo = (dateStr, useTraditional = true) => {
             moonPhaseEmoji,
             sunrise: sun?.sunrise || '',
             sunset: sun?.sunset || '',
+            moonrise: sun?.moonrise || '',
+            moonset: sun?.moonset || '',
             hasCustomGeo: Boolean(sun?.hasCustomGeo),
             twelveStar,
             twelveStarEcliptic,
