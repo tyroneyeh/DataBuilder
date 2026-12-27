@@ -117,7 +117,7 @@
                         : 'bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 hover:bg-amber-200/80 dark:hover:bg-amber-800/60'"
                 >{{ tag }}</button>
             </div>
-            <div v-if="auspiciousQuery.trim()" class="max-h-36 overflow-y-auto space-y-1 pr-0.5">
+            <div v-if="auspiciousQuery.trim()" @scroll="onAuspiciousScroll" class="max-h-36 overflow-y-auto space-y-1 pr-0.5">
                 <div v-if="!auspiciousResults.length" class="text-[11px] text-gray-400 dark:text-gray-500 py-1 text-center">
                     {{ translate('No matching dates in the next 180 days') }}
                 </div>
@@ -131,6 +131,12 @@
                     <span class="font-mono font-semibold text-gray-800 dark:text-gray-100 tabular-nums shrink-0">{{ r.dateStr }} ({{ weekdayLabel(r.dow) }})</span>
                     <span class="text-amber-800/90 dark:text-amber-300/90 truncate">{{ r.lunarDateText }}<template v-if="r.duty"> · {{ r.duty }}{{ translate('Day') }}</template></span>
                 </button>
+                <button
+                    v-if="auspiciousCanLoadMore"
+                    type="button"
+                    @click="loadMoreAuspiciousDates(false)"
+                    class="w-full py-1 text-center text-[10px] font-semibold text-amber-700/80 dark:text-amber-300/80 hover:text-amber-900 dark:hover:text-amber-100 transition-colors"
+                >{{ translate('Load next 3 months') }} ▾</button>
             </div>
         </div>
         <div class="pt-1 border-t border-amber-200/60 dark:border-amber-800/40">
@@ -354,7 +360,7 @@
                             : 'bg-amber-50 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 border border-amber-200/60 dark:border-amber-800/40 hover:bg-amber-100 dark:hover:bg-amber-800/60'"
                     >{{ tag }}</button>
                 </div>
-                <div v-if="auspiciousQuery.trim()" class="max-h-36 overflow-y-auto space-y-1 pr-0.5">
+                <div v-if="auspiciousQuery.trim()" @scroll="onAuspiciousScroll" class="max-h-36 overflow-y-auto space-y-1 pr-0.5">
                     <div v-if="!auspiciousResults.length" class="text-[11px] text-gray-400 dark:text-gray-500 py-1 text-center">
                         {{ translate('No matching dates in the next 180 days') }}
                     </div>
@@ -368,6 +374,12 @@
                         <span class="font-mono font-semibold text-gray-800 dark:text-gray-100 tabular-nums shrink-0">{{ r.dateStr }} ({{ weekdayLabel(r.dow) }})</span>
                         <span class="text-amber-800/90 dark:text-amber-300/90 truncate">{{ r.lunarDateText }}<template v-if="r.duty"> · {{ r.duty }}{{ translate('Day') }}</template></span>
                     </button>
+                    <button
+                        v-if="auspiciousCanLoadMore"
+                        type="button"
+                        @click="loadMoreAuspiciousDates(false)"
+                        class="w-full py-1 text-center text-[10px] font-semibold text-amber-700/80 dark:text-amber-300/80 hover:text-amber-900 dark:hover:text-amber-100 transition-colors"
+                    >{{ translate('Load next 3 months') }} ▾</button>
                 </div>
             </div>
             <div class="pt-1.5 border-t border-gray-100 dark:border-gray-700">
@@ -500,28 +512,66 @@ export default {
                 ? (WEEKDAYS_ZH[dow] || '')
                 : (WEEKDAYS_EN[dow] || '')
         )
+        const AUSPICIOUS_CHUNK_DAYS = 90
+        const AUSPICIOUS_MAX_DAYS = 1800
+        const auspiciousNextStart = ref('')
+        const auspiciousLoadedDays = ref(0)
+        const auspiciousCanLoadMore = computed(() =>
+            Boolean(auspiciousQuery.value.trim()) &&
+            Boolean(auspiciousNextStart.value) &&
+            auspiciousLoadedDays.value < AUSPICIOUS_MAX_DAYS
+        )
         let searchSeq = 0
-        watch(auspiciousQuery, async (q) => {
-            const kw = String(q || '').trim()
+        let loadingMore = false
+        const loadMoreAuspiciousDates = async (reset = false) => {
+            const kw = String(auspiciousQuery.value || '').trim()
             if (!kw) {
                 auspiciousResults.value = []
+                auspiciousNextStart.value = ''
+                auspiciousLoadedDays.value = 0
                 return
             }
-            const seq = ++searchSeq
+            if (!reset && (loadingMore || auspiciousLoadedDays.value >= AUSPICIOUS_MAX_DAYS)) return
+            const seq = reset ? ++searchSeq : searchSeq
+            loadingMore = true
             try {
                 const mod = await import('../modules/almanac.js')
                 const useTrad = currentLanguage.value !== 'zh-CN'
-                const res = mod.findAuspiciousDates(kw, {
-                    startDateStr: activeInfo.value?.dateStr || '',
-                    days: 180,
-                    limit: 30,
+                const startDateStr = reset ? (activeInfo.value?.dateStr || '') : auspiciousNextStart.value
+                const { items, nextStartDateStr } = mod.findAuspiciousDates(kw, {
+                    startDateStr,
+                    days: AUSPICIOUS_CHUNK_DAYS,
                     useTraditional: useTrad
                 })
-                if (seq === searchSeq) auspiciousResults.value = res
+                if (seq !== searchSeq) return
+                if (reset) {
+                    auspiciousResults.value = items
+                    auspiciousLoadedDays.value = AUSPICIOUS_CHUNK_DAYS
+                } else {
+                    auspiciousResults.value = [...auspiciousResults.value, ...items]
+                    auspiciousLoadedDays.value += AUSPICIOUS_CHUNK_DAYS
+                }
+                auspiciousNextStart.value = nextStartDateStr
             } catch {
-                if (seq === searchSeq) auspiciousResults.value = []
+                if (seq === searchSeq && reset) {
+                    auspiciousResults.value = []
+                    auspiciousNextStart.value = ''
+                    auspiciousLoadedDays.value = 0
+                }
+            } finally {
+                loadingMore = false
             }
+        }
+        watch(auspiciousQuery, () => {
+            loadMoreAuspiciousDates(true)
         })
+        const onAuspiciousScroll = (e) => {
+            const el = e?.target
+            if (!el || !auspiciousCanLoadMore.value) return
+            if (el.scrollTop + el.clientHeight >= el.scrollHeight - 24) {
+                loadMoreAuspiciousDates(false)
+            }
+        }
         const onSelectSearchDate = (dateStr) => {
             emit('select-date', dateStr)
         }
@@ -626,7 +676,7 @@ export default {
         onUnmounted(() => {
             if (!props.inline) window.removeEventListener('keydown', onKeydown)
         })
-        return { translate, activeInfo, isExpanded, auspiciousQuery, auspiciousResults, quickActivities, weekdayLabel, onSelectSearchDate, geoLoading, locationName, weatherDetailUrl, weatherWindText, displaySunrise, displaySunset, displayMoonrise, displayMoonset, weatherInfo, requestGeoLocation }
+        return { translate, activeInfo, isExpanded, auspiciousQuery, auspiciousResults, auspiciousCanLoadMore, loadMoreAuspiciousDates, onAuspiciousScroll, quickActivities, weekdayLabel, onSelectSearchDate, geoLoading, locationName, weatherDetailUrl, weatherWindText, displaySunrise, displaySunset, displayMoonrise, displayMoonset, weatherInfo, requestGeoLocation }
     }
 }
 </script>

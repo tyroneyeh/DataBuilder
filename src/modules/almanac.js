@@ -294,9 +294,9 @@ export const getMonthAlmanacMap = (dateStrList, useTraditional = true) => {
     return map
 }
 
-export const findAuspiciousDates = (keyword, { startDateStr = '', days = 180, limit = 30, useTraditional = true } = {}) => {
+export const findAuspiciousDates = (keyword, { startDateStr = '', days = 90, useTraditional = true } = {}) => {
     const rawKw = String(keyword || '').trim()
-    if (!rawKw) return []
+    if (!rawKw) return { items: [], nextStartDateStr: '' }
     const conv = (s) => (useTraditional ? toTraditional(String(s || '')) : String(s || ''))
     const kw = conv(rawKw).toLowerCase()
     const kwTrad = toTraditional(rawKw).toLowerCase()
@@ -310,8 +310,8 @@ export const findAuspiciousDates = (keyword, { startDateStr = '', days = 180, li
     const baseM = baseDate.getMonth()
     const baseD = baseDate.getDate()
 
-    const results = []
-    for (let i = 0; i <= days && results.length < limit; i++) {
+    const items = []
+    for (let i = 0; i < days; i++) {
         const dt = new Date(baseY, baseM, baseD + i)
         const y = dt.getFullYear()
         const mo = dt.getMonth() + 1
@@ -332,9 +332,11 @@ export const findAuspiciousDates = (keyword, { startDateStr = '', days = 180, li
                 const dateStr = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
                 const lunarDateText = `${conv(ld.getLunarMonth().getName())}${conv(ld.getName())}`
                 const duty = conv(ld.getDuty()?.getName() || '')
-                results.push({ dateStr, dow: dt.getDay(), lunarDateText, duty, matched })
+                items.push({ dateStr, dow: dt.getDay(), lunarDateText, duty, matched })
             }
         } catch {}
     }
-    return results
+    const nextDt = new Date(baseY, baseM, baseD + days)
+    const nextStartDateStr = `${nextDt.getFullYear()}-${String(nextDt.getMonth() + 1).padStart(2, '0')}-${String(nextDt.getDate()).padStart(2, '0')}`
+    return { items, nextStartDateStr }
 }
