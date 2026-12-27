@@ -80,7 +80,7 @@
                 <span v-if="tdxVisibleItems.length">{{ tdxVisibleItems.length }}</span>
             </span>
         </div>
-        <div class="mb-3 p-2.5 rounded-lg bg-gray-50 dark:bg-gray-700/40 border border-gray-200 dark:border-gray-700 space-y-2">
+        <div v-if="!tdxMapOpen" class="mb-3 p-2.5 rounded-lg bg-gray-50 dark:bg-gray-700/40 border border-gray-200 dark:border-gray-700 space-y-2">
             <div class="grid grid-cols-4 gap-0.5 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-lg *:py-1 *:px-0.5 *:text-[11px] sm:*:text-xs *:font-bold *:rounded-md *:transition-all *:truncate">
                 <button
                     type="button"
@@ -562,7 +562,7 @@
                 </div>
             </div>
         </details>
-        <div v-if="(tdxModal.fares?.length || tdxModal.travelMinutes > 0) && !tdxModal.loading && !tdxModal.error && !tdxEditMode" class="mb-2 flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50/80 dark:bg-amber-900/20 border border-amber-200/80 dark:border-amber-800/60 text-xs">
+        <div v-if="(tdxModal.fares?.length || tdxModal.travelMinutes > 0) && !tdxModal.loading && !tdxModal.error && !tdxEditMode && !tdxMapOpen" class="mb-2 flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50/80 dark:bg-amber-900/20 border border-amber-200/80 dark:border-amber-800/60 text-xs">
             <span class="shrink-0">🎫</span>
             <span
                 v-for="(f, idx) in tdxModal.fares"
