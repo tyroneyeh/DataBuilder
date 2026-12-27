@@ -13603,6 +13603,7 @@ export default {
             }
         }
 
+        const relativeNowTick = ref(Date.now())
         const todayDateKey = computed(() => {
             const d = new Date(relativeNowTick.value)
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -14322,7 +14323,6 @@ export default {
 
         let cachedRelativeTimeLang = ''
         let cachedRelativeTimeFormatter = null
-        const relativeNowTick = ref(Date.now())
         let relativeNowTimer = null
         const getRelativeDateInfo = (dateStr, row = null) => {
             const d = parseLocalDate(dateStr)
