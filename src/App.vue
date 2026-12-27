@@ -321,6 +321,35 @@
                             class="shrink-0 ml-0.5 text-xs text-orange-500 hover:text-orange-700 dark:text-orange-400 dark:hover:text-orange-300 transition-colors"
                             :data-tooltip="`${translate('Open Lookup Workspace')}: ${col.lookupWorkspace}`"
                         >📂</button>
+                        <template v-else-if="!isPrinting && col.type === 'timer'">
+                            <button
+                                type="button"
+                                @pointerdown.stop
+                                @click.stop="toggleAllColumnTimers(col.id)"
+                                class="shrink-0 ml-0.5 text-xs transition-colors"
+                                :class="hasRunningTimerInColumn(col.id)
+                                    ? 'text-amber-500 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-300'
+                                    : 'text-emerald-500 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-300'"
+                                :data-tooltip="hasRunningTimerInColumn(col.id) ? translate('Pause all timers') : translate('Start all timers')"
+                            >{{ hasRunningTimerInColumn(col.id) ? '⏸️' : '▶️' }}</button>
+                            <button
+                                type="button"
+                                @pointerdown.stop
+                                @click.stop="resetAllColumnTimers(col.id)"
+                                class="shrink-0 ml-0.5 text-xs text-gray-400 hover:text-rose-500 dark:hover:text-rose-400 transition-colors"
+                                :data-tooltip="translate('Reset all timers')"
+                            >↺</button>
+                        </template>
+                        <button v-else-if="!isPrinting && col.type === 'checkbox'"
+                            type="button"
+                            @pointerdown.stop
+                            @click.stop="toggleAllColumnCheckboxes(col.id)"
+                            class="shrink-0 ml-0.5 text-sm leading-none transition-colors"
+                            :class="areAllColumnCheckboxesChecked(col.id)
+                                ? 'text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300'
+                                : 'text-gray-400 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400'"
+                            :data-tooltip="areAllColumnCheckboxesChecked(col.id) ? translate('Uncheck all') : translate('Check all')"
+                        >{{ areAllColumnCheckboxesChecked(col.id) ? '☑' : '☐' }}</button>
                     </div>
 
                     <button v-if="!isPrinting" type="button" @pointerdown.stop @click="removeColumn(col.id, index)" class="absolute top-1/2 -translate-y-1/2 right-0 text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 opacity-100 [@media(any-hover:hover)]:opacity-0 [@media(any-hover:hover)]:group-hover:opacity-100 transition-opacity p-1" :data-tooltip="translate('Remove column')">✖</button>
@@ -399,7 +428,7 @@
                             type="checkbox"
                             v-model="row[col.id]"
                             @keydown="focusNextInput($event, row.id, col.id)"
-                            @change="onDataEdited('rows')"
+                            @change="onCheckboxCellChange(row, col.id)"
                             class="w-6 h-6 sm:w-5 sm:h-5 text-blue-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500 cursor-pointer transition-all active:scale-90"
                         >
                         <span class="hidden print:inline-block text-xl leading-none text-gray-800">
@@ -9233,6 +9262,100 @@ export default {
                     runningSince: now
                 }
                 timerTick.value = now
+            }
+            onDataEdited('rows')
+        }
+        const hasRunningTimerInColumn = (colId) => {
+            return filteredRows.value.some(row => isTimerRunning(row?.[colId]))
+        }
+        const toggleAllColumnTimers = (colId) => {
+            const targetRows = filteredRows.value
+            if (!targetRows.length) return
+            const now = Date.now()
+            const anyRunning = targetRows.some(row => isTimerRunning(row?.[colId]))
+            let changed = false
+            if (anyRunning) {
+                for (const row of targetRows) {
+                    const current = normalizeTimerValue(row[colId])
+                    if (current.runningSince) {
+                        row[colId] = {
+                            elapsed: current.elapsed + Math.max(0, now - current.runningSince),
+                            runningSince: null
+                        }
+                        changed = true
+                    }
+                }
+            } else {
+                const checkboxColIds = columns.value.filter(c => c.type === 'checkbox').map(c => c.id)
+                for (const row of targetRows) {
+                    if (checkboxColIds.length && checkboxColIds.some(cid => Boolean(row[cid]))) continue
+                    const current = normalizeTimerValue(row[colId])
+                    if (!current.runningSince) {
+                        row[colId] = {
+                            elapsed: current.elapsed,
+                            runningSince: now
+                        }
+                        changed = true
+                    }
+                }
+                if (changed) timerTick.value = now
+            }
+            if (changed) onDataEdited('rows')
+        }
+        const resetAllColumnTimers = async (colId) => {
+            const targetRows = filteredRows.value
+            const hasAny = targetRows.some(row => {
+                const cur = normalizeTimerValue(row[colId])
+                return cur.elapsed > 0 || Boolean(cur.runningSince)
+            })
+            if (!hasAny) return
+            if (!await showConfirm(translate('Reset all timers?'))) return
+            for (const row of targetRows) {
+                row[colId] = createEmptyTimer()
+            }
+            onDataEdited('rows')
+        }
+        const areAllColumnCheckboxesChecked = (colId) => {
+            const targetRows = filteredRows.value
+            return targetRows.length > 0 && targetRows.every(row => Boolean(row?.[colId]))
+        }
+        const toggleAllColumnCheckboxes = (colId) => {
+            const targetRows = filteredRows.value
+            if (!targetRows.length) return
+            const nextVal = !areAllColumnCheckboxesChecked(colId)
+            const timerColIds = nextVal ? columns.value.filter(c => c.type === 'timer').map(c => c.id) : []
+            const now = Date.now()
+            for (const row of targetRows) {
+                row[colId] = nextVal
+                if (timerColIds.length) {
+                    for (const tid of timerColIds) {
+                        const current = normalizeTimerValue(row[tid])
+                        if (current.runningSince) {
+                            row[tid] = {
+                                elapsed: current.elapsed + Math.max(0, now - current.runningSince),
+                                runningSince: null
+                            }
+                        }
+                    }
+                }
+            }
+            onDataEdited('rows')
+        }
+        const onCheckboxCellChange = (row, colId) => {
+            if (row && row[colId]) {
+                const timerColIds = columns.value.filter(c => c.type === 'timer').map(c => c.id)
+                if (timerColIds.length) {
+                    const now = Date.now()
+                    for (const tid of timerColIds) {
+                        const current = normalizeTimerValue(row[tid])
+                        if (current.runningSince) {
+                            row[tid] = {
+                                elapsed: current.elapsed + Math.max(0, now - current.runningSince),
+                                runningSince: null
+                            }
+                        }
+                    }
+                }
             }
             onDataEdited('rows')
         }
@@ -18777,6 +18900,12 @@ export default {
             getTimerElapsedMs,
             formatTimerMs,
             toggleRowTimer,
+            hasRunningTimerInColumn,
+            toggleAllColumnTimers,
+            resetAllColumnTimers,
+            areAllColumnCheckboxesChecked,
+            toggleAllColumnCheckboxes,
+            onCheckboxCellChange,
             resetRowTimer,
             editingTimerKey,
             editingTimerDraft,
