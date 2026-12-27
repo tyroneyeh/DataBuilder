@@ -2583,8 +2583,10 @@ const queryAmenity = async (parsed, date, time, { useZh, t }, userCoords = null,
     const hasCoords = Boolean(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lng))
     const cityCode = parsed.city || 'Taipei'
     const cityZh = TOURISM_CITY_ZH_MAP[cityCode] || parsed.cityLabel || cityCode
-    const center = hasCoords ? userCoords : (TAIWAN_CITY_CENTER_COORDS[cityCode] || TAIWAN_CITY_CENTER_COORDS.Taipei)
-    const radius = hasCoords ? 2000 : (parsed.keyword ? 5500 : 3500)
+    const cityCenter = TAIWAN_CITY_CENTER_COORDS[cityCode] || TAIWAN_CITY_CENTER_COORDS.Taipei
+    const useUserCenter = hasCoords && (!parsed.city || haversineMeters(userCoords.lat, userCoords.lng, cityCenter.lat, cityCenter.lng) <= 25000)
+    const center = useUserCenter ? userCoords : cityCenter
+    const radius = useUserCenter ? 2000 : (parsed.keyword ? 5500 : 3500)
     const kwZh = normalizeZh(parsed.keyword || '')
     const kwEn = String(parsed.keyword || '').trim().toLowerCase()
     const defaultName = scope === 'water' ? t('Water Dispenser') : t('Restrooms')
@@ -2607,12 +2609,16 @@ const queryAmenity = async (parsed, date, time, { useZh, t }, userCoords = null,
                 const name = String(r?.name ?? r?.Name ?? '').trim() || defaultName
                 const address = String(r?.address ?? r?.Address ?? '').trim()
                 const grade = String(r?.grade ?? r?.Grade ?? '').trim()
-                const typeText = [r?.type ?? r?.Type, r?.type2 ?? r?.Type2].map(v => String(v || '').trim()).filter(Boolean).join(' · ')
+                const type1 = String(r?.type ?? r?.Type ?? '').trim()
+                const type2 = String(r?.type2 ?? r?.Type2 ?? '').trim()
+                const typeText = [type2, type1].filter(Boolean).join(' · ')
                 const badges = []
                 if (grade) badges.push(grade)
+                if (type2) badges.push(type2)
+                if (type1 && type1 !== type2) badges.push(type1)
                 const diaperVal = String(r?.diaper ?? r?.Diaper ?? '')
                 if (Number(diaperVal) > 0 || /有|是|yes/i.test(diaperVal)) badges.push(`👶 ${t('Changing table')}`)
-                if (/無障礙/.test(typeText)) badges.push(`♿ ${t('Wheelchair')}`)
+                if (/無障礙/.test(typeText) && !badges.some(b => /無障礙/.test(b))) badges.push(`♿ ${t('Wheelchair')}`)
                 const distance = (hasCoords && lat !== null && lng !== null) ? haversineMeters(userCoords.lat, userCoords.lng, lat, lng) : null
                 const centerDist = (lat !== null && lng !== null) ? haversineMeters(center.lat, center.lng, lat, lng) : Infinity
                 return {
@@ -2694,7 +2700,7 @@ const queryAmenity = async (parsed, date, time, { useZh, t }, userCoords = null,
         : mapped
 
     filtered.sort((a, b) => {
-        if (hasCoords) {
+        if (useUserCenter) {
             const dA = a.distance === null ? Infinity : a.distance
             const dB = b.distance === null ? Infinity : b.distance
             if (dA !== dB) return dA - dB
