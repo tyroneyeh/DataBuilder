@@ -3,17 +3,13 @@ import { createApp } from 'vue'
 import { currentLanguage, loadLocale } from './utils.js'
 import App from './App.vue'
 
-window.addEventListener('vite:preloadError', () => {
-    try {
-        const key = 'ty_preload_reload_at'
-        const last = Number(sessionStorage.getItem(key) || 0)
-        if (Date.now() - last > 10000) {
-            const now = String(Date.now())
-            sessionStorage.setItem(key, now)
-            sessionStorage.setItem('ty_sw_reloaded_at', now)
-            window.location.reload()
-        }
-    } catch {}
+window.addEventListener('vite:preloadError', (event) => {
+    event?.preventDefault?.()
+    if (typeof globalThis.__tyPromptAppUpdate === 'function') {
+        globalThis.__tyPromptAppUpdate()
+        return
+    }
+    globalThis.__tyPendingPreloadUpdate = true
 })
 
 loadLocale(currentLanguage.value)

@@ -18122,6 +18122,8 @@ export default {
 
             if ('serviceWorker' in navigator && import.meta.env.PROD) {
                 let hasPromptedUpdate = false
+                let wb = null
+                let swReg = null
                 const justReloaded = (() => {
                     try {
                         const swTs = Number(sessionStorage.getItem('ty_sw_reloaded_at') || 0)
@@ -18134,39 +18136,43 @@ export default {
                     } catch {}
                     return false
                 })()
-                const registerSW = async () => {
-                    const { Workbox } = await import('workbox-window')
-                    const wb = new Workbox('./sw.js')
-                    let swReg = null
-                    const applyUpdateAndReload = async () => {
-                        try { sessionStorage.setItem('ty_sw_reloaded_at', String(Date.now())) } catch {}
-                        const reg = swReg || await navigator.serviceWorker.getRegistration().catch(() => null)
-                        if (reg?.waiting) {
-                            let reloaded = false
-                            const doReload = () => {
-                                if (reloaded) return
-                                reloaded = true
-                                globalThis.location.reload()
-                            }
-                            wb.addEventListener('controlling', doReload, { once: true })
-                            wb.messageSkipWaiting()
-                            setTimeout(doReload, 1500)
-                        } else {
+                const applyUpdateAndReload = async () => {
+                    try { sessionStorage.setItem('ty_sw_reloaded_at', String(Date.now())) } catch {}
+                    const reg = swReg || await navigator.serviceWorker.getRegistration().catch(() => null)
+                    if (reg?.waiting && wb) {
+                        let reloaded = false
+                        const doReload = () => {
+                            if (reloaded) return
+                            reloaded = true
                             globalThis.location.reload()
                         }
+                        wb.addEventListener('controlling', doReload, { once: true })
+                        wb.messageSkipWaiting()
+                        setTimeout(doReload, 1500)
+                    } else {
+                        globalThis.location.reload()
                     }
-                    const promptReload = async () => {
-                        if (hasPromptedUpdate) return
-                        if (justReloaded) {
-                            const reg = swReg || await navigator.serviceWorker.getRegistration().catch(() => null)
-                            if (reg?.waiting) wb.messageSkipWaiting()
-                            return
-                        }
-                        hasPromptedUpdate = true
-                        if (await showConfirm(translate('A new version is available. Do you want to reload?'))) {
-                            await applyUpdateAndReload()
-                        }
+                }
+                const promptReload = async () => {
+                    if (hasPromptedUpdate) return
+                    if (justReloaded) {
+                        const reg = swReg || await navigator.serviceWorker.getRegistration().catch(() => null)
+                        if (reg?.waiting && wb) wb.messageSkipWaiting()
+                        return
                     }
+                    hasPromptedUpdate = true
+                    if (await showConfirm(translate('A new version is available. Do you want to reload?'))) {
+                        await applyUpdateAndReload()
+                    }
+                }
+                globalThis.__tyPromptAppUpdate = promptReload
+                if (globalThis.__tyPendingPreloadUpdate) {
+                    globalThis.__tyPendingPreloadUpdate = false
+                    promptReload()
+                }
+                const registerSW = async () => {
+                    const { Workbox } = await import('workbox-window')
+                    wb = new Workbox('./sw.js')
                     wb.addEventListener('waiting', () => {
                         promptReload()
                     })

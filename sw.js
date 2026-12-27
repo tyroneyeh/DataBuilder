@@ -281,14 +281,7 @@ self.addEventListener('activate', (event) => {
         await Promise.all(oldCaches.map((name) => caches.delete(name)))
         await self.clients.claim()
         if (oldCaches.length > 0) {
-            try {
-                const clients = await self.clients.matchAll({ type: 'window' })
-                for (const client of clients) {
-                    if (typeof client.navigate === 'function') {
-                        client.navigate(client.url).catch(() => {})
-                    }
-                }
-            } catch {}
+            await notifyClientsNewVersion()
         }
     })())
 })
