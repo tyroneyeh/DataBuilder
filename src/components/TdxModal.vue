@@ -1183,7 +1183,7 @@
 </template>
 
 <script>
-import { ref, watch, nextTick, onUnmounted } from 'vue'
+import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { translate } from '../utils.js'
 
 export default {
@@ -1202,6 +1202,7 @@ export default {
 
         const scrollTdxResultsToNow = async () => {
             await nextTick()
+            await new Promise((resolve) => requestAnimationFrame(resolve))
             const el = tdxResultsScroll.value
             const modal = ctx.tdxModal.value
             if (!el || modal.loading || modal.error || ctx.tdxEditMode.value) return
@@ -1297,13 +1298,18 @@ export default {
             scrollTdxResultsToNow()
         })
         watch(() => ctx.tdxModal.value.isOpen, (open) => {
-            if (!open) {
+            if (open) {
+                scrollTdxResultsToNow()
+            } else {
                 stopActiveCctvStream()
                 expandedCctvId.value = ''
                 expandedTourismId.value = ''
             }
-        })
+        }, { immediate: true })
 
+        onMounted(() => {
+            if (ctx.tdxModal.value.isOpen) scrollTdxResultsToNow()
+        })
         onUnmounted(stopActiveCctvStream)
 
         return { ...ctx, translate, tdxResultsScroll, expandedCctvId, expandedTourismId, toggleTourismExpand, setCctvMediaEl, toggleCctvPreview, getCctvDisplayUrl, onCctvImgError }
