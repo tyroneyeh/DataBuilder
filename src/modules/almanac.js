@@ -1,37 +1,12 @@
 import { SolarDay, SolarTime } from 'tyme4ts'
 import { getTimes as getSunCalcTimes } from 'suncalc'
-
-const ALMANAC_GEO_KEY = 'ty_almanac_geo'
-const DEFAULT_GEO = { lat: 25.033, lng: 121.5654 }
-
-export const getSavedAlmanacGeo = () => {
-    try {
-        const raw = localStorage.getItem(ALMANAC_GEO_KEY)
-        if (!raw) return null
-        const parsed = JSON.parse(raw)
-        if (Number.isFinite(parsed?.lat) && Number.isFinite(parsed?.lng)) {
-            return { lat: parsed.lat, lng: parsed.lng }
-        }
-    } catch {}
-    return null
-}
-
-export const saveAlmanacGeo = (lat, lng) => {
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
-    try {
-        localStorage.setItem(ALMANAC_GEO_KEY, JSON.stringify({
-            lat: Math.round(lat * 10000) / 10000,
-            lng: Math.round(lng * 10000) / 10000
-        }))
-        almanacCache.clear()
-    } catch {}
-}
+import { DEFAULT_WEATHER_GEO, getSavedWeatherGeo } from './weather.js'
 
 export const getSunTimes = (dateStr, coords = null) => {
     const m = String(dateStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/)
     if (!m) return null
-    const saved = coords || getSavedAlmanacGeo()
-    const geo = saved || DEFAULT_GEO
+    const saved = coords || getSavedWeatherGeo()
+    const geo = saved || DEFAULT_WEATHER_GEO
     try {
         const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0)
         const t = getSunCalcTimes(dt, geo.lat, geo.lng)
@@ -124,7 +99,7 @@ export const getAlmanacInfo = (dateStr, useTraditional = true) => {
     const now = new Date()
     const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
     const isToday = dateStr === todayStr
-    const savedGeo = getSavedAlmanacGeo()
+    const savedGeo = getSavedWeatherGeo()
     const geoTag = savedGeo ? `${savedGeo.lat.toFixed(2)},${savedGeo.lng.toFixed(2)}` : 'def'
     const cacheKey = `${dateStr}|${useTraditional ? 't' : 's'}|${geoTag}${isToday ? `|h${now.getHours()}` : ''}`
     if (almanacCache.has(cacheKey)) return almanacCache.get(cacheKey)

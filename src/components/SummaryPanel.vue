@@ -540,7 +540,7 @@
                             type="button"
                             @click="handleCalendarCellClick(cell)"
                             :style="[getCalendarCellStyle(cell), { gridColumn: cIdx + 1, gridRow: `1 / ${week.spanRows.length + 3}` }]"
-                            :title="getCalendarCellTooltip(cell)"
+                            :title="formatCalendarCellTooltip(cell)"
                             class="rounded-md border transition-colors cursor-pointer active:scale-[0.98]"
                             :class="[
                                 selectedChartDate === cell.dayKey
@@ -560,16 +560,22 @@
                             class="pointer-events-none z-10 px-1 pt-1 sm:px-1.5 sm:pt-1.5 flex flex-col items-center overflow-hidden"
                             :class="!cell.inMonth ? 'opacity-45' : ''"
                         >
-                            <span
-                                class="text-[11px] sm:text-xs leading-none font-medium inline-flex items-center justify-center"
-                                :class="cell.isToday
-                                    ? 'bg-indigo-600 text-white rounded-full w-4 h-4 sm:w-5 sm:h-5 text-[10px] sm:text-[11px] font-bold'
-                                    : (cell.isNationalHoliday || (cell.dow === 0 && !cell.isMakeupWorkday)
-                                        ? 'text-rose-500 dark:text-rose-400 print:text-rose-600 font-semibold'
-                                        : (cell.dow === 6 && !cell.isMakeupWorkday
-                                            ? 'text-blue-500 dark:text-blue-400 print:text-blue-600 font-semibold'
-                                            : 'text-gray-600 dark:text-gray-300 print:text-gray-700'))"
-                            >{{ cell.day }}</span>
+                            <div class="inline-flex items-center justify-center gap-0.5">
+                                <span
+                                    class="text-[11px] sm:text-xs leading-none font-medium inline-flex items-center justify-center"
+                                    :class="cell.isToday
+                                        ? 'bg-indigo-600 text-white rounded-full w-4 h-4 sm:w-5 sm:h-5 text-[10px] sm:text-[11px] font-bold'
+                                        : (cell.isNationalHoliday || (cell.dow === 0 && !cell.isMakeupWorkday)
+                                            ? 'text-rose-500 dark:text-rose-400 print:text-rose-600 font-semibold'
+                                            : (cell.dow === 6 && !cell.isMakeupWorkday
+                                                ? 'text-blue-500 dark:text-blue-400 print:text-blue-600 font-semibold'
+                                                : 'text-gray-600 dark:text-gray-300 print:text-gray-700'))"
+                                >{{ cell.day }}</span>
+                                <span
+                                    v-if="calendarWeatherMap[cell.dateStr]"
+                                    class="text-[9px] sm:text-[10px] leading-none print:hidden"
+                                >{{ calendarWeatherMap[cell.dateStr].icon }}</span>
+                            </div>
                             <span
                                 v-if="isCalendarAlmanacVisible && calendarAlmanacMap[cell.dateStr]"
                                 class="w-full text-center text-[8px] sm:text-[9px] leading-tight truncate mt-0.5"
@@ -842,8 +848,9 @@
 </template>
 
 <script>
-import { computed, defineAsyncComponent, nextTick, onMounted, ref, shallowRef, unref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, unref, watch } from 'vue'
 import { translate } from '../utils.js'
+import { formatWindDirection, getWeatherForecastMap } from '../modules/weather.js'
 
 const DailyAlmanacModal = defineAsyncComponent(() => import('./DailyAlmanacModal.vue'))
 
@@ -1078,7 +1085,51 @@ export default {
                 props.ctx.toggleChart()
             }
         }
-        onMounted(syncChartWhenMounted)
+        const calendarWeatherMap = shallowRef({})
+        const formatWeatherTooltip = (w) => {
+            if (!w) return ''
+            const parts = [`${w.icon} ${translate(w.labelKey)}`]
+            if (w.currentTemp !== null) parts.push(`${w.currentTemp}°C`)
+            if (w.minTemp !== null && w.maxTemp !== null) {
+                parts.push(w.currentTemp !== null ? `(${w.minTemp}°~${w.maxTemp}°C)` : `${w.minTemp}°~${w.maxTemp}°C`)
+            }
+            const extras = []
+            if (w.rainProb !== null) extras.push(`☔ ${w.rainProb}%`)
+            if (w.feelsLike !== null) extras.push(`${translate('Feels like')} ${w.feelsLike}°C`)
+            if (w.humidity !== null) extras.push(`${translate('Humidity')} ${w.humidity}%`)
+            if (w.windSpeed !== null || w.windDirDeg !== null) {
+                const lang = unref(props.ctx.currentLanguage) || 'zh-TW'
+                const dir = formatWindDirection(w.windDirDeg, lang)
+                const spd = w.windSpeed !== null ? `${w.windSpeed} km/h` : ''
+                const windText = [dir, spd].filter(Boolean).join(' ')
+                if (windText) extras.push(`🍃 ${windText}`)
+            }
+            return extras.length ? `${parts.join(' ')} · ${extras.join(' · ')}` : parts.join(' ')
+        }
+        const formatCalendarCellTooltip = (cell) => {
+            const base = props.ctx.getCalendarCellTooltip(cell)
+            const w = calendarWeatherMap.value[cell?.dateStr]
+            if (!w) return base
+            const wLine = formatWeatherTooltip(w)
+            return base ? `${base}\n${wLine}` : wLine
+        }
+        const refreshCalendarWeather = async () => {
+            try {
+                calendarWeatherMap.value = await getWeatherForecastMap(7)
+            } catch {}
+        }
+        const onAlmanacGeoUpdated = () => {
+            if (isCalendarViewMode.value && Boolean(unref(props.ctx.isHeatmapChartOpen))) {
+                refreshCalendarWeather()
+            }
+        }
+        onMounted(() => {
+            syncChartWhenMounted()
+            window.addEventListener('ty-almanac-geo-updated', onAlmanacGeoUpdated)
+        })
+        onUnmounted(() => {
+            window.removeEventListener('ty-almanac-geo-updated', onAlmanacGeoUpdated)
+        })
         watch(
             () => [unref(props.ctx.isInitialDataLoaded), unref(props.ctx.isChartOpen)],
             ([loaded, open]) => {
@@ -1086,13 +1137,14 @@ export default {
             }
         )
         watch(
-            () => [isCalendarViewMode.value, isCalendarAlmanacVisible.value, Boolean(unref(props.ctx.isHeatmapChartOpen))],
-            ([calMode, visible, open]) => {
+            () => [isCalendarViewMode.value, isCalendarAlmanacVisible.value, Boolean(unref(props.ctx.isHeatmapChartOpen)), Boolean(unref(props.ctx.isChartOpen)), unref(props.ctx.todayDateKey)],
+            ([calMode, visible, open, chartOpen]) => {
                 if (calMode && visible && open) ensureAlmanacModule()
+                if (calMode && open && chartOpen) refreshCalendarWeather()
             },
             { immediate: true }
         )
-        return { ...props.ctx, translate, calendarDetailCell, calendarDetailAlmanac, calendarAlmanacMap, isCalendarAlmanacVisible, calendarOnlyMode, calendarWeeks, handleCalendarCellClick, shiftCalendarDetailDays, goCalendarDetailToday, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
+        return { ...props.ctx, translate, calendarDetailCell, calendarDetailAlmanac, calendarAlmanacMap, calendarWeatherMap, formatCalendarCellTooltip, isCalendarAlmanacVisible, calendarOnlyMode, calendarWeeks, handleCalendarCellClick, shiftCalendarDetailDays, goCalendarDetailToday, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
     }
 }
 </script>

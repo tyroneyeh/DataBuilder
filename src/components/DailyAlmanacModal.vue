@@ -25,8 +25,47 @@
             <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold shrink-0 leading-none mt-0.5">{{ translate('Taboo') }}</span>
             <span class="text-gray-700 dark:text-gray-200 leading-relaxed">{{ activeInfo.avoids.join(' · ') }}</span>
         </div>
-        <div v-if="activeInfo.constellation || activeInfo.moonPhase || activeInfo.twentyEightStar || activeInfo.nineStar || activeInfo.eightChar || displaySunrise || displaySunset"
+        <div v-if="activeInfo.constellation || activeInfo.moonPhase || activeInfo.twentyEightStar || activeInfo.nineStar || activeInfo.eightChar || displaySunrise || displaySunset || weatherInfo"
             class="grid grid-cols-2 gap-x-3 gap-y-1 pt-1.5 border-t border-amber-200/60 dark:border-amber-800/40 text-[11px]">
+            <div v-if="weatherInfo || displaySunrise || displaySunset" class="col-span-2 flex items-center gap-1.5 min-w-0">
+                <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Location') }}:</span>
+                <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ locationName }}</span>
+                <button
+                    type="button"
+                    @click.stop="requestGeoLocation"
+                    :disabled="geoLoading"
+                    class="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100/80 hover:bg-amber-200/80 dark:bg-amber-900/40 dark:hover:bg-amber-800/60 text-amber-800 dark:text-amber-200 transition-colors shrink-0"
+                    :title="translate('Use current location')"
+                >{{ geoLoading ? '⏳' : '📍' }}</button>
+            </div>
+            <div v-if="weatherInfo" class="col-span-2 flex items-start gap-1.5 min-w-0">
+                <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Weather') }}:</span>
+                <a
+                    :href="weatherDetailUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="font-medium text-gray-700 dark:text-gray-200 hover:text-indigo-600 dark:hover:text-indigo-300 leading-relaxed group"
+                >
+                    {{ weatherInfo.icon }} {{ translate(weatherInfo.labelKey) }}
+                    <template v-if="weatherInfo.currentTemp !== null"> <strong class="font-bold tabular-nums">{{ weatherInfo.currentTemp }}°C</strong></template>
+                    <template v-if="weatherInfo.minTemp !== null && weatherInfo.maxTemp !== null">
+                        <span class="text-gray-500 dark:text-gray-400 tabular-nums"> {{ weatherInfo.currentTemp !== null ? '(' : '' }}{{ weatherInfo.minTemp }}°~{{ weatherInfo.maxTemp }}°C{{ weatherInfo.currentTemp !== null ? ')' : '' }}</span>
+                    </template>
+                    <template v-if="weatherInfo.rainProb !== null">
+                        <span class="text-sky-600 dark:text-sky-400 tabular-nums"> · ☔ {{ weatherInfo.rainProb }}%</span>
+                    </template>
+                    <template v-if="weatherInfo.feelsLike !== null">
+                        <span class="text-gray-500 dark:text-gray-400 tabular-nums"> · {{ translate('Feels like') }} {{ weatherInfo.feelsLike }}°C</span>
+                    </template>
+                    <template v-if="weatherInfo.humidity !== null">
+                        <span class="text-gray-500 dark:text-gray-400 tabular-nums"> · {{ translate('Humidity') }} {{ weatherInfo.humidity }}%</span>
+                    </template>
+                    <template v-if="weatherWindText">
+                        <span class="text-gray-500 dark:text-gray-400 tabular-nums"> · 🍃 {{ weatherWindText }}</span>
+                    </template>
+                    <span class="inline-block ml-1 text-[10px] text-indigo-500 dark:text-indigo-400 opacity-75 group-hover:opacity-100">↗</span>
+                </a>
+            </div>
             <div v-if="displaySunrise" class="flex items-center gap-1 min-w-0">
                 <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Sunrise') }}:</span>
                 <span class="font-mono font-medium text-gray-700 dark:text-gray-200 tabular-nums">🌅 {{ displaySunrise }}</span>
@@ -34,13 +73,6 @@
             <div v-if="displaySunset" class="flex items-center gap-1 min-w-0">
                 <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Sunset') }}:</span>
                 <span class="font-mono font-medium text-gray-700 dark:text-gray-200 tabular-nums">🌇 {{ displaySunset }}</span>
-                <button
-                    type="button"
-                    @click.stop="requestGeoLocation"
-                    :disabled="geoLoading"
-                    class="ml-auto text-[10px] opacity-60 hover:opacity-100 transition-opacity shrink-0"
-                    :title="translate('Use current location')"
-                >{{ geoLoading ? '⏳' : '📍' }}</button>
             </div>
             <div v-if="activeInfo.constellation" class="flex items-center gap-1 min-w-0">
                 <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Constellation') }}:</span>
@@ -181,8 +213,47 @@
                 <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold shrink-0 leading-none mt-0.5">{{ translate('Taboo') }}</span>
                 <span class="text-gray-700 dark:text-gray-200 leading-relaxed">{{ activeInfo.avoids.join(' · ') }}</span>
             </div>
-            <div v-if="activeInfo.constellation || activeInfo.moonPhase || activeInfo.twentyEightStar || activeInfo.nineStar || activeInfo.eightChar || displaySunrise || displaySunset"
+            <div v-if="activeInfo.constellation || activeInfo.moonPhase || activeInfo.twentyEightStar || activeInfo.nineStar || activeInfo.eightChar || displaySunrise || displaySunset || weatherInfo"
                 class="grid grid-cols-2 gap-x-3 gap-y-1 pt-2 border-t border-gray-100 dark:border-gray-700 text-[11px]">
+                <div v-if="weatherInfo || displaySunrise || displaySunset" class="col-span-2 flex items-center gap-1.5 min-w-0">
+                    <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Location') }}:</span>
+                    <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ locationName }}</span>
+                    <button
+                        type="button"
+                        @click.stop="requestGeoLocation"
+                        :disabled="geoLoading"
+                        class="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 hover:bg-amber-100 dark:bg-amber-900/40 dark:hover:bg-amber-800/60 text-amber-800 dark:text-amber-200 border border-amber-200/60 dark:border-amber-800/40 transition-colors shrink-0"
+                        :title="translate('Use current location')"
+                    >{{ geoLoading ? '⏳' : '📍' }}</button>
+                </div>
+                <div v-if="weatherInfo" class="col-span-2 flex items-start gap-1.5 min-w-0">
+                    <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Weather') }}:</span>
+                    <a
+                        :href="weatherDetailUrl"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="font-medium text-gray-700 dark:text-gray-200 hover:text-indigo-600 dark:hover:text-indigo-300 leading-relaxed group"
+                    >
+                        {{ weatherInfo.icon }} {{ translate(weatherInfo.labelKey) }}
+                        <template v-if="weatherInfo.currentTemp !== null"> <strong class="font-bold tabular-nums">{{ weatherInfo.currentTemp }}°C</strong></template>
+                        <template v-if="weatherInfo.minTemp !== null && weatherInfo.maxTemp !== null">
+                            <span class="text-gray-500 dark:text-gray-400 tabular-nums"> {{ weatherInfo.currentTemp !== null ? '(' : '' }}{{ weatherInfo.minTemp }}°~{{ weatherInfo.maxTemp }}°C{{ weatherInfo.currentTemp !== null ? ')' : '' }}</span>
+                        </template>
+                        <template v-if="weatherInfo.rainProb !== null">
+                            <span class="text-sky-600 dark:text-sky-400 tabular-nums"> · ☔ {{ weatherInfo.rainProb }}%</span>
+                        </template>
+                        <template v-if="weatherInfo.feelsLike !== null">
+                            <span class="text-gray-500 dark:text-gray-400 tabular-nums"> · {{ translate('Feels like') }} {{ weatherInfo.feelsLike }}°C</span>
+                        </template>
+                        <template v-if="weatherInfo.humidity !== null">
+                            <span class="text-gray-500 dark:text-gray-400 tabular-nums"> · {{ translate('Humidity') }} {{ weatherInfo.humidity }}%</span>
+                        </template>
+                        <template v-if="weatherWindText">
+                            <span class="text-gray-500 dark:text-gray-400 tabular-nums"> · 🍃 {{ weatherWindText }}</span>
+                        </template>
+                        <span class="inline-block ml-1 text-[10px] text-indigo-500 dark:text-indigo-400 opacity-75 group-hover:opacity-100">↗</span>
+                    </a>
+                </div>
                 <div v-if="displaySunrise" class="flex items-center gap-1 min-w-0">
                     <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Sunrise') }}:</span>
                     <span class="font-mono font-medium text-gray-700 dark:text-gray-200 tabular-nums">🌅 {{ displaySunrise }}</span>
@@ -190,13 +261,6 @@
                 <div v-if="displaySunset" class="flex items-center gap-1 min-w-0">
                     <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Sunset') }}:</span>
                     <span class="font-mono font-medium text-gray-700 dark:text-gray-200 tabular-nums">🌇 {{ displaySunset }}</span>
-                    <button
-                        type="button"
-                        @click.stop="requestGeoLocation"
-                        :disabled="geoLoading"
-                        class="ml-auto text-[10px] opacity-60 hover:opacity-100 transition-opacity shrink-0"
-                        :title="translate('Use current location')"
-                    >{{ geoLoading ? '⏳' : '📍' }}</button>
                 </div>
                 <div v-if="activeInfo.constellation" class="flex items-center gap-1 min-w-0">
                     <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Constellation') }}:</span>
@@ -307,7 +371,8 @@
 
 <script>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { translate } from '../utils.js'
+import { currentLanguage, translate } from '../utils.js'
+import { formatWindDirection, getDefaultWeatherLocationName, getForecastWeatherForDate, getSavedWeatherGeo, resolveWeatherGeoName, saveWeatherGeo } from '../modules/weather.js'
 
 export default {
     name: 'DailyAlmanacModal',
@@ -322,16 +387,48 @@ export default {
         const isExpanded = ref(false)
         const geoLoading = ref(false)
         const sunOverride = ref(null)
+        const weatherInfo = ref(null)
+        const savedInitGeo = getSavedWeatherGeo()
+        const locationName = ref(savedInitGeo?.name || getDefaultWeatherLocationName(currentLanguage.value))
+        const weatherDetailUrl = computed(() => {
+            const q = `${locationName.value || ''} ${translate('Weather')}`.trim()
+            return `https://www.google.com/search?q=${encodeURIComponent(q)}`
+        })
+        const weatherWindText = computed(() => {
+            const w = weatherInfo.value
+            if (!w || (w.windSpeed === null && w.windDirDeg === null)) return ''
+            const dir = formatWindDirection(w.windDirDeg, currentLanguage.value)
+            const spd = w.windSpeed !== null ? `${w.windSpeed} km/h` : ''
+            return [dir, spd].filter(Boolean).join(' ')
+        })
         const displaySunrise = computed(() => sunOverride.value?.sunrise || activeInfo.value?.sunrise || '')
         const displaySunset = computed(() => sunOverride.value?.sunset || activeInfo.value?.sunset || '')
+
+        let weatherReqSeq = 0
+        const loadWeatherForDate = async (dateStr, coords = null) => {
+            if (!dateStr) {
+                weatherInfo.value = null
+                return
+            }
+            const seq = ++weatherReqSeq
+            try {
+                const res = await getForecastWeatherForDate(dateStr, coords)
+                if (seq === weatherReqSeq) weatherInfo.value = res
+            } catch {
+                if (seq === weatherReqSeq) weatherInfo.value = null
+            }
+        }
 
         const updateSunForCoords = async (lat, lng) => {
             const dateStr = activeInfo.value?.dateStr
             if (!dateStr) return
             try {
+                saveWeatherGeo(lat, lng)
                 const mod = await import('../modules/almanac.js')
-                mod.saveAlmanacGeo(lat, lng)
                 sunOverride.value = mod.getSunTimes(dateStr, { lat, lng })
+                loadWeatherForDate(dateStr, { lat, lng })
+                const resolved = await resolveWeatherGeoName(lat, lng, currentLanguage.value)
+                if (resolved) locationName.value = resolved
             } catch {}
         }
 
@@ -364,9 +461,10 @@ export default {
             } catch {}
         }
 
-        watch(() => activeInfo.value?.dateStr, () => {
+        watch(() => activeInfo.value?.dateStr, (dateStr) => {
             sunOverride.value = null
-        })
+            loadWeatherForDate(dateStr)
+        }, { immediate: true })
 
         const onKeydown = (e) => {
             if (!props.inline && props.modal?.isOpen && e.key === 'Escape') {
@@ -376,12 +474,17 @@ export default {
         }
         onMounted(() => {
             if (!props.inline) window.addEventListener('keydown', onKeydown)
+            if (savedInitGeo && !savedInitGeo.name) {
+                resolveWeatherGeoName(savedInitGeo.lat, savedInitGeo.lng, currentLanguage.value)
+                    .then((name) => { if (name) locationName.value = name })
+                    .catch(() => {})
+            }
             trySilentGeoRefresh()
         })
         onUnmounted(() => {
             if (!props.inline) window.removeEventListener('keydown', onKeydown)
         })
-        return { translate, activeInfo, isExpanded, geoLoading, displaySunrise, displaySunset, requestGeoLocation }
+        return { translate, activeInfo, isExpanded, geoLoading, locationName, weatherDetailUrl, weatherWindText, displaySunrise, displaySunset, weatherInfo, requestGeoLocation }
     }
 }
 </script>

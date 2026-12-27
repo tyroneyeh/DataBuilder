@@ -2293,6 +2293,7 @@ const SettingsPanel = defineAsyncComponent(() => import('./components/SettingsPa
 import { loadScript, currentLanguage, loadLocale, translate, debounce, SimpleDB, defaultColors, getAttachmentIcon, formatAttachmentSize, downloadAttachment, normalizeChoiceKey, parseAnswerChoiceMatch } from './utils.js'
 import { barcodeDirective, loadQRCode } from './barcode.js'
 import { calculateInlineMath } from './modules/calcExpr.js'
+import { fetchOpenMeteoWeatherCell } from './modules/weather.js'
 import { fetchTwYearHolidays, getCachedTwYearHolidays, isTwOfficeHoliday, parseHolidayWorkspaceData, resolveDayHolidays, buildTwHolidayImportRows } from './tw-holidays.js'
 import {
     translateTargetLangOptions,
@@ -6803,83 +6804,11 @@ export default {
             }
             return null
         }
-        const getWeatherCodeDisplay = (code) => {
-            const c = Number(code)
-            if (c === 0) return { icon: '☀️', label: translate('Sunny') }
-            if (c === 1 || c === 2) return { icon: '⛅', label: translate('Partly cloudy') }
-            if (c === 3) return { icon: '☁️', label: translate('Cloudy') }
-            if (c === 45 || c === 48) return { icon: '🌫️', label: translate('Foggy') }
-            if ([51, 53, 55, 56, 57].includes(c)) return { icon: '🌦️', label: translate('Drizzle') }
-            if ([61, 63, 66, 80, 81].includes(c)) return { icon: '🌧️', label: translate('Rain') }
-            if ([65, 67, 82].includes(c)) return { icon: '⛈️', label: translate('Heavy rain') }
-            if ([71, 73, 75, 77, 85, 86].includes(c)) return { icon: '❄️', label: translate('Snow') }
-            if ([95, 96, 99].includes(c)) return { icon: '⛈️', label: translate('Thunderstorm') }
-            return { icon: '🌤️', label: translate('Weather') }
-        }
         const fetchOpenMeteoWeather = async (lat, lng, targetDateStr = '') => {
             const { todayDate } = getDate()
             const parsedTarget = parseYmd(targetDateStr)
             const targetYmd = parsedTarget ? formatYmd(parsedTarget.year, parsedTarget.month, parsedTarget.day) : ''
-
-            const formatDailyResult = (code, minT, maxT, dateLabel) => {
-                const { icon, label } = getWeatherCodeDisplay(code)
-                const minR = Number.isFinite(minT) ? Math.round(minT) : null
-                const maxR = Number.isFinite(maxT) ? Math.round(maxT) : null
-                const tempPart = (minR !== null && maxR !== null)
-                    ? (minR === maxR ? `${maxR}°C` : `${minR}~${maxR}°C`)
-                    : (maxR !== null ? `${maxR}°C` : '')
-                const text = [icon, label, tempPart].filter(Boolean).join(' ')
-                return { text, tooltip: dateLabel ? `${dateLabel} · ${text}` : text }
-            }
-
-            // Current / today real-time weather
-            if (!targetYmd || targetYmd === todayDate) {
-                const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code&timezone=auto`
-                const data = await fetchJsonWithTimeout(url, {}, 8000)
-                const cur = data?.current
-                if (!cur || cur.temperature_2m === undefined) throw new Error('No weather data')
-                const { icon, label } = getWeatherCodeDisplay(cur.weather_code)
-                const temp = Math.round(cur.temperature_2m)
-                const text = `${icon} ${label} ${temp}°C`
-                const extra = []
-                if (Number.isFinite(cur.apparent_temperature)) {
-                    extra.push(`${translate('Feels like')} ${Math.round(cur.apparent_temperature)}°C`)
-                }
-                if (Number.isFinite(cur.relative_humidity_2m)) {
-                    extra.push(`${translate('Humidity')} ${Math.round(cur.relative_humidity_2m)}%`)
-                }
-                return { text, tooltip: extra.length ? `${text} (${extra.join(', ')})` : text }
-            }
-
-            // Historical date weather
-            if (targetYmd < todayDate) {
-                try {
-                    const archiveUrl = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lng}&start_date=${targetYmd}&end_date=${targetYmd}&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`
-                    const data = await fetchJsonWithTimeout(archiveUrl, {}, 8000)
-                    const d = data?.daily
-                    if (d && Array.isArray(d.time) && d.time.length && d.temperature_2m_max?.[0] != null) {
-                        return formatDailyResult(d.weather_code?.[0], d.temperature_2m_min?.[0], d.temperature_2m_max?.[0], targetYmd)
-                    }
-                } catch {}
-                // Fallback for recent 1-7 days where archive API may still be catching up
-                const recentUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&past_days=10&forecast_days=1&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`
-                const recentData = await fetchJsonWithTimeout(recentUrl, {}, 8000)
-                const rd = recentData?.daily
-                const idx = Array.isArray(rd?.time) ? rd.time.indexOf(targetYmd) : -1
-                if (idx !== -1 && rd.temperature_2m_max?.[idx] != null) {
-                    return formatDailyResult(rd.weather_code?.[idx], rd.temperature_2m_min?.[idx], rd.temperature_2m_max?.[idx], targetYmd)
-                }
-                throw new Error('No weather data for date')
-            }
-
-            // Near-future date forecast (up to 16 days)
-            const futureUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&start_date=${targetYmd}&end_date=${targetYmd}&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`
-            const futureData = await fetchJsonWithTimeout(futureUrl, {}, 8000)
-            const fd = futureData?.daily
-            if (fd && Array.isArray(fd.time) && fd.time.length && fd.temperature_2m_max?.[0] != null) {
-                return formatDailyResult(fd.weather_code?.[0], fd.temperature_2m_min?.[0], fd.temperature_2m_max?.[0], targetYmd)
-            }
-            throw new Error('Forecast unavailable for this date')
+            return fetchOpenMeteoWeatherCell(lat, lng, targetYmd, { todayDate, translate })
         }
         const resolveWeatherCoords = async (row, col, { interactive = false, explicitCoords = null } = {}) => {
             if (explicitCoords && Number.isFinite(explicitCoords.lat) && Number.isFinite(explicitCoords.lng)) {
