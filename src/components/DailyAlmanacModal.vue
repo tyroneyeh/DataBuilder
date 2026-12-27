@@ -227,16 +227,12 @@
         </div>
 </div>
 <div v-else-if="!inline && modal?.isOpen && activeInfo"
-    class="fixed inset-0 bg-black/50 z-[114] flex items-center justify-center p-4"
+    class="fixed inset-0 bg-black/50 z-[114] flex items-center justify-center px-4"
     @click.self="$emit('close')">
     <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-amber-200/80 dark:border-amber-800/60 w-full max-w-sm max-h-[85vh] flex flex-col overflow-hidden">
-        <div class="flex items-center justify-between gap-2 px-4 py-3 bg-amber-50/90 dark:bg-amber-950/50 border-b border-amber-200/70 dark:border-amber-800/50 shrink-0">
+        <div class="flex items-center justify-between gap-2 px-4 bg-amber-50/90 dark:bg-amber-950/50 border-b border-amber-200/70 dark:border-amber-800/50 shrink-0">
             <div class="flex items-center gap-2 min-w-0">
-                <span class="text-lg shrink-0">🏮</span>
-                <div class="min-w-0">
-                    <div class="text-sm font-extrabold text-amber-900 dark:text-amber-200 truncate">{{ translate('Almanac') }}</div>
-                    <div class="text-[11px] font-mono text-amber-700/90 dark:text-amber-300/80">{{ modal.dateStr }}{{ modal.weekday ? ` ${modal.weekday}` : '' }}</div>
-                </div>
+                <span class="text-sm font-bold font-mono text-amber-900 dark:text-amber-200 truncate">{{ modal.dateStr }}{{ modal.weekday ? ` ${modal.weekday}` : '' }}</span>
             </div>
             <button type="button" @click="$emit('close')" class="w-7 h-7 flex items-center justify-center rounded-full text-amber-700/70 hover:text-amber-900 dark:text-amber-300/70 dark:hover:text-amber-100 hover:bg-amber-200/50 dark:hover:bg-amber-800/50 transition-colors shrink-0">✖</button>
         </div>
