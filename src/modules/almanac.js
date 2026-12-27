@@ -1,4 +1,4 @@
-import { SolarDay } from 'tyme4ts'
+import { SolarDay, SolarTime } from 'tyme4ts'
 
 const S2T_MAP = {
     '腊': '臘', '闰': '閏', '节': '節', '惊': '驚', '蛰': '蟄', '谷': '穀',
@@ -22,7 +22,39 @@ const S2T_MAP = {
     '账': '帳', '帐': '帳', '庙': '廟', '桥': '橋', '机': '機', '硙': '磑',
     '运': '運', '气': '氣', '历': '曆', '农': '農', '时': '時', '间': '間',
     '发': '發', '电': '電', '风': '風', '云': '雲', '雨': '雨', '雪': '雪',
-    '单': '單', '双': '雙', '万': '萬', '亿': '億', '号': '號', '国': '國'
+    '单': '單', '双': '雙', '万': '萬', '亿': '億', '号': '號', '国': '國',
+    '鱼': '魚', '狮': '獅', '蝎': '蠍', '张': '張', '轸': '軫', '虚': '虛',
+    '娄': '婁', '毕': '畢', '乌': '烏', '参': '參', '玑': '璣', '绿': '綠',
+    '权': '權', '黄': '黃', '摇': '搖', '隐': '隱', '枢': '樞', '亏': '虧',
+    '残': '殘', '祸': '禍', '饶': '饒', '赖': '賴', '连': '連', '仪': '儀',
+    '厌': '厭', '对': '對', '厨': '廚', '酱': '醬', '乡': '鄉', '鸣': '鳴',
+    '离': '離', '鹊': '鵲', '库': '庫', '疮': '瘡', '将': '將', '匮': '匱',
+    '贼': '賊', '敌': '敵', '强': '強', '见': '見', '灾': '災', '负': '負',
+    '尔': '爾', '复': '復', '鸟': '鳥', '厉': '厲', '难': '難', '败': '敗',
+    '废': '廢', '泽': '澤', '坚': '堅', '胜': '勝', '颠': '顛', '冻': '凍',
+    '灭': '滅', '虫': '蟲', '獭': '獺', '击': '擊', '续': '續', '带': '帶',
+    '还': '還', '华': '華', '触': '觸', '药': '藥', '肠': '腸', '陈': '陳',
+    '鹰': '鷹', '为': '為', '鸠': '鳩', '闪': '閃', '鲁': '魯', '声': '聲',
+    '专': '專', '错': '錯', '穷': '窮', '蝼': '螻', '蝈': '蟈', '愿': '願',
+    '麦': '麥', '兰': '蘭', '温': '溫', '挚': '摯', '萤': '螢', '润': '潤',
+    '凉': '涼', '蝉': '蟬', '肃': '肅', '鸿': '鴻', '来': '來', '护': '護',
+    '达': '達', '蜡': '蠟'
+}
+
+const HOUR_RANGES = [
+    '23-01', '01-03', '03-05', '05-07', '07-09', '09-11',
+    '11-13', '13-15', '15-17', '17-19', '19-21', '21-23'
+]
+
+const MOON_PHASE_EMOJI = {
+    '新月': '🌑',
+    '蛾眉月': '🌒',
+    '上弦月': '🌓',
+    '盈凸月': '🌔',
+    '满月': '🌕',
+    '亏凸月': '🌖',
+    '下弦月': '🌗',
+    '残月': '🌘'
 }
 
 const toTraditional = (str) => {
@@ -39,7 +71,10 @@ const almanacCache = new Map()
 
 export const getAlmanacInfo = (dateStr, useTraditional = true) => {
     if (!dateStr || typeof dateStr !== 'string') return null
-    const cacheKey = `${dateStr}|${useTraditional ? 't' : 's'}`
+    const now = new Date()
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    const isToday = dateStr === todayStr
+    const cacheKey = `${dateStr}|${useTraditional ? 't' : 's'}${isToday ? `|h${now.getHours()}` : ''}`
     if (almanacCache.has(cacheKey)) return almanacCache.get(cacheKey)
 
     const m = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/)
@@ -62,12 +97,86 @@ export const getAlmanacInfo = (dateStr, useTraditional = true) => {
         const lunarDay = conv(ld.getName())
         const yearSixty = conv(ly.getSixtyCycle().getName())
         const zodiac = conv(ly.getSixtyCycle().getEarthBranch().getZodiac().getName())
+        const scYear = conv(sc.getYear().getName())
         const scMonth = conv(sc.getMonth().getName())
         const scDay = conv(sc.getSixtyCycle().getName())
         const duty = conv(ld.getDuty()?.getName() || '')
         const sound = conv(sc.getSixtyCycle().getSound()?.getName() || '')
         const chong = conv(sc.getSixtyCycle().getEarthBranch().getOpposite().getZodiac().getName())
         const sha = conv(sc.getSixtyCycle().getEarthBranch().getOminous().getName())
+
+        const rawConstellation = sd.getConstellation()?.getName() || ''
+        const constellation = rawConstellation ? `${conv(rawConstellation)}座` : ''
+
+        const t28 = ld.getTwentyEightStar?.()
+        const twentyEightStar = t28
+            ? `${conv(t28.getName())}${conv(t28.getSevenStar()?.getName() || '')}${conv(t28.getAnimal()?.getName() || '')}(${conv(t28.getLuck()?.getName() || '')})`
+            : ''
+
+        const n9 = ld.getNineStar?.()
+        const nineStar = n9
+            ? `${conv(n9.getName())}${conv(n9.getColor() || '')}${conv(n9.getElement()?.getName() || '')} · ${conv(n9.getDipper()?.getName() || '')}`
+            : ''
+
+        const rawPhase = ld.getPhase?.()?.getName() || ''
+        const moonPhase = conv(rawPhase)
+        const moonPhaseEmoji = MOON_PHASE_EMOJI[rawPhase] || '🌙'
+
+        let eightChar = `${scYear} ${scMonth} ${scDay}`
+        if (isToday) {
+            try {
+                const st = SolarTime.fromYmdHms(y, mo, d, now.getHours(), now.getMinutes(), 0)
+                const ec = st.getSixtyCycleHour()?.getEightChar()
+                if (ec) eightChar = conv(ec.getName())
+            } catch {}
+        }
+
+        const ts = sc.getTwelveStar?.()
+        const twelveStar = ts ? conv(ts.getName()) : ''
+        const twelveStarEcliptic = ts ? conv(ts.getEcliptic?.()?.getName() || '') : ''
+        const twelveStarIsGood = ts?.getEcliptic?.()?.getLuck?.()?.getName() === '吉'
+
+        const scObj = sc.getSixtyCycle()
+        const hs = scObj.getHeavenStem()
+        const directions = [
+            { label: useTraditional ? '喜神' : '喜神', value: conv(hs.getJoyDirection?.()?.getName() || '') },
+            { label: useTraditional ? '財神' : '财神', value: conv(hs.getWealthDirection?.()?.getName() || '') },
+            { label: useTraditional ? '福神' : '福神', value: conv(hs.getMascotDirection?.()?.getName() || '') },
+            { label: useTraditional ? '陽貴' : '阳贵', value: conv(hs.getYangDirection?.()?.getName() || '') },
+            { label: useTraditional ? '陰貴' : '阴贵', value: conv(hs.getYinDirection?.()?.getName() || '') },
+            { label: useTraditional ? '太歲' : '太岁', value: conv(ld.getJupiterDirection?.()?.getName() || '') }
+        ].filter(x => x.value)
+
+        const allGods = sc.getGods?.() || []
+        const goodGods = allGods.filter(g => g.getLuck?.()?.getName() === '吉').map(g => conv(g.getName())).filter(Boolean)
+        const badGods = allGods.filter(g => g.getLuck?.()?.getName() !== '吉').map(g => conv(g.getName())).filter(Boolean)
+
+        const pengZu = conv(scObj.getPengZu?.()?.getName() || '')
+        const fetusDay = conv(ld.getFetusDay?.()?.getName() || '')
+        const phenology = conv(sd.getPhenologyDay?.()?.toString() || '')
+        const seasonalNotes = [
+            conv(sd.getNineDay?.()?.toString() || ''),
+            conv(sd.getDogDay?.()?.toString() || ''),
+            conv(sd.getPlumRainDay?.()?.toString() || '')
+        ].filter(Boolean)
+        const sixStar = conv(ld.getSixStar?.()?.getName() || '')
+        const minorRen = conv(ld.getMinorRen?.()?.getName() || '')
+        const rabByung = conv(sd.getRabByungDay?.()?.toString() || '')
+        const hijri = conv(sd.getHijriDay?.()?.toString() || '')
+
+        const currentHourIdx = isToday ? (Math.floor(((now.getHours() + 1) % 24) / 2)) : -1
+        const hours = (sc.getHours?.() || []).map((h, idx) => {
+            const hSc = h.getSixtyCycle?.()
+            const luckName = h.getTwelveStar?.()?.getEcliptic?.()?.getLuck?.()?.getName() || ''
+            return {
+                branch: conv(hSc?.getEarthBranch?.()?.getName() || ''),
+                ganzhi: conv(hSc?.getName() || ''),
+                range: HOUR_RANGES[idx] || '',
+                luck: conv(luckName),
+                isGood: luckName === '吉',
+                isCurrent: idx === currentHourIdx
+            }
+        })
 
         const term = td && td.getDayIndex() === 0 ? conv(td.getSolarTerm().getName()) : ''
         const rawFestival = ld.getFestival()?.getName() || ''
@@ -105,6 +214,27 @@ export const getAlmanacInfo = (dateStr, useTraditional = true) => {
             duty,
             sound,
             chongSha: chong && sha ? `${useTraditional ? '沖' : '冲'}${chong}煞${sha}` : '',
+            constellation,
+            twentyEightStar,
+            nineStar,
+            eightChar,
+            moonPhase,
+            moonPhaseEmoji,
+            twelveStar,
+            twelveStarEcliptic,
+            twelveStarIsGood,
+            directions,
+            goodGods,
+            badGods,
+            pengZu,
+            fetusDay,
+            phenology,
+            seasonalNotes,
+            sixStar,
+            minorRen,
+            rabByung,
+            hijri,
+            hours,
             recommends,
             avoids,
             shortLabel,
