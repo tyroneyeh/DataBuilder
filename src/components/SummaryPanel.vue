@@ -539,17 +539,17 @@
                             :key="'bg-' + cell.dateStr"
                             type="button"
                             @click="handleCalendarCellClick(cell)"
-                            :disabled="!cell.inMonth"
                             :style="[getCalendarCellStyle(cell), { gridColumn: cIdx + 1, gridRow: `1 / ${week.spanRows.length + 3}` }]"
                             :title="getCalendarCellTooltip(cell)"
-                            class="rounded-md border transition-colors"
+                            class="rounded-md border transition-colors cursor-pointer active:scale-[0.98]"
                             :class="[
-                                !cell.inMonth
-                                    ? 'opacity-25 border-transparent bg-gray-50 dark:bg-gray-900/40 cursor-default'
-                                    : (selectedChartDate === cell.dayKey
-                                        ? 'ring-2 ring-indigo-500 border-indigo-500 dark:border-indigo-400 cursor-pointer'
-                                        : 'border-gray-100 dark:border-gray-700/80 hover:border-indigo-300 dark:hover:border-indigo-500/70 cursor-pointer active:scale-[0.98]'),
-                                cell.inMonth && !cell.hasValue ? 'bg-gray-50/70 dark:bg-gray-900/40 print:bg-gray-50' : ''
+                                selectedChartDate === cell.dayKey
+                                    ? 'ring-2 ring-indigo-500 border-indigo-500 dark:border-indigo-400'
+                                    : (!cell.inMonth
+                                        ? 'border-transparent hover:border-indigo-300 dark:hover:border-indigo-500/70'
+                                        : 'border-gray-100 dark:border-gray-700/80 hover:border-indigo-300 dark:hover:border-indigo-500/70'),
+                                !cell.inMonth ? (selectedChartDate === cell.dayKey ? 'opacity-75' : 'opacity-45 hover:opacity-80') : '',
+                                !cell.hasValue ? 'bg-gray-50/70 dark:bg-gray-900/40 print:bg-gray-50' : ''
                             ]"
                         ></button>
 
@@ -558,21 +558,20 @@
                             :key="'hd-' + cell.dateStr"
                             :style="{ gridColumn: cIdx + 1, gridRow: 1 }"
                             class="pointer-events-none z-10 px-1 pt-1 sm:px-1.5 sm:pt-1.5 flex flex-col items-center overflow-hidden"
+                            :class="!cell.inMonth ? 'opacity-45' : ''"
                         >
                             <span
                                 class="text-[11px] sm:text-xs leading-none font-medium inline-flex items-center justify-center"
                                 :class="cell.isToday
                                     ? 'bg-indigo-600 text-white rounded-full w-4 h-4 sm:w-5 sm:h-5 text-[10px] sm:text-[11px] font-bold'
-                                    : (!cell.inMonth
-                                        ? 'text-gray-400 dark:text-gray-600'
-                                        : (cell.isNationalHoliday || (cell.dow === 0 && !cell.isMakeupWorkday)
-                                            ? 'text-rose-500 dark:text-rose-400 print:text-rose-600 font-semibold'
-                                            : (cell.dow === 6 && !cell.isMakeupWorkday
-                                                ? 'text-blue-500 dark:text-blue-400 print:text-blue-600 font-semibold'
-                                                : 'text-gray-600 dark:text-gray-300 print:text-gray-700')))"
+                                    : (cell.isNationalHoliday || (cell.dow === 0 && !cell.isMakeupWorkday)
+                                        ? 'text-rose-500 dark:text-rose-400 print:text-rose-600 font-semibold'
+                                        : (cell.dow === 6 && !cell.isMakeupWorkday
+                                            ? 'text-blue-500 dark:text-blue-400 print:text-blue-600 font-semibold'
+                                            : 'text-gray-600 dark:text-gray-300 print:text-gray-700'))"
                             >{{ cell.day }}</span>
                             <span
-                                v-if="cell.inMonth && isCalendarAlmanacVisible && calendarAlmanacMap[cell.dateStr]"
+                                v-if="isCalendarAlmanacVisible && calendarAlmanacMap[cell.dateStr]"
                                 class="w-full text-center text-[8px] sm:text-[9px] leading-tight truncate mt-0.5"
                                 :class="calendarAlmanacMap[cell.dateStr].shortKind === 'festival'
                                     ? 'text-rose-500 dark:text-rose-400 font-semibold'
@@ -583,7 +582,7 @@
                                             : 'text-gray-400 dark:text-gray-500'))"
                             >{{ calendarAlmanacMap[cell.dateStr].shortLabel }}</span>
                             <span
-                                v-for="(badge, bIdx) in (cell.inMonth ? (cell.holidayBadges || []).slice(0, 2) : [])"
+                                v-for="(badge, bIdx) in (cell.holidayBadges || []).slice(0, 2)"
                                 :key="bIdx"
                                 class="w-full text-center text-[8px] sm:text-[9px] leading-tight truncate font-medium mt-0.5"
                                 :class="badge.kind === 'makeup'
@@ -615,9 +614,12 @@
                             :key="'bd-' + cell.dateStr"
                             :style="{ gridColumn: cIdx + 1, gridRow: week.spanRows.length + 2 }"
                             class="pointer-events-none z-10 px-1 pb-1 sm:px-1.5 sm:pb-1.5 flex flex-col overflow-hidden"
-                            :class="calendarDisplayMode === 'field' && cell.inMonth && cell.visibleItems.length ? 'justify-start' : 'justify-end'"
+                            :class="[
+                                calendarDisplayMode === 'field' && cell.visibleItems.length ? 'justify-start' : 'justify-end',
+                                !cell.inMonth ? 'opacity-45' : ''
+                            ]"
                         >
-                            <div v-if="cell.inMonth && cell.singleDayGcalEvents.length" class="w-full flex flex-col items-center mb-0.5">
+                            <div v-if="cell.singleDayGcalEvents.length" class="w-full flex flex-col items-center mb-0.5">
                                 <span
                                     v-for="(ev, eIdx) in cell.singleDayGcalEvents.slice(0, 2)"
                                     :key="'gcal-' + eIdx"
@@ -628,7 +630,7 @@
                                     class="text-[8px] leading-none font-semibold text-sky-500 dark:text-sky-400"
                                 >+{{ cell.singleDayGcalEvents.length - 2 }}</span>
                             </div>
-                            <div v-if="cell.inMonth && calendarDisplayMode === 'field' && cell.visibleItems.length" class="w-full mt-0.5 leading-none flex flex-col items-end gap-0.5">
+                            <div v-if="calendarDisplayMode === 'field' && cell.visibleItems.length" class="w-full mt-0.5 leading-none flex flex-col items-end gap-0.5">
                                 <template v-if="!calendarExpandedDates.has(cell.dateStr)">
                                     <span
                                         v-for="(it, i) in cell.visibleItems.slice(0, 3)"
@@ -669,7 +671,7 @@
                                 </div>
                             </div>
                             <template v-else-if="!isChartPrivacyMode">
-                                <div v-if="cell.inMonth && calendarMonthData.isDualMode && (cell.income > 0 || cell.expense > 0)" class="w-full flex flex-col items-end gap-0.5 mt-0.5 leading-none">
+                                <div v-if="calendarMonthData.isDualMode && (cell.income > 0 || cell.expense > 0)" class="w-full flex flex-col items-end gap-0.5 mt-0.5 leading-none">
                                     <span
                                         v-if="cell.income > 0"
                                         class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-emerald-600 dark:text-emerald-400 print:text-emerald-700"
@@ -680,7 +682,7 @@
                                     >-{{ formatNumber(cell.expense) }}</span>
                                 </div>
                                 <span
-                                    v-else-if="cell.inMonth && !calendarMonthData.isDualMode && cell.amount !== 0"
+                                    v-else-if="!calendarMonthData.isDualMode && cell.amount !== 0"
                                     class="w-full text-right text-[10px] sm:text-xs font-bold tabular-nums leading-tight truncate tracking-tight text-indigo-700 dark:text-indigo-300 print:text-indigo-800"
                                 >{{ formatNumber(cell.amount) }}</span>
                             </template>
@@ -706,6 +708,42 @@
                         @click="calendarDetailCell = null"
                         class="w-7 h-7 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                     >✖</button>
+                </div>
+                <div class="grid grid-cols-5 gap-1 px-3 py-2 border-b border-gray-100 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/30">
+                    <button
+                        type="button"
+                        @click="shiftCalendarDetailDays(-7)"
+                        class="px-1.5 py-1 rounded-md text-[11px] font-semibold text-gray-600 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-700 border border-gray-200/80 dark:border-gray-700 transition-colors truncate"
+                        :title="translate('Last week')"
+                    >« {{ translate('Last week') }}</button>
+                    <button
+                        type="button"
+                        @click="shiftCalendarDetailDays(-1)"
+                        class="px-1.5 py-1 rounded-md text-[11px] font-semibold text-gray-600 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-700 border border-gray-200/80 dark:border-gray-700 transition-colors truncate"
+                        :title="translate('Yesterday')"
+                    >‹ {{ translate('Yesterday') }}</button>
+                    <button
+                        type="button"
+                        @click="goCalendarDetailToday()"
+                        :disabled="calendarDetailCell.isToday"
+                        class="px-1.5 py-1 rounded-md text-[11px] font-semibold border transition-colors truncate"
+                        :class="calendarDetailCell.isToday
+                            ? 'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-300 dark:border-indigo-700/60 cursor-default'
+                            : 'text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 border-indigo-200/80 dark:border-indigo-700/60'"
+                        :title="translate('Today')"
+                    >{{ translate('Today') }}</button>
+                    <button
+                        type="button"
+                        @click="shiftCalendarDetailDays(1)"
+                        class="px-1.5 py-1 rounded-md text-[11px] font-semibold text-gray-600 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-700 border border-gray-200/80 dark:border-gray-700 transition-colors truncate"
+                        :title="translate('Tomorrow')"
+                    >{{ translate('Tomorrow') }} ›</button>
+                    <button
+                        type="button"
+                        @click="shiftCalendarDetailDays(7)"
+                        class="px-1.5 py-1 rounded-md text-[11px] font-semibold text-gray-600 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-700 border border-gray-200/80 dark:border-gray-700 transition-colors truncate"
+                        :title="translate('Next week')"
+                    >{{ translate('Next week') }} »</button>
                 </div>
                 <div class="p-4 overflow-y-auto space-y-3 text-sm">
                     <DailyAlmanacModal v-if="isCalendarAlmanacVisible && calendarDetailAlmanac" inline :info="calendarDetailAlmanac" />
@@ -817,7 +855,41 @@ export default {
     },
     setup(props) {
         const isCalendarLayersMenuOpen = ref(false)
-        const calendarDetailCell = ref(null)
+        const calendarDetailDateStr = ref(null)
+        const calendarDetailCell = computed({
+            get: () => {
+                const target = calendarDetailDateStr.value
+                if (!target) return null
+                const cells = unref(props.ctx.calendarMonthData)?.cells || []
+                return cells.find(c => c.dateStr === target) || null
+            },
+            set: (val) => {
+                calendarDetailDateStr.value = val ? (typeof val === 'string' ? val : val.dateStr) : null
+            }
+        })
+        const navigateCalendarDetail = (targetDateStr) => {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDateStr)) return
+            const cells = unref(props.ctx.calendarMonthData)?.cells || []
+            if (!cells.some(c => c.dateStr === targetDateStr) && props.ctx.calendarViewMonth) {
+                props.ctx.calendarViewMonth.value = targetDateStr.slice(0, 7)
+            }
+            calendarDetailDateStr.value = targetDateStr
+        }
+        const shiftCalendarDetailDays = (deltaDays) => {
+            const cur = calendarDetailDateStr.value
+            if (!cur) return
+            const [y, m, d] = cur.split('-').map(Number)
+            const dt = new Date(y, m - 1, d + deltaDays)
+            const nextStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+            navigateCalendarDetail(nextStr)
+        }
+        const goCalendarDetailToday = () => {
+            const todayStr = unref(props.ctx.todayDateKey) || (() => {
+                const now = new Date()
+                return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+            })()
+            navigateCalendarDetail(todayStr)
+        }
         const isCalendarAlmanacVisible = ref((() => {
             try { return localStorage.getItem('ty_calendar_almanac_visible') !== '0' } catch { return true }
         })())
@@ -842,7 +914,7 @@ export default {
         const calendarAlmanacMap = computed(() => {
             if (!isCalendarAlmanacVisible.value || !almanacModule.value) return {}
             const cells = unref(props.ctx.calendarMonthData)?.cells || []
-            const dateStrs = cells.filter(c => c?.inMonth && c.dateStr).map(c => c.dateStr)
+            const dateStrs = cells.filter(c => c?.dateStr).map(c => c.dateStr)
             return almanacModule.value.getMonthAlmanacMap(dateStrs, useTraditionalAlmanac.value)
         })
         const calendarDetailAlmanac = computed(() => {
@@ -851,7 +923,7 @@ export default {
             return calendarAlmanacMap.value[cell.dateStr] || almanacModule.value.getAlmanacInfo(cell.dateStr, useTraditionalAlmanac.value)
         })
         const handleCalendarCellClick = (cell) => {
-            if (!cell || !cell.inMonth) return
+            if (!cell) return
             const wasSelected = unref(props.ctx.selectedChartDate) === cell.dayKey
             const hasDateCol = Boolean(unref(props.ctx.selectedChartDateColId))
             const hasDetail = Boolean(
@@ -882,7 +954,7 @@ export default {
                 const bars = []
                 const activeByKey = new Map()
                 rawWeek.forEach((cell, colIdx) => {
-                    const multiEvs = cell.inMonth ? (cell.gcalEvents || []).filter(e => e.isMultiDay) : []
+                    const multiEvs = (cell.gcalEvents || []).filter(e => e.isMultiDay)
                     const seenThisCol = new Set()
                     for (const ev of multiEvs) {
                         seenThisCol.add(ev.eventKey)
@@ -1020,7 +1092,7 @@ export default {
             },
             { immediate: true }
         )
-        return { ...props.ctx, translate, calendarDetailCell, calendarDetailAlmanac, calendarAlmanacMap, isCalendarAlmanacVisible, calendarOnlyMode, calendarWeeks, handleCalendarCellClick, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
+        return { ...props.ctx, translate, calendarDetailCell, calendarDetailAlmanac, calendarAlmanacMap, isCalendarAlmanacVisible, calendarOnlyMode, calendarWeeks, handleCalendarCellClick, shiftCalendarDetailDays, goCalendarDetailToday, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
     }
 }
 </script>

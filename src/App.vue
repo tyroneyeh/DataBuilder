@@ -13692,12 +13692,24 @@ export default {
             let maxExpenseVal = 0
             let maxIncomeVal = 0
 
+            const firstOfMonth = new Date(yearNum, monthNum - 1, 1)
+            const lastOfMonth = new Date(yearNum, monthNum, 0)
+            const startGrid = new Date(firstOfMonth)
+            startGrid.setDate(startGrid.getDate() - startGrid.getDay())
+            const endGrid = new Date(lastOfMonth)
+            if (endGrid.getDay() !== 6) {
+                endGrid.setDate(endGrid.getDate() + (6 - endGrid.getDay()))
+            }
+            const fmtYmd = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+            const gridStartStr = fmtYmd(startGrid)
+            const gridEndStr = fmtYmd(endGrid)
+
             if (dateColId) {
                 coreFilteredRows.value.forEach(row => {
                     const rawDate = row[dateColId]
                     if (!rawDate) return
                     const cleanDateStr = String(rawDate).substring(0, 10).replace(/\//g, '-')
-                    if (!cleanDateStr.startsWith(`${activeMonth}-`)) return
+                    if (cleanDateStr < gridStartStr || cleanDateStr > gridEndStr) return
                     let isIncome = false
                     if (catColId && !countMode) {
                         const rawCat = row[catColId]
@@ -13709,7 +13721,9 @@ export default {
                     }
                     const amt = countMode ? 1 : (amountColDef ? getRowNumericValue(row, amountColDef) : 0)
                     if (amt === 0) return
-                    activeDateSet.add(cleanDateStr)
+                    if (cleanDateStr.startsWith(`${activeMonth}-`)) {
+                        activeDateSet.add(cleanDateStr)
+                    }
                     if (fieldColId) {
                         const fieldText = row[fieldColId] != null ? String(row[fieldColId]).trim() : ''
                         const itemText = fieldText || '—'
@@ -13741,35 +13755,33 @@ export default {
             }
 
             if (isDualMode) {
-                Object.values(dailyExpense).forEach(val => {
+                Object.entries(dailyExpense).forEach(([dKey, val]) => {
+                    if (!dKey.startsWith(`${activeMonth}-`)) return
                     monthExpense += val
                     if (val > maxExpenseVal) maxExpenseVal = val
                 })
-                Object.values(dailyIncome).forEach(val => {
+                Object.entries(dailyIncome).forEach(([dKey, val]) => {
+                    if (!dKey.startsWith(`${activeMonth}-`)) return
                     monthIncome += val
                     if (val > maxIncomeVal) maxIncomeVal = val
                 })
             } else {
-                Object.values(dailySums).forEach(val => {
+                Object.entries(dailySums).forEach(([dKey, val]) => {
+                    if (!dKey.startsWith(`${activeMonth}-`)) return
                     monthTotal += val
                     if (Math.abs(val) > maxAbsVal) maxAbsVal = Math.abs(val)
                 })
             }
 
-            const firstOfMonth = new Date(yearNum, monthNum - 1, 1)
-            const lastOfMonth = new Date(yearNum, monthNum, 0)
-            const startGrid = new Date(firstOfMonth)
-            startGrid.setDate(startGrid.getDate() - startGrid.getDay())
-            const endGrid = new Date(lastOfMonth)
-            if (endGrid.getDay() !== 6) {
-                endGrid.setDate(endGrid.getDate() + (6 - endGrid.getDay()))
-            }
-
             const cells = []
-            const yearKey = String(yearNum)
-            const holidayMap = showTwCalendarHolidays.value
-                ? (twHolidaysByYear.value[yearKey] || getCachedTwYearHolidays(yearKey) || null)
-                : null
+            const holidayMapByYear = {}
+            const getHolidayMapForYear = (yKey) => {
+                if (!showTwCalendarHolidays.value) return null
+                if (!(yKey in holidayMapByYear)) {
+                    holidayMapByYear[yKey] = twHolidaysByYear.value[yKey] || getCachedTwYearHolidays(yKey) || null
+                }
+                return holidayMapByYear[yKey]
+            }
             const customWsHolidays = activeHolidayWorkspaceData.value
             const gcalOverlayMap = activeGcalOverlayMap.value
             for (let d = new Date(startGrid); d <= endGrid; d.setDate(d.getDate() + 1)) {
@@ -13779,14 +13791,15 @@ export default {
                 const dow = d.getDay()
                 const dateStr = `${dY}-${String(dM).padStart(2, '0')}-${String(dD).padStart(2, '0')}`
                 const inMonth = dY === yearNum && dM === monthNum
-                const amount = inMonth ? (dailySums[dateStr] || 0) : 0
-                const expense = inMonth ? (dailyExpense[dateStr] || 0) : 0
-                const income = inMonth ? (dailyIncome[dateStr] || 0) : 0
+                const amount = dailySums[dateStr] || 0
+                const expense = dailyExpense[dateStr] || 0
+                const income = dailyIncome[dateStr] || 0
                 const hasValue = isDualMode ? (expense > 0 || income > 0) : amount !== 0
                 const dayKey = `${dateStr}${getWeekdayStr(dateStr)}`
-                const dayItems = inMonth ? (dailyItems[dateStr] || []) : []
-                const gcalEvents = inMonth && gcalOverlayMap ? (gcalOverlayMap[dateStr] || []) : []
-                const resolvedHoliday = inMonth && isCalendarHolidaysVisible.value
+                const dayItems = dailyItems[dateStr] || []
+                const gcalEvents = gcalOverlayMap ? (gcalOverlayMap[dateStr] || []) : []
+                const holidayMap = getHolidayMapForYear(String(dY))
+                const resolvedHoliday = isCalendarHolidaysVisible.value
                     ? resolveDayHolidays({
                         dateStr,
                         dow,
@@ -13811,9 +13824,9 @@ export default {
                     gcalEvents,
                     items: dayItems,
                     visibleItems: showDoneItems ? dayItems : dayItems.filter(i => !i.done),
-                    heatLevel: maxAbsVal > 0 ? Math.abs(amount) / maxAbsVal : 0,
-                    expenseHeat: maxExpenseVal > 0 ? expense / maxExpenseVal : 0,
-                    incomeHeat: maxIncomeVal > 0 ? income / maxIncomeVal : 0
+                    heatLevel: maxAbsVal > 0 ? Math.min(1, Math.abs(amount) / maxAbsVal) : 0,
+                    expenseHeat: maxExpenseVal > 0 ? Math.min(1, expense / maxExpenseVal) : 0,
+                    incomeHeat: maxIncomeVal > 0 ? Math.min(1, income / maxIncomeVal) : 0
                 })
             }
 
@@ -13841,8 +13854,14 @@ export default {
                 const activeMonth = /^\d{4}-\d{2}$/.test(calendarViewMonth.value)
                     ? calendarViewMonth.value
                     : fallbackMonth
+                const year = activeMonth.slice(0, 4)
+                const monthPart = activeMonth.slice(5, 7)
+                const extraYear = monthPart === '12'
+                    ? String(Number(year) + 1)
+                    : (monthPart === '01' ? String(Number(year) - 1) : '')
                 return {
-                    year: activeMonth.slice(0, 4),
+                    year,
+                    extraYear,
                     showTw: showTwCalendarHolidays.value,
                     wsKey: holidayWorkspaceKey.value,
                     gcalId: googleCalendarPullId.value,
@@ -13854,17 +13873,19 @@ export default {
             (ctx) => {
                 if (!ctx) return
                 if (ctx.showTw && ctx.year) ensureTwCalendarHolidays(ctx.year)
+                if (ctx.showTw && ctx.extraYear) ensureTwCalendarHolidays(ctx.extraYear)
                 if (ctx.wsKey && ctx.wsKey !== ctx.curKey) refreshHolidayWorkspaceCache()
                 if (ctx.gcalOverlay && ctx.gcalWsKey && ctx.gcalWsKey !== ctx.curKey) refreshGcalOverlayCache()
                 if (ctx.gcalId && ctx.year && (ctx.gcalOverlay || (ctx.gcalWsKey && ctx.gcalWsKey === ctx.curKey))) {
                     ensureGcalYearSynced(ctx.year)
+                    if (ctx.extraYear) ensureGcalYearSynced(ctx.extraYear)
                 }
             },
             { immediate: true }
         )
 
         const getCalendarCellStyle = (cell) => {
-            if (!cell.inMonth || !cell.hasValue) return undefined
+            if (!cell.hasValue) return undefined
             const useDark = isDark.value && !isPrinting.value
             const calcAlpha = (level) => useDark
                 ? +(0.14 + level * 0.28).toFixed(2)
@@ -13895,7 +13916,6 @@ export default {
         }
 
         const getCalendarCellTooltip = (cell) => {
-            if (!cell.inMonth) return ''
             const holidayParts = (cell.holidayBadges || []).map(b =>
                 b.description && b.description !== b.name ? `${b.name} · ${b.description}` : b.name
             ).filter(Boolean)
@@ -13935,7 +13955,7 @@ export default {
         }
 
         const toggleCalendarDate = (cell) => {
-            if (!cell.inMonth) return
+            if (!cell) return
             const dayKey = `${cell.dateStr}${getWeekdayStr(cell.dateStr)}`
             if (selectedChartDate.value === dayKey) {
                 selectedChartDate.value = null
@@ -18408,7 +18428,7 @@ export default {
         watch(isSettingsOpen, (v) => { if (v) hasOpenedSettings.value = true })
 
         const summaryCtx = {
-            activeChartViewIndex, calendarDisplayMode, calendarExpandedDates, calendarMonthData, calendarShowDoneItems, calendarWeekdayHeaders, canOpenSummary, chartBalance, 
+            activeChartViewIndex, calendarDisplayMode, calendarExpandedDates, calendarMonthData, calendarShowDoneItems, calendarViewMonth, calendarWeekdayHeaders, canOpenSummary, chartBalance, 
             chartViewMode, chartViewModes, columns, customLegendItems, debouncedUpdateChart, formatNumber, 
             getCalendarCellStyle, getCalendarCellTooltip, hasBudgetCategories, hasCalendarCheckboxCol, hasCalendarFieldCol, hasDateColumn, 
             hasFutureDatedRows, hasHeatmapData, hasIncomeCategories, hasNumericSummary, hasTrendData, heatmapRecordedDays, 
@@ -18416,7 +18436,7 @@ export default {
             isFilterOpen, isHeatmapChartOpen, isInitialDataLoaded, isNumericType, isPieChartOpen, isPrinting, 
             isSummaryCountMode, isTrendChartOpen, legendBudgetPct, legendRankTextColor, lockedChartMinHeight, 
             monthFilters, monthHeatClasses, selectedChartCatColId, selectedChartDate, selectedChartDateColId, selectedChartWeekday, toggleChartMonthFilter, toggleChartWeekdayFilter, 
-            selectedChartNumColId, setHeatmapViewMode, showTwCalendarHolidays, stepCalendarMonth, summarySettings, timeUnit, 
+            selectedChartNumColId, setHeatmapViewMode, showTwCalendarHolidays, stepCalendarMonth, summarySettings, timeUnit, todayDateKey, 
             holidayWorkspaceKey, openHolidayWorkspace,
             googleCalendarPullWsKey, isCalendarHolidaysVisible, isGoogleCalendarOverlayEnabled, openGcalWorkspace,
             toLocaleString, toggleCalendarDate, toggleCalendarDisplayMode, toggleCalendarItemsExpand, toggleCalendarShowDoneItems, toggleChart, toggleChartPrivacy, toggleChartSection, 
