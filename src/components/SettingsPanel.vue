@@ -396,6 +396,13 @@
                                     <div class="toggle-track bg-gray-300 dark:bg-gray-600 dark:border-gray-500 peer-checked:bg-sky-500"></div>
                                 </label>
                             </div>
+                            <div class="mt-2.5 flex items-center justify-between gap-2">
+                                <span class="text-xs text-gray-700 dark:text-gray-300">🏮 {{ translate('Daily Almanac Popup') }}</span>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input type="checkbox" v-model="showDailyAlmanac" class="sr-only peer">
+                                    <div class="toggle-track bg-gray-300 dark:bg-gray-600 dark:border-gray-500 peer-checked:bg-amber-500"></div>
+                                </label>
+                            </div>
                         </div>
                     </div>
                     <div v-if="isAutoSyncEnabled && displayLastSync" class="mt-3 pt-3 border-t border-gray-200 dark:border-gray-600 flex items-center text-xs text-gray-500 dark:text-gray-400">

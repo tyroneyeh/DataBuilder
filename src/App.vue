@@ -2144,6 +2144,7 @@
         </div>
     </div>
 </div>
+<DailyAlmanacModal v-if="dailyAlmanacModal.isOpen" :modal="dailyAlmanacModal" @close="closeDailyAlmanacModal" />
 <ConfirmModal v-if="confirmModal.isOpen" ref="confirmModalRef" :modal="confirmModal" @ok="onConfirmOk" @cancel="onConfirmCancel" />
 <WorkspaceModal v-if="workspaceModal.isOpen" ref="workspaceModalRef" :modal="workspaceModal" @submit="submitWorkspaceModal" @close="closeWorkspaceModal" />
 <RecurringModal v-if="recurringModal.isOpen" :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
@@ -2282,6 +2283,7 @@ const AttachmentListModal = defineAsyncComponent(() => import('./components/Atta
 const ShareModal = defineAsyncComponent(() => import('./components/ShareModal.vue'))
 const OnboardingTour = defineAsyncComponent(() => import('./components/OnboardingTour.vue'))
 const SamplePickerModal = defineAsyncComponent(() => import('./components/SamplePickerModal.vue'))
+const DailyAlmanacModal = defineAsyncComponent(() => import('./components/DailyAlmanacModal.vue'))
 const TdxModal = defineAsyncComponent(() => import('./components/TdxModal.vue'))
 const TdxDepartureModal = defineAsyncComponent(() => import('./components/TdxDepartureModal.vue'))
 const SummaryPanel = defineAsyncComponent(() => import('./components/SummaryPanel.vue'))
@@ -2363,7 +2365,7 @@ const loadHtml5Qrcode = () => {
 }
 
 export default {
-    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, BookInfoModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
+    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, BookInfoModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, DailyAlmanacModal, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
     directives: { barcode: barcodeDirective },
     setup() {
         const window = globalThis
@@ -13616,6 +13618,49 @@ export default {
             }
         })
 
+        const showDailyAlmanac = ref((() => {
+            try { return localStorage.getItem('ty_almanac_daily_enabled') !== '0' } catch { return true }
+        })())
+        watch(showDailyAlmanac, (val) => {
+            try { localStorage.setItem('ty_almanac_daily_enabled', val ? '1' : '0') } catch {}
+        })
+        const dailyAlmanacModal = ref({ isOpen: false, dateStr: '', weekday: '', info: null })
+        const closeDailyAlmanacModal = () => {
+            dailyAlmanacModal.value.isOpen = false
+        }
+        let dailyAlmanacChecking = false
+        const maybeShowDailyAlmanac = async () => {
+            if (dailyAlmanacChecking || dailyAlmanacModal.value.isOpen) return
+            if (!showDailyAlmanac.value || !isInitialDataLoaded.value || isPrinting.value || isCurrentWorkspaceLocked.value) return
+            if (onboardingTour.isOpen || samplePickerModal.value.isOpen) return
+            try {
+                if (localStorage.getItem('ty_calendar_almanac_visible') === '0') return
+                const today = todayDateKey.value
+                if (!today || localStorage.getItem('ty_almanac_daily_shown_date') === today) return
+                dailyAlmanacChecking = true
+                const mod = await import('./modules/almanac.js')
+                const useTrad = currentLanguage.value !== 'zh-CN'
+                const info = mod?.getAlmanacInfo?.(today, useTrad)
+                if (!info) return
+                localStorage.setItem('ty_almanac_daily_shown_date', today)
+                const weekday = getWeekdayStr(today).trim()
+                dailyAlmanacModal.value = { isOpen: true, dateStr: today, weekday, info }
+            } catch {} finally {
+                dailyAlmanacChecking = false
+            }
+        }
+        watch(
+            () => [
+                isInitialDataLoaded.value,
+                todayDateKey.value,
+                isCurrentWorkspaceLocked.value,
+                onboardingTour.isOpen,
+                samplePickerModal.value.isOpen
+            ],
+            () => { maybeShowDailyAlmanac() },
+            { immediate: true }
+        )
+
         const calendarMonthData = computed(() => {
             const todayStr = todayDateKey.value
             const fallbackMonth = calendarAvailableMonths.value.length > 0
@@ -18412,7 +18457,7 @@ export default {
             newLookupWorkspace, newLookupKeyColId, newLookupTargetKeyColId, newLookupValueColId, lookupWorkspaceCols, createLookupWorkspaceForCol,
             newColAiPrompt, newColDecimals, newAutoNumPrefix, newAutoNumStart, newAutoNumPad, formatAutoNumber, newColLabel, newColTargetLang, newColType, numberColumns, calcOperandColumns, isCalcOptionDisabled, 
             playTestSound, rows, savedKeysList, shareSettings, sheetImportUrl, showGistTokenTips, 
-            stockSourceCol, summarySettings, tdxClientId, tdxClientSecret, moenvApiKey, toggleDarkMode, 
+            stockSourceCol, summarySettings, showDailyAlmanac, tdxClientId, tdxClientSecret, moenvApiKey, toggleDarkMode, 
             toggleDefaultShareTotalPeriod, translatableColumns, translate, translateSourceCol, 
             translateTargetLangOptions, typeOptions, voiceSettings, weatherSourceCol, weatherSourceColumns
         }
@@ -18474,6 +18519,9 @@ export default {
             changeStorageKey,
             savedKeysList,
             isWorkspaceMenuOpen,
+            dailyAlmanacModal,
+            closeDailyAlmanacModal,
+            showDailyAlmanac,
             isPlatformBioAvailable,
             isWorkspaceBiometricLocked,
             isCurrentWorkspaceLocked,

@@ -708,30 +708,7 @@
                     >✖</button>
                 </div>
                 <div class="p-4 overflow-y-auto space-y-3 text-sm">
-                    <div v-if="isCalendarAlmanacVisible && calendarDetailAlmanac" class="space-y-1.5">
-                        <div class="text-xs font-bold text-gray-400 dark:text-gray-500">🏮 {{ translate('Almanac') }}</div>
-                        <div class="px-3 py-2.5 rounded-lg border bg-amber-50/60 border-amber-200/80 dark:bg-amber-950/30 dark:border-amber-800/60 text-xs space-y-1.5">
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="font-bold text-amber-900 dark:text-amber-200 text-sm">{{ translate('Lunar') }} {{ calendarDetailAlmanac.lunarDateText }}</span>
-                                <span v-if="calendarDetailAlmanac.festival" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 text-[10px] font-bold">{{ calendarDetailAlmanac.festival }}</span>
-                                <span v-if="calendarDetailAlmanac.term" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300 text-[10px] font-bold">{{ calendarDetailAlmanac.term }}</span>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-amber-800/90 dark:text-amber-300/90">
-                                <span>{{ calendarDetailAlmanac.ganzhiText }}</span>
-                                <span v-if="calendarDetailAlmanac.duty">· {{ calendarDetailAlmanac.duty }}{{ translate('Day') }}</span>
-                                <span v-if="calendarDetailAlmanac.sound">· {{ calendarDetailAlmanac.sound }}</span>
-                                <span v-if="calendarDetailAlmanac.chongSha">· {{ calendarDetailAlmanac.chongSha }}</span>
-                            </div>
-                            <div v-if="calendarDetailAlmanac.recommends?.length" class="flex items-start gap-1.5 pt-0.5">
-                                <span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold shrink-0 leading-none mt-0.5">{{ translate('Auspicious') }}</span>
-                                <span class="text-gray-700 dark:text-gray-200 leading-relaxed">{{ calendarDetailAlmanac.recommends.join(' · ') }}</span>
-                            </div>
-                            <div v-if="calendarDetailAlmanac.avoids?.length" class="flex items-start gap-1.5">
-                                <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold shrink-0 leading-none mt-0.5">{{ translate('Taboo') }}</span>
-                                <span class="text-gray-700 dark:text-gray-200 leading-relaxed">{{ calendarDetailAlmanac.avoids.join(' · ') }}</span>
-                            </div>
-                        </div>
-                    </div>
+                    <DailyAlmanacModal v-if="isCalendarAlmanacVisible && calendarDetailAlmanac" inline :info="calendarDetailAlmanac" />
 
                     <div v-if="calendarDetailCell.holidayBadges?.length" class="space-y-1.5">
                         <div class="text-xs font-bold text-gray-400 dark:text-gray-500">🎉 {{ translate('Holidays') }}</div>
@@ -827,11 +804,14 @@
 </template>
 
 <script>
-import { computed, nextTick, onMounted, ref, shallowRef, unref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, ref, shallowRef, unref, watch } from 'vue'
 import { translate } from '../utils.js'
+
+const DailyAlmanacModal = defineAsyncComponent(() => import('./DailyAlmanacModal.vue'))
 
 export default {
     name: 'SummaryPanel',
+    components: { DailyAlmanacModal },
     props: {
         ctx: { type: Object, required: true }
     },
