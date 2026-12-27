@@ -1,8 +1,8 @@
 <template>
 <div v-if="modal.isOpen"
-    class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+    class="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     @click.self="close">
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-xs p-4">
+    <div class="bg-white dark:bg-gray-800 rounded-t-2xl sm:rounded-lg shadow-xl w-full sm:max-w-xs p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4">
         <div class="flex items-center justify-between gap-2 mb-2.5">
             <h3 class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ mode === 'score' ? '🎯' : '🧮' }} {{ modal.colLabel || translate('Calc') }}</h3>
             <button type="button" @click="close" class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600 shrink-0">✕</button>
