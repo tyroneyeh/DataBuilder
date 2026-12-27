@@ -293,3 +293,48 @@ export const getMonthAlmanacMap = (dateStrList, useTraditional = true) => {
     }
     return map
 }
+
+export const findAuspiciousDates = (keyword, { startDateStr = '', days = 180, limit = 30, useTraditional = true } = {}) => {
+    const rawKw = String(keyword || '').trim()
+    if (!rawKw) return []
+    const conv = (s) => (useTraditional ? toTraditional(String(s || '')) : String(s || ''))
+    const kw = conv(rawKw).toLowerCase()
+    const kwTrad = toTraditional(rawKw).toLowerCase()
+
+    let baseDate = new Date()
+    const m = String(startDateStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/)
+    if (m) {
+        baseDate = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+    }
+    const baseY = baseDate.getFullYear()
+    const baseM = baseDate.getMonth()
+    const baseD = baseDate.getDate()
+
+    const results = []
+    for (let i = 0; i <= days && results.length < limit; i++) {
+        const dt = new Date(baseY, baseM, baseD + i)
+        const y = dt.getFullYear()
+        const mo = dt.getMonth() + 1
+        const d = dt.getDate()
+        try {
+            const sd = SolarDay.fromYmd(y, mo, d)
+            const ld = sd.getLunarDay()
+            const recs = ld.getRecommends() || []
+            const matched = []
+            for (const item of recs) {
+                const name = conv(item.getName())
+                const lower = name.toLowerCase()
+                if (lower.includes(kw) || toTraditional(name).toLowerCase().includes(kwTrad)) {
+                    matched.push(name)
+                }
+            }
+            if (matched.length) {
+                const dateStr = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+                const lunarDateText = `${conv(ld.getLunarMonth().getName())}${conv(ld.getName())}`
+                const duty = conv(ld.getDuty()?.getName() || '')
+                results.push({ dateStr, dow: dt.getDay(), lunarDateText, duty, matched })
+            }
+        } catch {}
+    }
+    return results
+}

@@ -704,7 +704,7 @@
             class="fixed inset-0 z-[120] bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-4 print:hidden"
         >
             <div class="w-full max-w-md max-h-[82vh] bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden">
-                <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-700">
+                <div class="flex items-center justify-between px-4 border-b border-gray-100 dark:border-gray-700">
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="text-base font-bold text-gray-800 dark:text-gray-100 tabular-nums">{{ calendarDetailCell.dayKey }}</span>
                         <span v-if="calendarDetailCell.isToday" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">{{ translate('Today') }}</span>
@@ -751,9 +751,13 @@
                         :title="translate('Next week')"
                     >{{ translate('Next week') }} »</button>
                 </div>
-                <div class="p-4 overflow-y-auto space-y-3 text-sm">
-                    <DailyAlmanacModal v-if="isCalendarAlmanacVisible && calendarDetailAlmanac" inline :info="calendarDetailAlmanac" />
+                <div class="overflow-y-auto text-sm">
+                    <DailyAlmanacModal v-if="isCalendarAlmanacVisible && calendarDetailAlmanac" inline :info="calendarDetailAlmanac" @select-date="navigateCalendarDetail" />
 
+                    <div v-if="calendarDetailCell.holidayBadges?.length || calendarDetailCell.gcalEvents?.length || calendarDetailCell.hasValue || calendarDetailCell.items?.length"
+                        class="p-4 space-y-3"
+                        :class="isCalendarAlmanacVisible && calendarDetailAlmanac ? 'border-t border-amber-200/60 dark:border-amber-800/40' : ''"
+                    >
                     <div v-if="calendarDetailCell.holidayBadges?.length" class="space-y-1.5">
                         <div class="text-xs font-bold text-gray-400 dark:text-gray-500">🎉 {{ translate('Holidays') }}</div>
                         <div v-for="(badge, idx) in calendarDetailCell.holidayBadges" :key="'h-' + idx"
@@ -821,6 +825,7 @@
                                 </span>
                             </div>
                         </div>
+                    </div>
                     </div>
                 </div>
                 <div class="flex items-center justify-end gap-2 px-4 py-2.5 border-t border-gray-100 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/30">
@@ -1144,7 +1149,7 @@ export default {
             },
             { immediate: true }
         )
-        return { ...props.ctx, translate, calendarDetailCell, calendarDetailAlmanac, calendarAlmanacMap, calendarWeatherMap, formatCalendarCellTooltip, isCalendarAlmanacVisible, calendarOnlyMode, calendarWeeks, handleCalendarCellClick, shiftCalendarDetailDays, goCalendarDetailToday, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
+        return { ...props.ctx, translate, calendarDetailCell, calendarDetailAlmanac, calendarAlmanacMap, calendarWeatherMap, formatCalendarCellTooltip, isCalendarAlmanacVisible, calendarOnlyMode, calendarWeeks, handleCalendarCellClick, navigateCalendarDetail, shiftCalendarDetailDays, goCalendarDetailToday, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
     }
 }
 </script>

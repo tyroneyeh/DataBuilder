@@ -1,7 +1,5 @@
 <template>
-<div v-if="inline && activeInfo" class="space-y-1.5">
-    <div class="text-xs font-bold text-gray-400 dark:text-gray-500">🏮 {{ translate('Almanac') }}</div>
-    <div class="px-3 py-2.5 rounded-lg border bg-amber-50/60 border-amber-200/80 dark:bg-amber-950/30 dark:border-amber-800/60 text-xs space-y-1.5">
+<div v-if="inline && activeInfo" class="px-4 py-3 bg-amber-50/50 dark:bg-amber-950/25 text-xs space-y-1.5">
         <div class="flex flex-wrap items-center gap-1.5">
             <span class="font-bold text-amber-900 dark:text-amber-200 text-sm">{{ translate('Lunar') }} {{ activeInfo.lunarDateText }}</span>
             <span v-if="activeInfo.festival" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 text-[10px] font-bold">{{ activeInfo.festival }}</span>
@@ -90,17 +88,49 @@
                 <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Moon Phase') }}:</span>
                 <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.moonPhaseEmoji }} {{ activeInfo.moonPhase }}</span>
             </div>
-            <div v-if="activeInfo.twentyEightStar" class="flex items-center gap-1 min-w-0">
-                <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('28 Mansions') }}:</span>
-                <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.twentyEightStar }}</span>
+        </div>
+        <div class="pt-1.5 border-t border-amber-200/60 dark:border-amber-800/40 space-y-1.5">
+            <div class="relative flex items-center">
+                <span class="absolute left-2 text-[11px] opacity-60 pointer-events-none">🔍</span>
+                <input
+                    v-model="auspiciousQuery"
+                    type="text"
+                    :placeholder="translate('Search auspicious dates (e.g. 嫁娶)')"
+                    class="w-full pl-6 pr-6 py-1 rounded-md text-[11px] bg-white/80 dark:bg-gray-800/80 border border-amber-200/80 dark:border-amber-800/60 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 outline-none focus:ring-1 focus:ring-amber-400"
+                >
+                <button
+                    v-if="auspiciousQuery"
+                    type="button"
+                    @click="auspiciousQuery = ''"
+                    class="absolute right-1.5 text-[10px] text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 px-1"
+                >✖</button>
             </div>
-            <div v-if="activeInfo.nineStar" class="flex items-center gap-1 min-w-0">
-                <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Nine Stars') }}:</span>
-                <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.nineStar }}</span>
+            <div class="flex flex-wrap gap-1">
+                <button
+                    v-for="tag in quickActivities"
+                    :key="tag"
+                    type="button"
+                    @click="auspiciousQuery = auspiciousQuery === tag ? '' : tag"
+                    class="px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors"
+                    :class="auspiciousQuery === tag
+                        ? 'bg-amber-500 text-white'
+                        : 'bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 hover:bg-amber-200/80 dark:hover:bg-amber-800/60'"
+                >{{ tag }}</button>
             </div>
-            <div v-if="activeInfo.eightChar" class="col-span-2 flex items-center gap-1 min-w-0">
-                <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Eight Characters') }}:</span>
-                <span class="font-mono font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.eightChar }}</span>
+            <div v-if="auspiciousQuery.trim()" class="max-h-36 overflow-y-auto space-y-1 pr-0.5">
+                <div v-if="!auspiciousResults.length" class="text-[11px] text-gray-400 dark:text-gray-500 py-1 text-center">
+                    {{ translate('No matching dates in the next 180 days') }}
+                </div>
+                <button
+                    v-for="r in auspiciousResults"
+                    :key="r.dateStr"
+                    type="button"
+                    @click="onSelectSearchDate(r.dateStr)"
+                    class="w-full flex items-center justify-between gap-2 px-2 py-1 rounded-md text-left text-[11px] bg-white/80 dark:bg-gray-800/70 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 border border-amber-200/50 dark:border-amber-800/40 transition-colors"
+                >
+                    <span class="font-mono font-semibold text-gray-800 dark:text-gray-100 tabular-nums shrink-0">{{ r.dateStr }} ({{ weekdayLabel(r.dow) }})</span>
+                    <span class="text-amber-800/90 dark:text-amber-300/90 truncate">{{ r.lunarDateText }}<template v-if="r.duty"> · {{ r.duty }}{{ translate('Day') }}</template></span>
+                </button>
             </div>
         </div>
         <div class="pt-1 border-t border-amber-200/60 dark:border-amber-800/40">
@@ -113,6 +143,20 @@
                 <span>{{ isExpanded ? '▴' : '▾' }}</span>
             </button>
             <div v-if="isExpanded" class="mt-2 space-y-2 text-[11px]">
+                <div v-if="activeInfo.twentyEightStar || activeInfo.nineStar || activeInfo.eightChar" class="grid grid-cols-2 gap-x-3 gap-y-1">
+                    <div v-if="activeInfo.twentyEightStar" class="flex items-center gap-1 min-w-0">
+                        <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('28 Mansions') }}:</span>
+                        <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.twentyEightStar }}</span>
+                    </div>
+                    <div v-if="activeInfo.nineStar" class="flex items-center gap-1 min-w-0">
+                        <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Nine Stars') }}:</span>
+                        <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.nineStar }}</span>
+                    </div>
+                    <div v-if="activeInfo.eightChar" class="col-span-2 flex items-center gap-1 min-w-0">
+                        <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Eight Characters') }}:</span>
+                        <span class="font-mono font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.eightChar }}</span>
+                    </div>
+                </div>
                 <div v-if="activeInfo.directions?.length" class="space-y-1">
                     <div class="text-[10px] font-bold text-amber-700/80 dark:text-amber-400/80">{{ translate('Auspicious Directions') }}</div>
                     <div class="flex flex-wrap gap-1">
@@ -181,7 +225,6 @@
                 </div>
             </div>
         </div>
-    </div>
 </div>
 <div v-else-if="!inline && modal?.isOpen && activeInfo"
     class="fixed inset-0 bg-black/50 z-[114] flex items-center justify-center p-4"
@@ -286,17 +329,49 @@
                     <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Moon Phase') }}:</span>
                     <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.moonPhaseEmoji }} {{ activeInfo.moonPhase }}</span>
                 </div>
-                <div v-if="activeInfo.twentyEightStar" class="flex items-center gap-1 min-w-0">
-                    <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('28 Mansions') }}:</span>
-                    <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.twentyEightStar }}</span>
+            </div>
+            <div class="pt-1.5 border-t border-gray-100 dark:border-gray-700 space-y-1.5">
+                <div class="relative flex items-center">
+                    <span class="absolute left-2 text-[11px] opacity-60 pointer-events-none">🔍</span>
+                    <input
+                        v-model="auspiciousQuery"
+                        type="text"
+                        :placeholder="translate('Search auspicious dates (e.g. 嫁娶)')"
+                        class="w-full pl-6 pr-6 py-1 rounded-md text-[11px] bg-gray-50 dark:bg-gray-700/60 border border-gray-200 dark:border-gray-600 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 outline-none focus:ring-1 focus:ring-amber-400"
+                    >
+                    <button
+                        v-if="auspiciousQuery"
+                        type="button"
+                        @click="auspiciousQuery = ''"
+                        class="absolute right-1.5 text-[10px] text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 px-1"
+                    >✖</button>
                 </div>
-                <div v-if="activeInfo.nineStar" class="flex items-center gap-1 min-w-0">
-                    <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Nine Stars') }}:</span>
-                    <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.nineStar }}</span>
+                <div class="flex flex-wrap gap-1">
+                    <button
+                        v-for="tag in quickActivities"
+                        :key="tag"
+                        type="button"
+                        @click="auspiciousQuery = auspiciousQuery === tag ? '' : tag"
+                        class="px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors"
+                        :class="auspiciousQuery === tag
+                            ? 'bg-amber-500 text-white'
+                            : 'bg-amber-50 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 border border-amber-200/60 dark:border-amber-800/40 hover:bg-amber-100 dark:hover:bg-amber-800/60'"
+                    >{{ tag }}</button>
                 </div>
-                <div v-if="activeInfo.eightChar" class="col-span-2 flex items-center gap-1 min-w-0">
-                    <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Eight Characters') }}:</span>
-                    <span class="font-mono font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.eightChar }}</span>
+                <div v-if="auspiciousQuery.trim()" class="max-h-36 overflow-y-auto space-y-1 pr-0.5">
+                    <div v-if="!auspiciousResults.length" class="text-[11px] text-gray-400 dark:text-gray-500 py-1 text-center">
+                        {{ translate('No matching dates in the next 180 days') }}
+                    </div>
+                    <button
+                        v-for="r in auspiciousResults"
+                        :key="r.dateStr"
+                        type="button"
+                        @click="onSelectSearchDate(r.dateStr)"
+                        class="w-full flex items-center justify-between gap-2 px-2 py-1 rounded-md text-left text-[11px] bg-gray-50/90 dark:bg-gray-700/50 hover:bg-amber-50 dark:hover:bg-amber-900/40 border border-gray-200/70 dark:border-gray-600/70 transition-colors"
+                    >
+                        <span class="font-mono font-semibold text-gray-800 dark:text-gray-100 tabular-nums shrink-0">{{ r.dateStr }} ({{ weekdayLabel(r.dow) }})</span>
+                        <span class="text-amber-800/90 dark:text-amber-300/90 truncate">{{ r.lunarDateText }}<template v-if="r.duty"> · {{ r.duty }}{{ translate('Day') }}</template></span>
+                    </button>
                 </div>
             </div>
             <div class="pt-1.5 border-t border-gray-100 dark:border-gray-700">
@@ -309,6 +384,20 @@
                     <span>{{ isExpanded ? '▴' : '▾' }}</span>
                 </button>
                 <div v-if="isExpanded" class="mt-2 space-y-2 text-[11px]">
+                    <div v-if="activeInfo.twentyEightStar || activeInfo.nineStar || activeInfo.eightChar" class="grid grid-cols-2 gap-x-3 gap-y-1">
+                        <div v-if="activeInfo.twentyEightStar" class="flex items-center gap-1 min-w-0">
+                            <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('28 Mansions') }}:</span>
+                            <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.twentyEightStar }}</span>
+                        </div>
+                        <div v-if="activeInfo.nineStar" class="flex items-center gap-1 min-w-0">
+                            <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Nine Stars') }}:</span>
+                            <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.nineStar }}</span>
+                        </div>
+                        <div v-if="activeInfo.eightChar" class="col-span-2 flex items-center gap-1 min-w-0">
+                            <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Eight Characters') }}:</span>
+                            <span class="font-mono font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.eightChar }}</span>
+                        </div>
+                    </div>
                     <div v-if="activeInfo.directions?.length" class="space-y-1">
                         <div class="text-[10px] font-bold text-amber-700/80 dark:text-amber-400/80">{{ translate('Auspicious Directions') }}</div>
                         <div class="flex flex-wrap gap-1">
@@ -397,10 +486,49 @@ export default {
         info: { type: Object, default: null },
         inline: { type: Boolean, default: false }
     },
-    emits: ['close'],
+    emits: ['close', 'select-date'],
     setup(props, { emit }) {
         const activeInfo = computed(() => props.info || props.modal?.info || null)
         const isExpanded = ref(false)
+        const auspiciousQuery = ref('')
+        const auspiciousResults = ref([])
+        const quickActivities = computed(() => (
+            currentLanguage.value === 'zh-CN'
+                ? ['嫁娶', '入宅', '开市', '移徙', '出行', '动土', '安床', '祈福']
+                : ['嫁娶', '入宅', '開市', '移徙', '出行', '動土', '安床', '祈福']
+        ))
+        const WEEKDAYS_ZH = ['日', '一', '二', '三', '四', '五', '六']
+        const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+        const weekdayLabel = (dow) => (
+            ['zh-TW', 'zh-CN', 'ja'].includes(currentLanguage.value)
+                ? (WEEKDAYS_ZH[dow] || '')
+                : (WEEKDAYS_EN[dow] || '')
+        )
+        let searchSeq = 0
+        watch(auspiciousQuery, async (q) => {
+            const kw = String(q || '').trim()
+            if (!kw) {
+                auspiciousResults.value = []
+                return
+            }
+            const seq = ++searchSeq
+            try {
+                const mod = await import('../modules/almanac.js')
+                const useTrad = currentLanguage.value !== 'zh-CN'
+                const res = mod.findAuspiciousDates(kw, {
+                    startDateStr: activeInfo.value?.dateStr || '',
+                    days: 180,
+                    limit: 30,
+                    useTraditional: useTrad
+                })
+                if (seq === searchSeq) auspiciousResults.value = res
+            } catch {
+                if (seq === searchSeq) auspiciousResults.value = []
+            }
+        })
+        const onSelectSearchDate = (dateStr) => {
+            emit('select-date', dateStr)
+        }
         const geoLoading = ref(false)
         const sunOverride = ref(null)
         const weatherInfo = ref(null)
@@ -502,7 +630,7 @@ export default {
         onUnmounted(() => {
             if (!props.inline) window.removeEventListener('keydown', onKeydown)
         })
-        return { translate, activeInfo, isExpanded, geoLoading, locationName, weatherDetailUrl, weatherWindText, displaySunrise, displaySunset, displayMoonrise, displayMoonset, weatherInfo, requestGeoLocation }
+        return { translate, activeInfo, isExpanded, auspiciousQuery, auspiciousResults, quickActivities, weekdayLabel, onSelectSearchDate, geoLoading, locationName, weatherDetailUrl, weatherWindText, displaySunrise, displaySunset, displayMoonrise, displayMoonset, weatherInfo, requestGeoLocation }
     }
 }
 </script>

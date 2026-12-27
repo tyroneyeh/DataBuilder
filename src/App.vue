@@ -2144,7 +2144,7 @@
         </div>
     </div>
 </div>
-<DailyAlmanacModal v-if="dailyAlmanacModal.isOpen" :modal="dailyAlmanacModal" @close="closeDailyAlmanacModal" />
+<DailyAlmanacModal v-if="dailyAlmanacModal.isOpen" :modal="dailyAlmanacModal" @close="closeDailyAlmanacModal" @select-date="selectDailyAlmanacDate" />
 <ConfirmModal v-if="confirmModal.isOpen" ref="confirmModalRef" :modal="confirmModal" @ok="onConfirmOk" @cancel="onConfirmCancel" />
 <WorkspaceModal v-if="workspaceModal.isOpen" ref="workspaceModalRef" :modal="workspaceModal" @submit="submitWorkspaceModal" @close="closeWorkspaceModal" />
 <RecurringModal v-if="recurringModal.isOpen" :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
@@ -13557,6 +13557,16 @@ export default {
         const closeDailyAlmanacModal = () => {
             dailyAlmanacModal.value.isOpen = false
         }
+        const selectDailyAlmanacDate = async (dateStr) => {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return
+            try {
+                const mod = await import('./modules/almanac.js')
+                const useTrad = currentLanguage.value !== 'zh-CN'
+                const info = mod?.getAlmanacInfo?.(dateStr, useTrad)
+                if (!info) return
+                dailyAlmanacModal.value = { isOpen: true, dateStr, weekday: getWeekdayStr(dateStr).trim(), info }
+            } catch {}
+        }
         let dailyAlmanacChecking = false
         const maybeShowDailyAlmanac = async () => {
             if (dailyAlmanacChecking || dailyAlmanacModal.value.isOpen) return
@@ -18476,6 +18486,7 @@ export default {
             isWorkspaceMenuOpen,
             dailyAlmanacModal,
             closeDailyAlmanacModal,
+            selectDailyAlmanacDate,
             showDailyAlmanac,
             isPlatformBioAvailable,
             isWorkspaceBiometricLocked,
