@@ -1,4 +1,54 @@
 import { SolarDay, SolarTime } from 'tyme4ts'
+import { getTimes as getSunCalcTimes } from 'suncalc'
+
+const ALMANAC_GEO_KEY = 'ty_almanac_geo'
+const DEFAULT_GEO = { lat: 25.033, lng: 121.5654 }
+
+export const getSavedAlmanacGeo = () => {
+    try {
+        const raw = localStorage.getItem(ALMANAC_GEO_KEY)
+        if (!raw) return null
+        const parsed = JSON.parse(raw)
+        if (Number.isFinite(parsed?.lat) && Number.isFinite(parsed?.lng)) {
+            return { lat: parsed.lat, lng: parsed.lng }
+        }
+    } catch {}
+    return null
+}
+
+export const saveAlmanacGeo = (lat, lng) => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
+    try {
+        localStorage.setItem(ALMANAC_GEO_KEY, JSON.stringify({
+            lat: Math.round(lat * 10000) / 10000,
+            lng: Math.round(lng * 10000) / 10000
+        }))
+        almanacCache.clear()
+    } catch {}
+}
+
+export const getSunTimes = (dateStr, coords = null) => {
+    const m = String(dateStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/)
+    if (!m) return null
+    const saved = coords || getSavedAlmanacGeo()
+    const geo = saved || DEFAULT_GEO
+    try {
+        const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0)
+        const t = getSunCalcTimes(dt, geo.lat, geo.lng)
+        const fmt = (d) => (d && !Number.isNaN(d.getTime())
+            ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+            : '')
+        return {
+            sunrise: fmt(t.sunrise),
+            sunset: fmt(t.sunset),
+            dawn: fmt(t.dawn),
+            dusk: fmt(t.dusk),
+            hasCustomGeo: Boolean(saved)
+        }
+    } catch {
+        return null
+    }
+}
 
 const S2T_MAP = {
     '腊': '臘', '闰': '閏', '节': '節', '惊': '驚', '蛰': '蟄', '谷': '穀',
@@ -74,7 +124,9 @@ export const getAlmanacInfo = (dateStr, useTraditional = true) => {
     const now = new Date()
     const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
     const isToday = dateStr === todayStr
-    const cacheKey = `${dateStr}|${useTraditional ? 't' : 's'}${isToday ? `|h${now.getHours()}` : ''}`
+    const savedGeo = getSavedAlmanacGeo()
+    const geoTag = savedGeo ? `${savedGeo.lat.toFixed(2)},${savedGeo.lng.toFixed(2)}` : 'def'
+    const cacheKey = `${dateStr}|${useTraditional ? 't' : 's'}|${geoTag}${isToday ? `|h${now.getHours()}` : ''}`
     if (almanacCache.has(cacheKey)) return almanacCache.get(cacheKey)
 
     const m = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/)
@@ -201,6 +253,8 @@ export const getAlmanacInfo = (dateStr, useTraditional = true) => {
             shortKind = 'month'
         }
 
+        const sun = getSunTimes(dateStr, savedGeo)
+
         const info = {
             dateStr,
             lunarMonth,
@@ -220,6 +274,9 @@ export const getAlmanacInfo = (dateStr, useTraditional = true) => {
             eightChar,
             moonPhase,
             moonPhaseEmoji,
+            sunrise: sun?.sunrise || '',
+            sunset: sun?.sunset || '',
+            hasCustomGeo: Boolean(sun?.hasCustomGeo),
             twelveStar,
             twelveStarEcliptic,
             twelveStarIsGood,

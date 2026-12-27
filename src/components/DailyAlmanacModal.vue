@@ -25,8 +25,23 @@
             <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold shrink-0 leading-none mt-0.5">{{ translate('Taboo') }}</span>
             <span class="text-gray-700 dark:text-gray-200 leading-relaxed">{{ activeInfo.avoids.join(' · ') }}</span>
         </div>
-        <div v-if="activeInfo.constellation || activeInfo.moonPhase || activeInfo.twentyEightStar || activeInfo.nineStar || activeInfo.eightChar"
+        <div v-if="activeInfo.constellation || activeInfo.moonPhase || activeInfo.twentyEightStar || activeInfo.nineStar || activeInfo.eightChar || displaySunrise || displaySunset"
             class="grid grid-cols-2 gap-x-3 gap-y-1 pt-1.5 border-t border-amber-200/60 dark:border-amber-800/40 text-[11px]">
+            <div v-if="displaySunrise" class="flex items-center gap-1 min-w-0">
+                <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Sunrise') }}:</span>
+                <span class="font-mono font-medium text-gray-700 dark:text-gray-200 tabular-nums">🌅 {{ displaySunrise }}</span>
+            </div>
+            <div v-if="displaySunset" class="flex items-center gap-1 min-w-0">
+                <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Sunset') }}:</span>
+                <span class="font-mono font-medium text-gray-700 dark:text-gray-200 tabular-nums">🌇 {{ displaySunset }}</span>
+                <button
+                    type="button"
+                    @click.stop="requestGeoLocation"
+                    :disabled="geoLoading"
+                    class="ml-auto text-[10px] opacity-60 hover:opacity-100 transition-opacity shrink-0"
+                    :title="translate('Use current location')"
+                >{{ geoLoading ? '⏳' : '📍' }}</button>
+            </div>
             <div v-if="activeInfo.constellation" class="flex items-center gap-1 min-w-0">
                 <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Constellation') }}:</span>
                 <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.constellation }}</span>
@@ -166,8 +181,23 @@
                 <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold shrink-0 leading-none mt-0.5">{{ translate('Taboo') }}</span>
                 <span class="text-gray-700 dark:text-gray-200 leading-relaxed">{{ activeInfo.avoids.join(' · ') }}</span>
             </div>
-            <div v-if="activeInfo.constellation || activeInfo.moonPhase || activeInfo.twentyEightStar || activeInfo.nineStar || activeInfo.eightChar"
+            <div v-if="activeInfo.constellation || activeInfo.moonPhase || activeInfo.twentyEightStar || activeInfo.nineStar || activeInfo.eightChar || displaySunrise || displaySunset"
                 class="grid grid-cols-2 gap-x-3 gap-y-1 pt-2 border-t border-gray-100 dark:border-gray-700 text-[11px]">
+                <div v-if="displaySunrise" class="flex items-center gap-1 min-w-0">
+                    <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Sunrise') }}:</span>
+                    <span class="font-mono font-medium text-gray-700 dark:text-gray-200 tabular-nums">🌅 {{ displaySunrise }}</span>
+                </div>
+                <div v-if="displaySunset" class="flex items-center gap-1 min-w-0">
+                    <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Sunset') }}:</span>
+                    <span class="font-mono font-medium text-gray-700 dark:text-gray-200 tabular-nums">🌇 {{ displaySunset }}</span>
+                    <button
+                        type="button"
+                        @click.stop="requestGeoLocation"
+                        :disabled="geoLoading"
+                        class="ml-auto text-[10px] opacity-60 hover:opacity-100 transition-opacity shrink-0"
+                        :title="translate('Use current location')"
+                    >{{ geoLoading ? '⏳' : '📍' }}</button>
+                </div>
                 <div v-if="activeInfo.constellation" class="flex items-center gap-1 min-w-0">
                     <span class="text-amber-700/75 dark:text-amber-400/75 shrink-0">{{ translate('Constellation') }}:</span>
                     <span class="font-medium text-gray-700 dark:text-gray-200 truncate">{{ activeInfo.constellation }}</span>
@@ -276,7 +306,7 @@
 </template>
 
 <script>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { translate } from '../utils.js'
 
 export default {
@@ -290,6 +320,54 @@ export default {
     setup(props, { emit }) {
         const activeInfo = computed(() => props.info || props.modal?.info || null)
         const isExpanded = ref(false)
+        const geoLoading = ref(false)
+        const sunOverride = ref(null)
+        const displaySunrise = computed(() => sunOverride.value?.sunrise || activeInfo.value?.sunrise || '')
+        const displaySunset = computed(() => sunOverride.value?.sunset || activeInfo.value?.sunset || '')
+
+        const updateSunForCoords = async (lat, lng) => {
+            const dateStr = activeInfo.value?.dateStr
+            if (!dateStr) return
+            try {
+                const mod = await import('../modules/almanac.js')
+                mod.saveAlmanacGeo(lat, lng)
+                sunOverride.value = mod.getSunTimes(dateStr, { lat, lng })
+            } catch {}
+        }
+
+        const requestGeoLocation = () => {
+            if (geoLoading.value || !navigator.geolocation) return
+            geoLoading.value = true
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    geoLoading.value = false
+                    updateSunForCoords(pos.coords.latitude, pos.coords.longitude)
+                },
+                () => {
+                    geoLoading.value = false
+                },
+                { timeout: 8000, maximumAge: 3600000 }
+            )
+        }
+
+        const trySilentGeoRefresh = async () => {
+            if (!navigator.geolocation || !navigator.permissions?.query) return
+            try {
+                const perm = await navigator.permissions.query({ name: 'geolocation' })
+                if (perm.state === 'granted') {
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => updateSunForCoords(pos.coords.latitude, pos.coords.longitude),
+                        () => {},
+                        { timeout: 5000, maximumAge: 3600000 }
+                    )
+                }
+            } catch {}
+        }
+
+        watch(() => activeInfo.value?.dateStr, () => {
+            sunOverride.value = null
+        })
+
         const onKeydown = (e) => {
             if (!props.inline && props.modal?.isOpen && e.key === 'Escape') {
                 e.preventDefault()
@@ -298,11 +376,12 @@ export default {
         }
         onMounted(() => {
             if (!props.inline) window.addEventListener('keydown', onKeydown)
+            trySilentGeoRefresh()
         })
         onUnmounted(() => {
             if (!props.inline) window.removeEventListener('keydown', onKeydown)
         })
-        return { translate, activeInfo, isExpanded }
+        return { translate, activeInfo, isExpanded, geoLoading, displaySunrise, displaySunset, requestGeoLocation }
     }
 }
 </script>
