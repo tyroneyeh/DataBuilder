@@ -3508,12 +3508,20 @@ const queryLivePosition = async (parsed, rawTrainNo, token, { useZh }, rawTrainN
                 { ttlSec: 30 }
             )
         } catch {}
-        const list = Array.isArray(raw) ? raw : []
+        const list = unwrapTdxList(raw)
+        const targetZh = normalizeZh(parsed.route)
+        const targetEn = parsed.route.toLowerCase()
+        const exactList = list.filter(b => {
+            const rz = normalizeZh(extractEvText(b?.TaiwanTripName || b?.RouteName, true))
+            const re = extractEvText(b?.TaiwanTripName || b?.RouteName, false).toLowerCase()
+            return rz === targetZh || re === targetEn
+        })
+        const srcList = exactList.length ? exactList : list
         const vehicles = []
-        for (const b of list) {
+        for (const b of srcList) {
             const lat = Number(b?.BusPosition?.PositionLat)
             const lng = Number(b?.BusPosition?.PositionLon)
-            if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) continue
             vehicles.push({
                 lat,
                 lng,
@@ -3531,7 +3539,7 @@ const queryLivePosition = async (parsed, rawTrainNo, token, { useZh }, rawTrainN
                 try {
                     const fb = await queryLivePosition(
                         { ...parsed, city: fbCity, _noBusFallback: true },
-                        trainNo, token, { useZh, t }
+                        trainNo, token, { useZh }
                     )
                     if (fb?.found && fb.vehicles?.length) return fb
                 } catch {}
