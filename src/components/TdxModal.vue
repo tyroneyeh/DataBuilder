@@ -818,8 +818,9 @@
                 <div
                     v-for="(item, idx) in tdxVisibleItems"
                     :key="'tdx-tour-' + idx"
-                    @click="fillTdxOptionalKeyword('tourism', item.name)"
-                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 flex items-start gap-2.5 transition-colors cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700"
+                    @click="toggleTourismExpand(item.id || String(idx))"
+                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-700/50 transition-colors cursor-pointer hover:bg-sky-50 dark:hover:bg-sky-900/30 hover:border-sky-300 dark:hover:border-sky-700"
+                    :class="expandedTourismId === (item.id || String(idx)) ? 'flex flex-col gap-2 ring-1 ring-sky-300/80 dark:ring-sky-700/80' : 'flex items-start gap-2.5'"
                 >
                     <img
                         v-if="item.image"
@@ -827,12 +828,16 @@
                         :alt="item.name"
                         loading="lazy"
                         referrerpolicy="no-referrer"
-                        class="w-16 h-16 rounded-lg object-cover shrink-0 bg-gray-200 dark:bg-gray-600"
+                        class="rounded-lg object-cover shrink-0 bg-gray-200 dark:bg-gray-600"
+                        :class="expandedTourismId === (item.id || String(idx)) ? 'w-full max-h-48' : 'w-16 h-16'"
                         @error="$event.target.style.display = 'none'"
                     >
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-1 w-full">
                         <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                            <span class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ item.name }}</span>
+                            <span
+                                class="text-sm font-bold text-gray-900 dark:text-white"
+                                :class="expandedTourismId === (item.id || String(idx)) ? 'break-words' : 'truncate'"
+                            >{{ item.name }}</span>
                             <span v-if="item.category" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-200 shrink-0">{{ item.category }}</span>
                             <span v-if="item.distance != null" class="text-[11px] font-mono text-rose-600 dark:text-rose-400 shrink-0">{{ item.distance < 1000 ? `${item.distance}m` : `${(item.distance / 1000).toFixed(1)}km` }}</span>
                             <a
@@ -860,14 +865,19 @@
                                 class="text-xs text-emerald-600 dark:text-emerald-400 hover:underline shrink-0"
                                 :title="item.phone"
                             >📞</a>
+                            <span class="ml-auto text-[10px] text-gray-400 dark:text-gray-500 shrink-0 select-none">{{ expandedTourismId === (item.id || String(idx)) ? '▲' : '▼' }}</span>
                         </div>
                         <div v-if="item.dateRange || item.openTime || item.ticketInfo" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
                             <span v-if="item.dateRange" class="font-mono text-amber-700 dark:text-amber-300 font-semibold">📅 {{ item.dateRange }}</span>
-                            <span v-if="item.openTime" class="truncate max-w-full">🕒 {{ item.openTime }}</span>
-                            <span v-if="item.ticketInfo" class="truncate max-w-full">🎟️ {{ item.ticketInfo }}</span>
+                            <span v-if="item.openTime" :class="expandedTourismId === (item.id || String(idx)) ? 'whitespace-pre-wrap break-words' : 'truncate max-w-full'">🕒 {{ item.openTime }}</span>
+                            <span v-if="item.ticketInfo" :class="expandedTourismId === (item.id || String(idx)) ? 'whitespace-pre-wrap break-words' : 'truncate max-w-full'">🎟️ {{ item.ticketInfo }}</span>
                         </div>
-                        <div v-if="item.address" class="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">📍 {{ item.address }}</div>
-                        <div v-if="item.description" class="text-[11px] text-gray-400 dark:text-gray-500 line-clamp-2 mt-0.5">{{ item.description }}</div>
+                        <div v-if="item.address" class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5" :class="expandedTourismId === (item.id || String(idx)) ? 'whitespace-pre-wrap break-words' : 'truncate'">📍 {{ item.address }}</div>
+                        <div
+                            v-if="item.description"
+                            class="text-[11px] mt-0.5"
+                            :class="expandedTourismId === (item.id || String(idx)) ? 'text-gray-700 dark:text-gray-200 whitespace-pre-wrap break-words leading-relaxed pt-1 border-t border-gray-200/70 dark:border-gray-600/60' : 'text-gray-400 dark:text-gray-500 line-clamp-2'"
+                        >{{ item.description }}</div>
                     </div>
                 </div>
             </template>
@@ -1249,6 +1259,10 @@ export default {
                 }
             } catch {}
         }
+        const expandedTourismId = ref('')
+        const toggleTourismExpand = (id) => {
+            expandedTourismId.value = expandedTourismId.value === id ? '' : id
+        }
         const toggleCctvPreview = (id) => {
             const nextId = expandedCctvId.value === id ? '' : id
             stopActiveCctvStream()
@@ -1286,12 +1300,13 @@ export default {
             if (!open) {
                 stopActiveCctvStream()
                 expandedCctvId.value = ''
+                expandedTourismId.value = ''
             }
         })
 
         onUnmounted(stopActiveCctvStream)
 
-        return { ...ctx, translate, tdxResultsScroll, expandedCctvId, setCctvMediaEl, toggleCctvPreview, getCctvDisplayUrl, onCctvImgError }
+        return { ...ctx, translate, tdxResultsScroll, expandedCctvId, expandedTourismId, toggleTourismExpand, setCctvMediaEl, toggleCctvPreview, getCctvDisplayUrl, onCctvImgError }
     }
 }
 </script>
