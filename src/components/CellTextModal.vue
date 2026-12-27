@@ -413,7 +413,7 @@ export default {
             } else {
                 stopTypingEffect()
             }
-        })
+        }, { immediate: true })
 
         watch(typing, (v) => {
             if (!v) nextTick(autoResize)
@@ -546,6 +546,14 @@ export default {
 
         onMounted(() => {
             window.addEventListener('keydown', onAnswerKeydown)
+            if (props.modal.isOpen) {
+                autoResize()
+                autoResizeSource()
+                requestAnimationFrame(() => {
+                    autoResize()
+                    autoResizeSource()
+                })
+            }
         })
         onUnmounted(() => {
             window.removeEventListener('keydown', onAnswerKeydown)
