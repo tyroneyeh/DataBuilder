@@ -13603,9 +13603,20 @@ export default {
             }
         }
 
+        const todayDateKey = computed(() => {
+            const d = new Date(relativeNowTick.value)
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        })
+        watch(todayDateKey, (nextDay, prevDay) => {
+            if (prevDay && nextDay && prevDay.slice(0, 7) !== nextDay.slice(0, 7)) {
+                if (calendarViewMonth.value === prevDay.slice(0, 7)) {
+                    calendarViewMonth.value = nextDay.slice(0, 7)
+                }
+            }
+        })
+
         const calendarMonthData = computed(() => {
-            const now = new Date()
-            const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+            const todayStr = todayDateKey.value
             const fallbackMonth = calendarAvailableMonths.value.length > 0
                 ? calendarAvailableMonths.value[calendarAvailableMonths.value.length - 1]
                 : todayStr.substring(0, 7)
