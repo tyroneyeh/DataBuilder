@@ -1530,10 +1530,63 @@ export function createTdxModule(ctx) {
         selectWorkspaceKey(wsKey)
     }
 
+    let tdxLiveVehicleLayer = null
+    let tdxLiveVehicleTimer = null
+    let tdxLiveVehiclesCache = []
+
+    const stopTdxLiveVehicleTimer = () => {
+        if (tdxLiveVehicleTimer) {
+            clearInterval(tdxLiveVehicleTimer)
+            tdxLiveVehicleTimer = null
+        }
+    }
+
     const destroyTdxMap = () => {
+        stopTdxLiveVehicleTimer()
+        tdxLiveVehicleLayer = null
+        tdxLiveVehiclesCache = []
         if (tdxLeafletMap) {
             try { tdxLeafletMap.remove() } catch {}
             tdxLeafletMap = null
+        }
+    }
+
+    const renderTdxLiveVehicles = (L, vehicles) => {
+        if (!tdxLeafletMap || !L) return
+        if (tdxLiveVehicleLayer) {
+            try { tdxLiveVehicleLayer.clearLayers() } catch {}
+        } else {
+            tdxLiveVehicleLayer = L.layerGroup().addTo(tdxLeafletMap)
+        }
+        const list = Array.isArray(vehicles) ? vehicles : []
+        if (!list.length) return
+        const activeDir = tdxBusDirection.value
+        const mode = tdxModal.value.mode
+        const isBus = mode === 'bus'
+        const emoji = mode === 'thsr' ? '🚄' : (mode === 'tra' ? '🚆' : '🚌')
+        for (const v of list) {
+            if (!Number.isFinite(v.lat) || !Number.isFinite(v.lng)) continue
+            const hasDir = v.direction === 0 || v.direction === 1
+            const isDimmed = isBus && hasDir && v.direction !== activeDir
+            const bg = mode === 'thsr'
+                ? '#ea580c'
+                : (mode === 'tra' ? '#4f46e5' : (hasDir && v.direction === 1 ? '#059669' : '#0284c7'))
+            const icon = L.divIcon({
+                className: '',
+                html: `<div style="width:28px;height:28px;border-radius:9999px;background:${bg};border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;font-size:14px;opacity:${isDimmed ? '0.45' : '1'};">${emoji}</div>`,
+                iconSize: [28, 28],
+                iconAnchor: [14, 14]
+            })
+            const marker = L.marker([v.lat, v.lng], { icon, zIndexOffset: isDimmed ? 500 : 1000 }).addTo(tdxLiveVehicleLayer)
+            const parts = []
+            if (v.trainNo) parts.push(`${emoji} ${isBus ? v.trainNo : `#${v.trainNo}`}`)
+            if (isBus && hasDir) parts.push(v.direction === 1 ? translate('Inbound') : translate('Outbound'))
+            if (!isBus && v.stationName) {
+                parts.push(v.nextStationName ? `${v.stationName} → ${v.nextStationName}` : v.stationName)
+            }
+            if (!isBus && v.delayMinutes > 0) parts.push(`+${v.delayMinutes}m`)
+            if (v.updateTime) parts.push(String(v.updateTime).slice(11, 16) || String(v.updateTime))
+            if (parts.length) marker.bindTooltip(parts.join(' · '), { direction: 'top', offset: [0, -14] })
         }
     }
 
@@ -1682,7 +1735,22 @@ export function createTdxModule(ctx) {
             const apiBase = globalThis.location?.protocol === 'file:'
                 ? 'https://ty-db.pages.dev/api/tdx'
                 : './api/tdx'
-            const [L, fetched] = await Promise.all([
+            const wantsLiveVehicles = (tdxModal.value.mode === 'bus' && Boolean(String(tdxPicker.value.busRoute || '').trim()))
+                || tdxModal.value.mode === 'thsr'
+                || tdxModal.value.mode === 'tra'
+            const fetchLiveVehicles = () => {
+                const trainNos = (tdxModal.value.items || [])
+                    .map(x => String(x?.trainNo || '').trim())
+                    .filter(Boolean)
+                    .slice(0, 60)
+                return fetch(apiBase, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ clientId, clientSecret, action: 'live-position', query, trainNos, lang })
+                }).then(r => r.ok ? r.json().catch(() => null) : null).catch(() => null)
+            }
+
+            const [L, fetched, liveRes] = await Promise.all([
                 ensureLeafletLoaded(),
                 shapeData
                     ? Promise.resolve(shapeData)
@@ -1694,13 +1762,30 @@ export function createTdxModule(ctx) {
                         const j = await r.json().catch(() => ({}))
                         if (!r.ok || j?.error) throw new Error(j?.error || `HTTP ${r.status}`)
                         return j
-                    })
+                    }),
+                wantsLiveVehicles ? fetchLiveVehicles() : Promise.resolve(null)
             ])
             if (seq !== tdxMapRenderSeq || !tdxMapOpen.value || tdxModal.value.query !== query) return
             shapeData = fetched
             tdxShapeCache.set(cacheKey, shapeData)
             tdxMapData.value = shapeData
             await drawTdxLeafletLayers(L, shapeData)
+            if (wantsLiveVehicles && tdxLeafletMap) {
+                tdxLiveVehiclesCache = Array.isArray(liveRes?.vehicles) ? liveRes.vehicles : []
+                renderTdxLiveVehicles(L, tdxLiveVehiclesCache)
+                stopTdxLiveVehicleTimer()
+                tdxLiveVehicleTimer = setInterval(async () => {
+                    if (!tdxMapOpen.value || !tdxLeafletMap || tdxModal.value.query !== query) {
+                        stopTdxLiveVehicleTimer()
+                        return
+                    }
+                    const nextLive = await fetchLiveVehicles()
+                    if (tdxMapOpen.value && tdxLeafletMap && tdxModal.value.query === query && Array.isArray(nextLive?.vehicles)) {
+                        tdxLiveVehiclesCache = nextLive.vehicles
+                        renderTdxLiveVehicles(L, tdxLiveVehiclesCache)
+                    }
+                }, 30000)
+            }
         } catch (err) {
             if (seq === tdxMapRenderSeq) {
                 tdxMapError.value = err?.message || 'Map failed to load'
@@ -1827,8 +1912,15 @@ export function createTdxModule(ctx) {
 
     const redrawBusDirectionMap = () => {
         if (!tdxMapOpen.value || tdxModal.value.mode !== 'bus' || !tdxMapData.value) return
+        const prevVehicles = tdxLiveVehiclesCache.slice()
         ensureLeafletLoaded()
-            .then(L => drawTdxLeafletLayers(L, tdxMapData.value))
+            .then(async (L) => {
+                await drawTdxLeafletLayers(L, tdxMapData.value)
+                if (prevVehicles.length) {
+                    tdxLiveVehiclesCache = prevVehicles
+                    renderTdxLiveVehicles(L, tdxLiveVehiclesCache)
+                }
+            })
             .catch(() => {})
     }
 

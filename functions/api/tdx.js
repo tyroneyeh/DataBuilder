@@ -1385,6 +1385,38 @@ const getBusApiScope = (city) => {
     return { prefix: '/v2/Bus', scope: `City/${city}` }
 }
 
+const getBusFallbackCities = (city) => {
+    if (city === 'InterCity') return ['TaiwanTrip']
+    if (city === 'TaiwanTrip') return ['InterCity']
+    return ['InterCity', 'TaiwanTrip']
+}
+
+const getBusFallbackLabel = (city, useZh) => {
+    if (city === 'TaiwanTrip') return useZh ? '台灣好行' : 'TaiwanTrip'
+    if (city === 'InterCity') return useZh ? '公路客運' : 'InterCity'
+    return city
+}
+
+const CITY_INTERCITY_EXTRA_KW = {
+    HsinchuCounty: ['竹北', '竹東', '新豐', '湖口', '關西', '新埔', '北埔', '內灣', '芎林', '寶山', '峨眉', '尖石', '五峰'],
+    NewTaipei: ['板橋', '三重', '中和', '永和', '新莊', '新店', '淡水', '林口', '汐止', '土城', '樹林', '三峽', '鶯歌', '金山', '萬里', '瑞芳', '九份'],
+    Taoyuan: ['中壢', '大溪', '龍潭', '楊梅', '平鎮', '觀音', '新屋', '復興', '桃園機場'],
+    Taichung: ['豐原', '大甲', '清水', '沙鹿', '東勢', '谷關', '霧峰', '大里', '潭子', '梧棲'],
+    Tainan: ['新營', '善化', '麻豆', '佳里', '白河', '玉井', '關廟', '安平'],
+    Kaohsiung: ['左營', '鳳山', '岡山', '旗山', '美濃', '小港', '楠梓', '林園', '佛光山']
+}
+
+const filterInterCityRoutesForCity = (icRaw, cityCode, cityLabel = '') => {
+    const cityZh = TOURISM_CITY_ZH_MAP[cityCode] || cityLabel || ''
+    const cityStem = normalizeZh(cityZh).replace(/[市縣]$/, '')
+    const kws = [cityStem, ...(CITY_INTERCITY_EXTRA_KW[cityCode] || [])].map(normalizeZh).filter(Boolean)
+    return unwrapTdxList(icRaw).filter(r => {
+        if (r?.City && r.City === cityCode) return true
+        const hay = normalizeZh(`${r?.DepartureStopNameZh || ''} ${r?.DestinationStopNameZh || ''}`)
+        return Boolean(hay && kws.some(k => hay.includes(k)))
+    })
+}
+
 const queryBus = async (parsed, date, time, limit, token, { useZh, t }, { isHoliday = false } = {}) => {
     const isTaiwanTrip = parsed.city === 'TaiwanTrip'
     const { prefix: busPrefix, scope: busScope } = getBusApiScope(parsed.city)
@@ -1492,35 +1524,49 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }, { isHoli
         }
     }
     if (!parsed.route) {
+        const isSpecificCity = !isTaiwanTrip && parsed.city !== 'InterCity'
         const routeListUrl = isTaiwanTrip
             ? `${busPrefix}/Route/${busScope}?$format=JSON`
             : `${busPrefix}/Route/${busScope}?$select=RouteName,DepartureStopNameZh,DepartureStopNameEn,DestinationStopNameZh,DestinationStopNameEn&$format=JSON`
-        const routeList = await tdxGet(routeListUrl, token, { ttlSec: TTL_7D })
-        const rawList = unwrapTdxList(routeList)
+        const interCityUrl = '/v2/Bus/Route/InterCity?$select=RouteName,City,DepartureStopNameZh,DepartureStopNameEn,DestinationStopNameZh,DestinationStopNameEn&$format=JSON'
+        const [cityRes, icRes] = await Promise.allSettled([
+            tdxGet(routeListUrl, token, { ttlSec: TTL_7D }),
+            isSpecificCity ? tdxGet(interCityUrl, token, { ttlSec: TTL_7D }) : Promise.resolve(null)
+        ])
+        if (cityRes.status === 'rejected') throw cityRes.reason
+        const rawList = unwrapTdxList(cityRes.value)
         const seen = new Set()
         const items = []
-        for (const r of rawList) {
+        const pushRoute = (r, badge = '') => {
             const subTripName = Array.isArray(r?.SubRoutes)
                 ? r.SubRoutes.map(sr => sr?.TaiwanTripName).find(Boolean)
                 : null
             const rawTripName = isTaiwanTrip ? (r?.TaiwanTripName || subTripName || r?.RouteName) : r?.RouteName
             const routeName = extractEvText(rawTripName, useZh) || extractEvText(r?.RouteName, useZh)
-            if (!routeName || seen.has(routeName)) continue
+            if (!routeName || seen.has(routeName)) return
             seen.add(routeName)
             const routeCode = isTaiwanTrip ? extractEvText(r?.RouteName, useZh) : ''
             const depStop = useZh ? (r.DepartureStopNameZh || r.DepartureStopNameEn || '') : (r.DepartureStopNameEn || r.DepartureStopNameZh || '')
             const destStop = useZh ? (r.DestinationStopNameZh || r.DestinationStopNameEn || '') : (r.DestinationStopNameEn || r.DestinationStopNameZh || '')
             const endpoints = depStop && destStop ? `${depStop} ↔ ${destStop}` : (destStop || depStop)
-            const note = (routeCode && routeCode !== routeName)
-                ? (endpoints ? `${routeCode} · ${endpoints}` : routeCode)
-                : endpoints
+            const parts = []
+            if (badge) parts.push(badge)
+            if (routeCode && routeCode !== routeName) parts.push(routeCode)
+            if (endpoints) parts.push(endpoints)
             items.push({
                 kind: 'route',
                 routeName,
                 stopName: routeName,
                 departure: routeName,
-                note
+                note: parts.join(' · ')
             })
+        }
+        for (const r of rawList) pushRoute(r)
+        if (isSpecificCity && icRes.status === 'fulfilled' && icRes.value) {
+            const icBadge = useZh ? '公路客運' : 'InterCity'
+            for (const r of filterInterCityRoutesForCity(icRes.value, parsed.city, parsed.cityLabel)) {
+                pushRoute(r, icBadge)
+            }
         }
         items.sort((a, b) => a.routeName.localeCompare(b.routeName, undefined, { numeric: true }))
         return {
@@ -1713,6 +1759,19 @@ const queryBus = async (parsed, date, time, limit, token, { useZh, t }, { isHoli
     }
 
     const items = deduped.map(mapItem)
+    if (!items.length && !scheduleItems.length && !parsed._noBusFallback && parsed.route) {
+        for (const fbCity of getBusFallbackCities(parsed.city)) {
+            try {
+                const fbRes = await queryBus(
+                    { ...parsed, city: fbCity, cityLabel: getBusFallbackLabel(fbCity, useZh), _noBusFallback: true },
+                    date, time, limit, token, { useZh, t }, { isHoliday }
+                )
+                if ((fbRes?.items?.length || 0) > 0 || (fbRes?.scheduleItems?.length || 0) > 0) {
+                    return fbRes
+                }
+            } catch {}
+        }
+    }
     const cityDisplay = useZh ? parsed.cityLabel : parsed.city
     return {
         mode: 'bus',
@@ -3167,15 +3226,74 @@ const parseWktGeometry = (wkt) => {
     return []
 }
 
-const simplifyPolyline = (pts, maxPts = 220) => {
-    if (!Array.isArray(pts) || pts.length <= maxPts) return pts || []
-    const step = (pts.length - 1) / (maxPts - 1)
-    const out = []
-    for (let i = 0; i < maxPts - 1; i++) {
-        out.push(pts[Math.round(i * step)])
+const pointToSegmentDistSq = (p, a, b) => {
+    const cosLat = 0.91
+    const px = p[1] * cosLat, py = p[0]
+    const ax = a[1] * cosLat, ay = a[0]
+    const bx = b[1] * cosLat, by = b[0]
+    let dx = bx - ax
+    let dy = by - ay
+    if (dx === 0 && dy === 0) {
+        dx = px - ax
+        dy = py - ay
+        return dx * dx + dy * dy
     }
-    out.push(pts[pts.length - 1])
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    const cx = ax + t * dx
+    const cy = ay + t * dy
+    return (px - cx) ** 2 + (py - cy) ** 2
+}
+
+const rdpSimplify = (pts, eps) => {
+    const n = pts.length
+    if (n <= 2) return pts
+    const epsSq = eps * eps
+    const keep = new Uint8Array(n)
+    keep[0] = 1
+    keep[n - 1] = 1
+    const stack = [[0, n - 1]]
+    while (stack.length) {
+        const [start, end] = stack.pop()
+        if (end - start <= 1) continue
+        let maxD = -1
+        let maxIdx = -1
+        const a = pts[start]
+        const b = pts[end]
+        for (let i = start + 1; i < end; i++) {
+            const d = pointToSegmentDistSq(pts[i], a, b)
+            if (d > maxD) {
+                maxD = d
+                maxIdx = i
+            }
+        }
+        if (maxD > epsSq && maxIdx !== -1) {
+            keep[maxIdx] = 1
+            stack.push([start, maxIdx], [maxIdx, end])
+        }
+    }
+    const out = []
+    for (let i = 0; i < n; i++) {
+        if (keep[i]) out.push(pts[i])
+    }
     return out
+}
+
+const simplifyPolyline = (pts, maxPts = 260) => {
+    if (!Array.isArray(pts) || pts.length <= 2) return pts || []
+    let eps = maxPts <= 160 ? 0.0001 : 0.000035
+    let out = pts.length <= maxPts ? pts : rdpSimplify(pts, eps)
+    let rounds = 0
+    while (out.length > maxPts && rounds < 6) {
+        eps *= 1.65
+        out = rdpSimplify(pts, eps)
+        rounds++
+    }
+    if (out.length <= maxPts) return out
+    const step = (out.length - 1) / (maxPts - 1)
+    const capped = []
+    for (let i = 0; i < maxPts - 1; i++) capped.push(out[Math.round(i * step)])
+    capped.push(out[out.length - 1])
+    return capped
 }
 
 const clipPolylineToEndpoints = (pts, orig, dest) => {
@@ -3215,133 +3333,181 @@ const buildArcPoints = (lat1, lng1, lat2, lng2, steps = 32, curveFactor = 0.14) 
     return pts
 }
 
-const queryLivePosition = async (parsed, rawTrainNo, token, { useZh }) => {
+const interpolateThsrTrain = (stopTimes, trainNo, nowMin, useZh) => {
+    const stops = (Array.isArray(stopTimes) ? stopTimes : []).map(s => {
+        const st = THSR_STATIONS.find(x => x.id === String(s?.StationID || '').trim())
+        const arrMin = timeToMinutes(s?.ArrivalTime || s?.DepartureTime)
+        const depMin = timeToMinutes(s?.DepartureTime || s?.ArrivalTime)
+        return st ? { st, arrMin, depMin } : null
+    }).filter(Boolean)
+    if (!stops.length || nowMin < stops[0].depMin) return null
+    const last = stops[stops.length - 1]
+    if (nowMin > last.arrMin + 2) return null
+    if (nowMin >= last.arrMin) {
+        return {
+            lat: last.st.lat,
+            lng: last.st.lng,
+            trainNo,
+            stationName: useZh ? last.st.zh : (last.st.en || last.st.zh),
+            status: 'at_station',
+            delayMinutes: 0,
+            estimated: true
+        }
+    }
+    for (let i = 0; i < stops.length; i++) {
+        const cur = stops[i]
+        if (nowMin >= cur.arrMin && nowMin <= cur.depMin) {
+            return {
+                lat: cur.st.lat,
+                lng: cur.st.lng,
+                trainNo,
+                stationName: useZh ? cur.st.zh : (cur.st.en || cur.st.zh),
+                status: 'at_station',
+                delayMinutes: 0,
+                estimated: true
+            }
+        }
+        const next = stops[i + 1]
+        if (next && nowMin > cur.depMin && nowMin < next.arrMin) {
+            const span = Math.max(1, next.arrMin - cur.depMin)
+            const ratio = Math.min(1, Math.max(0, (nowMin - cur.depMin) / span))
+            return {
+                lat: cur.st.lat + (next.st.lat - cur.st.lat) * ratio,
+                lng: cur.st.lng + (next.st.lng - cur.st.lng) * ratio,
+                trainNo,
+                stationName: useZh ? cur.st.zh : (cur.st.en || cur.st.zh),
+                nextStationName: useZh ? next.st.zh : (next.st.en || next.st.zh),
+                status: 'departed',
+                delayMinutes: 0,
+                estimated: true
+            }
+        }
+    }
+    return null
+}
+
+const queryLivePosition = async (parsed, rawTrainNo, token, { useZh }, rawTrainNos = []) => {
     const trainNo = String(rawTrainNo || '').trim()
+    const trainNoSet = new Set(
+        (Array.isArray(rawTrainNos) ? rawTrainNos : [])
+            .map(x => String(x || '').trim().toLowerCase())
+            .filter(Boolean)
+    )
 
     if (parsed.mode === 'tra') {
-        if (!trainNo) return { mode: 'tra', found: false, vehicles: [], reason: 'no_train_no' }
-        const raw = await tdxGet(
-            '/v3/Rail/TRA/TrainLiveBoard?$select=TrainNo,StationID,StationName,TrainStationStatus,DelayTime,UpdateTime&$format=JSON',
-            token,
-            { ttlSec: 30 }
-        )
+        const [raw, stations] = await Promise.all([
+            tdxGet(
+                '/v3/Rail/TRA/TrainLiveBoard?$select=TrainNo,StationID,StationName,TrainStationStatus,DelayTime,UpdateTime&$format=JSON',
+                token,
+                { ttlSec: 30 }
+            ),
+            getTraStations(token)
+        ])
         const list = Array.isArray(raw?.TrainLiveBoards) ? raw.TrainLiveBoards : (Array.isArray(raw) ? raw : [])
-        const hit = list.find(item => String(item?.TrainNo || '').trim().toLowerCase() === trainNo.toLowerCase())
-        if (!hit) return { mode: 'tra', found: false, vehicles: [], reason: 'not_departed' }
+        const stationById = new Map(stations.map(s => [s.id, s]))
 
-        const stId = String(hit.StationID || '').trim()
-        const stNameRaw = pickLocalizedName(hit.StationName, useZh, stId)
-        const stations = await getTraStations(token)
-        const st = stations.find(s => s.id === stId) || await resolveTraStation(stNameRaw, token)
-        if (!st || !Number.isFinite(st.lat) || !Number.isFinite(st.lng)) {
-            return { mode: 'tra', found: false, vehicles: [], reason: 'station_no_coords' }
-        }
-        const statusCode = Number(hit.TrainStationStatus)
-        const status = statusCode === 0 ? 'approaching' : (statusCode === 1 ? 'at_station' : 'departed')
-        const delayMinutes = Number.isFinite(Number(hit.DelayTime)) ? Math.max(0, Number(hit.DelayTime)) : 0
-        return {
-            mode: 'tra',
-            found: true,
-            vehicles: [{
+        const mapTraHit = async (hit) => {
+            const stId = String(hit?.StationID || '').trim()
+            const stNameRaw = pickLocalizedName(hit?.StationName, useZh, stId)
+            const st = stationById.get(stId) || await resolveTraStation(stNameRaw, token)
+            if (!st || !Number.isFinite(st.lat) || !Number.isFinite(st.lng)) return null
+            const statusCode = Number(hit.TrainStationStatus)
+            const status = statusCode === 0 ? 'approaching' : (statusCode === 1 ? 'at_station' : 'departed')
+            const delayMinutes = Number.isFinite(Number(hit.DelayTime)) ? Math.max(0, Number(hit.DelayTime)) : 0
+            return {
                 lat: st.lat,
                 lng: st.lng,
-                trainNo: String(hit.TrainNo || trainNo).trim(),
+                trainNo: String(hit.TrainNo || '').trim(),
                 stationId: st.id,
                 stationName: useZh ? st.zh : (st.en || st.zh),
                 status,
                 delayMinutes,
                 estimated: false,
                 updateTime: hit.UpdateTime || ''
-            }]
+            }
         }
+
+        if (trainNo) {
+            const hit = list.find(item => String(item?.TrainNo || '').trim().toLowerCase() === trainNo.toLowerCase())
+            if (!hit) return { mode: 'tra', found: false, vehicles: [], reason: 'not_departed' }
+            const mapped = await mapTraHit(hit)
+            if (!mapped) return { mode: 'tra', found: false, vehicles: [], reason: 'station_no_coords' }
+            return { mode: 'tra', found: true, vehicles: [mapped] }
+        }
+
+        let candidates = trainNoSet.size
+            ? list.filter(item => trainNoSet.has(String(item?.TrainNo || '').trim().toLowerCase()))
+            : list
+        if (!trainNoSet.size && parsed.origin && parsed.destination) {
+            const orig = await resolveTraStation(parsed.origin, token)
+            const dest = await resolveTraStation(parsed.destination, token)
+            if (orig && dest) {
+                const minLat = Math.min(orig.lat, dest.lat) - 0.15
+                const maxLat = Math.max(orig.lat, dest.lat) + 0.15
+                const minLng = Math.min(orig.lng, dest.lng) - 0.15
+                const maxLng = Math.max(orig.lng, dest.lng) + 0.15
+                candidates = candidates.filter(item => {
+                    const st = stationById.get(String(item?.StationID || '').trim())
+                    return st && st.lat >= minLat && st.lat <= maxLat && st.lng >= minLng && st.lng <= maxLng
+                })
+            }
+        }
+        const vehicles = []
+        for (const hit of candidates.slice(0, 40)) {
+            const mapped = await mapTraHit(hit)
+            if (mapped) vehicles.push(mapped)
+        }
+        return { mode: 'tra', found: vehicles.length > 0, vehicles }
     }
 
     if (parsed.mode === 'thsr') {
-        if (!trainNo) return { mode: 'thsr', found: false, vehicles: [], reason: 'no_train_no' }
-        const raw = await tdxGet(
-            `/v2/Rail/THSR/DailyTimetable/Today/TrainNo/${encodeURIComponent(trainNo)}?$format=JSON`,
-            token,
-            { ttlSec: 300 }
-        )
-        const entry = Array.isArray(raw) ? raw[0] : raw
-        const stopTimes = Array.isArray(entry?.StopTimes) ? entry.StopTimes : []
-        if (!stopTimes.length) return { mode: 'thsr', found: false, vehicles: [], reason: 'no_timetable' }
-
         const nowMin = timeToMinutes(getTaipeiNow().time)
-        const stops = stopTimes.map(s => {
-            const st = THSR_STATIONS.find(x => x.id === String(s?.StationID || '').trim())
-            const arrMin = timeToMinutes(s?.ArrivalTime || s?.DepartureTime)
-            const depMin = timeToMinutes(s?.DepartureTime || s?.ArrivalTime)
-            return st ? { st, arrMin, depMin } : null
-        }).filter(Boolean)
-        if (!stops.length) return { mode: 'thsr', found: false, vehicles: [], reason: 'no_coords' }
+        if (trainNo) {
+            const raw = await tdxGet(
+                `/v2/Rail/THSR/DailyTimetable/Today/TrainNo/${encodeURIComponent(trainNo)}?$format=JSON`,
+                token,
+                { ttlSec: 300 }
+            )
+            const entry = Array.isArray(raw) ? raw[0] : raw
+            const v = interpolateThsrTrain(entry?.StopTimes, trainNo, nowMin, useZh)
+            return v
+                ? { mode: 'thsr', found: true, vehicles: [v] }
+                : { mode: 'thsr', found: false, vehicles: [], reason: 'not_departed' }
+        }
 
-        if (nowMin < stops[0].depMin) {
-            return { mode: 'thsr', found: false, vehicles: [], reason: 'not_departed' }
-        }
-        const last = stops[stops.length - 1]
-        if (nowMin >= last.arrMin) {
-            return {
-                mode: 'thsr',
-                found: true,
-                vehicles: [{
-                    lat: last.st.lat,
-                    lng: last.st.lng,
-                    trainNo,
-                    stationName: useZh ? last.st.zh : (last.st.en || last.st.zh),
-                    status: 'at_station',
-                    delayMinutes: 0,
-                    estimated: true
-                }]
+        const raw = await tdxGet('/v2/Rail/THSR/DailyTimetable/Today?$format=JSON', token, { ttlSec: 3600 })
+        const list = unwrapTdxList(raw)
+        const origSt = resolveThsrStation(parsed.origin)
+        const destSt = resolveThsrStation(parsed.destination)
+        const wantDir = origSt && destSt && origSt.id !== destSt.id
+            ? (Number(origSt.id) < Number(destSt.id) ? 0 : 1)
+            : null
+        const vehicles = []
+        for (const entry of list) {
+            const info = entry?.DailyTrainInfo || {}
+            const tNo = String(info.TrainNo || '').trim()
+            if (!tNo) continue
+            if (trainNoSet.size && !trainNoSet.has(tNo.toLowerCase())) {
+                if (wantDir !== null && Number(info.Direction) !== wantDir) continue
+            } else if (!trainNoSet.size && wantDir !== null && Number(info.Direction) !== wantDir) {
+                continue
             }
+            const v = interpolateThsrTrain(entry?.StopTimes, tNo, nowMin, useZh)
+            if (v) vehicles.push(v)
         }
-        for (let i = 0; i < stops.length; i++) {
-            const cur = stops[i]
-            if (nowMin >= cur.arrMin && nowMin <= cur.depMin) {
-                return {
-                    mode: 'thsr',
-                    found: true,
-                    vehicles: [{
-                        lat: cur.st.lat,
-                        lng: cur.st.lng,
-                        trainNo,
-                        stationName: useZh ? cur.st.zh : (cur.st.en || cur.st.zh),
-                        status: 'at_station',
-                        delayMinutes: 0,
-                        estimated: true
-                    }]
-                }
-            }
-            const next = stops[i + 1]
-            if (next && nowMin > cur.depMin && nowMin < next.arrMin) {
-                const span = Math.max(1, next.arrMin - cur.depMin)
-                const ratio = Math.min(1, Math.max(0, (nowMin - cur.depMin) / span))
-                return {
-                    mode: 'thsr',
-                    found: true,
-                    vehicles: [{
-                        lat: cur.st.lat + (next.st.lat - cur.st.lat) * ratio,
-                        lng: cur.st.lng + (next.st.lng - cur.st.lng) * ratio,
-                        trainNo,
-                        stationName: useZh ? cur.st.zh : (cur.st.en || cur.st.zh),
-                        nextStationName: useZh ? next.st.zh : (next.st.en || next.st.zh),
-                        status: 'departed',
-                        delayMinutes: 0,
-                        estimated: true
-                    }]
-                }
-            }
-        }
-        return { mode: 'thsr', found: false, vehicles: [], reason: 'not_departed' }
+        return { mode: 'thsr', found: vehicles.length > 0, vehicles }
     }
 
     if (parsed.mode === 'bus' && parsed.route) {
         const { prefix: busPrefix, scope: busScope } = getBusApiScope(parsed.city || 'InterCity')
-        const raw = await tdxGet(
-            `${busPrefix}/RealTimeByFrequency/${busScope}/${encodeURIComponent(parsed.route)}?$format=JSON`,
-            token,
-            { ttlSec: 30 }
-        )
+        let raw = null
+        try {
+            raw = await tdxGet(
+                `${busPrefix}/RealTimeByFrequency/${busScope}/${encodeURIComponent(parsed.route)}?$format=JSON`,
+                token,
+                { ttlSec: 30 }
+            )
+        } catch {}
         const list = Array.isArray(raw) ? raw : []
         const vehicles = []
         for (const b of list) {
@@ -3359,6 +3525,17 @@ const queryLivePosition = async (parsed, rawTrainNo, token, { useZh }) => {
                 estimated: false,
                 updateTime: b?.GPSTime || ''
             })
+        }
+        if (!vehicles.length && !parsed._noBusFallback) {
+            for (const fbCity of getBusFallbackCities(parsed.city || 'InterCity')) {
+                try {
+                    const fb = await queryLivePosition(
+                        { ...parsed, city: fbCity, _noBusFallback: true },
+                        trainNo, token, { useZh, t }
+                    )
+                    if (fb?.found && fb.vehicles?.length) return fb
+                } catch {}
+            }
         }
         return { mode: 'bus', found: vehicles.length > 0, vehicles }
     }
@@ -3494,13 +3671,15 @@ const queryRouteShape = async (parsed, token, { useZh, t }) => {
                     ? tdxGet(`${busPrefix}/StopOfRoute/${busScope}/${encodeURIComponent(parsed.route)}?$select=RouteName,Direction,Stops&$format=JSON`, token, { ttlSec: TTL_7D })
                     : Promise.resolve(null)
             ])
-            const exactRoute = (nameObj) => {
-                const rZh = normalizeZh(nameObj?.Zh_tw || '')
-                const rEn = String(nameObj?.En || '').toLowerCase()
-                return rZh === normalizeZh(parsed.route) || rEn === parsed.route.toLowerCase()
+            const exactRoute = (item) => {
+                const rZh = normalizeZh(extractEvText(item?.TaiwanTripName || item?.RouteName, true))
+                const rEn = extractEvText(item?.TaiwanTripName || item?.RouteName, false).toLowerCase()
+                const targetZh = normalizeZh(parsed.route)
+                const targetEn = parsed.route.toLowerCase()
+                return rZh === targetZh || rEn === targetEn
             }
             if (shapeRes.status === 'fulfilled' && Array.isArray(shapeRes.value)) {
-                const filtered = shapeRes.value.filter(s => exactRoute(s?.RouteName))
+                const filtered = shapeRes.value.filter(s => exactRoute(s))
                 const src = filtered.length ? filtered : shapeRes.value.slice(0, 2)
                 src.forEach((s, idx) => {
                     const dir = s?.Direction === 1 || (s?.Direction == null && idx === 1) ? 1 : 0
@@ -3514,7 +3693,7 @@ const queryRouteShape = async (parsed, token, { useZh, t }) => {
             if (parsed.stop && stopsRes.status === 'fulfilled' && Array.isArray(stopsRes.value)) {
                 const kwZh = normalizeZh(parsed.stop)
                 const kwEn = parsed.stop.toLowerCase()
-                const filtered = stopsRes.value.filter(r => exactRoute(r?.RouteName))
+                const filtered = stopsRes.value.filter(r => exactRoute(r))
                 for (const r of (filtered.length ? filtered : stopsRes.value)) {
                     const st = (r?.Stops || []).find(s => {
                         const zh = normalizeZh(s?.StopName?.Zh_tw || '')
@@ -3532,6 +3711,17 @@ const queryRouteShape = async (parsed, token, { useZh, t }) => {
                     }
                 }
             }
+            if (!polylines.length && !parsed._noBusFallback) {
+                for (const fbCity of getBusFallbackCities(parsed.city)) {
+                    try {
+                        const fb = await queryRouteShape(
+                            { ...parsed, city: fbCity, cityLabel: getBusFallbackLabel(fbCity, useZh), _noBusFallback: true },
+                            token, { useZh, t }
+                        )
+                        if (fb?.polylines?.length) return fb
+                    } catch {}
+                }
+            }
             return { mode: 'bus', title, polylines, markers }
         }
         // Bus OD stops without route
@@ -3539,30 +3729,58 @@ const queryRouteShape = async (parsed, token, { useZh, t }) => {
         const destStop = String(parsed.destStop || '').trim()
         if (!origStop && !destStop) {
             title = `${t('Bus')} ${parsed.cityLabel || parsed.city}`
-            const rawShapes = await tdxGet(`${busPrefix}/Shape/${busScope}?$format=JSON`, token, { ttlSec: TTL_7D })
-            const shapeList = unwrapTdxList(rawShapes)
+            const isSpecificCity = parsed.city !== 'InterCity' && parsed.city !== 'TaiwanTrip'
+            const icRouteUrl = '/v2/Bus/Route/InterCity?$select=RouteName,City,DepartureStopNameZh,DepartureStopNameEn,DestinationStopNameZh,DestinationStopNameEn&$format=JSON'
+            const [shapeRes, icRouteRes, icShapeRes] = await Promise.allSettled([
+                tdxGet(`${busPrefix}/Shape/${busScope}?$format=JSON`, token, { ttlSec: TTL_7D }),
+                isSpecificCity ? tdxGet(icRouteUrl, token, { ttlSec: TTL_7D }) : Promise.resolve(null),
+                isSpecificCity ? tdxGet('/v2/Bus/Shape/InterCity?$format=JSON', token, { ttlSec: TTL_7D }) : Promise.resolve(null)
+            ])
+            if (shapeRes.status === 'rejected') throw shapeRes.reason
+            const shapeList = unwrapTdxList(shapeRes.value)
             const palette = ['#0284c7', '#10b981', '#f59e0b', '#e11d48', '#8b5cf6', '#06b6d4', '#84cc16', '#f97316', '#ec4899', '#6366f1', '#14b8a6', '#eab308']
             const seenRoutes = new Set()
             let colorIdx = 0
-            for (const s of shapeList) {
+            const pushShape = (s, suffix = '') => {
                 const routeLabel = extractEvText(s?.TaiwanTripName || s?.RouteName, useZh)
                     || String(s?.RouteID || '').trim()
-                if (!routeLabel || seenRoutes.has(routeLabel)) continue
+                if (!routeLabel || seenRoutes.has(routeLabel)) return
                 const segs = parseWktGeometry(s?.Geometry)
-                if (!segs.length) continue
+                if (!segs.length) return
                 seenRoutes.add(routeLabel)
                 const color = palette[colorIdx % palette.length]
                 colorIdx++
                 for (const seg of segs) {
                     polylines.push({
-                        coords: simplifyPolyline(seg, 60),
+                        coords: simplifyPolyline(seg, 150),
                         color,
                         weight: 3,
-                        label: routeLabel,
+                        label: suffix ? `${routeLabel} (${suffix})` : routeLabel,
                         routeName: routeLabel
                     })
                 }
+            }
+            for (const s of shapeList) {
+                pushShape(s)
                 if (seenRoutes.size >= 120) break
+            }
+            if (isSpecificCity && seenRoutes.size < 120 && icRouteRes.status === 'fulfilled' && icRouteRes.value && icShapeRes.status === 'fulfilled' && icShapeRes.value) {
+                const allowedIc = new Set()
+                for (const r of filterInterCityRoutesForCity(icRouteRes.value, parsed.city, parsed.cityLabel)) {
+                    const zh = normalizeZh(extractEvText(r?.RouteName, true))
+                    const en = extractEvText(r?.RouteName, false).toLowerCase()
+                    if (zh) allowedIc.add(zh)
+                    if (en) allowedIc.add(en)
+                }
+                const icBadge = useZh ? '公路客運' : 'InterCity'
+                for (const s of unwrapTdxList(icShapeRes.value)) {
+                    const zh = normalizeZh(extractEvText(s?.RouteName, true))
+                    const en = extractEvText(s?.RouteName, false).toLowerCase()
+                    if ((zh && allowedIc.has(zh)) || (en && allowedIc.has(en))) {
+                        pushShape(s, icBadge)
+                        if (seenRoutes.size >= 120) break
+                    }
+                }
             }
             return { mode: 'bus', title, polylines, markers }
         }
@@ -3933,7 +4151,8 @@ async function handleTdxQueryInner(body, langBundle, env = null) {
         const parsed = parseTransitQuery(query, t)
         if (parsed.error) return { status: 400, data: { error: parsed.error } }
         const token = await getAccessToken(clientId, clientSecret)
-        const data = await queryLivePosition(parsed, String(body.trainNo || '').trim(), token, langBundle)
+        const trainNos = Array.isArray(body.trainNos) ? body.trainNos : []
+        const data = await queryLivePosition(parsed, String(body.trainNo || '').trim(), token, langBundle, trainNos)
         return { status: 200, data }
     }
     if (body.action === 'route-shape') {
