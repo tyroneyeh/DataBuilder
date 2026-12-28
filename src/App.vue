@@ -2546,7 +2546,7 @@ export default {
             } catch {}
         }
         watch(isSheetSnapshotEnabled, async (enabled) => {
-            localStorage.setItem('ty_sheet_snapshot_enabled', enabled ? '1' : '0')
+            enabled ? localStorage.removeItem('ty_sheet_snapshot_enabled') : localStorage.setItem('ty_sheet_snapshot_enabled', '0')
             if (!enabled) {
                 sheetSyncSnapshotCache.clear()
                 try {
@@ -6061,11 +6061,13 @@ export default {
         }, 500)
 
         watch([githubToken, gistId], () => {
-            localStorage.setItem('ty_github_token', githubToken.value.trim())
+            const token = githubToken.value.trim()
+            token ? localStorage.setItem('ty_github_token', token) : localStorage.removeItem('ty_github_token')
             if (gistId.value.includes('/')) {
                 gistId.value = gistId.value.split('/').pop()
             }
-            localStorage.setItem('ty_gist_id', gistId.value.trim())
+            const gist = gistId.value.trim()
+            gist ? localStorage.setItem('ty_gist_id', gist) : localStorage.removeItem('ty_gist_id')
         })
         watch([columns, rows, globalNotes], () => {
             if (isInitializing) return
@@ -7161,11 +7163,13 @@ export default {
         })
 
         watch(sheetImportUrl, (newVal) => {
-            localStorage.setItem('TY_SHEET_IMPORT_URL', newVal.trim())
+            const trimmed = newVal.trim()
+            trimmed ? localStorage.setItem('TY_SHEET_IMPORT_URL', trimmed) : localStorage.removeItem('TY_SHEET_IMPORT_URL')
         })
 
         watch(googleClientId, (newVal) => {
-            localStorage.setItem('TY_GOOGLE_CLIENT_ID', newVal.trim())
+            const trimmed = newVal.trim()
+            trimmed ? localStorage.setItem('TY_GOOGLE_CLIENT_ID', trimmed) : localStorage.removeItem('TY_GOOGLE_CLIENT_ID')
             _googleSyncMod?.resetTokenClient()
             clearGoogleToken()
         })
@@ -7174,18 +7178,22 @@ export default {
             newVal ? localStorage.setItem('ty_auto_sync', 1) : localStorage.removeItem('ty_auto_sync')
         })
         watch(isInsertBeforeFutureEnabled, (newVal) => {
-            localStorage.setItem('ty_insert_before_future', newVal ? '1' : '0')
+            newVal ? localStorage.removeItem('ty_insert_before_future') : localStorage.setItem('ty_insert_before_future', '0')
         })
         watch(isCollapseFutureEnabled, (newVal) => {
-            localStorage.setItem('ty_collapse_future', newVal ? '1' : '0')
+            newVal ? localStorage.setItem('ty_collapse_future', '1') : localStorage.removeItem('ty_collapse_future')
         })
 
         watch(googleSyncEnabledWorkspaces, (newVal) => {
-            localStorage.setItem(GOOGLE_SYNC_WORKSPACES_KEY, JSON.stringify(newVal || []))
+            Array.isArray(newVal) && newVal.length
+                ? localStorage.setItem(GOOGLE_SYNC_WORKSPACES_KEY, JSON.stringify(newVal))
+                : localStorage.removeItem(GOOGLE_SYNC_WORKSPACES_KEY)
         }, { deep: true })
 
         watch(googleCalendarEnabledWorkspaces, (newVal) => {
-            localStorage.setItem(GOOGLE_CALENDAR_WORKSPACES_KEY, JSON.stringify(newVal || []))
+            Array.isArray(newVal) && newVal.length
+                ? localStorage.setItem(GOOGLE_CALENDAR_WORKSPACES_KEY, JSON.stringify(newVal))
+                : localStorage.removeItem(GOOGLE_CALENDAR_WORKSPACES_KEY)
         }, { deep: true })
 
         watch(savedKeysList, (newVal) => {
@@ -13569,7 +13577,7 @@ export default {
             const nextMode = mode === 'calendar' ? 'calendar' : 'heatmap'
             if (heatmapViewMode.value === nextMode) return
             heatmapViewMode.value = nextMode
-            localStorage.setItem('ty_heatmap_view_mode', nextMode)
+            nextMode === 'calendar' ? localStorage.setItem('ty_heatmap_view_mode', 'calendar') : localStorage.removeItem('ty_heatmap_view_mode')
             if (nextMode === 'heatmap') {
                 scheduleAfterPaint(() => {
                     if (heatmapViewMode.value === 'heatmap' && isHeatmapChartOpen.value && heatmapCanvas.value && hasHeatmapData.value) {
@@ -13581,7 +13589,7 @@ export default {
 
         const toggleCalendarDisplayMode = () => {
             calendarDisplayMode.value = calendarDisplayMode.value === 'field' ? 'amount' : 'field'
-            localStorage.setItem('ty_calendar_display_mode', calendarDisplayMode.value)
+            calendarDisplayMode.value === 'field' ? localStorage.setItem('ty_calendar_display_mode', 'field') : localStorage.removeItem('ty_calendar_display_mode')
             calendarExpandedDates.value = new Set()
         }
 
@@ -13594,7 +13602,7 @@ export default {
 
         const toggleCalendarShowDoneItems = () => {
             calendarShowDoneItems.value = !calendarShowDoneItems.value
-            localStorage.setItem('ty_calendar_show_done', calendarShowDoneItems.value ? '1' : '0')
+            calendarShowDoneItems.value ? localStorage.removeItem('ty_calendar_show_done') : localStorage.setItem('ty_calendar_show_done', '0')
         }
 
         const calendarWeekdayHeaders = computed(() => {
@@ -14003,7 +14011,7 @@ export default {
             try { return localStorage.getItem('ty_almanac_daily_enabled') !== '0' } catch { return true }
         })())
         watch(showDailyAlmanac, (val) => {
-            try { localStorage.setItem('ty_almanac_daily_enabled', val ? '1' : '0') } catch {}
+            try { val ? localStorage.removeItem('ty_almanac_daily_enabled') : localStorage.setItem('ty_almanac_daily_enabled', '0') } catch {}
         })
         const dailyAlmanacModal = ref({ isOpen: false, dateStr: '', weekday: '', info: null })
         const closeDailyAlmanacModal = () => {

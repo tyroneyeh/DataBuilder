@@ -906,7 +906,7 @@ export default {
             try { return localStorage.getItem('ty_calendar_almanac_visible') !== '0' } catch { return true }
         })())
         watch(isCalendarAlmanacVisible, (val) => {
-            try { localStorage.setItem('ty_calendar_almanac_visible', val ? '1' : '0') } catch {}
+            try { val ? localStorage.removeItem('ty_calendar_almanac_visible') : localStorage.setItem('ty_calendar_almanac_visible', '0') } catch {}
         })
         const almanacModule = shallowRef(null)
         let almanacLoadPromise = null
