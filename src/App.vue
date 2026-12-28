@@ -18605,6 +18605,16 @@ export default {
                     globalThis.__tyPendingPreloadUpdate = false
                     promptReload()
                 }
+                const getCurrentShellSignature = () => {
+                    const scriptSrc = document.querySelector('script[src*="assets/index-"]')?.getAttribute('src') || ''
+                    const cssHref = document.querySelector('link[rel="stylesheet"][href*="assets/index-"]')?.getAttribute('href') || ''
+                    const jsMatch = scriptSrc.match(/(index-[^/?#]+\.js)/)
+                    const cssMatch = cssHref.match(/(index-[^/?#]+\.css)/)
+                    return {
+                        entryScript: jsMatch ? jsMatch[1] : '',
+                        entryCss: cssMatch ? cssMatch[1] : ''
+                    }
+                }
                 const registerSW = async () => {
                     const { Workbox } = await import('workbox-window')
                     wb = new Workbox('./sw.js')
@@ -18613,6 +18623,14 @@ export default {
                     })
                     wb.addEventListener('message', (event) => {
                         if (event.data?.type === 'NEW_VERSION_AVAILABLE') {
+                            const incomingJs = event.data.entryScript || ''
+                            const incomingCss = event.data.entryCss || ''
+                            if (incomingJs) {
+                                const cur = getCurrentShellSignature()
+                                if (cur.entryScript === incomingJs && (!incomingCss || !cur.entryCss || cur.entryCss === incomingCss)) {
+                                    return
+                                }
+                            }
                             promptReload()
                         }
                     })

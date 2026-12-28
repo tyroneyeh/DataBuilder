@@ -103,27 +103,49 @@ async function putInCache(key, response) {
     await cache.put(key, response)
 }
 
-async function notifyClientsNewVersion() {
+function extractShellSignature(html) {
+    const text = String(html || '')
+    const jsMatch = text.match(/\/assets\/(index-[^"'\s>]+\.js)/)
+    const cssMatch = text.match(/\/assets\/(index-[^"'\s>]+\.css)/)
+    return {
+        entryScript: jsMatch ? jsMatch[1] : '',
+        entryCss: cssMatch ? cssMatch[1] : ''
+    }
+}
+
+async function notifyClientsNewVersion(signature = null) {
     const clients = await self.clients.matchAll({ type: 'window' })
+    const payload = {
+        type: 'NEW_VERSION_AVAILABLE',
+        entryScript: signature?.entryScript || '',
+        entryCss: signature?.entryCss || ''
+    }
     for (const client of clients) {
-        client.postMessage({ type: 'NEW_VERSION_AVAILABLE' })
+        client.postMessage(payload)
     }
 }
 
 async function navigationChanged(cachedResponse, newResponse) {
     const cachedEtag = cachedResponse.headers.get('etag')
     const newEtag = newResponse.headers.get('etag')
-    if (cachedEtag && newEtag) return cachedEtag !== newEtag
-
-    const cachedModified = cachedResponse.headers.get('last-modified')
-    const newModified = newResponse.headers.get('last-modified')
-    if (cachedModified && newModified) return cachedModified !== newModified
+    if (cachedEtag && newEtag && cachedEtag === newEtag) {
+        return { changed: false, signature: null }
+    }
 
     const [oldHtml, newHtml] = await Promise.all([
         cachedResponse.clone().text(),
         newResponse.clone().text()
     ])
-    return oldHtml !== newHtml
+    const newSig = extractShellSignature(newHtml)
+    if (oldHtml === newHtml) {
+        return { changed: false, signature: newSig }
+    }
+    const oldSig = extractShellSignature(oldHtml)
+    if (oldSig.entryScript && newSig.entryScript) {
+        const changed = oldSig.entryScript !== newSig.entryScript || oldSig.entryCss !== newSig.entryCss
+        return { changed, signature: newSig }
+    }
+    return { changed: true, signature: newSig }
 }
 
 function isImmutableAsset(url) {
@@ -213,13 +235,13 @@ async function staleWhileRevalidateNavigation(event) {
                             headers: response.headers
                         })
                         : response.clone()
-                    const changed = await navigationChanged(cachedResponse, responseToCache)
+                    const { changed, signature } = await navigationChanged(cachedResponse, responseToCache)
                     if (changed) {
                         await precacheShellAssets(responseToCache.clone())
                     }
                     await putInCache(APP_SHELL_URL, responseToCache.clone())
                     if (changed) {
-                        await notifyClientsNewVersion()
+                        await notifyClientsNewVersion(signature)
                     }
                 }
             } catch {}
