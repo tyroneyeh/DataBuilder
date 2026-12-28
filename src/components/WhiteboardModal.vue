@@ -52,10 +52,10 @@
                             </button>
                             <div
                                 v-if="shapeMenuOpen"
-                                class="absolute left-0 top-full mt-1 z-40 p-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg w-44"
+                                class="absolute left-0 top-full mt-1 z-40 p-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg w-52"
                                 @click.stop
                             >
-                                <div class="grid grid-cols-4 gap-1">
+                                <div class="grid grid-cols-5 gap-1">
                                     <button
                                         v-for="s in shapeTools"
                                         :key="s.id"
@@ -169,12 +169,35 @@
                         class="px-2 py-1 text-xs font-medium rounded border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 disabled:opacity-40 transition-colors"
                         :title="translate('Clear')"
                     >🗑️</button>
-                    <button
-                        type="button"
-                        @click="exportPng"
-                        class="px-2 py-1 text-xs font-medium rounded border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
-                        title="PNG"
-                    >⬇<span class="hidden sm:inline"> PNG</span></button>
+                    <div class="relative">
+                        <button
+                            type="button"
+                            @click.stop="exportMenuOpen = !exportMenuOpen; shapeMenuOpen = false; toolbarMenuOpen = false"
+                            class="px-2 py-1 text-xs font-bold rounded border transition-colors"
+                            :class="pngCopied
+                                ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                                : (exportMenuOpen
+                                    ? 'border-sky-400 bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300'
+                                    : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600')"
+                            title="PNG"
+                        >{{ pngCopied ? '✅' : '💾' }}</button>
+                        <div
+                            v-if="exportMenuOpen"
+                            class="absolute right-0 top-full mt-1 z-40 py-1 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg min-w-[132px] flex flex-col"
+                            @click.stop
+                        >
+                            <button
+                                type="button"
+                                @click="exportMenuOpen = false; copyPng()"
+                                class="px-3 py-1.5 text-left text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 whitespace-nowrap transition-colors"
+                            ><span>📋</span><span>{{ translate('Copy image') }}</span></button>
+                            <button
+                                type="button"
+                                @click="exportMenuOpen = false; exportPng()"
+                                class="px-3 py-1.5 text-left text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 whitespace-nowrap transition-colors"
+                            ><span>⬇</span><span>{{ translate('Download') }} PNG</span></button>
+                        </div>
+                    </div>
                     <button
                         type="button"
                         @click="toggleFullscreen"
@@ -217,10 +240,10 @@
                             </button>
                             <div
                                 v-if="shapeMenuOpen"
-                                class="absolute left-0 top-full mt-1 z-40 p-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg w-44"
+                                class="absolute left-0 top-full mt-1 z-40 p-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg w-52"
                                 @click.stop
                             >
-                                <div class="grid grid-cols-4 gap-1">
+                                <div class="grid grid-cols-5 gap-1">
                                     <button
                                         v-for="s in shapeTools"
                                         :key="'ovs-' + s.id"
@@ -327,7 +350,7 @@
                                     @transformend="onShapeTransformEnd(item.id, $event)"
                                 />
                                 <VArrow
-                                    v-else-if="item.kind === 'arrow'"
+                                    v-else-if="item.kind === 'arrow' || item.kind === 'doubleArrow'"
                                     :config="item.config"
                                     @click="selectItem(item.id, $event)"
                                     @tap="selectItem(item.id, $event)"
@@ -350,8 +373,16 @@
                                     @dragend="onShapeTransformEnd(item.id, $event)"
                                     @transformend="onShapeTransformEnd(item.id, $event)"
                                 />
+                                <VEllipse
+                                    v-else-if="item.kind === 'ellipse'"
+                                    :config="item.config"
+                                    @click="selectItem(item.id, $event)"
+                                    @tap="selectItem(item.id, $event)"
+                                    @dragend="onShapeTransformEnd(item.id, $event)"
+                                    @transformend="onShapeTransformEnd(item.id, $event)"
+                                />
                                 <VRegularPolygon
-                                    v-else-if="item.kind === 'triangle' || item.kind === 'diamond' || item.kind === 'hexagon'"
+                                    v-else-if="item.kind === 'triangle' || item.kind === 'diamond' || item.kind === 'pentagon' || item.kind === 'hexagon'"
                                     :config="item.config"
                                     @click="selectItem(item.id, $event)"
                                     @tap="selectItem(item.id, $event)"
@@ -367,7 +398,7 @@
                                     @transformend="onShapeTransformEnd(item.id, $event)"
                                 />
                                 <VPath
-                                    v-else-if="item.kind === 'heart' || item.kind === 'callout'"
+                                    v-else-if="SVG_PATH_SHAPES[item.kind]"
                                     :config="item.config"
                                     @click="selectItem(item.id, $event)"
                                     @tap="selectItem(item.id, $event)"
@@ -459,6 +490,7 @@ import {
     Line as VLine,
     Rect as VRect,
     Circle as VCircle,
+    Ellipse as VEllipse,
     RegularPolygon as VRegularPolygon,
     Star as VStar,
     Path as VPath,
@@ -483,6 +515,7 @@ const tools = [
     { id: 'select', icon: '👆', label: 'Select' },
     { id: 'pen', icon: '✏️', label: 'Pen' },
     { id: 'highlighter', icon: '🖍️', label: 'Highlighter' },
+    { id: 'bucket', icon: '🪣', label: 'Fill Bucket' },
     { id: 'eraser', icon: '🧹', label: 'Eraser' },
     { id: 'line', icon: '╱', label: 'Line' },
     { id: 'arrow', icon: '↗', label: 'Arrow' },
@@ -492,16 +525,58 @@ const tools = [
 const shapeTools = [
     { id: 'rect', icon: '▭', label: 'Rectangle' },
     { id: 'circle', icon: '◯', label: 'Circle' },
+    { id: 'ellipse', icon: '⬭', label: 'Ellipse' },
     { id: 'triangle', icon: '△', label: 'Triangle' },
     { id: 'diamond', icon: '◇', label: 'Diamond' },
+    { id: 'pentagon', icon: '⬠', label: 'Pentagon' },
     { id: 'hexagon', icon: '⬡', label: 'Hexagon' },
+    { id: 'doubleArrow', icon: '↔', label: 'Double Arrow' },
     { id: 'star', icon: '☆', label: 'Star' },
     { id: 'heart', icon: '♡', label: 'Heart' },
-    { id: 'callout', icon: '💬', label: 'Callout' }
+    { id: 'callout', icon: '💬', label: 'Callout' },
+    { id: 'cloud', icon: '☁️', label: 'Cloud' },
+    { id: 'cylinder', icon: '🗄️', label: 'Cylinder' },
+    { id: 'terminator', icon: '⬬', label: 'Start / End' },
+    { id: 'parallelogram', icon: '▱', label: 'Input / Output' },
+    { id: 'document', icon: '📄', label: 'Document' },
+    { id: 'subprocess', icon: '◫', label: 'Subprocess' },
+    { id: 'trapezoid', icon: '⏢', label: 'Trapezoid' },
+    { id: 'blockArrow', icon: '➡', label: 'Block Arrow' },
+    { id: 'check', icon: '✓', label: 'Checkmark' },
+    { id: 'cross', icon: '✕', label: 'Cross' },
+    { id: 'lightning', icon: '⚡', label: 'Lightning' },
+    { id: 'plus', icon: '➕', label: 'Plus' },
+    { id: 'moon', icon: '🌙', label: 'Moon' },
+    { id: 'house', icon: '🏠', label: 'House' },
+    { id: 'crown', icon: '👑', label: 'Crown' },
+    { id: 'flower', icon: '✿', label: 'Flower' },
+    { id: 'tree', icon: '🎄', label: 'Christmas Tree' },
+    { id: 'snowman', icon: '⛄', label: 'Snowman' }
 ]
 const SHAPE_TOOL_IDS = new Set(shapeTools.map(s => s.id))
-const HEART_PATH = 'M50 88 C20 66 6 48 6 29 C6 15 17 5 30 5 C39 5 46 10 50 18 C54 10 61 5 70 5 C83 5 94 15 94 29 C94 48 80 66 50 88 Z'
-const CALLOUT_PATH = 'M14 8 H86 A10 10 0 0 1 96 18 V62 A10 10 0 0 1 86 72 H40 L20 92 V72 H14 A10 10 0 0 1 4 62 V18 A10 10 0 0 1 14 8 Z'
+const SVG_PATH_SHAPES = {
+    heart: 'M50 88 C20 66 6 48 6 29 C6 15 17 5 30 5 C39 5 46 10 50 18 C54 10 61 5 70 5 C83 5 94 15 94 29 C94 48 80 66 50 88 Z',
+    callout: 'M14 8 H86 A10 10 0 0 1 96 18 V62 A10 10 0 0 1 86 72 H40 L20 92 V72 H14 A10 10 0 0 1 4 62 V18 A10 10 0 0 1 14 8 Z',
+    tree: 'M50 4 L26 36 H38 L18 62 H32 L10 86 H43 V96 H57 V86 H90 L68 62 H82 L62 36 H74 Z',
+    snowman: 'M34 22 H66 M40 22 V10 H60 V22 M50 22 A15 15 0 1 0 50 52 A15 15 0 1 0 50 22 M50 52 A22 22 0 1 0 50 96 A22 22 0 1 0 50 52 M30 64 L12 52 M70 64 L88 52',
+    cloud: 'M26 76 H76 A16 16 0 0 0 78 44 A22 22 0 0 0 36 36 A18 18 0 0 0 26 76 Z',
+    cylinder: 'M14 22 A36 12 0 1 0 86 22 A36 12 0 1 0 14 22 M14 22 V78 A36 12 0 0 0 86 78 V22',
+    terminator: 'M26 20 H74 A30 30 0 0 1 74 80 H26 A30 30 0 0 1 26 20 Z',
+    parallelogram: 'M22 18 H92 L78 82 H8 Z',
+    document: 'M12 12 H88 V76 C68 64 52 92 12 80 Z',
+    subprocess: 'M8 16 H92 V84 H8 Z M20 16 V84 M80 16 V84',
+    trapezoid: 'M10 18 H90 L76 82 H24 Z',
+    blockArrow: 'M8 34 H58 V16 L94 50 L58 84 V66 H8 Z',
+    check: 'M14 54 L39 79 L86 22',
+    cross: 'M18 18 L82 82 M82 18 L18 82',
+    lightning: 'M58 6 L20 54 H48 L40 94 L80 44 H52 Z',
+    plus: 'M38 10 H62 V38 H90 V62 H62 V90 H38 V62 H10 V38 H38 Z',
+    moon: 'M66 12 A38 38 0 1 0 86 74 A28 28 0 1 1 66 12 Z',
+    house: 'M50 10 L10 46 H22 V90 H78 V46 H90 Z M41 90 V64 H59 V90',
+    crown: 'M12 78 L18 28 L38 52 L50 20 L62 52 L82 28 L88 78 Z',
+    flower: 'M50 32 C38 8 62 8 50 32 C72 16 86 38 66 48 C90 48 86 74 62 64 C72 86 48 94 50 70 C52 94 28 86 38 64 C14 74 10 48 34 48 C14 38 28 16 50 32 Z'
+}
+const OPEN_PATH_SHAPES = new Set(['check', 'cross'])
 
 const palette = ['#111827', '#64748b', '#ef4444', '#f97316', '#eab308', '#10b981', '#2563eb', '#8b5cf6']
 const strokeWidths = [2, 4, 8, 16]
@@ -522,7 +597,10 @@ const textInputRef = ref(null)
 const imageInputRef = ref(null)
 const imageCache = ref({})
 const toolbarMenuOpen = ref(false)
+const exportMenuOpen = ref(false)
 const toolbarFitLevel = ref(3)
+const pngCopied = ref(false)
+let pngCopiedTimer = null
 
 const updateToolbarFit = () => {
     const header = headerRef.value
@@ -583,6 +661,11 @@ const history = ref([])
 const historyIndex = ref(-1)
 let isDrawing = false
 let draftItem = ref(null)
+let draftSnapped = false
+let holdSnapTimer = null
+let holdAnchor = null
+const HOLD_SNAP_DELAY_MS = 750
+const HOLD_MOVE_TOLERANCE = 3.5
 let idCounter = 1
 let resizeObserver = null
 
@@ -680,7 +763,7 @@ const onShapeTransformEnd = (id, e) => {
     if (idx === -1) return
     const cur = items.value[idx]
     let updated
-    if (cur.kind === 'heart' || cur.kind === 'callout') {
+    if (SVG_PATH_SHAPES[cur.kind]) {
         updated = {
             ...cur,
             x: Math.round(node.x() * 10) / 10,
@@ -797,15 +880,27 @@ const gridLines = computed(() => {
     return lines
 })
 
+const isFillableVectorKind = (kind) => (
+    ['rect', 'circle', 'ellipse', 'triangle', 'diamond', 'pentagon', 'hexagon', 'star'].includes(kind) ||
+    (Boolean(SVG_PATH_SHAPES[kind]) && !OPEN_PATH_SHAPES.has(kind))
+)
+
+const resolveShapeFill = (it) => {
+    if (it.fillColor) return it.fillColor
+    if (it.filled && !OPEN_PATH_SHAPES.has(it.kind)) return `${it.color}33`
+    return undefined
+}
+
 const toKonvaItem = (it) => {
     const selectable = activeTool.value === 'select' && it.kind !== 'eraser'
+    const bucketListening = activeTool.value === 'bucket' && isFillableVectorKind(it.kind)
     const common = {
         name: it.id,
         scaleX: it.scaleX ?? 1,
         scaleY: it.scaleY ?? 1,
         rotation: it.rotation ?? 0,
         draggable: selectable,
-        listening: selectable
+        listening: selectable || bucketListening
     }
     if (it.kind === 'pen' || it.kind === 'highlighter' || it.kind === 'eraser' || it.kind === 'line') {
         return {
@@ -827,21 +922,24 @@ const toKonvaItem = (it) => {
             }
         }
     }
-    if (it.kind === 'arrow') {
+    if (it.kind === 'arrow' || it.kind === 'doubleArrow') {
+        const pts = it.points || [it.x1 ?? 0, it.y1 ?? 0, it.x2 ?? 0, it.y2 ?? 0]
         return {
             id: it.id,
-            kind: 'arrow',
+            kind: it.kind,
             config: {
                 ...common,
                 x: it.x ?? 0,
                 y: it.y ?? 0,
-                points: it.points,
+                points: pts,
                 stroke: it.color,
                 fill: it.color,
                 strokeWidth: it.width,
                 hitStrokeWidth: Math.max(18, (it.width || 4) + 12),
                 pointerLength: Math.max(10, it.width * 3),
                 pointerWidth: Math.max(8, it.width * 2.5),
+                pointerAtBeginning: it.kind === 'doubleArrow',
+                pointerAtEnding: true,
                 lineCap: 'round',
                 lineJoin: 'round'
             }
@@ -862,7 +960,7 @@ const toKonvaItem = (it) => {
                 width: rw,
                 height: rh,
                 stroke: it.color,
-                fill: it.filled ? `${it.color}33` : undefined,
+                fill: resolveShapeFill(it),
                 strokeWidth: it.width,
                 hitStrokeWidth: Math.max(18, (it.width || 4) + 12),
                 cornerRadius: 4
@@ -882,17 +980,38 @@ const toKonvaItem = (it) => {
                 y: cy,
                 radius: r,
                 stroke: it.color,
-                fill: it.filled ? `${it.color}33` : undefined,
+                fill: resolveShapeFill(it),
                 strokeWidth: it.width,
                 hitStrokeWidth: Math.max(18, (it.width || 4) + 12)
             }
         }
     }
-    if (it.kind === 'triangle' || it.kind === 'diamond' || it.kind === 'hexagon') {
+    if (it.kind === 'ellipse') {
+        const cx = it.x ?? (it.x1 + it.x2) / 2
+        const cy = it.y ?? (it.y1 + it.y2) / 2
+        const rx = Math.max(6, it.radiusX ?? Math.abs(it.x2 - it.x1) / 2)
+        const ry = Math.max(6, it.radiusY ?? Math.abs(it.y2 - it.y1) / 2)
+        return {
+            id: it.id,
+            kind: 'ellipse',
+            config: {
+                ...common,
+                x: cx,
+                y: cy,
+                radiusX: rx,
+                radiusY: ry,
+                stroke: it.color,
+                fill: resolveShapeFill(it),
+                strokeWidth: it.width,
+                hitStrokeWidth: Math.max(18, (it.width || 4) + 12)
+            }
+        }
+    }
+    if (it.kind === 'triangle' || it.kind === 'diamond' || it.kind === 'pentagon' || it.kind === 'hexagon') {
         const cx = it.x ?? (it.x1 + it.x2) / 2
         const cy = it.y ?? (it.y1 + it.y2) / 2
         const r = it.radius ?? Math.hypot(it.x2 - it.x1, it.y2 - it.y1) / 2
-        const sides = it.kind === 'triangle' ? 3 : (it.kind === 'diamond' ? 4 : 6)
+        const sides = it.kind === 'triangle' ? 3 : (it.kind === 'diamond' ? 4 : (it.kind === 'pentagon' ? 5 : 6))
         return {
             id: it.id,
             kind: it.kind,
@@ -903,7 +1022,7 @@ const toKonvaItem = (it) => {
                 sides,
                 radius: Math.max(4, r),
                 stroke: it.color,
-                fill: it.filled ? `${it.color}33` : undefined,
+                fill: resolveShapeFill(it),
                 strokeWidth: it.width,
                 lineJoin: 'round',
                 hitStrokeWidth: Math.max(18, (it.width || 4) + 12)
@@ -925,14 +1044,14 @@ const toKonvaItem = (it) => {
                 innerRadius: r * 0.45,
                 outerRadius: r,
                 stroke: it.color,
-                fill: it.filled ? `${it.color}33` : undefined,
+                fill: resolveShapeFill(it),
                 strokeWidth: it.width,
                 lineJoin: 'round',
                 hitStrokeWidth: Math.max(18, (it.width || 4) + 12)
             }
         }
     }
-    if (it.kind === 'heart' || it.kind === 'callout') {
+    if (SVG_PATH_SHAPES[it.kind]) {
         const rx = it.x ?? Math.min(it.x1, it.x2)
         const ry = it.y ?? Math.min(it.y1, it.y2)
         const rw = Math.max(12, it.rectW ?? Math.abs(it.x2 - it.x1))
@@ -949,9 +1068,9 @@ const toKonvaItem = (it) => {
                 y: ry,
                 scaleX: sx,
                 scaleY: sy,
-                data: it.kind === 'heart' ? HEART_PATH : CALLOUT_PATH,
+                data: SVG_PATH_SHAPES[it.kind],
                 stroke: it.color,
-                fill: it.filled ? `${it.color}33` : undefined,
+                fill: resolveShapeFill(it),
                 strokeWidth: it.width / invScale,
                 lineJoin: 'round',
                 lineCap: 'round',
@@ -1011,10 +1130,632 @@ const getLogicalPointer = (e) => {
     }
 }
 
+const clearHoldSnapTimer = () => {
+    if (holdSnapTimer) {
+        clearTimeout(holdSnapTimer)
+        holdSnapTimer = null
+    }
+}
+
+const perpDistance = (pt, a, b) => {
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const lenSq = dx * dx + dy * dy
+    if (lenSq < 1e-6) return Math.hypot(pt.x - a.x, pt.y - a.y)
+    const t = Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / lenSq))
+    return Math.hypot(pt.x - (a.x + t * dx), pt.y - (a.y + t * dy))
+}
+
+const rdpSimplify = (pts, eps) => {
+    if (pts.length <= 2) return pts
+    let maxDist = 0
+    let idx = 0
+    const first = pts[0]
+    const last = pts[pts.length - 1]
+    for (let i = 1; i < pts.length - 1; i++) {
+        const d = perpDistance(pts[i], first, last)
+        if (d > maxDist) {
+            maxDist = d
+            idx = i
+        }
+    }
+    if (maxDist > eps) {
+        const left = rdpSimplify(pts.slice(0, idx + 1), eps)
+        const right = rdpSimplify(pts.slice(idx), eps)
+        return [...left.slice(0, -1), ...right]
+    }
+    return [first, last]
+}
+
+const recognizeStrokeShape = (item) => {
+    const flat = item?.points
+    if (!Array.isArray(flat) || flat.length < 10) return null
+    const pts = []
+    for (let i = 0; i + 1 < flat.length; i += 2) {
+        pts.push({ x: flat[i], y: flat[i + 1] })
+    }
+    if (pts.length < 5) return null
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+    let pathLen = 0
+    for (let i = 0; i < pts.length; i++) {
+        const p = pts[i]
+        if (p.x < minX) minX = p.x
+        if (p.x > maxX) maxX = p.x
+        if (p.y < minY) minY = p.y
+        if (p.y > maxY) maxY = p.y
+        if (i > 0) pathLen += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y)
+    }
+    const bw = maxX - minX
+    const bh = maxY - minY
+    const diag = Math.hypot(bw, bh)
+    if (pathLen < 40 || diag < 24) return null
+
+    const first = pts[0]
+    const last = pts[pts.length - 1]
+    const endDist = Math.hypot(last.x - first.x, last.y - first.y)
+
+    // 1. Arrow (straight shaft + sharp barb at tip)
+    let tipIdx = 0
+    let tipDist = 0
+    for (let i = 1; i < pts.length; i++) {
+        const d = Math.hypot(pts[i].x - first.x, pts[i].y - first.y)
+        if (d > tipDist) {
+            tipDist = d
+            tipIdx = i
+        }
+    }
+    if (tipDist >= 40 && tipIdx >= 2 && tipIdx < pts.length - 2) {
+        const tip = pts[tipIdx]
+        let shaftLen = 0
+        let maxShaftDev = 0
+        for (let i = 1; i <= tipIdx; i++) {
+            shaftLen += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+            const dev = perpDistance(pts[i], first, tip)
+            if (dev > maxShaftDev) maxShaftDev = dev
+        }
+        let tailLen = 0
+        let maxTailFromTip = 0
+        for (let i = tipIdx + 1; i < pts.length; i++) {
+            tailLen += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+            const dt = Math.hypot(pts[i].x - tip.x, pts[i].y - tip.y)
+            if (dt > maxTailFromTip) maxTailFromTip = dt
+        }
+        const sVx = tip.x - first.x, sVy = tip.y - first.y
+        const tVx = last.x - tip.x, tVy = last.y - tip.y
+        const sMag = Math.hypot(sVx, sVy)
+        const tMag = Math.hypot(tVx, tVy)
+        const backCos = (sMag > 1 && tMag > 1) ? (sVx * tVx + sVy * tVy) / (sMag * tMag) : 1
+        if (
+            shaftLen > 0 &&
+            tipDist / shaftLen >= 0.86 &&
+            maxShaftDev <= Math.max(14, tipDist * 0.095) &&
+            tailLen >= Math.max(16, tipDist * 0.12) &&
+            tailLen <= tipDist * 0.85 &&
+            maxTailFromTip <= Math.max(48, tipDist * 0.45) &&
+            backCos < -0.25
+        ) {
+            let x2 = tip.x
+            let y2 = tip.y
+            const angleDeg = Math.abs(Math.atan2(y2 - first.y, x2 - first.x) * 180 / Math.PI)
+            if (angleDeg <= 6 || angleDeg >= 174) y2 = first.y
+            else if (Math.abs(angleDeg - 90) <= 6) x2 = first.x
+            return {
+                id: item.id,
+                kind: 'arrow',
+                color: item.color,
+                width: item.width,
+                points: [Math.round(first.x * 10) / 10, Math.round(first.y * 10) / 10, Math.round(x2 * 10) / 10, Math.round(y2 * 10) / 10]
+            }
+        }
+    }
+
+    // 2. Straight line
+    if (endDist >= 35 && endDist / pathLen >= 0.88) {
+        let maxDev = 0
+        for (const p of pts) {
+            const d = perpDistance(p, first, last)
+            if (d > maxDev) maxDev = d
+        }
+        if (maxDev <= Math.max(12, endDist * 0.08)) {
+            let x2 = last.x
+            let y2 = last.y
+            const angleDeg = Math.abs(Math.atan2(y2 - first.y, x2 - first.x) * 180 / Math.PI)
+            if (angleDeg <= 6 || angleDeg >= 174) y2 = first.y
+            else if (Math.abs(angleDeg - 90) <= 6) x2 = first.x
+            return {
+                id: item.id,
+                kind: 'line',
+                color: item.color,
+                width: item.width,
+                points: [Math.round(first.x * 10) / 10, Math.round(first.y * 10) / 10, Math.round(x2 * 10) / 10, Math.round(y2 * 10) / 10]
+            }
+        }
+    }
+
+    // 2b. Checkmark (open V-hook: down-right then longer up-right)
+    if (endDist > diag * 0.42 && bw >= 22 && bh >= 18) {
+        const openSimp = rdpSimplify(pts, Math.max(10, diag * 0.1))
+        if (openSimp.length === 3) {
+            const [p0, p1, p2] = openSimp
+            const leg1 = Math.hypot(p1.x - p0.x, p1.y - p0.y)
+            const leg2 = Math.hypot(p2.x - p1.x, p2.y - p1.y)
+            if (p1.y > p0.y + 8 && p1.y > p2.y + 12 && p2.x > p1.x && leg1 >= 14 && leg2 > leg1 * 1.15) {
+                return {
+                    id: item.id,
+                    kind: 'check',
+                    color: item.color,
+                    width: item.width,
+                    filled: false,
+                    x: Math.round(minX * 10) / 10,
+                    y: Math.round(minY * 10) / 10,
+                    rectW: Math.max(20, Math.round(bw)),
+                    rectH: Math.max(20, Math.round(bh))
+                }
+            }
+        }
+    }
+
+    // 3. Closed shapes (star / heart / triangle / diamond / hexagon / circle / rectangle)
+    if (endDist <= Math.max(48, diag * 0.42) && bw >= 20 && bh >= 20) {
+        const cx = (minX + maxX) / 2
+        const cy = (minY + maxY) / 2
+        const radii = pts.map(p => Math.hypot(p.x - cx, p.y - cy))
+        const meanR = radii.reduce((a, b) => a + b, 0) / radii.length
+        if (meanR < 10) return null
+
+        const aspect = Math.min(bw, bh) / Math.max(bw, bh)
+        const circleErr = radii.reduce((sum, r) => sum + Math.abs(r - meanR), 0) / (radii.length * meanR)
+        const rectErr = pts.reduce((sum, p) => {
+            const dEdge = Math.min(Math.abs(p.x - minX), Math.abs(p.x - maxX), Math.abs(p.y - minY), Math.abs(p.y - maxY))
+            return sum + dEdge
+        }, 0) / (pts.length * diag)
+
+        // Simplify closed contour to count corners
+        const simplified = rdpSimplify(pts, Math.max(10, diag * 0.075))
+        const verts = [...simplified]
+        if (verts.length > 2 && Math.hypot(verts[0].x - verts[verts.length - 1].x, verts[0].y - verts[verts.length - 1].y) < Math.max(20, diag * 0.2)) {
+            verts.pop()
+        }
+        // Merge near-collinear vertices
+        const corners = []
+        const n = verts.length
+        if (n >= 3) {
+            for (let i = 0; i < n; i++) {
+                const prev = verts[(i - 1 + n) % n]
+                const curr = verts[i]
+                const next = verts[(i + 1) % n]
+                const v1x = prev.x - curr.x, v1y = prev.y - curr.y
+                const v2x = next.x - curr.x, v2y = next.y - curr.y
+                const m1 = Math.hypot(v1x, v1y)
+                const m2 = Math.hypot(v2x, v2y)
+                if (m1 < 1 || m2 < 1) continue
+                const cosA = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (m1 * m2)))
+                const deg = Math.acos(cosA) * 180 / Math.PI
+                if (deg < 152) corners.push(curr)
+            }
+        }
+
+        // Star check: (A) 5-point self-intersecting pentagram OR (B) 10-vertex outline star
+        const bboxPerim = 2 * (bw + bh)
+        const perimRatio = pathLen / Math.max(1, bboxPerim)
+        const radialPeaks = []
+        const radialValleys = []
+        for (let i = 1; i < pts.length - 1; i++) {
+            const prevR = radii[i - 1], curR = radii[i], nextR = radii[i + 1]
+            if (curR > prevR && curR >= nextR && curR > meanR * 1.08) {
+                const ang = Math.atan2(pts[i].y - cy, pts[i].x - cx)
+                if (!radialPeaks.some(a => Math.abs(Math.atan2(Math.sin(ang - a), Math.cos(ang - a))) < 0.45)) {
+                    radialPeaks.push(ang)
+                }
+            } else if (curR < prevR && curR <= nextR && curR < meanR * 0.85) {
+                const ang = Math.atan2(pts[i].y - cy, pts[i].x - cx)
+                if (!radialValleys.some(a => Math.abs(Math.atan2(Math.sin(ang - a), Math.cos(ang - a))) < 0.45)) {
+                    radialValleys.push(ang)
+                }
+            }
+        }
+        const isPentagramStar = aspect >= 0.62 && perimRatio >= 1.12 && radialPeaks.length >= 4 && radialPeaks.length <= 6
+        const isOutlineStar = aspect >= 0.65 && radialPeaks.length === 5 && radialValleys.length >= 4 && corners.length >= 8
+        if (isPentagramStar || isOutlineStar) {
+            return {
+                id: item.id,
+                kind: 'star',
+                color: item.color,
+                width: item.width,
+                filled: shapeFilled.value,
+                x: Math.round(cx * 10) / 10,
+                y: Math.round(cy * 10) / 10,
+                radius: Math.max(16, Math.round(Math.max(bw, bh) / 2))
+            }
+        }
+
+        // Heart check: two upper lobes higher than center cleft + narrower bottom tip
+        if (aspect >= 0.5 && perimRatio < 1.25) {
+            let leftTopY = 1, rightTopY = 1
+            let midTopMinY = 1, hasMidTop = false
+            let botMinX = 1, botMaxX = 0, hasBottom = false
+            let topMinX = 1, topMaxX = 0
+            for (const p of pts) {
+                const nx = (p.x - minX) / bw
+                const ny = (p.y - minY) / bh
+                if (ny <= 0.55) {
+                    if (nx < topMinX) topMinX = nx
+                    if (nx > topMaxX) topMaxX = nx
+                }
+                if (nx >= 0.02 && nx <= 0.42 && ny < leftTopY) leftTopY = ny
+                if (nx >= 0.58 && nx <= 0.98 && ny < rightTopY) rightTopY = ny
+                if (nx >= 0.40 && nx <= 0.60 && ny <= 0.65) {
+                    hasMidTop = true
+                    if (ny < midTopMinY) midTopMinY = ny
+                }
+                if (ny >= 0.78) {
+                    hasBottom = true
+                    if (nx < botMinX) botMinX = nx
+                    if (nx > botMaxX) botMaxX = nx
+                }
+            }
+            const lobesHigh = leftTopY <= 0.32 && rightTopY <= 0.32
+            const hasCleft = hasMidTop && midTopMinY > leftTopY + 0.03 && midTopMinY > rightTopY + 0.03
+            const topSpan = topMaxX - topMinX
+            const botSpan = botMaxX - botMinX
+            const narrowTip = hasBottom && botSpan <= 0.58 && botSpan < topSpan * 0.75 && botMinX >= 0.15 && botMaxX <= 0.85
+            if (lobesHigh && hasCleft && narrowTip) {
+                return {
+                    id: item.id,
+                    kind: 'heart',
+                    color: item.color,
+                    width: item.width,
+                    filled: shapeFilled.value,
+                    x: Math.round(minX * 10) / 10,
+                    y: Math.round(minY * 10) / 10,
+                    rectW: Math.max(20, Math.round(bw)),
+                    rectH: Math.max(20, Math.round(bh))
+                }
+            }
+        }
+
+        // Christmas tree check: narrow top peak, widening tiered silhouette, many zigzag corners
+        if (corners.length >= 7 && bw / bh <= 1.25) {
+            let tMinX = 1, tMaxX = 0, hasTopBand = false
+            let mMinX = 1, mMaxX = 0, hasMidBand = false
+            let bMinX = 1, bMaxX = 0, hasLowBand = false
+            for (const p of pts) {
+                const nx = (p.x - minX) / bw
+                const ny = (p.y - minY) / bh
+                if (ny <= 0.22) {
+                    hasTopBand = true
+                    if (nx < tMinX) tMinX = nx
+                    if (nx > tMaxX) tMaxX = nx
+                } else if (ny >= 0.35 && ny <= 0.62) {
+                    hasMidBand = true
+                    if (nx < mMinX) mMinX = nx
+                    if (nx > mMaxX) mMaxX = nx
+                } else if (ny >= 0.65 && ny <= 0.92) {
+                    hasLowBand = true
+                    if (nx < bMinX) bMinX = nx
+                    if (nx > bMaxX) bMaxX = nx
+                }
+            }
+            const topW = hasTopBand ? (tMaxX - tMinX) : 1
+            const midW = hasMidBand ? (mMaxX - mMinX) : 0
+            const lowW = hasLowBand ? (bMaxX - bMinX) : 0
+            if (hasTopBand && hasMidBand && hasLowBand && topW <= 0.45 && midW > topW + 0.15 && lowW >= midW * 0.9 && lowW >= 0.7) {
+                return {
+                    id: item.id,
+                    kind: 'tree',
+                    color: item.color,
+                    width: item.width,
+                    filled: shapeFilled.value,
+                    x: Math.round(minX * 10) / 10,
+                    y: Math.round(minY * 10) / 10,
+                    rectW: Math.max(24, Math.round(bw)),
+                    rectH: Math.max(24, Math.round(bh))
+                }
+            }
+        }
+
+        // Triangle check
+        if (corners.length === 3 && circleErr > 0.11) {
+            const e0 = Math.hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y)
+            const e1 = Math.hypot(corners[2].x - corners[1].x, corners[2].y - corners[1].y)
+            const e2 = Math.hypot(corners[0].x - corners[2].x, corners[0].y - corners[2].y)
+            if (Math.min(e0, e1, e2) >= diag * 0.22) {
+                return {
+                    id: item.id,
+                    kind: 'triangle',
+                    color: item.color,
+                    width: item.width,
+                    filled: shapeFilled.value,
+                    x: Math.round(cx * 10) / 10,
+                    y: Math.round(cy * 10) / 10,
+                    radius: Math.max(12, Math.round(Math.max(bw, bh) / 2))
+                }
+            }
+        }
+
+        // Diamond check (4 corners near bbox edge midpoints)
+        const dTop = { x: cx, y: minY }, dRight = { x: maxX, y: cy }, dBot = { x: cx, y: maxY }, dLeft = { x: minX, y: cy }
+        const diamondErr = pts.reduce((sum, p) => {
+            const dEdge = Math.min(
+                perpDistance(p, dTop, dRight),
+                perpDistance(p, dRight, dBot),
+                perpDistance(p, dBot, dLeft),
+                perpDistance(p, dLeft, dTop)
+            )
+            return sum + dEdge
+        }, 0) / (pts.length * diag)
+        if (corners.length === 4 && diamondErr <= 0.075 && diamondErr < rectErr * 0.85 && diamondErr < circleErr) {
+            return {
+                id: item.id,
+                kind: 'diamond',
+                color: item.color,
+                width: item.width,
+                filled: shapeFilled.value,
+                x: Math.round(cx * 10) / 10,
+                y: Math.round(cy * 10) / 10,
+                radius: Math.max(12, Math.round(Math.max(bw, bh) / 2))
+            }
+        }
+
+        // Pentagon check
+        if (corners.length === 5 && aspect >= 0.72 && circleErr >= 0.05) {
+            let minEdge = Infinity
+            for (let i = 0; i < 5; i++) {
+                const a = corners[i], b = corners[(i + 1) % 5]
+                const e = Math.hypot(b.x - a.x, b.y - a.y)
+                if (e < minEdge) minEdge = e
+            }
+            if (minEdge >= diag * 0.18) {
+                return {
+                    id: item.id,
+                    kind: 'pentagon',
+                    color: item.color,
+                    width: item.width,
+                    filled: shapeFilled.value,
+                    x: Math.round(cx * 10) / 10,
+                    y: Math.round(cy * 10) / 10,
+                    radius: Math.max(14, Math.round(Math.max(bw, bh) / 2))
+                }
+            }
+        }
+
+        // Hexagon check
+        if (corners.length === 6 && aspect >= 0.72 && circleErr >= 0.045) {
+            let minEdge = Infinity
+            for (let i = 0; i < 6; i++) {
+                const a = corners[i], b = corners[(i + 1) % 6]
+                const e = Math.hypot(b.x - a.x, b.y - a.y)
+                if (e < minEdge) minEdge = e
+            }
+            if (minEdge >= diag * 0.16) {
+                return {
+                    id: item.id,
+                    kind: 'hexagon',
+                    color: item.color,
+                    width: item.width,
+                    filled: shapeFilled.value,
+                    x: Math.round(cx * 10) / 10,
+                    y: Math.round(cy * 10) / 10,
+                    radius: Math.max(14, Math.round(Math.max(bw, bh) / 2))
+                }
+            }
+        }
+
+        // Circle & Ellipse check
+        const rx = bw / 2
+        const ry = bh / 2
+        const ellipseErr = (rx >= 8 && ry >= 8)
+            ? pts.reduce((sum, p) => sum + Math.abs(Math.hypot((p.x - cx) / rx, (p.y - cy) / ry) - 1), 0) / pts.length
+            : 1
+        if (aspect >= 0.8 && circleErr <= 0.17 && (circleErr <= rectErr * 1.15 || corners.length >= 5)) {
+            return {
+                id: item.id,
+                kind: 'circle',
+                color: item.color,
+                width: item.width,
+                filled: shapeFilled.value,
+                x: Math.round(cx * 10) / 10,
+                y: Math.round(cy * 10) / 10,
+                radius: Math.max(10, Math.round(meanR))
+            }
+        }
+        if (aspect >= 0.25 && aspect < 0.8 && ellipseErr <= 0.18 && (ellipseErr <= rectErr * 1.5 || corners.length >= 5)) {
+            return {
+                id: item.id,
+                kind: 'ellipse',
+                color: item.color,
+                width: item.width,
+                filled: shapeFilled.value,
+                x: Math.round(cx * 10) / 10,
+                y: Math.round(cy * 10) / 10,
+                radiusX: Math.max(10, Math.round(rx)),
+                radiusY: Math.max(10, Math.round(ry))
+            }
+        }
+
+        // Rectangle check
+        if (rectErr <= 0.085 && corners.length >= 4 && corners.length <= 5) {
+            return {
+                id: item.id,
+                kind: 'rect',
+                color: item.color,
+                width: item.width,
+                filled: shapeFilled.value,
+                x: Math.round(minX * 10) / 10,
+                y: Math.round(minY * 10) / 10,
+                rectW: Math.max(16, Math.round(bw)),
+                rectH: Math.max(16, Math.round(bh))
+            }
+        }
+    }
+
+    return null
+}
+
+const scheduleHoldSnap = (pt) => {
+    clearHoldSnapTimer()
+    holdAnchor = { x: pt.x, y: pt.y }
+    holdSnapTimer = setTimeout(() => {
+        holdSnapTimer = null
+        if (!isDrawing || draftSnapped || !draftItem.value) return
+        if (draftItem.value.kind !== 'pen' && draftItem.value.kind !== 'highlighter') return
+        const snapped = recognizeStrokeShape(draftItem.value)
+        if (!snapped) return
+        draftItem.value = snapped
+        draftSnapped = true
+        try { navigator.vibrate?.(15) } catch {}
+    }, HOLD_SNAP_DELAY_MS)
+}
+
+const hexToRgb = (hex) => {
+    const clean = String(hex || '#111827').replace('#', '').trim()
+    const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean
+    const num = parseInt(full, 16)
+    if (Number.isNaN(num)) return [17, 24, 39]
+    return [(num >> 16) & 255, (num >> 8) & 255, num & 255]
+}
+
+const floodFillAtPoint = (pt) => {
+    const stage = stageRef.value?.getNode?.()
+    if (!stage) return
+    const W = Math.max(1, Math.round(canvasLogicalW.value))
+    const H = Math.max(1, Math.round(canvasLogicalH.value))
+    const sx = Math.max(0, Math.min(W - 1, Math.round(pt.x)))
+    const sy = Math.max(0, Math.min(H - 1, Math.round(pt.y)))
+
+    const pr = 1 / Math.max(0.05, scale.value || 1)
+    let srcCanvas
+    try {
+        srcCanvas = stage.toCanvas({ x: 0, y: 0, width: stageSize.value.width, height: stageSize.value.height, pixelRatio: pr })
+    } catch {
+        return
+    }
+    const cw = srcCanvas.width
+    const ch = srcCanvas.height
+    const sctx = srcCanvas.getContext('2d', { willReadFrequently: true })
+    if (!sctx) return
+    const srcData = sctx.getImageData(0, 0, cw, ch).data
+
+    const seedX = Math.max(0, Math.min(cw - 1, Math.round((sx / W) * cw)))
+    const seedY = Math.max(0, Math.min(ch - 1, Math.round((sy / H) * ch)))
+    const seedOff = (seedY * cw + seedX) * 4
+    const sr = srcData[seedOff]
+    const sg = srcData[seedOff + 1]
+    const sb = srcData[seedOff + 2]
+    const sa = srcData[seedOff + 3]
+
+    const [fr, fg, fb] = hexToRgb(strokeColor.value)
+    if (Math.abs(sr - fr) <= 4 && Math.abs(sg - fg) <= 4 && Math.abs(sb - fb) <= 4 && sa >= 250) return
+
+    const tol = 38
+    const matches = (off) => (
+        Math.abs(srcData[off] - sr) <= tol &&
+        Math.abs(srcData[off + 1] - sg) <= tol &&
+        Math.abs(srcData[off + 2] - sb) <= tol &&
+        Math.abs(srcData[off + 3] - sa) <= tol
+    )
+
+    const mask = new Uint8Array(cw * ch)
+    const stack = new Int32Array(cw * ch)
+    let sp = 0
+    stack[sp++] = seedY * cw + seedX
+    mask[seedY * cw + seedX] = 1
+
+    let minX = seedX, maxX = seedX, minY = seedY, maxY = seedY
+    let count = 0
+
+    while (sp > 0) {
+        const idx = stack[--sp]
+        const x = idx % cw
+        const y = (idx - x) / cw
+        count++
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+
+        if (x > 0 && !mask[idx - 1] && matches((idx - 1) * 4)) {
+            mask[idx - 1] = 1
+            stack[sp++] = idx - 1
+        }
+        if (x + 1 < cw && !mask[idx + 1] && matches((idx + 1) * 4)) {
+            mask[idx + 1] = 1
+            stack[sp++] = idx + 1
+        }
+        if (y > 0 && !mask[idx - cw] && matches((idx - cw) * 4)) {
+            mask[idx - cw] = 1
+            stack[sp++] = idx - cw
+        }
+        if (y + 1 < ch && !mask[idx + cw] && matches((idx + cw) * 4)) {
+            mask[idx + cw] = 1
+            stack[sp++] = idx + cw
+        }
+    }
+    if (count < 4) return
+
+    // Expand 1px into anti-aliased stroke edges to avoid white halo
+    const padMinX = Math.max(0, minX - 1)
+    const padMaxX = Math.min(cw - 1, maxX + 1)
+    const padMinY = Math.max(0, minY - 1)
+    const padMaxY = Math.min(ch - 1, maxY + 1)
+    const outW = padMaxX - padMinX + 1
+    const outH = padMaxY - padMinY + 1
+    const outCanvas = document.createElement('canvas')
+    outCanvas.width = outW
+    outCanvas.height = outH
+    const octx = outCanvas.getContext('2d')
+    const outImg = octx.createImageData(outW, outH)
+    const od = outImg.data
+
+    for (let y = padMinY; y <= padMaxY; y++) {
+        for (let x = padMinX; x <= padMaxX; x++) {
+            const idx = y * cw + x
+            const filled = mask[idx] ||
+                (x > 0 && mask[idx - 1]) ||
+                (x + 1 < cw && mask[idx + 1]) ||
+                (y > 0 && mask[idx - cw]) ||
+                (y + 1 < ch && mask[idx + cw])
+            if (filled) {
+                const o = ((y - padMinY) * outW + (x - padMinX)) * 4
+                od[o] = fr
+                od[o + 1] = fg
+                od[o + 2] = fb
+                od[o + 3] = 255
+            }
+        }
+    }
+    octx.putImageData(outImg, 0, 0)
+    const dataUrl = outCanvas.toDataURL('image/png')
+    const logX = Math.round((padMinX / cw) * W * 10) / 10
+    const logY = Math.round((padMinY / ch) * H * 10) / 10
+    const logW = Math.max(1, Math.round((outW / cw) * W * 10) / 10)
+    const logH = Math.max(1, Math.round((outH / ch) * H * 10) / 10)
+    const id = `wb-${Date.now()}-${idCounter++}`
+    const loadedImg = new window.Image()
+    loadedImg.onload = () => {
+        imageCache.value = { ...imageCache.value, [dataUrl]: loadedImg }
+        // Place fill layer behind strokes so hand-drawn outlines stay crisp on top
+        const fillItem = { id, kind: 'image', src: dataUrl, x: logX, y: logY, imgW: logW, imgH: logH, isFill: true }
+        const insertIdx = items.value.findIndex(it => !it.isFill)
+        if (insertIdx === -1) {
+            items.value = [...items.value, fillItem]
+        } else {
+            items.value = [...items.value.slice(0, insertIdx), fillItem, ...items.value.slice(insertIdx)]
+        }
+        pushHistory()
+    }
+    loadedImg.src = dataUrl
+}
+
 const handlePointerDown = (e) => {
     if (e?.evt?.button && e.evt.button !== 0) return
     shapeMenuOpen.value = false
     toolbarMenuOpen.value = false
+    exportMenuOpen.value = false
+    clearHoldSnapTimer()
+    draftSnapped = false
+    holdAnchor = null
     if (activeTool.value === 'select') {
         const stage = e?.target?.getStage?.()
         if (e?.target === stage) {
@@ -1024,6 +1765,22 @@ const handlePointerDown = (e) => {
     }
     const pt = getLogicalPointer(e)
     if (!pt) return
+
+    if (activeTool.value === 'bucket') {
+        const hitName = e?.target?.name?.()
+        if (hitName) {
+            const idx = items.value.findIndex(it => it.id === hitName && isFillableVectorKind(it.kind))
+            if (idx !== -1) {
+                const next = [...items.value]
+                next[idx] = { ...next[idx], fillColor: strokeColor.value, filled: true }
+                items.value = next
+                pushHistory()
+                return
+            }
+        }
+        floodFillAtPoint(pt)
+        return
+    }
 
     if (activeTool.value === 'text') {
         const containerRect = containerRef.value?.getBoundingClientRect()
@@ -1051,7 +1808,10 @@ const handlePointerDown = (e) => {
 
     if (tool === 'pen' || tool === 'highlighter' || tool === 'eraser') {
         draftItem.value = { id, kind: tool, color: strokeColor.value, width, points: [pt.x, pt.y, pt.x + 0.1, pt.y + 0.1] }
-    } else if (tool === 'line' || tool === 'arrow') {
+        if (tool === 'pen' || tool === 'highlighter') {
+            scheduleHoldSnap(pt)
+        }
+    } else if (tool === 'line' || tool === 'arrow' || tool === 'doubleArrow') {
         draftItem.value = { id, kind: tool, color: strokeColor.value, width, points: [pt.x, pt.y, pt.x, pt.y] }
     } else if (SHAPE_TOOL_IDS.has(tool)) {
         draftItem.value = { id, kind: tool, color: strokeColor.value, width, filled: shapeFilled.value, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y }
@@ -1064,9 +1824,31 @@ const handlePointerMove = (e) => {
     const pt = getLogicalPointer(e)
     if (!pt) return
     const cur = draftItem.value
+    if (draftSnapped) {
+        if (['circle', 'triangle', 'diamond', 'pentagon', 'hexagon', 'star'].includes(cur.kind)) {
+            const nextR = Math.max(10, Math.round(Math.hypot(pt.x - cur.x, pt.y - cur.y)))
+            draftItem.value = { ...cur, radius: nextR }
+        } else if (cur.kind === 'ellipse') {
+            const nextRx = Math.max(10, Math.round(Math.abs(pt.x - cur.x)))
+            const nextRy = Math.max(10, Math.round(Math.abs(pt.y - cur.y)))
+            draftItem.value = { ...cur, radiusX: nextRx, radiusY: nextRy }
+        } else if (cur.kind === 'line' || cur.kind === 'arrow' || cur.kind === 'doubleArrow') {
+            draftItem.value = { ...cur, points: [cur.points[0], cur.points[1], pt.x, pt.y] }
+        } else if (cur.kind === 'rect' || SVG_PATH_SHAPES[cur.kind]) {
+            const nextW = Math.max(16, Math.round(Math.abs(pt.x - cur.x)))
+            const nextH = Math.max(16, Math.round(Math.abs(pt.y - cur.y)))
+            draftItem.value = { ...cur, rectW: nextW, rectH: nextH }
+        }
+        return
+    }
     if (cur.kind === 'pen' || cur.kind === 'highlighter' || cur.kind === 'eraser') {
         draftItem.value = { ...cur, points: [...cur.points, pt.x, pt.y] }
-    } else if (cur.kind === 'line' || cur.kind === 'arrow') {
+        if (cur.kind === 'pen' || cur.kind === 'highlighter') {
+            if (!holdAnchor || Math.hypot(pt.x - holdAnchor.x, pt.y - holdAnchor.y) > HOLD_MOVE_TOLERANCE) {
+                scheduleHoldSnap(pt)
+            }
+        }
+    } else if (cur.kind === 'line' || cur.kind === 'arrow' || cur.kind === 'doubleArrow') {
         draftItem.value = { ...cur, points: [cur.points[0], cur.points[1], pt.x, pt.y] }
     } else if (SHAPE_TOOL_IDS.has(cur.kind)) {
         draftItem.value = { ...cur, x2: pt.x, y2: pt.y }
@@ -1074,23 +1856,37 @@ const handlePointerMove = (e) => {
 }
 
 const handlePointerUp = () => {
+    clearHoldSnapTimer()
+    holdAnchor = null
     if (!isDrawing || !draftItem.value) return
     isDrawing = false
+    const wasSnapped = draftSnapped
+    draftSnapped = false
     let finalized = draftItem.value
-    if (finalized.kind === 'rect' || finalized.kind === 'heart' || finalized.kind === 'callout') {
-        finalized = {
-            ...finalized,
-            x: Math.min(finalized.x1, finalized.x2),
-            y: Math.min(finalized.y1, finalized.y2),
-            rectW: Math.max(16, Math.abs(finalized.x2 - finalized.x1)),
-            rectH: Math.max(16, Math.abs(finalized.y2 - finalized.y1))
-        }
-    } else if (['circle', 'triangle', 'diamond', 'hexagon', 'star'].includes(finalized.kind)) {
-        finalized = {
-            ...finalized,
-            x: (finalized.x1 + finalized.x2) / 2,
-            y: (finalized.y1 + finalized.y2) / 2,
-            radius: Math.max(10, Math.hypot(finalized.x2 - finalized.x1, finalized.y2 - finalized.y1) / 2)
+    if (!wasSnapped) {
+        if (finalized.kind === 'rect' || SVG_PATH_SHAPES[finalized.kind]) {
+            finalized = {
+                ...finalized,
+                x: Math.min(finalized.x1, finalized.x2),
+                y: Math.min(finalized.y1, finalized.y2),
+                rectW: Math.max(16, Math.abs(finalized.x2 - finalized.x1)),
+                rectH: Math.max(16, Math.abs(finalized.y2 - finalized.y1))
+            }
+        } else if (finalized.kind === 'ellipse') {
+            finalized = {
+                ...finalized,
+                x: (finalized.x1 + finalized.x2) / 2,
+                y: (finalized.y1 + finalized.y2) / 2,
+                radiusX: Math.max(10, Math.abs(finalized.x2 - finalized.x1) / 2),
+                radiusY: Math.max(10, Math.abs(finalized.y2 - finalized.y1) / 2)
+            }
+        } else if (['circle', 'triangle', 'diamond', 'pentagon', 'hexagon', 'star'].includes(finalized.kind)) {
+            finalized = {
+                ...finalized,
+                x: (finalized.x1 + finalized.x2) / 2,
+                y: (finalized.y1 + finalized.y2) / 2,
+                radius: Math.max(10, Math.hypot(finalized.x2 - finalized.x1, finalized.y2 - finalized.y1) / 2)
+            }
         }
     }
     items.value = [...items.value, finalized]
@@ -1237,6 +2033,39 @@ const toggleFullscreen = async () => {
     updateStageSize()
 }
 
+const copyPng = async () => {
+    selectedId.value = null
+    await nextTick()
+    syncTransformer()
+    const node = stageRef.value?.getNode?.()
+    if (!node) return
+    const makePngBlob = () => new Promise((resolve, reject) => {
+        try {
+            const canvas = node.toCanvas({ pixelRatio: 2 })
+            canvas.toBlob((blob) => {
+                if (blob) resolve(blob)
+                else reject(new Error('Failed to encode PNG'))
+            }, 'image/png')
+        } catch (err) {
+            reject(err)
+        }
+    })
+    try {
+        if (navigator.clipboard?.write && typeof window.ClipboardItem !== 'undefined') {
+            await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': makePngBlob() })])
+            pngCopied.value = true
+            if (pngCopiedTimer) clearTimeout(pngCopiedTimer)
+            pngCopiedTimer = setTimeout(() => {
+                pngCopied.value = false
+                pngCopiedTimer = null
+            }, 1500)
+            return
+        }
+    } catch {}
+    // Fallback to download if clipboard image write is unsupported
+    exportPng()
+}
+
 const exportPng = async () => {
     selectedId.value = null
     await nextTick()
@@ -1321,6 +2150,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+    clearHoldSnapTimer()
+    if (pngCopiedTimer) clearTimeout(pngCopiedTimer)
     if (resizeObserver) resizeObserver.disconnect()
     window.removeEventListener('keydown', onKeyDown)
     window.removeEventListener('paste', onPaste)
