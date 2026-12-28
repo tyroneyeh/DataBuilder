@@ -18658,29 +18658,52 @@ export default {
                         entryCss: cssMatch ? cssMatch[1] : ''
                     }
                 }
+                const handleSwMessage = (event) => {
+                    if (event.data?.type === 'NEW_VERSION_AVAILABLE') {
+                        const incomingJs = event.data.entryScript || ''
+                        const incomingCss = event.data.entryCss || ''
+                        if (incomingJs) {
+                            const cur = getCurrentShellSignature()
+                            if (cur.entryScript === incomingJs && (!incomingCss || !cur.entryCss || cur.entryCss === incomingCss)) {
+                                return
+                            }
+                        }
+                        promptReload()
+                    }
+                }
+                navigator.serviceWorker.addEventListener('message', handleSwMessage)
+                let lastVersionCheckAt = 0
+                const requestSwVersionCheck = async (force = false) => {
+                    if (hasPromptedUpdate || !navigator.onLine) return
+                    const now = Date.now()
+                    if (!force && now - lastVersionCheckAt < 30000) return
+                    lastVersionCheckAt = now
+                    try {
+                        const reg = swReg || await navigator.serviceWorker.getRegistration().catch(() => null)
+                        if (reg) reg.update().catch(() => {})
+                        const worker = navigator.serviceWorker.controller || reg?.active
+                        if (worker) {
+                            const sig = getCurrentShellSignature()
+                            worker.postMessage({ type: 'CHECK_VERSION', ...sig })
+                        }
+                    } catch {}
+                }
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'visible') {
+                        requestSwVersionCheck(false)
+                    }
+                })
                 const registerSW = async () => {
                     const { Workbox } = await import('workbox-window')
                     wb = new Workbox('./sw.js')
                     wb.addEventListener('waiting', () => {
                         promptReload()
                     })
-                    wb.addEventListener('message', (event) => {
-                        if (event.data?.type === 'NEW_VERSION_AVAILABLE') {
-                            const incomingJs = event.data.entryScript || ''
-                            const incomingCss = event.data.entryCss || ''
-                            if (incomingJs) {
-                                const cur = getCurrentShellSignature()
-                                if (cur.entryScript === incomingJs && (!incomingCss || !cur.entryCss || cur.entryCss === incomingCss)) {
-                                    return
-                                }
-                            }
-                            promptReload()
-                        }
-                    })
                     wb.register()
                         .then((reg) => {
                             swReg = reg
                             console.log('ServiceWorker registered successfully')
+                            requestSwVersionCheck(true)
                         })
                         .catch((err) => console.log('ServiceWorker registration failed:', err))
                 }

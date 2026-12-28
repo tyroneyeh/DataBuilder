@@ -1,4 +1,4 @@
-const VERSION_CHECK_TIMEOUT_MS = 2500
+const VERSION_CHECK_TIMEOUT_MS = 6000
 const CACHE_PREFIX = 'ty-data-builder-'
 const CACHE_NAME = `${CACHE_PREFIX}v5`
 const APP_SHELL_URL = new URL('./', self.location.href).href
@@ -287,12 +287,70 @@ self.addEventListener('install', (event) => {
     })())
 })
 
+async function checkVersionForClient(client, clientSig = {}) {
+    if (!client) return
+    const clientJs = String(clientSig.entryScript || '')
+    const clientCss = String(clientSig.entryCss || '')
+    const isDifferentFromClient = (sig) => {
+        if (!sig?.entryScript || !clientJs) return false
+        if (sig.entryScript !== clientJs) return true
+        if (clientCss && sig.entryCss && sig.entryCss !== clientCss) return true
+        return false
+    }
+    const postNewVersion = (sig) => {
+        try {
+            client.postMessage({
+                type: 'NEW_VERSION_AVAILABLE',
+                entryScript: sig?.entryScript || '',
+                entryCss: sig?.entryCss || ''
+            })
+        } catch {}
+    }
+
+    try {
+        const cache = await caches.open(CACHE_NAME)
+        const cachedResponse = await cache.match(APP_SHELL_URL)
+        if (cachedResponse) {
+            const cachedHtml = await cachedResponse.clone().text()
+            const cachedSig = extractShellSignature(cachedHtml)
+            if (isDifferentFromClient(cachedSig)) {
+                await precacheShellAssets(cachedResponse.clone())
+                postNewVersion(cachedSig)
+                return
+            }
+        }
+
+        const response = await fetchWithTimeout(APP_SHELL_URL, VERSION_CHECK_TIMEOUT_MS)
+        if (response && response.ok && response.type === 'basic') {
+            const responseToCache = response.redirected
+                ? new Response(await response.clone().arrayBuffer(), {
+                    status: response.status,
+                    statusText: response.statusText,
+                    headers: response.headers
+                })
+                : response.clone()
+            const newHtml = await responseToCache.clone().text()
+            const newSig = extractShellSignature(newHtml)
+            const diffFromClient = isDifferentFromClient(newSig)
+            if (diffFromClient) {
+                await precacheShellAssets(responseToCache.clone())
+            }
+            await putInCache(APP_SHELL_URL, responseToCache.clone())
+            if (diffFromClient) {
+                postNewVersion(newSig)
+            }
+        }
+    } catch {}
+}
+
 self.addEventListener('message', (event) => {
     if (event.origin && event.origin !== self.location.origin) {
         return
     }
     if (event.data?.type === 'SKIP_WAITING') {
         self.skipWaiting()
+    } else if (event.data?.type === 'CHECK_VERSION') {
+        event.waitUntil(checkVersionForClient(event.source, event.data))
     }
 })
 

@@ -3586,36 +3586,177 @@ const queryRouteShape = async (parsed, token, { useZh, t }) => {
     }
 
     if (parsed.mode === 'tra') {
-        const [orig, dest] = await Promise.all([
+        const getTraStationOfLine = async (token) => {
+            const raw = await tdxGet('/v3/Rail/TRA/StationOfLine?$format=JSON', token, { ttlSec: TTL_30D })
+            return Array.isArray(raw?.StationOfLines) ? raw.StationOfLines : (Array.isArray(raw) ? raw : [])
+        }
+        const findTraRailPath = (lines, startId, endId) => {
+            if (!startId || !endId || startId === endId) return []
+            const adj = new Map()
+            const addEdge = (a, b, lineId) => {
+                if (!a || !b || a === b) return
+                if (!adj.has(a)) adj.set(a, [])
+                adj.get(a).push({ to: b, lineId })
+            }
+            for (const line of lines) {
+                const lineId = String(line?.LineID || line?.LineNo || '').trim()
+                const sts = Array.isArray(line?.Stations) ? [...line.Stations].sort((a, b) => (Number(a?.Sequence) || 0) - (Number(b?.Sequence) || 0)) : []
+                for (let i = 0; i < sts.length - 1; i++) {
+                    const a = String(sts[i]?.StationID || '').trim()
+                    const b = String(sts[i + 1]?.StationID || '').trim()
+                    addEdge(a, b, lineId)
+                    addEdge(b, a, lineId)
+                }
+            }
+            // Dijkstra with tiny line-switch penalty so routes stay on one line unless transfer is needed
+            const dist = new Map()
+            const prev = new Map()
+            const pq = [{ id: startId, lineId: '', cost: 0 }]
+            dist.set(`${startId}|`, 0)
+            let bestEndKey = null
+            let bestEndCost = Infinity
+            while (pq.length) {
+                let minIdx = 0
+                for (let i = 1; i < pq.length; i++) {
+                    if (pq[i].cost < pq[minIdx].cost) minIdx = i
+                }
+                const cur = pq.splice(minIdx, 1)[0]
+                const curKey = `${cur.id}|${cur.lineId}`
+                if (cur.cost > (dist.get(curKey) ?? Infinity)) continue
+                if (cur.id === endId) {
+                    if (cur.cost < bestEndCost) {
+                        bestEndCost = cur.cost
+                        bestEndKey = curKey
+                    }
+                    break
+                }
+                for (const edge of (adj.get(cur.id) || [])) {
+                    const switchPenalty = (cur.lineId && edge.lineId && cur.lineId !== edge.lineId) ? 5 : 0
+                    const nextCost = cur.cost + 1 + switchPenalty
+                    const nextKey = `${edge.to}|${edge.lineId}`
+                    if (nextCost < (dist.get(nextKey) ?? Infinity)) {
+                        dist.set(nextKey, nextCost)
+                        prev.set(nextKey, { prevKey: curKey, id: cur.id, lineId: edge.lineId })
+                        pq.push({ id: edge.to, lineId: edge.lineId, cost: nextCost })
+                    }
+                }
+            }
+            if (!bestEndKey) return []
+            const path = []
+            let k = bestEndKey
+            while (k) {
+                const [stId, lId] = k.split('|')
+                path.push({ id: stId, lineId: lId })
+                const p = prev.get(k)
+                k = p ? p.prevKey : null
+            }
+            return path.reverse()
+        }
+
+        const [orig, dest, viaStation, allStations] = await Promise.all([
             resolveTraStation(parsed.origin, token),
-            resolveTraStation(parsed.destination, token)
+            resolveTraStation(parsed.destination, token),
+            parsed.via ? resolveTraStation(parsed.via, token) : Promise.resolve(null),
+            getTraStations(token)
         ])
         if (!orig || !dest) throw new Error(t('{mode} station not found: {name}', { mode: t('TRA'), name: !orig ? parsed.origin : parsed.destination }))
         const origLabel = useZh ? orig.zh : (orig.en || orig.zh)
         const destLabel = useZh ? dest.zh : (dest.en || dest.zh)
-        title = `${t('TRA')} ${origLabel} → ${destLabel}`
+        const viaLabel = viaStation ? (useZh ? viaStation.zh : (viaStation.en || viaStation.zh)) : ''
+        title = viaLabel
+            ? `${t('TRA')} ${origLabel} → ${viaLabel} → ${destLabel}`
+            : `${t('TRA')} ${origLabel} → ${destLabel}`
         if (Number.isFinite(orig.lat) && Number.isFinite(orig.lng)) markers.push({ lat: orig.lat, lng: orig.lng, label: origLabel, kind: 'origin' })
+        if (viaStation && Number.isFinite(viaStation.lat) && Number.isFinite(viaStation.lng)) {
+            markers.push({ lat: viaStation.lat, lng: viaStation.lng, label: `🔁 ${viaLabel}`, kind: 'transfer' })
+        }
         if (Number.isFinite(dest.lat) && Number.isFinite(dest.lng)) markers.push({ lat: dest.lat, lng: dest.lng, label: destLabel, kind: 'destination' })
+
+        const stationById = new Map((allStations || []).map(s => [s.id, s]))
+        const pathToCoords = (path) => path
+            .map(node => stationById.get(node.id))
+            .filter(st => st && Number.isFinite(st.lat) && Number.isFinite(st.lng))
+            .map(st => [st.lat, st.lng])
+
         try {
-            const raw = await tdxGet('/v3/Rail/TRA/Shape?$format=JSON', token, { ttlSec: TTL_30D })
-            const list = Array.isArray(raw?.Shapes) ? raw.Shapes : (Array.isArray(raw) ? raw : [])
-            const minLat = Math.min(orig.lat, dest.lat) - 0.15
-            const maxLat = Math.max(orig.lat, dest.lat) + 0.15
-            const minLng = Math.min(orig.lng, dest.lng) - 0.15
-            const maxLng = Math.max(orig.lng, dest.lng) + 0.15
-            for (const item of list) {
-                const segs = parseWktGeometry(item?.Geometry)
-                const lineLabel = pickLocalizedName(item?.LineName, useZh, String(item?.LineID || ''))
-                for (const seg of segs) {
-                    const inBox = seg.filter(([la, lo]) => la >= minLat && la <= maxLat && lo >= minLng && lo <= maxLng)
-                    if (inBox.length >= 2) {
-                        polylines.push({ coords: simplifyPolyline(inBox, 140), color: '#2563eb', label: lineLabel })
+            const lines = await getTraStationOfLine(token)
+            if (lines.length) {
+                if (viaStation) {
+                    const leg1Path = findTraRailPath(lines, orig.id, viaStation.id)
+                    const leg2Path = findTraRailPath(lines, viaStation.id, dest.id)
+                    const leg1Coords = pathToCoords(leg1Path)
+                    const leg2Coords = pathToCoords(leg2Path)
+                    if (leg1Coords.length >= 2) {
+                        polylines.push({ coords: leg1Coords, color: '#2563eb', label: `${origLabel} → ${viaLabel}` })
+                    }
+                    if (leg2Coords.length >= 2) {
+                        polylines.push({ coords: leg2Coords, color: '#f59e0b', label: `${viaLabel} → ${destLabel}` })
+                    }
+                } else {
+                    const fullPath = findTraRailPath(lines, orig.id, dest.id)
+                    if (fullPath.length >= 2) {
+                        // Detect natural branch-line transfer (e.g. 新豐 → 北新竹 → 六家)
+                        let splitIdx = -1
+                        for (let i = 2; i < fullPath.length; i++) {
+                            if (fullPath[i].lineId && fullPath[i - 1].lineId && fullPath[i].lineId !== fullPath[i - 1].lineId) {
+                                splitIdx = i - 1
+                                break
+                            }
+                        }
+                        if (splitIdx > 0 && splitIdx < fullPath.length - 1) {
+                            const hubSt = stationById.get(fullPath[splitIdx].id)
+                            const hubName = hubSt ? (useZh ? hubSt.zh : (hubSt.en || hubSt.zh)) : ''
+                            const leg1Coords = pathToCoords(fullPath.slice(0, splitIdx + 1))
+                            const leg2Coords = pathToCoords(fullPath.slice(splitIdx))
+                            if (leg1Coords.length >= 2) {
+                                polylines.push({ coords: leg1Coords, color: '#2563eb', label: hubName ? `${origLabel} → ${hubName}` : title })
+                            }
+                            if (leg2Coords.length >= 2) {
+                                polylines.push({ coords: leg2Coords, color: '#f59e0b', label: hubName ? `${hubName} → ${destLabel}` : title })
+                            }
+                            if (hubSt && Number.isFinite(hubSt.lat) && Number.isFinite(hubSt.lng)) {
+                                markers.splice(1, 0, { lat: hubSt.lat, lng: hubSt.lng, label: `🔁 ${hubName}`, kind: 'transfer' })
+                                title = `${t('TRA')} ${origLabel} → ${hubName} → ${destLabel}`
+                            }
+                        } else {
+                            const coords = pathToCoords(fullPath)
+                            if (coords.length >= 2) {
+                                polylines.push({ coords, color: '#2563eb', label: title })
+                            }
+                        }
                     }
                 }
             }
         } catch {}
-        if (!polylines.length && markers.length === 2) {
-            polylines.push({ coords: buildArcPoints(orig.lat, orig.lng, dest.lat, dest.lng, 24, 0.06), color: '#2563eb', dashed: true, label: title })
+
+        if (!polylines.length) {
+            try {
+                const raw = await tdxGet('/v2/Rail/TRA/Shape?$format=JSON', token, { ttlSec: TTL_30D })
+                const list = Array.isArray(raw?.Shapes) ? raw.Shapes : (Array.isArray(raw) ? raw : [])
+                const pts = [orig, viaStation, dest].filter(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng))
+                const minLat = Math.min(...pts.map(p => p.lat)) - 0.15
+                const maxLat = Math.max(...pts.map(p => p.lat)) + 0.15
+                const minLng = Math.min(...pts.map(p => p.lng)) - 0.15
+                const maxLng = Math.max(...pts.map(p => p.lng)) + 0.15
+                for (const item of list) {
+                    const segs = parseWktGeometry(item?.Geometry)
+                    const lineLabel = pickLocalizedName(item?.LineName, useZh, String(item?.LineID || ''))
+                    for (const seg of segs) {
+                        const inBox = seg.filter(([la, lo]) => la >= minLat && la <= maxLat && lo >= minLng && lo <= maxLng)
+                        if (inBox.length >= 2) {
+                            polylines.push({ coords: simplifyPolyline(inBox, 140), color: '#2563eb', label: lineLabel })
+                        }
+                    }
+                }
+            } catch {}
+        }
+        if (!polylines.length && markers.length >= 2) {
+            if (viaStation && Number.isFinite(viaStation.lat) && Number.isFinite(viaStation.lng)) {
+                polylines.push({ coords: buildArcPoints(orig.lat, orig.lng, viaStation.lat, viaStation.lng, 20, 0.05), color: '#2563eb', dashed: true, label: `${origLabel} → ${viaLabel}` })
+                polylines.push({ coords: buildArcPoints(viaStation.lat, viaStation.lng, dest.lat, dest.lng, 20, 0.05), color: '#f59e0b', dashed: true, label: `${viaLabel} → ${destLabel}` })
+            } else {
+                polylines.push({ coords: buildArcPoints(orig.lat, orig.lng, dest.lat, dest.lng, 24, 0.06), color: '#2563eb', dashed: true, label: title })
+            }
         }
         return { mode: 'tra', title, polylines, markers }
     }

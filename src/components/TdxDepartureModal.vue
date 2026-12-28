@@ -405,16 +405,17 @@ export default {
                 if (!Number.isFinite(mk.lat) || !Number.isFinite(mk.lng)) continue
                 const isOrig = mk.kind === 'origin'
                 const isDest = mk.kind === 'destination'
-                const color = isOrig ? '#16a34a' : (isDest ? '#dc2626' : '#0284c7')
+                const isTransfer = mk.kind === 'transfer'
+                const color = isOrig ? '#16a34a' : (isDest ? '#dc2626' : (isTransfer ? '#f59e0b' : '#0284c7'))
                 const dot = L.circleMarker([mk.lat, mk.lng], {
-                    radius: (isOrig || isDest) ? 7 : 5,
+                    radius: (isOrig || isDest || isTransfer) ? 7 : 5,
                     color: '#ffffff',
                     weight: 2,
                     fillColor: color,
                     fillOpacity: 1
                 }).addTo(standbyLayerGroup)
                 if (mk.label) {
-                    dot.bindTooltip(String(mk.label), { permanent: isOrig || isDest, direction: 'top', offset: [0, -6] })
+                    dot.bindTooltip(String(mk.label), { permanent: isOrig || isDest || isTransfer, direction: 'top', offset: [0, -6] })
                 }
                 boundsPts.push([mk.lat, mk.lng])
             }

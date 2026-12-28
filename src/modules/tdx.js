@@ -1665,7 +1665,7 @@ export function createTdxModule(ctx) {
         }
         for (const mk of (shapeData.markers || [])) {
             if (!Number.isFinite(mk.lat) || !Number.isFinite(mk.lng)) continue
-            const fill = mk.kind === 'destination' ? '#e11d48' : '#10b981'
+            const fill = mk.kind === 'destination' ? '#e11d48' : (mk.kind === 'transfer' ? '#f59e0b' : '#10b981')
             const marker = L.circleMarker([mk.lat, mk.lng], {
                 radius: 7,
                 color: '#ffffff',
