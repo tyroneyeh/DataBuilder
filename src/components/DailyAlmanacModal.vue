@@ -475,7 +475,16 @@
                 </div>
             </div>
         </div>
-        <div class="px-4 py-2.5 border-t border-gray-100 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/30 flex justify-end shrink-0">
+        <div class="px-4 py-2.5 border-t border-gray-100 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/30 flex items-center justify-between gap-2 shrink-0">
+            <label class="inline-flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300 cursor-pointer select-none">
+                <input
+                    type="checkbox"
+                    :checked="!dailyEnabled"
+                    @change="$emit('update:daily-enabled', !$event.target.checked)"
+                    class="w-3.5 h-3.5 rounded border-gray-300 dark:border-gray-600 text-amber-500 focus:ring-amber-400 cursor-pointer accent-amber-500"
+                >
+                <span>{{ translate("Don't show again") }}</span>
+            </label>
             <button type="button" @click="$emit('close')" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white active:scale-95 transition-all">{{ translate('Close') }}</button>
         </div>
     </div>
@@ -492,9 +501,10 @@ export default {
     props: {
         modal: { type: Object, default: null },
         info: { type: Object, default: null },
-        inline: { type: Boolean, default: false }
+        inline: { type: Boolean, default: false },
+        dailyEnabled: { type: Boolean, default: true }
     },
-    emits: ['close', 'select-date'],
+    emits: ['close', 'select-date', 'update:daily-enabled'],
     setup(props, { emit }) {
         const activeInfo = computed(() => props.info || props.modal?.info || null)
         const isExpanded = ref(false)

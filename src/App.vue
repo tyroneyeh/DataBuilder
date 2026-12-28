@@ -2256,7 +2256,7 @@
         </div>
     </div>
 </div>
-<DailyAlmanacModal v-if="dailyAlmanacModal.isOpen" :modal="dailyAlmanacModal" @close="closeDailyAlmanacModal" @select-date="selectDailyAlmanacDate" />
+<DailyAlmanacModal v-if="dailyAlmanacModal.isOpen" :modal="dailyAlmanacModal" :daily-enabled="showDailyAlmanac" @update:daily-enabled="showDailyAlmanac = $event" @close="closeDailyAlmanacModal" @select-date="selectDailyAlmanacDate" />
 <ConfirmModal v-if="confirmModal.isOpen" ref="confirmModalRef" :modal="confirmModal" @ok="onConfirmOk" @cancel="onConfirmCancel" />
 <WorkspaceModal v-if="workspaceModal.isOpen" ref="workspaceModalRef" :modal="workspaceModal" @submit="submitWorkspaceModal" @close="closeWorkspaceModal" />
 <RecurringModal v-if="recurringModal.isOpen" :modal="recurringModal" :next-date="recurringModalNextDate" @save="saveRecurringSetting" @close="closeRecurringModal" @preset="setRecurringEndDatePreset" />
