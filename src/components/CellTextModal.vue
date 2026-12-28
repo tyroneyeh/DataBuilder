@@ -14,9 +14,13 @@
                     v-if="timerInfo"
                     class="px-2 py-1 text-xs font-mono font-semibold rounded-md tabular-nums flex items-center gap-1"
                     :class="timerInfo.running
-                        ? 'bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-300 dark:ring-emerald-700'
-                        : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300'"
-                ><span>⏱️</span><span>{{ timerInfo.text }}</span></span>
+                        ? (timerInfo.isCountdown
+                            ? 'bg-orange-50 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300 ring-1 ring-orange-300 dark:ring-orange-700'
+                            : 'bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-300 dark:ring-emerald-700')
+                        : (timerInfo.finished
+                            ? 'bg-rose-50 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 ring-1 ring-rose-300 dark:ring-rose-700'
+                            : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300')"
+                ><span>{{ timerInfo.isCountdown ? '⏳' : '⏱️' }}</span><span>{{ timerInfo.text }}</span></span>
                 <button
                     v-if="modal.colType === 'answer' ? modal.sourceValue : (modal.value || (modal.readBoth && modal.sourceValue))"
                     type="button"
@@ -474,6 +478,8 @@ export default {
         const getChoiceShortcut = (opt, idx) => {
             const val = String(opt?.value || '').trim()
             if (/^[A-Za-z1-9]$/.test(val)) return val.toUpperCase()
+            if (['○', '〇', '⭕', '◯', '✓', '✔'].includes(val)) return 'O'
+            if (['×', '✕', '✖', '╳', '❌'].includes(val)) return 'X'
             return idx < 9 ? String(idx + 1) : ''
         }
 
@@ -534,8 +540,11 @@ export default {
                     return
                 }
                 if (/^[a-zA-Z]$/.test(key)) {
-                    const lower = key.toLowerCase()
-                    const matched = opts.find(o => String(o.value || '').trim().toLowerCase() === lower)
+                    const upper = key.toUpperCase()
+                    const matched = opts.find((o, i) =>
+                        getChoiceShortcut(o, i) === upper ||
+                        String(o.value || '').trim().toUpperCase() === upper
+                    )
                     if (matched) {
                         e.preventDefault()
                         emit('selectAnswer', matched.value)

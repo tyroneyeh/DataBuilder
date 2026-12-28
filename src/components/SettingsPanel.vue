@@ -201,6 +201,25 @@
                             {{ formatAutoNumber({ autoPrefix: newAutoNumPrefix, autoPad: newAutoNumPad }, Number.isFinite(Number(newAutoNumStart)) && Number(newAutoNumStart) >= 0 ? Math.floor(Number(newAutoNumStart)) : 1) }}
                         </span>
                     </div>
+                    <div v-if="newColType === 'countdown'" class="w-full md:flex-1 flex flex-wrap items-center gap-1.5 bg-orange-50 dark:bg-orange-900/25 px-2.5 py-1.5 rounded-md border border-orange-200 dark:border-orange-800">
+                        <span class="text-xs font-semibold text-orange-700 dark:text-orange-300 whitespace-nowrap">⏳ {{ translate('Default duration') }}:</span>
+                        <input
+                            v-model="newCountdownDefault"
+                            type="text"
+                            placeholder="05:00"
+                            class="w-20 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white dark:bg-gray-700 dark:text-white text-sm font-mono text-center"
+                        >
+                        <button
+                            v-for="m in [1, 3, 5, 10, 15, 30]"
+                            :key="m"
+                            type="button"
+                            @click="newCountdownDefault = `${String(m).padStart(2, '0')}:00`"
+                            class="px-2 py-1 rounded text-xs font-mono font-semibold border transition-colors"
+                            :class="newCountdownDefault === `${String(m).padStart(2, '0')}:00`
+                                ? 'bg-orange-500 text-white border-orange-500'
+                                : 'bg-white dark:bg-gray-700 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-700 hover:bg-orange-100 dark:hover:bg-orange-800/40'"
+                        >{{ m }}m</button>
+                    </div>
                     <div v-if="newColType === 'number' || isCalcType(newColType)" class="flex items-center gap-2 bg-gray-50 dark:bg-gray-700/40 px-2 py-1.5 rounded-md border border-gray-200 dark:border-gray-600">
                         <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">{{ translate('Decimals') }}:</span>
                         <select v-model="newColDecimals" class="border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white text-base">

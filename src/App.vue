@@ -340,6 +340,25 @@
                                 :data-tooltip="translate('Reset all timers')"
                             >↺</button>
                         </template>
+                        <template v-else-if="!isPrinting && col.type === 'countdown'">
+                            <button
+                                type="button"
+                                @pointerdown.stop
+                                @click.stop="toggleAllColumnCountdowns(col.id)"
+                                class="shrink-0 ml-0.5 text-xs transition-colors"
+                                :class="hasRunningCountdownInColumn(col.id)
+                                    ? 'text-amber-500 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-300'
+                                    : 'text-emerald-500 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-300'"
+                                :data-tooltip="hasRunningCountdownInColumn(col.id) ? translate('Pause all countdowns') : translate('Start all countdowns')"
+                            >{{ hasRunningCountdownInColumn(col.id) ? '⏸️' : '▶️' }}</button>
+                            <button
+                                type="button"
+                                @pointerdown.stop
+                                @click.stop="resetAllColumnCountdowns(col.id)"
+                                class="shrink-0 ml-0.5 text-xs text-gray-400 hover:text-rose-500 dark:hover:text-rose-400 transition-colors"
+                                :data-tooltip="translate('Reset all countdowns')"
+                            >↺</button>
+                        </template>
                         <button v-else-if="!isPrinting && col.type === 'checkbox'"
                             type="button"
                             @pointerdown.stop
@@ -991,6 +1010,50 @@
                         </template>
                     </div>
 
+                    <div v-else-if="col.type === 'countdown'" class="flex items-center justify-end sm:justify-start print:justify-center flex-1 min-w-0 sm:w-full gap-1.5 px-1.5 py-1">
+                        <span v-if="isPrinting" class="text-sm font-mono tabular-nums text-gray-800">{{ formatTimerMs(getCountdownRemainingMs(row[col.id])) }}</span>
+                        <template v-else>
+                            <button
+                                type="button"
+                                tabindex="-1"
+                                @click.stop="toggleRowCountdown(row, col.id)"
+                                class="w-7 h-7 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-xs shrink-0 transition-all active:scale-90 border"
+                                :class="isCountdownRunning(row[col.id])
+                                    ? 'bg-orange-100 text-orange-700 border-orange-300 dark:bg-orange-900/40 dark:text-orange-300 dark:border-orange-700 animate-pulse'
+                                    : (isCountdownFinished(row[col.id])
+                                        ? 'bg-rose-100 text-rose-700 border-rose-300 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700'
+                                        : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:hover:bg-emerald-800/50 dark:text-emerald-400 dark:border-emerald-700/60')"
+                                :data-tooltip="isCountdownRunning(row[col.id]) ? translate('Pause') : translate('Start')"
+                            >{{ isCountdownRunning(row[col.id]) ? '⏸' : '▶' }}</button>
+                            <input
+                                :ref="(el) => { if (el) inputRefs[`${row.id}-${col.id}`] = el; else delete inputRefs[`${row.id}-${col.id}`] }"
+                                type="text"
+                                :value="editingTimerKey === `${row.id}-${col.id}` ? editingTimerDraft : formatTimerMs(getCountdownRemainingMs(row[col.id]))"
+                                @focus="startCountdownManualEdit(row, col.id)"
+                                @input="editingTimerDraft = $event.target.value"
+                                @blur="commitCountdownManualEdit(row, col.id)"
+                                @keydown.enter.prevent="$event.target.blur()"
+                                @keydown.escape="editingTimerKey = null; $event.target.blur()"
+                                @keydown="focusNextInput($event, row.id, col.id)"
+                                placeholder="00:00:00"
+                                class="w-[74px] min-w-0 bg-transparent outline-none font-mono tabular-nums text-sm sm:text-xs text-center rounded px-1 py-0.5 focus:bg-white dark:focus:bg-gray-700 focus:ring-1 focus:ring-orange-500 transition-colors"
+                                :class="isCountdownRunning(row[col.id])
+                                    ? 'text-orange-600 dark:text-orange-400 font-bold'
+                                    : (isCountdownFinished(row[col.id])
+                                        ? 'text-rose-600 dark:text-rose-400 font-bold'
+                                        : 'text-gray-700 dark:text-gray-200 font-medium')"
+                            >
+                            <button
+                                v-if="normalizeCountdownValue(row[col.id]).duration > 0 || getCountdownRemainingMs(row[col.id]) > 0"
+                                type="button"
+                                tabindex="-1"
+                                @click.stop="resetRowCountdown(row, col.id)"
+                                class="w-6 h-6 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-xs shrink-0 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 dark:hover:text-red-400 transition-colors active:scale-90"
+                                :data-tooltip="translate('Reset')"
+                            >↺</button>
+                        </template>
+                    </div>
+
                     <div v-else-if="col.type === 'barcode'" class="flex items-center justify-center flex-1 min-w-0 sm:w-full h-full px-1"
                         :class="{'cursor-pointer': !isPrinting}"
                         @click.stop="!isPrinting && openCellTextModal(row, col)">
@@ -1423,7 +1486,7 @@
                     <span v-else-if="col.type === 'progress'">
                         {{ columnTotals[col.id] !== undefined ? `${columnTotals[col.id]}%` : '' }}
                     </span>
-                    <span v-else-if="col.type === 'timer'" class="font-mono tabular-nums">
+                    <span v-else-if="col.type === 'timer' || col.type === 'countdown'" class="font-mono tabular-nums">
                         {{ formatTimerMs(columnTotals[col.id] || 0) }}
                     </span>
                     <span v-else-if="col.type === 'answer'">
@@ -1887,6 +1950,26 @@
                         <option value="" class="bg-white dark:bg-gray-700">⏱️ {{ formatTimerMs(columnTotals[col.id] || 0) }}</option>
                         <option value="running" class="bg-white dark:bg-gray-700">▶ {{ translate('Running') }}</option>
                         <option value="recorded" class="bg-white dark:bg-gray-700">⏱️ &gt; 00:00:00</option>
+                        <option value="zero" class="bg-white dark:bg-gray-700">⬜ 00:00:00</option>
+                    </select>
+                    <button
+                        v-show="columnFilters[col.id]"
+                        @click="clearFilter(col.id)"
+                        class="filter-clear-btn shadow-sm"
+                        :title="translate('Clear filter')"
+                    >✖</button>
+                </div>
+
+                <div v-else-if="col.type === 'countdown' && !isPrinting" class="relative w-full sm:w-auto"
+                    :data-tooltip="formatTimerMs(columnTotals[col.id] || 0)">
+                    <select
+                        v-model="columnFilters[col.id]"
+                        class="w-full min-h-[38px] text-sm font-mono tabular-nums px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 text-orange-700 dark:text-orange-300 transition-colors shadow-inner cursor-pointer pr-8 appearance-none"
+                    >
+                        <option value="" class="bg-white dark:bg-gray-700">⏳ {{ formatTimerMs(columnTotals[col.id] || 0) }}</option>
+                        <option value="running" class="bg-white dark:bg-gray-700">▶ {{ translate('Running') }}</option>
+                        <option value="finished" class="bg-white dark:bg-gray-700">⏰ {{ translate('Finished') }}</option>
+                        <option value="recorded" class="bg-white dark:bg-gray-700">⏳ &gt; 00:00:00</option>
                         <option value="zero" class="bg-white dark:bg-gray-700">⬜ 00:00:00</option>
                     </select>
                     <button
@@ -2535,6 +2618,7 @@ export default {
         const newColLabel = ref('')
         const newColType = ref('text')
         const newBarcodeFormat = ref('CODE128')
+        const newCountdownDefault = ref('05:00')
         const newAnswerWorkspace = ref('')
         const newAnswerColId = ref('')
         const newAnswerKeyColId = ref('')
@@ -3411,13 +3495,23 @@ export default {
         })
         const cellTextModalTimerInfo = computed(() => {
             if (!cellTextModal.value.isOpen || cellTextModal.value.colType !== 'answer') return null
-            const timerCol = columns.value.find(c => c.type === 'timer')
+            const timerCol = columns.value.find(c => c.type === 'countdown' || c.type === 'timer')
             if (!timerCol) return null
             const row = rows.value.find(r => r.id === cellTextModal.value.rowId)
             if (!row) return null
             const val = row[timerCol.id]
+            if (timerCol.type === 'countdown') {
+                return {
+                    isCountdown: true,
+                    running: isCountdownRunning(val, timerTick.value),
+                    finished: isCountdownFinished(val, timerTick.value),
+                    text: formatTimerMs(getCountdownRemainingMs(val, timerTick.value))
+                }
+            }
             return {
+                isCountdown: false,
                 running: isTimerRunning(val),
+                finished: false,
                 text: formatTimerMs(getTimerElapsedMs(val, timerTick.value))
             }
         })
@@ -3559,7 +3653,10 @@ export default {
                 if (!segments.length) {
                     if (isAnswer) {
                         const q = String(cellTextModal.value.sourceValue || '').trim()
-                        if (q) segments = [{ text: q, target: 'source', lang: currentLanguage.value || '' }]
+                        if (q) {
+                            segments = [{ text: q, target: 'source', lang: currentLanguage.value || '' }]
+                            startQuizAutoTimerForRow(cellTextModal.value.rowId, { force: true })
+                        }
                     } else if (cellTextModal.value.readBoth && cellTextModal.value.sourceColId) {
                         const valText = mainVal.trim()
                         const srcText = String(cellTextModal.value.sourceValue || '').trim()
@@ -4246,7 +4343,8 @@ export default {
                 mood: 'text-pink-600 dark:text-pink-400',
                 attachment: 'text-teal-600 dark:text-teal-400',
                 answer: 'text-fuchsia-600 dark:text-fuchsia-400',
-                lookup: 'text-orange-600 dark:text-orange-400'
+                lookup: 'text-orange-600 dark:text-orange-400',
+                countdown: 'text-orange-500 dark:text-orange-400'
             }
             return map[type] || 'text-gray-400 dark:text-gray-500'
         }
@@ -4273,6 +4371,7 @@ export default {
                 mood: 'Mood',
                 progress: 'Progress',
                 timer: 'Timer',
+                countdown: 'Countdown',
                 tdx: 'TDX Transit',
                 tags: 'Tags',
                 color: 'Color',
@@ -4314,6 +4413,7 @@ export default {
                 {value: 'date', label: translate('Date')},
                 {value: 'time', label: translate('Time')},
                 {value: 'timer', label: translate('Timer')},
+                {value: 'countdown', label: translate('Countdown')},
                 {value: 'updatedAt', label: translate('Updated At')},
                 {value: 'autonumber', label: translate('Auto Number')},
                 {value: 'checkbox', label: translate('Checkbox')},
@@ -7878,6 +7978,14 @@ export default {
                             if (filterTextStr === 'zero') return ms === 0 && !isTimerRunning(rawValue)
                             return formatTimerMs(ms).includes(filterTextStr)
                         }
+                        if (colDef.type === 'countdown') {
+                            if (filterTextStr === 'running') return isCountdownRunning(rawValue)
+                            if (filterTextStr === 'finished') return isCountdownFinished(rawValue)
+                            const ms = getCountdownRemainingMs(rawValue)
+                            if (filterTextStr === 'recorded') return ms > 0
+                            if (filterTextStr === 'zero') return ms === 0 && !isCountdownRunning(rawValue)
+                            return formatTimerMs(ms).includes(filterTextStr)
+                        }
                         if (colDef.type === 'tags') {
                             const tagStr = normalizeTags(rawValue).join(', ')
                             if (!tagStr) return false
@@ -8416,6 +8524,11 @@ export default {
                 if (col.type === 'timer') {
                     const now = timerTick.value
                     totals[col.id] = filteredRows.value.reduce((s, row) => s + getTimerElapsedMs(row[col.id], now), 0)
+                    return
+                }
+                if (col.type === 'countdown') {
+                    const now = timerTick.value
+                    totals[col.id] = filteredRows.value.reduce((s, row) => s + getCountdownRemainingMs(row[col.id], now), 0)
                     return
                 }
 
@@ -9232,16 +9345,89 @@ export default {
             const secs = totalSec % 60
             return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
         }
+        const createEmptyCountdown = (defaultMs = 0) => {
+            const ms = Math.max(0, Number(defaultMs) || 0)
+            return { duration: ms, remaining: ms, runningSince: null }
+        }
+        const normalizeCountdownValue = (val) => {
+            if (val && typeof val === 'object' && ('remaining' in val || 'duration' in val)) {
+                const duration = Math.max(0, Number(val.duration) || 0)
+                const remaining = Math.max(0, Number(val.remaining) || 0)
+                const runningSince = Number.isFinite(Number(val.runningSince)) && Number(val.runningSince) > 0
+                    ? Number(val.runningSince)
+                    : null
+                return { duration: Math.max(duration, remaining), remaining, runningSince }
+            }
+            const ms = parseTimerDurationMs(val)
+            return { duration: ms, remaining: ms, runningSince: null }
+        }
+        const getCountdownRemainingMs = (val, nowMs = timerTick.value) => {
+            const t = normalizeCountdownValue(val)
+            if (t.runningSince) return Math.max(0, t.remaining - Math.max(0, nowMs - t.runningSince))
+            return t.remaining
+        }
+        const isCountdownRunning = (val, nowMs = timerTick.value) =>
+            Boolean(val && typeof val === 'object' && val.runningSince && getCountdownRemainingMs(val, nowMs) > 0)
+        const isCountdownFinished = (val, nowMs = timerTick.value) => {
+            const t = normalizeCountdownValue(val)
+            return t.duration > 0 && getCountdownRemainingMs(t, nowMs) === 0
+        }
+        const playCountdownChime = () => {
+            try {
+                const AC = window.AudioContext || window.webkitAudioContext
+                if (!AC) return
+                const ctx = new AC()
+                const now = ctx.currentTime
+                ;[880, 1174.66].forEach((freq, i) => {
+                    const osc = ctx.createOscillator()
+                    const gain = ctx.createGain()
+                    osc.type = 'sine'
+                    osc.frequency.value = freq
+                    gain.gain.setValueAtTime(0.001, now + i * 0.16)
+                    gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.16 + 0.02)
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.25)
+                    osc.connect(gain)
+                    gain.connect(ctx.destination)
+                    osc.start(now + i * 0.16)
+                    osc.stop(now + i * 0.16 + 0.26)
+                })
+                setTimeout(() => ctx.close().catch(() => {}), 700)
+            } catch {}
+        }
+        const checkFinishedCountdowns = (nowMs) => {
+            const cdColIds = columns.value.filter(c => c.type === 'countdown').map(c => c.id)
+            if (!cdColIds.length) return
+            let anyFinished = false
+            for (const row of rows.value) {
+                for (const cid of cdColIds) {
+                    const cur = normalizeCountdownValue(row?.[cid])
+                    if (cur.runningSince && cur.remaining - Math.max(0, nowMs - cur.runningSince) <= 0) {
+                        row[cid] = { duration: cur.duration, remaining: 0, runningSince: null }
+                        anyFinished = true
+                    }
+                }
+            }
+            if (anyFinished) {
+                playCountdownChime()
+                onDataEdited('rows')
+            }
+        }
         const hasRunningTimer = computed(() => {
             const timerColIds = columns.value.filter(c => c.type === 'timer').map(c => c.id)
-            if (!timerColIds.length) return false
-            return rows.value.some(row => timerColIds.some(cid => isTimerRunning(row?.[cid])))
+            const cdColIds = columns.value.filter(c => c.type === 'countdown').map(c => c.id)
+            if (!timerColIds.length && !cdColIds.length) return false
+            return rows.value.some(row =>
+                timerColIds.some(cid => isTimerRunning(row?.[cid])) ||
+                cdColIds.some(cid => Boolean(row?.[cid] && typeof row[cid] === 'object' && row[cid].runningSince))
+            )
         })
         watch(hasRunningTimer, (running) => {
             if (running && !stopwatchInterval) {
                 timerTick.value = Date.now()
+                checkFinishedCountdowns(timerTick.value)
                 stopwatchInterval = setInterval(() => {
                     timerTick.value = Date.now()
+                    checkFinishedCountdowns(timerTick.value)
                 }, 1000)
             } else if (!running && stopwatchInterval) {
                 clearInterval(stopwatchInterval)
@@ -9324,6 +9510,7 @@ export default {
             if (!targetRows.length) return
             const nextVal = !areAllColumnCheckboxesChecked(colId)
             const timerColIds = nextVal ? columns.value.filter(c => c.type === 'timer').map(c => c.id) : []
+            const cdColIds = nextVal ? columns.value.filter(c => c.type === 'countdown').map(c => c.id) : []
             const now = Date.now()
             for (const row of targetRows) {
                 row[colId] = nextVal
@@ -9338,13 +9525,26 @@ export default {
                         }
                     }
                 }
+                if (cdColIds.length) {
+                    for (const cid of cdColIds) {
+                        const current = normalizeCountdownValue(row[cid])
+                        if (current.runningSince) {
+                            row[cid] = {
+                                duration: current.duration,
+                                remaining: Math.max(0, current.remaining - Math.max(0, now - current.runningSince)),
+                                runningSince: null
+                            }
+                        }
+                    }
+                }
             }
             onDataEdited('rows')
         }
         const onCheckboxCellChange = (row, colId) => {
             if (row && row[colId]) {
                 const timerColIds = columns.value.filter(c => c.type === 'timer').map(c => c.id)
-                if (timerColIds.length) {
+                const cdColIds = columns.value.filter(c => c.type === 'countdown').map(c => c.id)
+                if (timerColIds.length || cdColIds.length) {
                     const now = Date.now()
                     for (const tid of timerColIds) {
                         const current = normalizeTimerValue(row[tid])
@@ -9355,7 +9555,113 @@ export default {
                             }
                         }
                     }
+                    for (const cid of cdColIds) {
+                        const current = normalizeCountdownValue(row[cid])
+                        if (current.runningSince) {
+                            row[cid] = {
+                                duration: current.duration,
+                                remaining: Math.max(0, current.remaining - Math.max(0, now - current.runningSince)),
+                                runningSince: null
+                            }
+                        }
+                    }
                 }
+            }
+            onDataEdited('rows')
+        }
+        const toggleRowCountdown = (row, colId) => {
+            const now = Date.now()
+            const current = normalizeCountdownValue(row[colId])
+            if (current.runningSince) {
+                row[colId] = {
+                    duration: current.duration,
+                    remaining: Math.max(0, current.remaining - Math.max(0, now - current.runningSince)),
+                    runningSince: null
+                }
+                onDataEdited('rows')
+                return
+            }
+            const nextRem = current.remaining > 0 ? current.remaining : current.duration
+            if (nextRem <= 0) {
+                const el = inputRefs.value[`${row.id}-${colId}`]
+                if (el && typeof el.focus === 'function') el.focus()
+                return
+            }
+            row[colId] = { duration: current.duration, remaining: nextRem, runningSince: now }
+            timerTick.value = now
+            onDataEdited('rows')
+        }
+        const resetRowCountdown = (row, colId) => {
+            const current = normalizeCountdownValue(row[colId])
+            if (current.duration === 0 && current.remaining === 0 && !current.runningSince) return
+            if (current.runningSince || current.remaining !== current.duration) {
+                row[colId] = { duration: current.duration, remaining: current.duration, runningSince: null }
+            } else {
+                row[colId] = createEmptyCountdown()
+            }
+            onDataEdited('rows')
+        }
+        const startCountdownManualEdit = (row, colId) => {
+            editingTimerKey.value = `${row.id}-${colId}`
+            editingTimerDraft.value = formatTimerMs(getCountdownRemainingMs(row[colId], Date.now()))
+        }
+        const commitCountdownManualEdit = (row, colId) => {
+            const key = `${row.id}-${colId}`
+            if (editingTimerKey.value !== key) return
+            const ms = parseTimerDurationMs(editingTimerDraft.value)
+            row[colId] = { duration: ms, remaining: ms, runningSince: null }
+            editingTimerKey.value = null
+            editingTimerDraft.value = ''
+            timerTick.value = Date.now()
+            onDataEdited('rows')
+        }
+        const hasRunningCountdownInColumn = (colId) => {
+            return filteredRows.value.some(row => isCountdownRunning(row?.[colId]))
+        }
+        const toggleAllColumnCountdowns = (colId) => {
+            const targetRows = filteredRows.value
+            if (!targetRows.length) return
+            const now = Date.now()
+            const anyRunning = targetRows.some(row => isCountdownRunning(row?.[colId], now))
+            let changed = false
+            if (anyRunning) {
+                for (const row of targetRows) {
+                    const current = normalizeCountdownValue(row[colId])
+                    if (current.runningSince) {
+                        row[colId] = {
+                            duration: current.duration,
+                            remaining: Math.max(0, current.remaining - Math.max(0, now - current.runningSince)),
+                            runningSince: null
+                        }
+                        changed = true
+                    }
+                }
+            } else {
+                const checkboxColIds = columns.value.filter(c => c.type === 'checkbox').map(c => c.id)
+                for (const row of targetRows) {
+                    if (checkboxColIds.length && checkboxColIds.some(cid => Boolean(row[cid]))) continue
+                    const current = normalizeCountdownValue(row[colId])
+                    const nextRem = current.remaining > 0 ? current.remaining : current.duration
+                    if (!current.runningSince && nextRem > 0) {
+                        row[colId] = { duration: current.duration, remaining: nextRem, runningSince: now }
+                        changed = true
+                    }
+                }
+                if (changed) timerTick.value = now
+            }
+            if (changed) onDataEdited('rows')
+        }
+        const resetAllColumnCountdowns = async (colId) => {
+            const targetRows = filteredRows.value
+            const hasAny = targetRows.some(row => {
+                const cur = normalizeCountdownValue(row[colId])
+                return cur.runningSince || cur.remaining !== cur.duration || cur.duration > 0
+            })
+            if (!hasAny) return
+            if (!await showConfirm(translate('Reset all countdowns?'))) return
+            for (const row of targetRows) {
+                const cur = normalizeCountdownValue(row[colId])
+                row[colId] = { duration: cur.duration, remaining: cur.duration, runningSince: null }
             }
             onDataEdited('rows')
         }
@@ -10439,6 +10745,7 @@ export default {
                             closeActionMenu,
                             columns,
                             createEmptyTimer,
+                            createEmptyCountdown,
                             currentStorageKey,
                             db,
                             debouncedSave,
@@ -10454,6 +10761,8 @@ export default {
                             getRowNumericValue,
                             getSheetSyncSnapshot,
                             getTimerElapsedMs,
+                            getCountdownRemainingMs,
+                            isCountdownRunning,
                             googleAccessToken,
                             googleCalendarList,
                             googleCalendarPullId,
@@ -10488,6 +10797,7 @@ export default {
                             normalizeTags,
                             normalizeTimeString,
                             normalizeTimerValue,
+                            normalizeCountdownValue,
                             onDataEdited,
                             parseGcalWorkspaceData,
                             parseYmd,
@@ -11014,6 +11324,13 @@ export default {
                 }
                 if (newColType.value === 'barcode') existingCol.barcodeFormat = newBarcodeFormat.value
                 else delete existingCol.barcodeFormat
+                if (newColType.value === 'countdown') {
+                    const defMs = parseTimerDurationMs(newCountdownDefault.value)
+                    if (defMs > 0) existingCol.defaultCountdownMs = defMs
+                    else delete existingCol.defaultCountdownMs
+                } else {
+                    delete existingCol.defaultCountdownMs
+                }
                 if (newColType.value === 'autonumber') {
                     existingCol.autoPrefix = newAutoNumPrefix.value || ''
                     const startNum = Number(newAutoNumStart.value)
@@ -11178,6 +11495,9 @@ export default {
                 const startNum = Number(newAutoNumStart.value)
                 newColData.autoStart = Number.isFinite(startNum) && startNum >= 0 ? Math.floor(startNum) : 1
                 newColData.autoPad = Math.min(12, Math.max(0, Math.floor(Number(newAutoNumPad.value) || 0)))
+            } else if (newColType.value === 'countdown') {
+                const defMs = parseTimerDurationMs(newCountdownDefault.value)
+                if (defMs > 0) newColData.defaultCountdownMs = defMs
             }
 
             if (newColType.value === 'translate' || newColType.value === 'ai' || newColType.value === 'exchange' || newColType.value === 'stock' || (newColType.value === 'weather' && newColData.sourceCol)) {
@@ -11199,6 +11519,7 @@ export default {
                     else if (newColType.value === 'photo' || newColType.value === 'tags' || newColType.value === 'attachment') row[newColId] = []
                     else if (newColType.value === 'rating' || newColType.value === 'progress') row[newColId] = 0
                     else if (newColType.value === 'timer') row[newColId] = createEmptyTimer()
+                    else if (newColType.value === 'countdown') row[newColId] = createEmptyCountdown(newColData.defaultCountdownMs || 0)
                     else if (newColType.value === 'color') row[newColId] = '#3b82f6'
                     else if (newColType.value === 'autonumber') row[newColId] = formatAutoNumber(newColData, (newColData.autoStart ?? 1) + rowIdx)
                     else row[newColId] = ''
@@ -11231,6 +11552,7 @@ export default {
             newAutoNumPrefix.value = ''
             newAutoNumStart.value = 1
             newAutoNumPad.value = 0
+            newCountdownDefault.value = '05:00'
             if (newColData.type === 'date') hasDateColumn.value = true
             if (newColData.type === 'translate' && (hasBuiltInBrowserTranslator() || canGoogleSheetsTranslate.value)) {
                 translateColumnRows(newColData, { force: true, interactive: true })
@@ -11696,6 +12018,7 @@ export default {
                 else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
                 else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                 else if (col.type === 'timer') newRow[col.id] = createEmptyTimer()
+                else if (col.type === 'countdown') newRow[col.id] = createEmptyCountdown(col.defaultCountdownMs || 0)
                 else if (col.type === 'color') newRow[col.id] = '#3b82f6'
                 else if (col.type === 'checkbox') newRow[col.id] = false
                 else if (!isCalcType(col.type)) newRow[col.id] = col.type === 'number' ? null : ''
@@ -11857,6 +12180,9 @@ export default {
                 }
                 if (col.type === 'timer') {
                     return normalizeTimerValue(rawVal)
+                }
+                if (col.type === 'countdown') {
+                    return normalizeCountdownValue(rawVal)
                 }
                 return String(rawVal).trim()
             }
@@ -12777,6 +13103,7 @@ export default {
                             columnTotals,
                             columns,
                             createEmptyTimer,
+                            createEmptyCountdown,
                             currentStorageKey,
                             db,
                             decompressFromBase64,
@@ -12791,6 +13118,8 @@ export default {
                             getNextColId,
                             getRowNumericValue,
                             getTimerElapsedMs,
+                            getCountdownRemainingMs,
+                            isCountdownRunning,
                             gistId,
                             githubToken,
                             globalNotes,
@@ -12805,6 +13134,7 @@ export default {
                             isProcessing,
                             normalizeTags,
                             normalizeTimerValue,
+                            normalizeCountdownValue,
                             onDataEdited,
                             outputToScreen,
                             outputType,
@@ -16560,56 +16890,87 @@ export default {
         const COLUMN_READ_INTERVAL = 1000
         const columnReadAloud = reactive({ active: false, timer: null })
 
-        let quizAutoTimerTarget = null
-        const getQuizTimerCol = () => columns.value.find(c => c.type === 'timer') || null
+        let quizAutoTimerTargets = []
+        const getQuizTimerCols = () => columns.value.filter(c => c.type === 'timer' || c.type === 'countdown')
         const stopQuizAutoTimer = (rowId = null) => {
-            const targets = []
-            if (quizAutoTimerTarget) targets.push(quizAutoTimerTarget)
+            const targetMap = new Map()
+            for (const t of quizAutoTimerTargets) {
+                targetMap.set(`${t.rowId}::${t.colId}`, t)
+            }
             if (rowId != null) {
-                const timerCol = getQuizTimerCol()
-                if (timerCol && (!quizAutoTimerTarget || quizAutoTimerTarget.rowId !== rowId || quizAutoTimerTarget.colId !== timerCol.id)) {
-                    targets.push({ rowId, colId: timerCol.id })
+                for (const col of getQuizTimerCols()) {
+                    targetMap.set(`${rowId}::${col.id}`, { rowId, colId: col.id, type: col.type })
                 }
             }
-            quizAutoTimerTarget = null
-            if (!targets.length) return
+            quizAutoTimerTargets = []
+            if (!targetMap.size) return
             const now = Date.now()
             let changed = false
-            for (const target of targets) {
+            for (const target of targetMap.values()) {
                 const row = rows.value.find(r => r.id === target.rowId)
                 if (!row) continue
-                const current = normalizeTimerValue(row[target.colId])
-                if (current.runningSince) {
-                    row[target.colId] = {
-                        elapsed: current.elapsed + Math.max(0, now - current.runningSince),
-                        runningSince: null
+                if (target.type === 'countdown') {
+                    const current = normalizeCountdownValue(row[target.colId])
+                    if (current.runningSince) {
+                        row[target.colId] = {
+                            duration: current.duration,
+                            remaining: Math.max(0, current.remaining - Math.max(0, now - current.runningSince)),
+                            runningSince: null
+                        }
+                        changed = true
                     }
-                    changed = true
+                } else {
+                    const current = normalizeTimerValue(row[target.colId])
+                    if (current.runningSince) {
+                        row[target.colId] = {
+                            elapsed: current.elapsed + Math.max(0, now - current.runningSince),
+                            runningSince: null
+                        }
+                        changed = true
+                    }
                 }
             }
             if (changed) onDataEdited('rows')
         }
-        const startQuizAutoTimerForRow = (rowId) => {
-            if (!columnReadAloud.active || !cellTextModal.value.isOpen || cellTextModal.value.colType !== 'answer') return
-            const timerCol = getQuizTimerCol()
-            if (!timerCol) return
+        const startQuizAutoTimerForRow = (rowId, { force = false } = {}) => {
+            if ((!force && !columnReadAloud.active) || !cellTextModal.value.isOpen || cellTextModal.value.colType !== 'answer') return
+            const timerCols = getQuizTimerCols()
+            if (!timerCols.length) return
             const row = rows.value.find(r => r.id === rowId)
             if (!row) return
-            if (quizAutoTimerTarget && (quizAutoTimerTarget.rowId !== row.id || quizAutoTimerTarget.colId !== timerCol.id)) {
+            if (quizAutoTimerTargets.some(t => t.rowId !== row.id)) {
                 stopQuizAutoTimer()
             }
-            const current = normalizeTimerValue(row[timerCol.id])
-            if (!current.runningSince) {
-                const now = Date.now()
-                row[timerCol.id] = {
-                    elapsed: current.elapsed,
-                    runningSince: now
+            const now = Date.now()
+            let changed = false
+            const nextTargets = []
+            for (const col of timerCols) {
+                if (col.type === 'countdown') {
+                    const current = normalizeCountdownValue(row[col.id])
+                    if (!current.runningSince) {
+                        const baseDur = current.duration > 0 ? current.duration : (col.defaultCountdownMs || 0)
+                        const nextRem = current.remaining > 0 ? current.remaining : baseDur
+                        if (nextRem > 0) {
+                            row[col.id] = { duration: baseDur, remaining: nextRem, runningSince: now }
+                            changed = true
+                            nextTargets.push({ rowId: row.id, colId: col.id, type: 'countdown' })
+                        }
+                    } else {
+                        nextTargets.push({ rowId: row.id, colId: col.id, type: 'countdown' })
+                    }
+                } else {
+                    const current = normalizeTimerValue(row[col.id])
+                    if (!current.runningSince) {
+                        row[col.id] = { elapsed: current.elapsed, runningSince: now }
+                        changed = true
+                    }
+                    nextTargets.push({ rowId: row.id, colId: col.id, type: 'timer' })
                 }
+            }
+            quizAutoTimerTargets = nextTargets
+            if (changed) {
                 timerTick.value = now
-                quizAutoTimerTarget = { rowId: row.id, colId: timerCol.id }
                 onDataEdited('rows')
-            } else {
-                quizAutoTimerTarget = { rowId: row.id, colId: timerCol.id }
             }
         }
 
@@ -16707,16 +17068,21 @@ export default {
             if (nextVal === prevVal) return
             const hasAnswer = Boolean(String(nextVal || '').trim())
             let spokenAnswer = false
-            if (columnReadAloud.active && hasAnswer && window.speechSynthesis) {
+            if (hasAnswer && window.speechSynthesis) {
                 let answerSpeech = ''
                 if (cellTextModal.value.answerStyle === 'boolean') {
-                    answerSpeech = nextVal === 'O' ? translate('True') : (nextVal === 'X' ? translate('False') : String(nextVal))
+                    answerSpeech = formatBooleanAnswerSpeech(nextVal)
                 } else if (cellTextModal.value.answerStyle === 'choice') {
-                    const opt = cellTextModal.value.answerOptions?.find(o => o.value.toLowerCase() === String(nextVal).trim().toLowerCase())
-                    answerSpeech = opt?.label || String(nextVal)
+                    const rawKey = String(nextVal).trim()
+                    const opt = cellTextModal.value.answerOptions?.find(o => o.value.toLowerCase() === rawKey.toLowerCase())
+                    const extracted = extractAnswerChoiceSpeech(cellTextModal.value.sourceValue, rawKey)
+                    answerSpeech = (opt?.label && opt.label.trim() !== rawKey)
+                        ? opt.label
+                        : (extracted || opt?.label || rawKey)
                 } else {
                     answerSpeech = String(nextVal)
                 }
+                answerSpeech = formatBooleanAnswerSpeech(answerSpeech)
                 if (answerSpeech.trim()) {
                     speakCellTextModalForced(answerSpeech.trim())
                     spokenAnswer = true
@@ -16724,15 +17090,15 @@ export default {
             }
             const ev = cellTextModalAnswerEval.value
             if (!ev?.isGraded) {
-                if (columnReadAloud.active && hasAnswer) {
+                if (hasAnswer) {
                     stopQuizAutoTimer(cellTextModal.value.rowId)
-                    scheduleAnswerAutoAdvance(cellTextModal.value.rowId, spokenAnswer)
+                    if (columnReadAloud.active) scheduleAnswerAutoAdvance(cellTextModal.value.rowId, spokenAnswer)
                 }
                 return
             }
             if (ev.status === 'correct') {
                 playAnswerSound(true)
-                if (columnReadAloud.active) stopQuizAutoTimer(cellTextModal.value.rowId)
+                stopQuizAutoTimer(cellTextModal.value.rowId)
                 scheduleAnswerAutoAdvance(cellTextModal.value.rowId, spokenAnswer)
             } else if (ev.status === 'wrong') {
                 playAnswerSound(false)
@@ -16752,7 +17118,7 @@ export default {
                 if (cur.status === 'correct' && prev?.status !== 'correct') {
                     stopCellTextSpeaking()
                     playAnswerSound(true)
-                    if (columnReadAloud.active) stopQuizAutoTimer(cur.rowId)
+                    stopQuizAutoTimer(cur.rowId)
                     const ans = String(cellTextModal.value.value || '').trim()
                     const spoken = Boolean(columnReadAloud.active && ans && window.speechSynthesis)
                     if (spoken) speakCellTextModalForced(ans)
@@ -17537,6 +17903,7 @@ export default {
                             else if (colType === 'rating') newVal = Math.min(5, Math.max(0, Math.round(Number(newVal) || 0)))
                             else if (colType === 'progress') newVal = clampProgress(newVal)
                             else if (colType === 'timer') newVal = normalizeTimerValue(newVal)
+                            else if (colType === 'countdown') newVal = normalizeCountdownValue(newVal)
 
                             if (newRows[actualIndex][colId] !== newVal) {
                                 newRows[actualIndex][colId] = newVal
@@ -17566,6 +17933,7 @@ export default {
                             else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
                             else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                             else if (col.type === 'timer') newRow[col.id] = createEmptyTimer()
+                else if (col.type === 'countdown') newRow[col.id] = createEmptyCountdown(col.defaultCountdownMs || 0)
                             else if (col.type === 'color') newRow[col.id] = '#3b82f6'
                             else if (col.type === 'checkbox') newRow[col.id] = false
                             else if (col.type === 'date') newRow[col.id] = todayDate
@@ -17598,6 +17966,8 @@ export default {
                                     finalVal = clampProgress(finalVal)
                                 } else if (colType === 'timer') {
                                     finalVal = normalizeTimerValue(finalVal)
+                                } else if (colType === 'countdown') {
+                                    finalVal = normalizeCountdownValue(finalVal)
                                 } else if (cells.length === 1 && ['text', 'category', 'number'].includes(colType)) {
                                     const mixedMatch = finalVal.match(/^(.*?[^\d\s])\s*(\d+(?:\.\d+)?)\s*$/)
                                     if (mixedMatch) {
@@ -17858,6 +18228,8 @@ export default {
                         cellValue = getAttachmentNames(filteredRows.value[r][colId]).join(', ')
                     } else if (columns.value[c].type === 'timer') {
                         cellValue = formatTimerMs(getTimerElapsedMs(filteredRows.value[r]?.[colId], Date.now()))
+                    } else if (columns.value[c].type === 'countdown') {
+                        cellValue = formatTimerMs(getCountdownRemainingMs(filteredRows.value[r]?.[colId], Date.now()))
                     }
                     rowData.push(cellValue)
                 }
@@ -17931,6 +18303,7 @@ export default {
                             if (colType === 'tags' || colType === 'photo' || colType === 'attachment') filteredRows.value[r][colId] = []
                             else if (colType === 'rating' || colType === 'progress') filteredRows.value[r][colId] = 0
                             else if (colType === 'timer') filteredRows.value[r][colId] = createEmptyTimer()
+                            else if (colType === 'countdown') filteredRows.value[r][colId] = createEmptyCountdown()
                             else if (colType === 'checkbox') filteredRows.value[r][colId] = false
                             else filteredRows.value[r][colId] = ''
                             if (colType === 'translate' || colType === 'ai') onTranslateCellInput(filteredRows.value[r], columns.value[c])
@@ -18538,7 +18911,7 @@ export default {
             googleVisionKey, googleBooksKey, hasDateColumn, isAutoSyncEnabled, isCalcType, isCalendarPushEnabled, isDark, isGoogleCalendarListLoading,
             isGoogleCalendarOverlayEnabled, isGoogleCalendarSyncing, isGoogleCalendarWritable, isSheetSnapshotEnabled,
             fetchGoogleCalendarList, openGcalWorkspace, syncGoogleCalendarToWorkspace, 
-            isInsertBeforeFutureEnabled, isPrinting, isSettingsOpen, isVoiceEnabled, newBarcodeFormat, 
+            isInsertBeforeFutureEnabled, isPrinting, isSettingsOpen, isVoiceEnabled, newBarcodeFormat, newCountdownDefault, 
             newAnswerWorkspace, newAnswerColId, newAnswerKeyColId, newAnswerTargetKeyColId, newAnswerGradingMode,
             newAnswerInputStyle, newAnswerOptionsColId,
             answerWorkspaceCols, answerWorkspaceOptions, answerKeySourceColumns, createAnswerWorkspaceForCol,
@@ -18658,6 +19031,7 @@ export default {
             newColLabel,
             newColType,
             newBarcodeFormat,
+            newCountdownDefault,
             newAnswerWorkspace,
             newAnswerColId,
             newAnswerKeyColId,
@@ -18900,6 +19274,17 @@ export default {
             getTimerElapsedMs,
             formatTimerMs,
             toggleRowTimer,
+            normalizeCountdownValue,
+            getCountdownRemainingMs,
+            isCountdownRunning,
+            isCountdownFinished,
+            toggleRowCountdown,
+            resetRowCountdown,
+            startCountdownManualEdit,
+            commitCountdownManualEdit,
+            hasRunningCountdownInColumn,
+            toggleAllColumnCountdowns,
+            resetAllColumnCountdowns,
             hasRunningTimerInColumn,
             toggleAllColumnTimers,
             resetAllColumnTimers,

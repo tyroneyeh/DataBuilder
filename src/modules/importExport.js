@@ -9,6 +9,7 @@ export function createImportExportModule(ctx) {
         columnTotals,
         columns,
         createEmptyTimer,
+        createEmptyCountdown,
         currentStorageKey,
         db,
         decompressFromBase64,
@@ -23,6 +24,7 @@ export function createImportExportModule(ctx) {
         getNextColId,
         getRowNumericValue,
         getTimerElapsedMs,
+        getCountdownRemainingMs,
         gistId,
         githubToken,
         globalNotes,
@@ -37,6 +39,7 @@ export function createImportExportModule(ctx) {
         isProcessing,
         normalizeTags,
         normalizeTimerValue,
+        normalizeCountdownValue,
         onDataEdited,
         outputToScreen,
         outputType,
@@ -184,6 +187,8 @@ export function createImportExportModule(ctx) {
                 cleanRow[col.label] = clampProgress(row[col.id])
             } else if (col.type === 'timer') {
                 cleanRow[col.label] = formatTimerMs(getTimerElapsedMs(row[col.id], Date.now()))
+            } else if (col.type === 'countdown') {
+                cleanRow[col.label] = formatTimerMs(getCountdownRemainingMs(row[col.id], Date.now()))
             } else if (col.type === 'tags') {
                 cleanRow[col.label] = normalizeTags(row[col.id])
             } else if (col.type === 'date' || col.type === 'time') {
@@ -278,6 +283,8 @@ export function createImportExportModule(ctx) {
                     rowData.push(clampProgress(row[col.id]))
                 } else if (col.type === 'timer') {
                     rowData.push(formatTimerMs(getTimerElapsedMs(row[col.id], Date.now())))
+                } else if (col.type === 'countdown') {
+                    rowData.push(formatTimerMs(getCountdownRemainingMs(row[col.id], Date.now())))
                 } else if (col.type === 'tags') {
                     rowData.push(normalizeTags(row[col.id]).join(', '))
                 } else if (col.type === 'photo') {
@@ -566,6 +573,8 @@ export function createImportExportModule(ctx) {
                         newRow[col.id] = clampProgress(val)
                     } else if (col.type === 'timer') {
                         newRow[col.id] = normalizeTimerValue(val)
+                    } else if (col.type === 'countdown') {
+                        newRow[col.id] = normalizeCountdownValue(val)
                     } else if (col.type === 'tags') {
                         newRow[col.id] = normalizeTags(val)
                     } else if (col.type === 'date') {
@@ -590,6 +599,8 @@ export function createImportExportModule(ctx) {
                     newRow[col.id] = 0
                 } else if (col.type === 'timer') {
                     newRow[col.id] = createEmptyTimer()
+                } else if (col.type === 'countdown') {
+                    newRow[col.id] = createEmptyCountdown(col.defaultCountdownMs || 0)
                 } else if (col.type === 'tags' || col.type === 'photo' || col.type === 'attachment') {
                     newRow[col.id] = []
                 } else if (col.type === 'color') {

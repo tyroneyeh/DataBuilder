@@ -16,6 +16,7 @@ export function createGoogleSyncModule(ctx) {
         closeActionMenu,
         columns,
         createEmptyTimer,
+        createEmptyCountdown,
         currentStorageKey,
         db,
         debouncedSave,
@@ -31,6 +32,8 @@ export function createGoogleSyncModule(ctx) {
         getRowNumericValue,
         getSheetSyncSnapshot,
         getTimerElapsedMs,
+        getCountdownRemainingMs,
+        isCountdownRunning,
         googleAccessToken,
         googleCalendarList,
         googleCalendarPullId,
@@ -62,6 +65,7 @@ export function createGoogleSyncModule(ctx) {
         normalizeTags,
         normalizeTimeString,
         normalizeTimerValue,
+        normalizeCountdownValue,
         onDataEdited,
         parseGcalWorkspaceData,
         parseYmd,
@@ -140,6 +144,8 @@ export function createGoogleSyncModule(ctx) {
                         val = clampProgress(val)
                     } else if (col.type === 'timer') {
                         val = normalizeTimerValue(val)
+                    } else if (col.type === 'countdown') {
+                        val = normalizeCountdownValue(val)
                     } else if (col.type === 'time') {
                         val = normalizeTimeString(val)
                     } else if (col.type === 'checkbox') {
@@ -153,6 +159,7 @@ export function createGoogleSyncModule(ctx) {
                     else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
                     else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                     else if (col.type === 'timer') newRow[col.id] = createEmptyTimer()
+                    else if (col.type === 'countdown') newRow[col.id] = createEmptyCountdown(col.defaultCountdownMs || 0)
                     else if (col.type === 'color') newRow[col.id] = '#3b82f6'
                     else newRow[col.id] = ''
                 }
@@ -1425,6 +1432,8 @@ export function createGoogleSyncModule(ctx) {
                 if (Number(val) > 0) return true
             } else if (col.type === 'timer') {
                 if (getTimerElapsedMs(val) > 0 || isTimerRunning(val)) return true
+            } else if (col.type === 'countdown') {
+                if (getCountdownRemainingMs(val) > 0 || isCountdownRunning(val) || normalizeCountdownValue(val).duration > 0) return true
             } else if (col.type === 'number') {
                 if (val !== null && val !== '' && val !== undefined && Number(val) !== 0) return true
             } else if (isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') {
