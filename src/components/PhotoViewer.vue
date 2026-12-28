@@ -6,7 +6,7 @@
     @touchend="$emit('touchEnd', $event)">
 
     <button
-        v-if="canStep(-1)"
+        v-if="!albumMode && canStep(-1)"
         @click.stop="$emit('step', -1)"
         class="absolute left-4 top-1/2 -translate-y-1/2 text-white hover:text-blue-400 transition-colors bg-black/40 hover:bg-black/70 rounded-full p-2 z-10"
     >
@@ -24,7 +24,7 @@
         />
     </template>
 
-    <div v-else class="w-full max-w-3xl h-[80vh] overflow-y-auto rounded-xl bg-black/40 p-3" @click.stop>
+    <div v-else class="w-full max-w-3xl h-[80vh] overflow-y-auto touch-pan-y rounded-xl bg-black/40 p-3" @click.stop @touchstart.stop @touchend.stop>
         <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
             <button
                 v-for="item in albumItems"
@@ -42,7 +42,7 @@
     </div>
 
     <button
-        v-if="canStep(1)"
+        v-if="!albumMode && canStep(1)"
         @click.stop="$emit('step', 1)"
         class="absolute right-4 top-1/2 -translate-y-1/2 text-white hover:text-blue-400 transition-colors bg-black/40 hover:bg-black/70 rounded-full p-2 z-10"
     >
@@ -162,7 +162,7 @@ export default {
             if (!isCoarsePointer) scheduleStripHide()
         }
         const rootRef = ref(null)
-        const albumMode = ref(false)
+        const albumMode = ref(Boolean(props.viewer.initialAlbumMode))
         const selectFromAlbum = (item) => {
             albumMode.value = false
             $emit('select', item)

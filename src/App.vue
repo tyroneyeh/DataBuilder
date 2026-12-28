@@ -433,7 +433,7 @@
                         :title="isCalcType(col.type) && getCalcFormulaText(col) ? col.label + ': ' + getCalcFormulaText(col) : col.label"
                         :data-tooltip="isCalcType(col.type) && getCalcFormulaText(col) ? col.label + ': ' + getCalcFormulaText(col) : ''"
                         class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 flex items-center justify-end gap-1 text-right text-gray-500 dark:text-gray-400 font-bold text-sm transition-colors"
-                        :class="{'cursor-pointer hover:text-blue-600 dark:hover:text-blue-400': ['category', 'number', 'book'].includes(col.type) || isCellTextExpandable(col.type)}"
+                        :class="{'cursor-pointer hover:text-blue-600 dark:hover:text-blue-400': ['category', 'number', 'photo', 'book'].includes(col.type) || isCellTextExpandable(col.type)}"
                     >
                         <span class="truncate">{{ col.label }}</span>
                         <span v-if="['category', 'number', 'photo', 'book'].includes(col.type)" class="w-3 text-center text-xs opacity-50 shrink-0">▼</span>
@@ -4061,8 +4061,7 @@ export default {
             } else if (col.type === 'number') {
                 openCalculatorModal(row, col)
             } else if (col.type === 'photo') {
-                const key = `${row.id}-${col.id}`
-                expandedPhotoCells.value[key] = !expandedPhotoCells.value[key]
+                openPhotoColumnModal(row, col)
             } else if (col.type === 'book') {
                 openBookInfoModal(row, col)
             } else if (isCellTextExpandable(col.type)) {
@@ -15546,9 +15545,53 @@ export default {
                 urls,
                 currentIndex,
                 rowId: context?.rowId || null,
-                colId: context?.colId || null
+                colId: context?.colId || null,
+                initialAlbumMode: Boolean(context?.albumMode)
             }
             refreshPhotoViewerLists()
+        }
+
+        const openPhotoColumnModal = (row, col) => {
+            if (!col || col.type !== 'photo') return
+            const list = filteredRows.value
+            const curIdx = list.findIndex(r => r.id === row?.id)
+            let targetRow = null
+            let targetPhotos = getPhotoViewerRowPhotos(row, col.id)
+            if (targetPhotos.length) {
+                targetRow = row
+            } else {
+                const startIdx = curIdx >= 0 ? curIdx - 1 : list.length - 1
+                for (let i = startIdx; i >= 0; i--) {
+                    const photos = getPhotoViewerRowPhotos(list[i], col.id)
+                    if (photos.length) {
+                        targetRow = list[i]
+                        targetPhotos = photos
+                        break
+                    }
+                }
+                if (!targetRow) {
+                    const nextStart = curIdx >= 0 ? curIdx + 1 : 0
+                    for (let i = nextStart; i < list.length; i++) {
+                        const photos = getPhotoViewerRowPhotos(list[i], col.id)
+                        if (photos.length) {
+                            targetRow = list[i]
+                            targetPhotos = photos
+                            break
+                        }
+                    }
+                }
+            }
+            if (!targetRow || !targetPhotos.length) return
+            let totalPhotos = 0
+            for (const r of list) {
+                totalPhotos += getPhotoViewerRowPhotos(r, col.id).length
+                if (totalPhotos > 1) break
+            }
+            viewPhoto(targetPhotos, 0, {
+                rowId: targetRow.id,
+                colId: col.id,
+                albumMode: totalPhotos > 1
+            })
         }
 
         const getPhotoViewerRowPhotos = (row, colId) => {
