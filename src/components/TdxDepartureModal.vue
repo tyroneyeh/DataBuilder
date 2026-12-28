@@ -556,6 +556,8 @@ export default {
         let alertAudioCtx = null
         let alertRepeatTimer = null
         let alertAutoStopTimer = null
+        let alertTargetItemKey = ''
+        let pipShakeTimer = null
         let lastAlertFiredKey = ''
         let lastFixedAlertFiredKey = ''
 
@@ -603,6 +605,7 @@ export default {
         const stopStandbyAlert = () => {
             isAlertRinging.value = false
             alertReason.value = ''
+            alertTargetItemKey = ''
             if (alertRepeatTimer) {
                 clearInterval(alertRepeatTimer)
                 alertRepeatTimer = null
@@ -611,23 +614,30 @@ export default {
                 clearTimeout(alertAutoStopTimer)
                 alertAutoStopTimer = null
             }
+            if (pipShakeTimer) {
+                clearInterval(pipShakeTimer)
+                pipShakeTimer = null
+            }
             if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
                 try { navigator.vibrate(0) } catch {}
             }
         }
 
-        const startStandbyAlert = (durationMs = 30000, reason = '') => {
+        const startStandbyAlert = (durationMs = 0, reason = '', targetItemKey = '') => {
             stopStandbyAlert()
             isAlertRinging.value = true
             alertReason.value = reason
+            alertTargetItemKey = targetItemKey || ''
             fireAlertPulse()
             alertRepeatTimer = setInterval(() => {
                 if (!isAlertRinging.value) return
                 fireAlertPulse()
             }, 2400)
-            alertAutoStopTimer = setTimeout(() => {
-                stopStandbyAlert()
-            }, durationMs)
+            if (durationMs > 0) {
+                alertAutoStopTimer = setTimeout(() => {
+                    stopStandbyAlert()
+                }, durationMs)
+            }
         }
 
         const toggleAlertMenu = () => {
@@ -680,7 +690,8 @@ export default {
                         const fixedKey = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}@${fixedTime}`
                         if (lastFixedAlertFiredKey !== fixedKey) {
                             lastFixedAlertFiredKey = fixedKey
-                            startStandbyAlert(30000, fixedTime)
+                            const curKey = standbyFocus.value ? standbyItemKey(standbyFocus.value) : ''
+                            startStandbyAlert(0, fixedTime, curKey)
                             return
                         }
                     }
@@ -694,10 +705,11 @@ export default {
             if (ts == null) return
             const remainMs = ts - standbyNow.value
             if (remainMs < 0 || remainMs > mins * 60000) return
-            const key = `${standbyItemKey(focus)}@${mins}`
+            const itemKey = standbyItemKey(focus)
+            const key = `${itemKey}@${mins}`
             if (lastAlertFiredKey === key) return
             lastAlertFiredKey = key
-            startStandbyAlert(30000, focus.departure || `${mins}m`)
+            startStandbyAlert(0, focus.departure || `${mins}m`, itemKey)
         }
 
         const standbyActive = computed(() => Boolean(props.modal.isOpen))
@@ -972,6 +984,17 @@ export default {
             ctx.fillText(dispTitle, W - 24, 22)
 
             if (focus) {
+                const shaking = isAlertRinging.value && alertConfig.value.shake
+                if (shaking) {
+                    const phase = ((Date.now() % 550) / 550) * Math.PI * 2
+                    const dx = Math.sin(phase * 2) * 14
+                    const dy = Math.cos(phase * 3) * 5
+                    const rot = Math.sin(phase * 2) * 0.025
+                    ctx.save()
+                    ctx.translate(W / 2 + dx, 162 + dy)
+                    ctx.rotate(rot)
+                    ctx.translate(-W / 2, -162)
+                }
                 const metaParts = []
                 if (focus.type) metaParts.push(focus.type)
                 if (focus.trainNo) metaParts.push(`#${focus.trainNo}`)
@@ -996,6 +1019,7 @@ export default {
                 ctx.fillStyle = '#d1d5db'
                 ctx.textBaseline = 'top'
                 ctx.fillText(depLine, W / 2, 234)
+                if (shaking) ctx.restore()
             } else {
                 ctx.font = '600 28px system-ui, -apple-system, sans-serif'
                 ctx.fillStyle = '#6b7280'
@@ -1115,6 +1139,7 @@ export default {
             const title = props.modal.title || props.modal.query || 'TDX'
             doc.title = focus ? `${standbyCountdown(focus) || focus.departure} · ${title}` : title
             const ringCls = isAlertRinging.value ? 'ringing' : ''
+            const shakeCls = isAlertRinging.value && alertConfig.value.shake ? ' shaking' : ''
             const heroHtml = focus
                 ? `<div class="meta"><span>${escHtml(title)}</span>${focus.type ? `<span class="dim">${escHtml(focus.type)}</span>` : ''}${focus.trainNo ? `<span class="dim mono">#${escHtml(focus.trainNo)}</span>` : ''}${focus.delayMinutes > 0 ? `<span class="delay">+${focus.delayMinutes}m</span>` : ''}</div>
                    <div class="countdown mono">${escHtml(standbyCountdown(focus) || focus.departure)}</div>
@@ -1140,7 +1165,7 @@ export default {
                 <button type="button" class="btn" data-act="refresh" ${props.modal.loading ? 'disabled' : ''}>🔄</button>
             </div>
             ${alertHtml}
-            <div class="hero">${heroHtml}</div>
+            <div class="hero${shakeCls}">${heroHtml}</div>
             <div class="list">${listHtml}</div>`
         }
 
@@ -1160,6 +1185,8 @@ export default {
                 .btn:disabled{opacity:.4;cursor:default}
                 .alert-btn{background:#dc2626;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer}
                 .hero{text-align:center;padding:4px 0}
+                @keyframes standby-shake{0%,100%{transform:translate3d(0,0,0) rotate(0deg)}15%{transform:translate3d(-8px,-3px,0) rotate(-1.2deg)}30%{transform:translate3d(8px,3px,0) rotate(1.2deg)}45%{transform:translate3d(-6px,2px,0) rotate(-0.8deg)}60%{transform:translate3d(6px,-2px,0) rotate(0.8deg)}75%{transform:translate3d(-3px,1px,0) rotate(-0.4deg)}}
+                .hero.shaking{animation:standby-shake 0.55s ease-in-out infinite}
                 .meta{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;font-size:12px;color:#d1d5db;margin-bottom:4px}
                 .dim{color:#9ca3af}
                 .delay{color:#fbbf24;font-size:11px;font-family:ui-monospace,monospace}
@@ -1237,7 +1264,29 @@ export default {
         }
 
         watch(
-            () => [popoutActive.value, pipActive.value, nowClock.value, standbyFocus.value, standbyItems.value, props.modal.loading, props.modal.title, isAlertRinging.value],
+            () => standbyFocus.value ? standbyItemKey(standbyFocus.value) : '',
+            (nextKey) => {
+                if (isAlertRinging.value && alertTargetItemKey && nextKey !== alertTargetItemKey) {
+                    stopStandbyAlert()
+                }
+            }
+        )
+
+        watch(
+            () => [pipActive.value, isAlertRinging.value, alertConfig.value.shake],
+            ([pip, ringing, shake]) => {
+                if (pipShakeTimer) {
+                    clearInterval(pipShakeTimer)
+                    pipShakeTimer = null
+                }
+                if (pip && ringing && shake) {
+                    pipShakeTimer = setInterval(drawPipCanvas, 50)
+                }
+            }
+        )
+
+        watch(
+            () => [popoutActive.value, pipActive.value, nowClock.value, standbyFocus.value, standbyItems.value, props.modal.loading, props.modal.title, isAlertRinging.value, alertConfig.value.shake],
             () => {
                 if (popoutActive.value) renderStandbyPopout()
                 if (pipActive.value) drawPipCanvas()
