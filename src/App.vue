@@ -5126,6 +5126,7 @@ export default {
         const heatmapViewMode = ref(localStorage.getItem('ty_heatmap_view_mode') === 'calendar' ? 'calendar' : 'heatmap')
         const heatmapRecordedDays = ref(0)
         const calendarViewMonth = ref('')
+        const calendarGranularity = ref(localStorage.getItem('ty_calendar_granularity') === 'year' ? 'year' : 'month')
         const calendarDisplayMode = ref(localStorage.getItem('ty_calendar_display_mode') === 'field' ? 'field' : 'amount')
         const calendarExpandedDates = ref(new Set())
         const calendarShowDoneItems = ref(localStorage.getItem('ty_calendar_show_done') !== '0')
@@ -13645,7 +13646,26 @@ export default {
             }
         }, { immediate: true })
 
+        const setCalendarGranularity = (mode) => {
+            if (mode !== 'year' && mode !== 'month') return
+            calendarGranularity.value = mode
+            try { localStorage.setItem('ty_calendar_granularity', mode) } catch {}
+        }
+
+        const selectCalendarMonth = (ym) => {
+            if (!/^\d{4}-\d{2}$/.test(ym)) return
+            calendarViewMonth.value = ym
+            calendarGranularity.value = 'month'
+            try { localStorage.setItem('ty_calendar_granularity', 'month') } catch {}
+        }
+
         const stepCalendarMonth = (delta) => {
+            if (calendarGranularity.value === 'year') {
+                const base = calendarMonthData.value.monthLabel
+                const [yStr, mStr] = base.split('-')
+                calendarViewMonth.value = `${Number(yStr) + delta}-${mStr}`
+                return
+            }
             const base = calendarMonthData.value.monthLabel
             const [yStr, mStr] = base.split('-')
             const d = new Date(Number(yStr), Number(mStr) - 1 + delta, 1)
@@ -14060,16 +14080,20 @@ export default {
             { immediate: true }
         )
 
-        const calendarMonthData = computed(() => {
+        const fmtCalendarYmd = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+
+        const resolveActiveCalendarMonth = () => {
             const todayStr = todayDateKey.value
             const fallbackMonth = calendarAvailableMonths.value.length > 0
                 ? calendarAvailableMonths.value[calendarAvailableMonths.value.length - 1]
                 : todayStr.substring(0, 7)
-            const activeMonth = /^\d{4}-\d{2}$/.test(calendarViewMonth.value)
+            return /^\d{4}-\d{2}$/.test(calendarViewMonth.value)
                 ? calendarViewMonth.value
                 : fallbackMonth
-            const [yearNum, monthNum] = activeMonth.split('-').map(Number)
+        }
 
+        const buildCalendarRangeData = ({ startGrid, endGrid, isInPeriod }) => {
+            const todayStr = todayDateKey.value
             const dateColId = selectedChartDateColId.value
             const amountColId = selectedChartNumColId.value
             const catColId = selectedChartCatColId.value
@@ -14084,24 +14108,15 @@ export default {
             const dailyIncome = {}
             const dailyItems = {}
             const activeDateSet = new Set()
-            let monthTotal = 0
-            let monthExpense = 0
-            let monthIncome = 0
+            let periodTotal = 0
+            let periodExpense = 0
+            let periodIncome = 0
             let maxAbsVal = 0
             let maxExpenseVal = 0
             let maxIncomeVal = 0
 
-            const firstOfMonth = new Date(yearNum, monthNum - 1, 1)
-            const lastOfMonth = new Date(yearNum, monthNum, 0)
-            const startGrid = new Date(firstOfMonth)
-            startGrid.setDate(startGrid.getDate() - startGrid.getDay())
-            const endGrid = new Date(lastOfMonth)
-            if (endGrid.getDay() !== 6) {
-                endGrid.setDate(endGrid.getDate() + (6 - endGrid.getDay()))
-            }
-            const fmtYmd = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
-            const gridStartStr = fmtYmd(startGrid)
-            const gridEndStr = fmtYmd(endGrid)
+            const gridStartStr = fmtCalendarYmd(startGrid)
+            const gridEndStr = fmtCalendarYmd(endGrid)
 
             if (dateColId) {
                 coreFilteredRows.value.forEach(row => {
@@ -14120,7 +14135,7 @@ export default {
                     }
                     const amt = countMode ? 1 : (amountColDef ? getRowNumericValue(row, amountColDef) : 0)
                     if (amt === 0) return
-                    if (cleanDateStr.startsWith(`${activeMonth}-`)) {
+                    if (isInPeriod(cleanDateStr)) {
                         activeDateSet.add(cleanDateStr)
                     }
                     if (fieldColId) {
@@ -14155,19 +14170,19 @@ export default {
 
             if (isDualMode) {
                 Object.entries(dailyExpense).forEach(([dKey, val]) => {
-                    if (!dKey.startsWith(`${activeMonth}-`)) return
-                    monthExpense += val
+                    if (!isInPeriod(dKey)) return
+                    periodExpense += val
                     if (val > maxExpenseVal) maxExpenseVal = val
                 })
                 Object.entries(dailyIncome).forEach(([dKey, val]) => {
-                    if (!dKey.startsWith(`${activeMonth}-`)) return
-                    monthIncome += val
+                    if (!isInPeriod(dKey)) return
+                    periodIncome += val
                     if (val > maxIncomeVal) maxIncomeVal = val
                 })
             } else {
                 Object.entries(dailySums).forEach(([dKey, val]) => {
-                    if (!dKey.startsWith(`${activeMonth}-`)) return
-                    monthTotal += val
+                    if (!isInPeriod(dKey)) return
+                    periodTotal += val
                     if (Math.abs(val) > maxAbsVal) maxAbsVal = Math.abs(val)
                 })
             }
@@ -14189,7 +14204,7 @@ export default {
                 const dD = d.getDate()
                 const dow = d.getDay()
                 const dateStr = `${dY}-${String(dM).padStart(2, '0')}-${String(dD).padStart(2, '0')}`
-                const inMonth = dY === yearNum && dM === monthNum
+                const inMonth = isInPeriod(dateStr)
                 const amount = dailySums[dateStr] || 0
                 const expense = dailyExpense[dateStr] || 0
                 const income = dailyIncome[dateStr] || 0
@@ -14209,6 +14224,7 @@ export default {
                 cells.push({
                     dateStr,
                     dayKey,
+                    month: dM,
                     day: dD,
                     dow,
                     inMonth,
@@ -14230,14 +14246,106 @@ export default {
             }
 
             return {
-                monthLabel: activeMonth,
                 isDualMode,
-                monthTotal,
-                monthExpense,
-                monthIncome,
-                monthNet: monthIncome - monthExpense,
+                periodTotal,
+                periodExpense,
+                periodIncome,
+                periodNet: periodIncome - periodExpense,
                 recordedDays: activeDateSet.size,
                 cells
+            }
+        }
+
+        const calendarMonthData = computed(() => {
+            const activeMonth = resolveActiveCalendarMonth()
+            const [yearNum, monthNum] = activeMonth.split('-').map(Number)
+            const firstOfMonth = new Date(yearNum, monthNum - 1, 1)
+            const lastOfMonth = new Date(yearNum, monthNum, 0)
+            const startGrid = new Date(firstOfMonth)
+            startGrid.setDate(startGrid.getDate() - startGrid.getDay())
+            const endGrid = new Date(lastOfMonth)
+            if (endGrid.getDay() !== 6) {
+                endGrid.setDate(endGrid.getDate() + (6 - endGrid.getDay()))
+            }
+            const res = buildCalendarRangeData({
+                startGrid,
+                endGrid,
+                isInPeriod: (dStr) => dStr.startsWith(`${activeMonth}-`)
+            })
+            return {
+                monthLabel: activeMonth,
+                isDualMode: res.isDualMode,
+                monthTotal: res.periodTotal,
+                monthExpense: res.periodExpense,
+                monthIncome: res.periodIncome,
+                monthNet: res.periodNet,
+                recordedDays: res.recordedDays,
+                cells: res.cells
+            }
+        })
+
+        const calendarYearData = computed(() => {
+            const activeMonth = resolveActiveCalendarMonth()
+            const yearNum = Number(activeMonth.slice(0, 4))
+            const yearLabel = String(yearNum)
+            if (calendarGranularity.value !== 'year') {
+                return {
+                    yearLabel,
+                    isDualMode: false,
+                    yearTotal: 0,
+                    yearExpense: 0,
+                    yearIncome: 0,
+                    yearNet: 0,
+                    recordedDays: 0,
+                    months: []
+                }
+            }
+            const startGrid = new Date(yearNum, 0, 1)
+            const endGrid = new Date(yearNum, 11, 31)
+            const res = buildCalendarRangeData({
+                startGrid,
+                endGrid,
+                isInPeriod: (dStr) => dStr.startsWith(`${yearLabel}-`)
+            })
+            const months = Array.from({ length: 12 }, (_, idx) => {
+                const mNum = idx + 1
+                const ym = `${yearLabel}-${String(mNum).padStart(2, '0')}`
+                return {
+                    ym,
+                    monthNum: mNum,
+                    leadingBlanks: new Date(yearNum, idx, 1).getDay(),
+                    monthTotal: 0,
+                    monthExpense: 0,
+                    monthIncome: 0,
+                    monthNet: 0,
+                    recordedDays: 0,
+                    days: []
+                }
+            })
+            for (const cell of res.cells) {
+                const mObj = months[cell.month - 1]
+                if (!mObj) continue
+                mObj.days.push(cell)
+                if (cell.hasValue) mObj.recordedDays += 1
+                if (res.isDualMode) {
+                    mObj.monthExpense += cell.expense
+                    mObj.monthIncome += cell.income
+                } else {
+                    mObj.monthTotal += cell.amount
+                }
+            }
+            for (const mObj of months) {
+                mObj.monthNet = mObj.monthIncome - mObj.monthExpense
+            }
+            return {
+                yearLabel,
+                isDualMode: res.isDualMode,
+                yearTotal: res.periodTotal,
+                yearExpense: res.periodExpense,
+                yearIncome: res.periodIncome,
+                yearNet: res.periodNet,
+                recordedDays: res.recordedDays,
+                months
             }
         })
 
@@ -18962,15 +19070,15 @@ export default {
         watch(isSettingsOpen, (v) => { if (v) hasOpenedSettings.value = true })
 
         const summaryCtx = {
-            activeChartViewIndex, calendarDisplayMode, calendarExpandedDates, calendarMonthData, calendarShowDoneItems, calendarViewMonth, calendarWeekdayHeaders, canOpenSummary, chartBalance, 
-            chartViewMode, chartViewModes, columns, customLegendItems, debouncedUpdateChart, formatNumber, 
+            activeChartViewIndex, calendarDisplayMode, calendarExpandedDates, calendarGranularity, calendarMonthData, calendarShowDoneItems, calendarViewMonth, calendarWeekdayHeaders, calendarYearData, canOpenSummary, chartBalance, 
+            chartViewMode, chartViewModes, columns, currentLanguage, customLegendItems, debouncedUpdateChart, formatNumber, 
             getCalendarCellStyle, getCalendarCellTooltip, hasBudgetCategories, hasCalendarCheckboxCol, hasCalendarFieldCol, hasDateColumn, 
             hasFutureDatedRows, hasHeatmapData, hasIncomeCategories, hasNumericSummary, hasTrendData, heatmapRecordedDays, 
             heatmapViewMode, heatmapWrapperStyle, isChartOpen, isChartPrivacyMode, isCollapseFutureEnabled, 
             isFilterOpen, isHeatmapChartOpen, isInitialDataLoaded, isNumericType, isPieChartOpen, isPrinting, 
             isSummaryCountMode, isTrendChartOpen, legendBudgetPct, legendRankTextColor, lockedChartMinHeight, 
-            monthFilters, monthHeatClasses, selectedChartCatColId, selectedChartDate, selectedChartDateColId, selectedChartWeekday, toggleChartMonthFilter, toggleChartWeekdayFilter, 
-            selectedChartNumColId, setHeatmapViewMode, showTwCalendarHolidays, stepCalendarMonth, summarySettings, timeUnit, todayDateKey, 
+            monthFilters, monthHeatClasses, selectCalendarMonth, selectedChartCatColId, selectedChartDate, selectedChartDateColId, selectedChartWeekday, toggleChartMonthFilter, toggleChartWeekdayFilter, 
+            selectedChartNumColId, setCalendarGranularity, setHeatmapViewMode, showTwCalendarHolidays, stepCalendarMonth, summarySettings, timeUnit, todayDateKey,  
             holidayWorkspaceKey, openHolidayWorkspace,
             googleCalendarPullWsKey, isCalendarHolidaysVisible, isGoogleCalendarOverlayEnabled, openGcalWorkspace,
             toLocaleString, toggleCalendarDate, toggleCalendarDisplayMode, toggleCalendarItemsExpand, toggleCalendarShowDoneItems, toggleChart, toggleChartPrivacy, toggleChartSection, 
@@ -19732,7 +19840,11 @@ export default {
             heatmapRecordedDays,
             setHeatmapViewMode,
             calendarWeekdayHeaders,
+            calendarGranularity,
             calendarMonthData,
+            calendarYearData,
+            setCalendarGranularity,
+            selectCalendarMonth,
             stepCalendarMonth,
             getCalendarCellStyle,
             getCalendarCellTooltip,

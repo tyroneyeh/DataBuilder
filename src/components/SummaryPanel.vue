@@ -330,19 +330,39 @@
             <div @click="toggleChartSection('heatmap')"
                 class="relative flex flex-wrap items-center justify-between gap-2 pr-10 cursor-pointer select-none"
                 :class="isHeatmapChartOpen ? 'mb-2' : ''">
-                <div v-if="isHeatmapViewMode" class="text-gray-500 dark:text-gray-400 text-sm font-bold flex items-center gap-1.5">
-                    <span>🔥 {{ translate('Heatmap') }}</span>
-                    <span
-                        v-if="heatmapRecordedDays > 0"
-                        class="text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums"
-                        :class="chartViewMode === 'income'
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                            : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'"
-                    >
-                        {{ translate('Recorded {count} days').replace('{count}', heatmapRecordedDays) }}
-                    </span>
-                </div>
-                <div v-else class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <div v-show="!calendarOnlyMode" class="print:hidden inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none *:px-2 sm:*:px-2.5 *:py-1 *:text-xs *:font-bold *:rounded-md *:transition-all *:whitespace-nowrap *:flex *:items-center *:gap-1">
+                        <button
+                            type="button"
+                            @click.stop="setHeatmapViewMode('heatmap'); if (!isHeatmapChartOpen) toggleChartSection('heatmap')"
+                            :class="isHeatmapViewMode
+                                ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
+                            :title="translate('Heatmap')"
+                            :aria-label="translate('Heatmap')"
+                        ><span>🔥</span><span class="hidden sm:inline">{{ translate('Heatmap') }}</span></button>
+                        <button
+                            type="button"
+                            @click.stop="setHeatmapViewMode('calendar'); if (!isHeatmapChartOpen) toggleChartSection('heatmap')"
+                            :class="isCalendarViewMode
+                                ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
+                            :title="translate('Calendar')"
+                            :aria-label="translate('Calendar')"
+                        ><span>📅</span><span class="hidden sm:inline">{{ translate('Calendar') }}</span></button>
+                    </div>
+                    <template v-if="isHeatmapViewMode">
+                        <span
+                            v-if="heatmapRecordedDays > 0"
+                            class="text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums"
+                            :class="chartViewMode === 'income'
+                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'"
+                        >
+                            {{ translate('Recorded {count} days').replace('{count}', heatmapRecordedDays) }}
+                        </span>
+                    </template>
+                    <template v-else>
                     <button
                         type="button"
                         @click.stop="stepCalendarMonth(-1)"
@@ -351,67 +371,84 @@
                     >◀</button>
                     <button
                         type="button"
-                        @click.stop="toggleChartMonthFilter(calendarMonthData.monthLabel)"
-                        class="text-sm font-bold tabular-nums min-w-[72px] text-center px-2 py-0.5 rounded-md transition-colors"
+                        @click.stop="toggleChartMonthFilter(calendarHeaderSummary.filterKey)"
+                        class="text-sm font-bold tabular-nums text-center py-0.5 rounded-md transition-colors"
                         :class="[
-                            selectedChartDate === calendarMonthData.monthLabel
+                            selectedChartDate === calendarHeaderSummary.filterKey
                                 ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200 ring-1 ring-indigo-300 dark:ring-indigo-700'
                                 : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700',
                             selectedChartDateColId ? 'cursor-pointer' : 'cursor-default'
                         ]"
                         :title="selectedChartDateColId ? translate('Filter') : ''"
                     >
-                        {{ calendarMonthData.monthLabel }}
+                        {{ calendarHeaderSummary.label }}
                     </button>
                     <button
                         type="button"
                         @click.stop="stepCalendarMonth(1)"
                         class="print:hidden w-7 h-7 flex items-center justify-center rounded-md bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-200 text-xs font-bold transition-colors active:scale-95"
-                        aria-label="Next month"
+                        aria-label="Next period"
                     >▶</button>
+                    <div
+                        v-if="isHeatmapChartOpen && isCalendarViewMode"
+                        class="print:hidden inline-flex bg-gray-100 dark:bg-gray-700/80 p-0.5 rounded-md select-none"
+                        @click.stop
+                    >
+                        <button
+                            v-for="opt in calendarGranularityOptions"
+                            :key="opt.value"
+                            type="button"
+                            @click.stop="setCalendarGranularity(opt.value)"
+                            class="px-2 py-0.5 text-[11px] font-bold rounded transition-all whitespace-nowrap"
+                            :class="calendarGranularity === opt.value
+                                ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-xs'
+                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
+                        >{{ opt.label }}</button>
+                    </div>
                     <template v-if="!isChartPrivacyMode">
-                        <template v-if="calendarMonthData.isDualMode">
+                        <template v-if="calendarHeaderSummary.isDualMode">
                             <span
-                                v-if="calendarMonthData.monthIncome > 0"
+                                v-if="calendarHeaderSummary.income > 0"
                                 class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
-                                :title="`${translate('Income')}: ${calendarMonthData.monthIncome.toLocaleString()}`"
+                                :title="`${translate('Income')}: ${calendarHeaderSummary.income.toLocaleString()}`"
                             >
-                                +{{ formatNumber(calendarMonthData.monthIncome) }}
+                                +{{ formatNumber(calendarHeaderSummary.income) }}
                             </span>
                             <span
-                                v-if="calendarMonthData.monthExpense > 0"
+                                v-if="calendarHeaderSummary.expense > 0"
                                 class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-rose-50 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300"
-                                :title="`${translate('Expense')}: ${calendarMonthData.monthExpense.toLocaleString()}`"
+                                :title="`${translate('Expense')}: ${calendarHeaderSummary.expense.toLocaleString()}`"
                             >
-                                -{{ formatNumber(calendarMonthData.monthExpense) }}
+                                -{{ formatNumber(calendarHeaderSummary.expense) }}
                             </span>
                             <span
-                                v-if="calendarMonthData.monthIncome > 0 && calendarMonthData.monthExpense > 0"
+                                v-if="calendarHeaderSummary.income > 0 && calendarHeaderSummary.expense > 0"
                                 class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums"
-                                :class="calendarMonthData.monthNet > 0
+                                :class="calendarHeaderSummary.net > 0
                                     ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
-                                    : (calendarMonthData.monthNet < 0
+                                    : (calendarHeaderSummary.net < 0
                                         ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
                                         : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300')"
-                                :title="`= ${calendarMonthData.monthNet > 0 ? '+' : ''}${calendarMonthData.monthNet.toLocaleString()}`"
+                                :title="`= ${calendarHeaderSummary.net > 0 ? '+' : ''}${calendarHeaderSummary.net.toLocaleString()}`"
                             >
-                                = {{ `${calendarMonthData.monthNet > 0 ? '+' : ''}${formatNumber(calendarMonthData.monthNet) || '0'}` }}
+                                = {{ `${calendarHeaderSummary.net > 0 ? '+' : ''}${formatNumber(calendarHeaderSummary.net) || '0'}` }}
                             </span>
                         </template>
                         <span
-                            v-else-if="calendarMonthData.monthTotal !== 0"
+                            v-else-if="calendarHeaderSummary.total !== 0"
                             class="text-xs font-bold px-2 py-0.5 rounded-full tabular-nums bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
-                            :title="calendarMonthData.monthTotal.toLocaleString()"
+                            :title="calendarHeaderSummary.total.toLocaleString()"
                         >
-                            {{ formatNumber(calendarMonthData.monthTotal) }}
+                            {{ formatNumber(calendarHeaderSummary.total) }}
                         </span>
                     </template>
                     <span
-                        v-if="calendarMonthData.recordedDays > 0"
+                        v-if="calendarHeaderSummary.recordedDays > 0"
                         class="text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300"
                     >
-                        {{ translate('{count} days').replace('{count}', calendarMonthData.recordedDays) }}
+                        {{ translate('{count} days').replace('{count}', calendarHeaderSummary.recordedDays) }}
                     </span>
+                    </template>
                 </div>
                 <div class="print:hidden flex items-center gap-1.5 ml-auto shrink-0 [&>button]:h-[26px] [&>button]:px-2 [&>button]:rounded-md [&>button]:text-[11px] [&>button]:font-bold [&>button]:flex [&>button]:items-center [&>button]:gap-1 [&>button]:border [&>button]:transition-colors [&>button]:whitespace-nowrap">
                     <div v-if="isHeatmapChartOpen && isCalendarViewMode" class="relative" @click.stop>
@@ -476,22 +513,6 @@
                             : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
                         :data-tooltip="calendarShowDoneItems ? translate('Hide completed') : translate('Show completed')"
                     >{{ calendarShowDoneItems ? '✅ ' + translate('Done') : '🚫 ' + translate('Done') }}</button>
-                    <div v-show="isHeatmapChartOpen && !calendarOnlyMode" class="inline-flex bg-gray-200 dark:bg-gray-700/80 p-0.5 rounded-lg select-none *:px-2.5 *:py-1 *:text-xs *:font-bold *:rounded-md *:transition-all *:whitespace-nowrap *:flex *:items-center *:gap-1">
-                        <button
-                            type="button"
-                            @click.stop="setHeatmapViewMode('heatmap')"
-                            :class="isHeatmapViewMode
-                                ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
-                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
-                        >🔥 {{ translate('Heatmap') }}</button>
-                        <button
-                            type="button"
-                            @click.stop="setHeatmapViewMode('calendar')"
-                            :class="isCalendarViewMode
-                                ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
-                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
-                        >📅 {{ translate('Calendar') }}</button>
-                    </div>
                 </div>
                 <span class="print:hidden absolute top-0 right-0 z-10 w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
                     <span class="transform transition-transform duration-300" :class="isHeatmapChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
@@ -507,6 +528,89 @@
             <div v-show="isHeatmapChartOpen && isCalendarViewMode" class="w-full"
                 @touchstart.passive="onCalendarTouchStart"
                 @touchend="onCalendarTouchEnd">
+                <div v-if="calendarGranularity === 'year'" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                    <div
+                        v-for="m in calendarYearData.months"
+                        :key="m.ym"
+                        class="rounded-lg border border-gray-100 dark:border-gray-700/80 bg-gray-50/50 dark:bg-gray-900/30 p-2 flex flex-col"
+                    >
+                        <div class="flex items-center justify-between gap-1 mb-1.5">
+                            <button
+                                type="button"
+                                @click="selectCalendarMonth(m.ym)"
+                                class="text-xs font-bold text-gray-700 dark:text-gray-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer tabular-nums"
+                            >{{ m.ym }}</button>
+                            <div v-if="!isChartPrivacyMode" class="flex items-center gap-1 text-[10px] font-bold tabular-nums truncate">
+                                <template v-if="calendarYearData.isDualMode">
+                                    <span v-if="m.monthIncome > 0" class="text-emerald-600 dark:text-emerald-400">+{{ formatNumber(m.monthIncome) }}</span>
+                                    <span v-if="m.monthExpense > 0" class="text-rose-600 dark:text-rose-400">-{{ formatNumber(m.monthExpense) }}</span>
+                                </template>
+                                <span v-else-if="m.monthTotal !== 0" class="text-indigo-600 dark:text-indigo-300">{{ formatNumber(m.monthTotal) }}</span>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-7 gap-0.5 mb-0.5">
+                            <span
+                                v-for="(wd, idx) in calendarWeekdayHeaders"
+                                :key="idx"
+                                class="text-center text-[9px] font-semibold leading-none py-0.5"
+                                :class="idx === 0
+                                    ? 'text-rose-500/80 dark:text-rose-400/80'
+                                    : (idx === 6
+                                        ? 'text-blue-500/80 dark:text-blue-400/80'
+                                        : 'text-gray-400 dark:text-gray-500')"
+                            >{{ wd }}</span>
+                        </div>
+                        <div class="grid grid-cols-7 gap-0.5">
+                            <span v-for="b in m.leadingBlanks" :key="'b-' + b" :class="isCalendarAlmanacVisible ? 'min-h-[28px]' : 'h-6'"></span>
+                            <button
+                                v-for="cell in m.days"
+                                :key="cell.dateStr"
+                                type="button"
+                                @click="handleCalendarCellClick(cell)"
+                                :style="getCalendarCellStyle(cell)"
+                                :title="formatCalendarCellTooltip(cell)"
+                                class="relative rounded leading-none font-medium flex flex-col items-center justify-center border transition-colors cursor-pointer active:scale-95 overflow-hidden px-0.5"
+                                :class="[
+                                    isCalendarAlmanacVisible ? 'min-h-[28px] py-0.5 gap-0.5' : 'h-6',
+                                    selectedChartDate === cell.dayKey
+                                        ? 'ring-1 ring-indigo-500 border-indigo-500 dark:border-indigo-400'
+                                        : 'border-transparent hover:border-indigo-300 dark:hover:border-indigo-500/70',
+                                    cell.isToday
+                                        ? 'bg-indigo-600 !text-white font-bold'
+                                        : (cell.isNationalHoliday || (cell.dow === 0 && !cell.isMakeupWorkday)
+                                            ? 'text-rose-500 dark:text-rose-400 font-semibold'
+                                            : (cell.dow === 6 && !cell.isMakeupWorkday
+                                                ? 'text-blue-500 dark:text-blue-400 font-semibold'
+                                                : 'text-gray-700 dark:text-gray-300'))
+                                ]"
+                            >
+                                <span class="text-[10px] leading-none">{{ cell.day }}</span>
+                                <span
+                                    v-if="isCalendarAlmanacVisible && calendarAlmanacMap[cell.dateStr]"
+                                    class="w-full text-center text-[7px] sm:text-[8px] leading-none truncate"
+                                    :class="cell.isToday
+                                        ? 'text-white/85 font-normal'
+                                        : (calendarAlmanacMap[cell.dateStr].shortKind === 'festival'
+                                            ? 'text-rose-500 dark:text-rose-400 font-semibold'
+                                            : (calendarAlmanacMap[cell.dateStr].shortKind === 'term'
+                                                ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                                                : (calendarAlmanacMap[cell.dateStr].shortKind === 'month'
+                                                    ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                                                    : 'text-gray-400 dark:text-gray-500 font-normal')))"
+                                >{{ calendarAlmanacMap[cell.dateStr].shortLabel }}</span>
+                                <span
+                                    v-if="cell.gcalEvents && cell.gcalEvents.length"
+                                    class="absolute w-1 h-1 rounded-full"
+                                    :class="[
+                                        isCalendarAlmanacVisible ? 'top-0.5 right-0.5' : 'bottom-0.5 left-1/2 -translate-x-1/2',
+                                        cell.isToday ? 'bg-white' : 'bg-sky-500 dark:bg-sky-400'
+                                    ]"
+                                ></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <template v-else>
                 <div class="grid grid-cols-7 mb-1">
                     <button
                         v-for="(wd, idx) in calendarWeekdayHeaders"
@@ -647,7 +751,7 @@
                                         <span class="truncate">{{ it.text }}</span>
                                         <span v-if="!isChartPrivacyMode && it.amount !== null && it.amount !== undefined"
                                             class="shrink-0 tabular-nums font-bold"
-                                            :class="calendarMonthData.isDualMode
+                                            :class="calendarHeaderSummary.isDualMode
                                                 ? (it.isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')
                                                 : 'text-indigo-600 dark:text-indigo-300'"
                                         >{{ formatNumber(it.amount) }}</span>
@@ -669,7 +773,7 @@
                                         <span class="truncate">{{ it.text }}</span>
                                         <span v-if="!isChartPrivacyMode && it.amount !== null && it.amount !== undefined"
                                             class="shrink-0 tabular-nums font-bold"
-                                            :class="calendarMonthData.isDualMode
+                                            :class="calendarHeaderSummary.isDualMode
                                                 ? (it.isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')
                                                 : 'text-indigo-600 dark:text-indigo-300'"
                                         >{{ formatNumber(it.amount) }}</span>
@@ -677,7 +781,7 @@
                                 </div>
                             </div>
                             <template v-else-if="!isChartPrivacyMode">
-                                <div v-if="calendarMonthData.isDualMode && (cell.income > 0 || cell.expense > 0)" class="w-full flex flex-col items-end gap-0.5 mt-0.5 leading-none">
+                                <div v-if="calendarHeaderSummary.isDualMode && (cell.income > 0 || cell.expense > 0)" class="w-full flex flex-col items-end gap-0.5 mt-0.5 leading-none">
                                     <span
                                         v-if="cell.income > 0"
                                         class="w-full text-right text-[9px] sm:text-[11px] font-bold tabular-nums leading-tight truncate tracking-tight text-emerald-600 dark:text-emerald-400 print:text-emerald-700"
@@ -688,13 +792,14 @@
                                     >-{{ formatNumber(cell.expense) }}</span>
                                 </div>
                                 <span
-                                    v-else-if="!calendarMonthData.isDualMode && cell.amount !== 0"
+                                    v-else-if="!calendarHeaderSummary.isDualMode && cell.amount !== 0"
                                     class="w-full text-right text-[10px] sm:text-xs font-bold tabular-nums leading-tight truncate tracking-tight text-indigo-700 dark:text-indigo-300 print:text-indigo-800"
                                 >{{ formatNumber(cell.amount) }}</span>
                             </template>
                         </div>
                     </div>
                 </div>
+                </template>
             </div>
         </div>
     </div>
@@ -792,7 +897,7 @@
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-bold text-gray-400 dark:text-gray-500">📋 {{ translate('Summary') }}</span>
                             <div v-if="!isChartPrivacyMode" class="flex items-center gap-1.5 text-xs font-bold tabular-nums">
-                                <template v-if="calendarMonthData.isDualMode">
+                                <template v-if="calendarHeaderSummary.isDualMode">
                                     <span v-if="calendarDetailCell.income > 0" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
                                         +{{ calendarDetailCell.income.toLocaleString() }}
                                     </span>
@@ -817,11 +922,11 @@
                                 </div>
                                 <span v-if="!isChartPrivacyMode && it.amount !== null && it.amount !== undefined"
                                     class="shrink-0 font-bold tabular-nums"
-                                    :class="calendarMonthData.isDualMode
+                                    :class="calendarHeaderSummary.isDualMode
                                         ? (it.isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')
                                         : 'text-indigo-600 dark:text-indigo-300'"
                                 >
-                                    {{ calendarMonthData.isDualMode ? (it.isIncome ? '+' : '-') : '' }}{{ (calendarMonthData.isDualMode ? Math.abs(it.amount) : it.amount).toLocaleString() }}
+                                    {{ calendarHeaderSummary.isDualMode ? (it.isIncome ? '+' : '-') : '' }}{{ (calendarHeaderSummary.isDualMode ? Math.abs(it.amount) : it.amount).toLocaleString() }}
                                 </span>
                             </div>
                         </div>
@@ -868,22 +973,74 @@ export default {
     setup(props) {
         const isCalendarLayersMenuOpen = ref(false)
         const calendarDetailDateStr = ref(null)
+        const calendarGranularityOptions = computed(() => {
+            const lang = unref(props.ctx.currentLanguage) || 'zh-TW'
+            if (lang === 'zh-TW' || lang === 'zh-CN' || lang === 'ja') return [{ value: 'year', label: '年' }, { value: 'month', label: '月' }]
+            if (lang === 'ko') return [{ value: 'year', label: '년' }, { value: 'month', label: '월' }]
+            return [
+                { value: 'year', label: translate('Year') },
+                { value: 'month', label: translate('Month') }
+            ]
+        })
+        const calendarHeaderSummary = computed(() => {
+            const gran = unref(props.ctx.calendarGranularity) || 'month'
+            if (gran === 'year') {
+                const yData = unref(props.ctx.calendarYearData) || {}
+                return {
+                    label: yData.yearLabel || '',
+                    filterKey: yData.yearLabel || '',
+                    isDualMode: Boolean(yData.isDualMode),
+                    income: yData.yearIncome || 0,
+                    expense: yData.yearExpense || 0,
+                    net: yData.yearNet || 0,
+                    total: yData.yearTotal || 0,
+                    recordedDays: yData.recordedDays || 0
+                }
+            }
+            const mData = unref(props.ctx.calendarMonthData) || {}
+            return {
+                label: mData.monthLabel || '',
+                filterKey: mData.monthLabel || '',
+                isDualMode: Boolean(mData.isDualMode),
+                income: mData.monthIncome || 0,
+                expense: mData.monthExpense || 0,
+                net: mData.monthNet || 0,
+                total: mData.monthTotal || 0,
+                recordedDays: mData.recordedDays || 0
+            }
+        })
+        const findCalendarCell = (target) => {
+            if (!target) return null
+            const gran = unref(props.ctx.calendarGranularity) || 'month'
+            if (gran === 'year') {
+                const months = unref(props.ctx.calendarYearData)?.months || []
+                for (const m of months) {
+                    const found = m.days?.find(c => c.dateStr === target)
+                    if (found) return found
+                }
+            }
+            const mCells = unref(props.ctx.calendarMonthData)?.cells || []
+            return mCells.find(c => c.dateStr === target) || null
+        }
         const calendarDetailCell = computed({
-            get: () => {
-                const target = calendarDetailDateStr.value
-                if (!target) return null
-                const cells = unref(props.ctx.calendarMonthData)?.cells || []
-                return cells.find(c => c.dateStr === target) || null
-            },
+            get: () => findCalendarCell(calendarDetailDateStr.value),
             set: (val) => {
                 calendarDetailDateStr.value = val ? (typeof val === 'string' ? val : val.dateStr) : null
             }
         })
         const navigateCalendarDetail = (targetDateStr) => {
             if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDateStr)) return
-            const cells = unref(props.ctx.calendarMonthData)?.cells || []
-            if (!cells.some(c => c.dateStr === targetDateStr) && props.ctx.calendarViewMonth) {
-                props.ctx.calendarViewMonth.value = targetDateStr.slice(0, 7)
+            const gran = unref(props.ctx.calendarGranularity) || 'month'
+            if (gran === 'year') {
+                const yLabel = unref(props.ctx.calendarYearData)?.yearLabel || ''
+                if (!targetDateStr.startsWith(`${yLabel}-`) && props.ctx.calendarViewMonth) {
+                    props.ctx.calendarViewMonth.value = targetDateStr.slice(0, 7)
+                }
+            } else {
+                const cells = unref(props.ctx.calendarMonthData)?.cells || []
+                if (!cells.some(c => c.dateStr === targetDateStr) && props.ctx.calendarViewMonth) {
+                    props.ctx.calendarViewMonth.value = targetDateStr.slice(0, 7)
+                }
             }
             calendarDetailDateStr.value = targetDateStr
         }
@@ -925,6 +1082,17 @@ export default {
         const useTraditionalAlmanac = computed(() => unref(props.ctx.currentLanguage) !== 'zh-CN')
         const calendarAlmanacMap = computed(() => {
             if (!isCalendarAlmanacVisible.value || !almanacModule.value) return {}
+            const gran = unref(props.ctx.calendarGranularity) || 'month'
+            if (gran === 'year') {
+                const months = unref(props.ctx.calendarYearData)?.months || []
+                const dateStrs = []
+                for (const m of months) {
+                    for (const c of (m.days || [])) {
+                        if (c?.dateStr) dateStrs.push(c.dateStr)
+                    }
+                }
+                return almanacModule.value.getShortAlmanacMap(dateStrs, useTraditionalAlmanac.value)
+            }
             const cells = unref(props.ctx.calendarMonthData)?.cells || []
             const dateStrs = cells.filter(c => c?.dateStr).map(c => c.dateStr)
             return almanacModule.value.getMonthAlmanacMap(dateStrs, useTraditionalAlmanac.value)
@@ -932,14 +1100,15 @@ export default {
         const calendarDetailAlmanac = computed(() => {
             const cell = calendarDetailCell.value
             if (!cell || !isCalendarAlmanacVisible.value || !almanacModule.value) return null
-            return calendarAlmanacMap.value[cell.dateStr] || almanacModule.value.getAlmanacInfo(cell.dateStr, useTraditionalAlmanac.value)
+            const cached = calendarAlmanacMap.value[cell.dateStr]
+            return (cached && cached.lunarDateText) ? cached : almanacModule.value.getAlmanacInfo(cell.dateStr, useTraditionalAlmanac.value)
         })
         const handleCalendarCellClick = (cell) => {
             if (!cell) return
             const wasSelected = unref(props.ctx.selectedChartDate) === cell.dayKey
             const hasDateCol = Boolean(unref(props.ctx.selectedChartDateColId))
             const hasDetail = Boolean(
-                (isCalendarAlmanacVisible.value && calendarAlmanacMap.value[cell.dateStr]) ||
+                (isCalendarAlmanacVisible.value && (calendarAlmanacMap.value[cell.dateStr] || Boolean(almanacModule.value))) ||
                 (cell.holidayBadges && cell.holidayBadges.length) ||
                 (cell.gcalEvents && cell.gcalEvents.length) ||
                 (cell.items && cell.items.length) ||
@@ -954,6 +1123,8 @@ export default {
         }
         const calendarOnlyMode = computed(() => !unref(props.ctx.hasHeatmapData))
         const calendarWeeks = computed(() => {
+            const gran = unref(props.ctx.calendarGranularity) || 'month'
+            if (gran === 'year') return []
             const cells = unref(props.ctx.calendarMonthData)?.cells || []
             const weeks = []
             for (let i = 0; i < cells.length; i += 7) {
@@ -1149,7 +1320,7 @@ export default {
             },
             { immediate: true }
         )
-        return { ...props.ctx, translate, calendarDetailCell, calendarDetailAlmanac, calendarAlmanacMap, calendarWeatherMap, formatCalendarCellTooltip, isCalendarAlmanacVisible, calendarOnlyMode, calendarWeeks, handleCalendarCellClick, navigateCalendarDetail, shiftCalendarDetailDays, goCalendarDetailToday, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
+        return { ...props.ctx, translate, calendarGranularityOptions, calendarHeaderSummary, calendarDetailCell, calendarDetailAlmanac, calendarAlmanacMap, calendarWeatherMap, formatCalendarCellTooltip, isCalendarAlmanacVisible, calendarOnlyMode, calendarWeeks, handleCalendarCellClick, navigateCalendarDetail, shiftCalendarDetailDays, goCalendarDetailToday, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
     }
 }
 </script>

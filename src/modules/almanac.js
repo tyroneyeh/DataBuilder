@@ -285,6 +285,53 @@ export const getAlmanacInfo = (dateStr, useTraditional = true) => {
     }
 }
 
+const shortAlmanacCache = new Map()
+
+export const getShortAlmanacMap = (dateStrList, useTraditional = true) => {
+    const map = {}
+    const conv = (s) => (useTraditional ? toTraditional(String(s || '')) : String(s || ''))
+    const suffix = useTraditional ? 't' : 's'
+    for (const dateStr of (dateStrList || [])) {
+        if (!dateStr || typeof dateStr !== 'string') continue
+        const cacheKey = `${dateStr}|${suffix}`
+        if (shortAlmanacCache.has(cacheKey)) {
+            map[dateStr] = shortAlmanacCache.get(cacheKey)
+            continue
+        }
+        const m = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+        if (!m) continue
+        try {
+            const sd = SolarDay.fromYmd(Number(m[1]), Number(m[2]), Number(m[3]))
+            const ld = sd.getLunarDay()
+            const td = sd.getTermDay()
+            const lunarDay = conv(ld.getName())
+            const term = td && td.getDayIndex() === 0 ? conv(td.getSolarTerm().getName()) : ''
+            const rawFestival = ld.getFestival()?.getName() || ''
+            const festival = conv(rawFestival)
+            const festivalShort = festival.length > 2 && festival.endsWith('節')
+                ? festival.slice(0, -1)
+                : (festival.length > 2 && festival.endsWith('节') ? festival.slice(0, -1) : festival)
+            let shortLabel = lunarDay
+            let shortKind = 'day'
+            if (festivalShort) {
+                shortLabel = festivalShort
+                shortKind = 'festival'
+            } else if (term) {
+                shortLabel = term
+                shortKind = 'term'
+            } else if (ld.getDay() === 1) {
+                shortLabel = conv(ld.getLunarMonth().getName())
+                shortKind = 'month'
+            }
+            const entry = { shortLabel, shortKind }
+            if (shortAlmanacCache.size > 4000) shortAlmanacCache.clear()
+            shortAlmanacCache.set(cacheKey, entry)
+            map[dateStr] = entry
+        } catch {}
+    }
+    return map
+}
+
 export const getMonthAlmanacMap = (dateStrList, useTraditional = true) => {
     const map = {}
     for (const dateStr of (dateStrList || [])) {
