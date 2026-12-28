@@ -17118,8 +17118,10 @@ export default {
             cellTextModal.value.value = nextVal
             if (nextVal === prevVal) return
             const hasAnswer = Boolean(String(nextVal || '').trim())
+            const ev = cellTextModalAnswerEval.value
+            const isWrong = Boolean(ev?.isGraded && ev.status === 'wrong')
             let spokenAnswer = false
-            if (hasAnswer && window.speechSynthesis) {
+            if (hasAnswer && !isWrong && window.speechSynthesis) {
                 let answerSpeech = ''
                 if (cellTextModal.value.answerStyle === 'boolean') {
                     answerSpeech = formatBooleanAnswerSpeech(nextVal)
@@ -17139,7 +17141,6 @@ export default {
                     spokenAnswer = true
                 }
             }
-            const ev = cellTextModalAnswerEval.value
             if (!ev?.isGraded) {
                 if (hasAnswer) {
                     stopQuizAutoTimer(cellTextModal.value.rowId)
