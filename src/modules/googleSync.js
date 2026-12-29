@@ -147,7 +147,7 @@ export function createGoogleSyncModule(ctx) {
                     } else if (col.type === 'countdown') {
                         val = normalizeCountdownValue(val)
                     } else if (col.type === 'time') {
-                        val = normalizeTimeString(val)
+                        val = normalizeTimeString(val, col.timeFormat === 'HH:mm:ss')
                     } else if (col.type === 'checkbox') {
                         val = (val === true || String(val).trim().toUpperCase() === 'TRUE')
                     } else if (['translate', 'ai'].includes(col.type) && isSheetPendingValue(val)) {

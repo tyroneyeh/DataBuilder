@@ -128,6 +128,13 @@
                             <option v-for="fmt in barcodeFormatOptions" :key="fmt.value" :value="fmt.value">{{ fmt.label }}</option>
                         </select>
                     </div>
+                    <div v-else-if="newColType === 'time'" class="flex items-center gap-2 bg-sky-50 dark:bg-sky-900/25 px-2.5 py-1.5 rounded-md border border-sky-200 dark:border-sky-800 flex-[1.5] min-w-0">
+                        <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">🕐 {{ translate('Format') }}:</span>
+                        <select v-model="newTimeFormat" class="flex-1 min-w-0 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white dark:bg-gray-700 dark:text-white text-sm font-mono">
+                            <option value="HH:mm">HH:mm</option>
+                            <option value="HH:mm:ss">HH:mm:ss</option>
+                        </select>
+                    </div>
                     <div v-else-if="newColType === 'answer'" class="flex flex-wrap items-center gap-2 bg-fuchsia-50 dark:bg-fuchsia-900/25 px-2 py-1.5 rounded-md border border-fuchsia-200 dark:border-fuchsia-800 flex-[2.5] min-w-0">
                         <select v-model="newAnswerWorkspace" class="flex-1 min-w-[120px] border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-fuchsia-500 bg-white dark:bg-gray-700 dark:text-white text-sm">
                             <option value="" disabled>{{ translate('Answer Workspace') }}</option>

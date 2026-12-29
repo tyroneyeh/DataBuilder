@@ -1173,6 +1173,7 @@
                                     :ref="(el) => { if (el) inputRefs[`${row.id}-${col.id}`] = el; else delete inputRefs[`${row.id}-${col.id}`] }"
                                     v-model="row[col.id]"
                                     :type="(col.type === 'totp' || (col.type === 'password' && !unlockedPasswordCells.has(`${row.id}-${col.id}`))) ? 'password' : (['date', 'time', 'url', 'tel', 'email'].includes(col.type) ? col.type : 'text')"
+                                    :step="col.type === 'time' && col.timeFormat === 'HH:mm:ss' ? 1 : undefined"
                                     :inputmode="(isScannerOpen && 'none') || (col.type === 'number' && 'decimal') || (col.type === 'tel' && 'tel') || (col.type === 'email' && 'email') || (col.type === 'url' && 'url') || undefined"
                                     :autocomplete="['password', 'totp'].includes(col.type) ? 'new-password' : undefined"
                                     :spellcheck="['password', 'url', 'email', 'totp'].includes(col.type) ? false : undefined"
@@ -1787,6 +1788,7 @@
                     <div class="relative">
                         <input
                             :type="col.type"
+                            :step="col.type === 'time' && col.timeFormat === 'HH:mm:ss' ? 1 : undefined"
                             :value="dateRangeFilters[col.id]?.start || ''"
                             @input="updateDateRange(col.id, 'start', $event.target.value)"
                             @click.stop="toggleDateFilter($event, col.id, true)"
@@ -1818,6 +1820,7 @@
                         </div>
                         <input
                             :type="col.type"
+                            :step="col.type === 'time' && col.timeFormat === 'HH:mm:ss' ? 1 : undefined"
                             :min="dateRangeFilters[col.id]?.start || ''"
                             :value="dateRangeFilters[col.id]?.end || ''"
                             @input="updateDateRange(col.id, 'end', $event.target.value)"
@@ -3131,6 +3134,7 @@ export default {
             selectWorkspaceKey(col.answerWorkspace)
         }
         const newColDecimals = ref('')
+        const newTimeFormat = ref('HH:mm')
         const newAutoNumPrefix = ref('')
         const newAutoNumStart = ref(1)
         const newAutoNumPad = ref(0)
@@ -7875,7 +7879,7 @@ export default {
 
                         if (!rawVal) return false
                         let compareVal = rawVal
-                        if (colDef.type === 'time') compareVal = normalizeTimeString(rawVal) || rawVal
+                        if (colDef.type === 'time') compareVal = normalizeTimeString(rawVal, colDef.timeFormat === 'HH:mm:ss') || rawVal
 
                         if (range.start && range.end) return compareVal >= range.start && compareVal <= range.end
                         else if (range.start) return matchMode === 'range' ? compareVal >= range.start : compareVal === range.start
@@ -10700,27 +10704,30 @@ export default {
         }
 
 
-        const normalizeTimeString = (val) => {
+        const normalizeTimeString = (val, includeSeconds = false) => {
             if (!val) return ''
             const str = String(val).trim()
 
-            const ampmMatch = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i)
+            const ampmMatch = str.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i)
             if (ampmMatch) {
                 let hours = parseInt(ampmMatch[1], 10)
                 const minutes = ampmMatch[2]
-                const period = ampmMatch[3].toUpperCase()
+                const seconds = ampmMatch[3] || '00'
+                const period = ampmMatch[4].toUpperCase()
 
                 if (period === 'PM' && hours < 12) hours += 12
                 if (period === 'AM' && hours === 12) hours = 0
 
-                return `${String(hours).padStart(2, '0')}:${minutes}`
+                const hh = String(hours).padStart(2, '0')
+                return includeSeconds ? `${hh}:${minutes}:${seconds}` : `${hh}:${minutes}`
             }
 
-            const match = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/)
+            const match = str.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/)
             if (match) {
                 const hours = match[1].padStart(2, '0')
                 const minutes = match[2]
-                return `${hours}:${minutes}`
+                const seconds = match[3] || '00'
+                return includeSeconds ? `${hours}:${minutes}:${seconds}` : `${hours}:${minutes}`
             }
 
             return str
@@ -11332,6 +11339,8 @@ export default {
                 }
                 if (newColType.value === 'barcode') existingCol.barcodeFormat = newBarcodeFormat.value
                 else delete existingCol.barcodeFormat
+                if (newColType.value === 'time' && newTimeFormat.value === 'HH:mm:ss') existingCol.timeFormat = 'HH:mm:ss'
+                else delete existingCol.timeFormat
                 if (newColType.value === 'countdown') {
                     const defMs = parseTimerDurationMs(newCountdownDefault.value)
                     if (defMs > 0) existingCol.defaultCountdownMs = defMs
@@ -11506,6 +11515,8 @@ export default {
             } else if (newColType.value === 'countdown') {
                 const defMs = parseTimerDurationMs(newCountdownDefault.value)
                 if (defMs > 0) newColData.defaultCountdownMs = defMs
+            } else if (newColType.value === 'time' && newTimeFormat.value === 'HH:mm:ss') {
+                newColData.timeFormat = 'HH:mm:ss'
             }
 
             if (newColType.value === 'translate' || newColType.value === 'ai' || newColType.value === 'exchange' || newColType.value === 'stock' || (newColType.value === 'weather' && newColData.sourceCol)) {
@@ -11561,6 +11572,7 @@ export default {
             newAutoNumStart.value = 1
             newAutoNumPad.value = 0
             newCountdownDefault.value = '05:00'
+            newTimeFormat.value = 'HH:mm'
             if (newColData.type === 'date') hasDateColumn.value = true
             if (newColData.type === 'translate' && (hasBuiltInBrowserTranslator() || canGoogleSheetsTranslate.value)) {
                 translateColumnRows(newColData, { force: true, interactive: true })
@@ -11848,7 +11860,8 @@ export default {
             const now = new Date()
             const localOffset = now.getTimezoneOffset() * 60000
             const localDate = new Date(now.getTime() - localOffset)
-            return {todayDate: localDate.toISOString().slice(0, 10), currentTime: localDate.toISOString().slice(11, 16)}
+            const iso = localDate.toISOString()
+            return { todayDate: iso.slice(0, 10), currentTime: iso.slice(11, 16), currentTimeWithSeconds: iso.slice(11, 19) }
         }
 
         const jumpTableToBottom = async () => {
@@ -12004,7 +12017,7 @@ export default {
 
             const newRowId = generateId()
             const newRow = {id: newRowId, note: '', isExpanded: areAllExpanded.value || columns.value.length === 0}
-            const {todayDate, currentTime} = getDate()
+            const {todayDate, currentTime, currentTimeWithSeconds} = getDate()
             const nowDateTime = getDateTimeNow()
             const isAppending = anchorRowId == null && !activeMenuRow.value
             const blankDateTime = Boolean(options?.blankDateTime)
@@ -12020,7 +12033,7 @@ export default {
 
             columns.value.forEach(col => {
                 if (col.type === 'date') newRow[col.id] = blankDateTime ? '' : (selectedDayDate && col.id === targetDateColId ? selectedDayDate : todayDate)
-                else if (col.type === 'time') newRow[col.id] = blankDateTime ? '' : currentTime
+                else if (col.type === 'time') newRow[col.id] = blankDateTime ? '' : (col.timeFormat === 'HH:mm:ss' ? currentTimeWithSeconds : currentTime)
                 else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
                 else if (col.type === 'autonumber') newRow[col.id] = getNextAutoNumber(col)
                 else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
@@ -12169,8 +12182,11 @@ export default {
                 }
                 if (col.type === 'time') {
                     const s = String(rawVal).trim()
-                    const m = s.match(/^(\d{1,2}):(\d{2})/)
-                    if (m) return `${m[1].padStart(2, '0')}:${m[2]}`
+                    const m = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/)
+                    if (m) {
+                        const hh = m[1].padStart(2, '0')
+                        return col.timeFormat === 'HH:mm:ss' ? `${hh}:${m[2]}:${m[3] || '00'}` : `${hh}:${m[2]}`
+                    }
                     return s || undefined
                 }
                 if (col.type === 'checkbox') {
@@ -12252,7 +12268,7 @@ export default {
                 }
             }
 
-            const { todayDate, currentTime } = getDate()
+            const { todayDate, currentTime, currentTimeWithSeconds } = getDate()
             const nowDateTime = getDateTimeNow()
             let lastNewRowId = null
             let lastInsertedBeforeFuture = false
@@ -12263,7 +12279,7 @@ export default {
                 const newRow = { id: newRowId, note: '', isExpanded: areAllExpanded.value }
                 columns.value.forEach(col => {
                     if (col.type === 'date') newRow[col.id] = todayDate
-                    else if (col.type === 'time') newRow[col.id] = currentTime
+                    else if (col.type === 'time') newRow[col.id] = col.timeFormat === 'HH:mm:ss' ? currentTimeWithSeconds : currentTime
                     else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
                     else if (col.type === 'autonumber') newRow[col.id] = getNextAutoNumber(col, newRowsToInsert)
                     else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
@@ -12734,10 +12750,10 @@ export default {
             let insertedBeforeFuture = false
 
             if (isAppendToEnd) {
-                const {todayDate, currentTime} = getDate()
+                const {todayDate, currentTime, currentTimeWithSeconds} = getDate()
                 for (const column of columns.value) {
                     if (column.type === 'date') clonedRow[column.id] = todayDate
-                    else if (column.type === 'time') clonedRow[column.id] = currentTime
+                    else if (column.type === 'time') clonedRow[column.id] = column.timeFormat === 'HH:mm:ss' ? currentTimeWithSeconds : currentTime
                 }
                 const insertIdx = findInsertBeforeFutureIndex(todayDate, currentTime)
                 if (insertIdx < rows.value.length) {
@@ -14908,10 +14924,10 @@ export default {
             let diffMin = null
             if (row) {
                 const timeCol = columns.value.find(c => c.type === 'time')
-                const normalizedTime = timeCol && row[timeCol.id] ? normalizeTimeString(row[timeCol.id]) : ''
-                const timeMatch = normalizedTime.match(/^(\d{2}):(\d{2})$/)
+                const normalizedTime = timeCol && row[timeCol.id] ? normalizeTimeString(row[timeCol.id], timeCol.timeFormat === 'HH:mm:ss') : ''
+                const timeMatch = normalizedTime.match(/^(\d{2}):(\d{2})(?::(\d{2}))?$/)
                 if (timeMatch) {
-                    const targetDateTime = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(timeMatch[1]), Number(timeMatch[2]))
+                    const targetDateTime = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(timeMatch[1]), Number(timeMatch[2]), Number(timeMatch[3] || 0))
                     diffMin = Math.round((targetDateTime.getTime() - nowMs) / 60000)
                 }
             }
@@ -18077,7 +18093,7 @@ export default {
                 const startColIndex = columns.value.findIndex(c => c.id === startColId)
                 if (startColIndex === -1) return
                 const absoluteStartRow = index
-                const { todayDate, currentTime } = getDate()
+                const { todayDate, currentTime, currentTimeWithSeconds } = getDate()
                 const nowDateTime = getDateTimeNow()
 
                 pastedRows.forEach((rowString, i) => {
@@ -18097,7 +18113,7 @@ export default {
                             else if (col.type === 'color') newRow[col.id] = '#3b82f6'
                             else if (col.type === 'checkbox') newRow[col.id] = false
                             else if (col.type === 'date') newRow[col.id] = todayDate
-                            else if (col.type === 'time') newRow[col.id] = currentTime
+                            else if (col.type === 'time') newRow[col.id] = col.timeFormat === 'HH:mm:ss' ? currentTimeWithSeconds : currentTime
                             else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
                             else if (col.type === 'autonumber') newRow[col.id] = getNextAutoNumber(col, newRows)
                             else newRow[col.id] = ''
@@ -19112,7 +19128,7 @@ export default {
             googleVisionKey, googleBooksKey, hasDateColumn, isAutoSyncEnabled, isCalcType, isCalendarPushEnabled, isDark, isGoogleCalendarListLoading,
             isGoogleCalendarOverlayEnabled, isGoogleCalendarSyncing, isGoogleCalendarWritable, isSheetSnapshotEnabled,
             fetchGoogleCalendarList, openGcalWorkspace, syncGoogleCalendarToWorkspace, 
-            isInsertBeforeFutureEnabled, isPrinting, isSettingsOpen, isVoiceEnabled, newBarcodeFormat, newCountdownDefault, 
+            isInsertBeforeFutureEnabled, isPrinting, isSettingsOpen, isVoiceEnabled, newBarcodeFormat, newCountdownDefault, newTimeFormat, 
             newAnswerWorkspace, newAnswerColId, newAnswerKeyColId, newAnswerTargetKeyColId, newAnswerGradingMode,
             newAnswerInputStyle, newAnswerOptionsColId,
             answerWorkspaceCols, answerWorkspaceOptions, answerKeySourceColumns, createAnswerWorkspaceForCol,
@@ -19270,6 +19286,7 @@ export default {
             barcodeFormatOptions: BARCODE_FORMAT_OPTIONS,
             barcodeFormatHints: BARCODE_FORMAT_HINTS,
             newColDecimals,
+            newTimeFormat,
             newAutoNumPrefix,
             newAutoNumStart,
             newAutoNumPad,
