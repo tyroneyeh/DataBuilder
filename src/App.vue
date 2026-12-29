@@ -19076,7 +19076,7 @@ export default {
             hasFutureDatedRows, hasHeatmapData, hasIncomeCategories, hasNumericSummary, hasTrendData, heatmapRecordedDays, 
             heatmapViewMode, heatmapWrapperStyle, isChartOpen, isChartPrivacyMode, isCollapseFutureEnabled, 
             isFilterOpen, isHeatmapChartOpen, isInitialDataLoaded, isNumericType, isPieChartOpen, isPrinting, 
-            isSummaryCountMode, isTrendChartOpen, legendBudgetPct, legendRankTextColor, lockedChartMinHeight, 
+            isSummaryCountMode, isTableOpen, isTrendChartOpen, legendBudgetPct, legendRankTextColor, lockedChartMinHeight, 
             monthFilters, monthHeatClasses, selectCalendarMonth, selectedChartCatColId, selectedChartDate, selectedChartDateColId, selectedChartWeekday, toggleChartMonthFilter, toggleChartWeekdayFilter, 
             selectedChartNumColId, setCalendarGranularity, setHeatmapViewMode, showTwCalendarHolidays, stepCalendarMonth, summarySettings, timeUnit, todayDateKey,  
             holidayWorkspaceKey, openHolidayWorkspace,

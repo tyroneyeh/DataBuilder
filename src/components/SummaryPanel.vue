@@ -1,5 +1,5 @@
 <template>
-<div v-if="isInitialDataLoaded" v-show="summarySettings.showSummary" data-tour="summary" :class="!isChartOpen ? 'print:hidden' : ''" class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:mb-2 print:border-none print:shadow-none">
+<div v-if="isInitialDataLoaded" v-show="summarySettings.showSummary" data-tour="summary" :class="[!isChartOpen ? 'print:hidden' : '', isHeatmapChartOpen && isCalendarViewMode && !isTableOpen ? 'print:mb-0' : 'print:mb-2']" class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300 print:border-none print:shadow-none">
     <div v-if="!isPrinting"
         @click="toggleChart"
         class="px-2 text-lg font-bold text-gray-700 dark:text-gray-300 flex justify-between items-center gap-1 transition-colors select-none"
@@ -142,7 +142,7 @@
                 </div>
             </div>
         </div>
-        <div v-show="summarySettings.showPieChart && hasNumericSummary" class="w-full bg-white dark:bg-gray-800 print:bg-transparent rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm p-2 mt-2 print:p-0 print:shadow-none print:border-none print:break-inside-avoid">
+        <div v-show="summarySettings.showPieChart && hasNumericSummary" class="w-full bg-white dark:bg-gray-800 print:bg-transparent rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm p-2 mt-2 print:p-0 print:shadow-none print:border-none print:break-inside-avoid" :class="{ 'print:hidden': !isPieChartOpen }">
             <div v-if="!isPrinting"
                 @click="toggleChartSection('pie')"
                 class="flex items-center justify-between cursor-pointer select-none"
@@ -262,7 +262,7 @@
         </div>
         </div>
         
-        <div v-show="summarySettings.showTrendChart && hasNumericSummary && hasDateColumn && (!isPrinting || (selectedChartDateColId && hasTrendData))" class="w-full bg-white dark:bg-gray-800 p-2 print:shadow-none print:border-none rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm mt-2 print:break-inside-avoid">
+        <div v-show="summarySettings.showTrendChart && hasNumericSummary && hasDateColumn && (!isPrinting || (isTrendChartOpen && selectedChartDateColId && hasTrendData))" class="w-full bg-white dark:bg-gray-800 p-2 print:shadow-none print:border-none rounded-xl border border-gray-50 dark:border-gray-700 shadow-sm mt-2 print:break-inside-avoid" :class="{ 'print:hidden': !isTrendChartOpen }">
             <div @click="toggleChartSection('trend')"
                 class="flex items-center justify-between cursor-pointer select-none"
                 :class="isTrendChartOpen ? 'mb-3 print:mb-2' : ''">
@@ -326,7 +326,17 @@
                 </div>
             </div>
         </div>
-        <div v-show="summarySettings.showHeatmapChart" class="bg-white dark:bg-gray-800 print:bg-transparent mx-0 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid">
+        <div v-show="summarySettings.showHeatmapChart"
+            class="bg-white dark:bg-gray-800 print:bg-transparent mx-0 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mt-2 print:mx-0 print:px-0 print:shadow-none print:border-none print:break-inside-avoid"
+            :class="[
+                { 'print:hidden': !isHeatmapChartOpen },
+                isHeatmapChartOpen && isCalendarViewMode ? 'calendar-print-page' : '',
+                isHeatmapChartOpen && isCalendarViewMode && calendarGranularity === 'year' ? 'calendar-print-year' : '',
+                isHeatmapChartOpen && isCalendarViewMode && calendarGranularity !== 'year' ? 'calendar-print-month' : '',
+                isHeatmapChartOpen && isCalendarViewMode && ((isPieChartOpen && summarySettings.showPieChart && hasNumericSummary) || (isTrendChartOpen && summarySettings.showTrendChart && hasNumericSummary && hasDateColumn)) ? 'calendar-print-break-before' : '',
+                isHeatmapChartOpen && isCalendarViewMode && isTableOpen ? 'calendar-print-break-after' : ''
+            ]"
+        >
             <div @click="toggleChartSection('heatmap')"
                 class="relative flex flex-wrap items-center justify-between gap-2 pr-10 cursor-pointer select-none"
                 :class="isHeatmapChartOpen ? 'mb-2' : ''">
@@ -363,6 +373,22 @@
                         </span>
                     </template>
                     <template v-else>
+                    <div
+                        v-if="isHeatmapChartOpen && isCalendarViewMode"
+                        class="print:hidden inline-flex bg-gray-100 dark:bg-gray-700/80 p-0.5 rounded-md select-none"
+                        @click.stop
+                    >
+                        <button
+                            v-for="opt in calendarGranularityOptions"
+                            :key="opt.value"
+                            type="button"
+                            @click.stop="setCalendarGranularity(opt.value)"
+                            class="px-2 py-0.5 text-[11px] font-bold rounded transition-all whitespace-nowrap"
+                            :class="calendarGranularity === opt.value
+                                ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-xs'
+                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
+                        >{{ opt.label }}</button>
+                    </div>
                     <button
                         type="button"
                         @click.stop="stepCalendarMonth(-1)"
@@ -389,22 +415,6 @@
                         class="print:hidden w-7 h-7 flex items-center justify-center rounded-md bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-200 text-xs font-bold transition-colors active:scale-95"
                         aria-label="Next period"
                     >▶</button>
-                    <div
-                        v-if="isHeatmapChartOpen && isCalendarViewMode"
-                        class="print:hidden inline-flex bg-gray-100 dark:bg-gray-700/80 p-0.5 rounded-md select-none"
-                        @click.stop
-                    >
-                        <button
-                            v-for="opt in calendarGranularityOptions"
-                            :key="opt.value"
-                            type="button"
-                            @click.stop="setCalendarGranularity(opt.value)"
-                            class="px-2 py-0.5 text-[11px] font-bold rounded transition-all whitespace-nowrap"
-                            :class="calendarGranularity === opt.value
-                                ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-xs'
-                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
-                        >{{ opt.label }}</button>
-                    </div>
                     <template v-if="!isChartPrivacyMode">
                         <template v-if="calendarHeaderSummary.isDualMode">
                             <span
@@ -456,11 +466,12 @@
                             type="button"
                             @click="isCalendarLayersMenuOpen = !isCalendarLayersMenuOpen"
                             class="h-[26px] px-2 rounded-md text-[11px] font-bold flex items-center gap-1 border transition-colors whitespace-nowrap"
-                            :class="(isCalendarHolidaysVisible || isCalendarAlmanacVisible || (googleCalendarPullWsKey && isGoogleCalendarOverlayEnabled))
+                            :class="(isCalendarHolidaysVisible || isCalendarAlmanacVisible || isCalendarDetailsVisible || (googleCalendarPullWsKey && isGoogleCalendarOverlayEnabled))
                                 ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-700 hover:bg-indigo-100 dark:hover:bg-indigo-900/60'
                                 : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
                             :data-tooltip="translate('Layers')"
-                        >🗂️ {{ translate('Layers') }}</button>
+                            :aria-label="translate('Layers')"
+                        ><span>🗂️</span><span class="hidden sm:inline">{{ translate('Layers') }}</span></button>
                         <div v-if="isCalendarLayersMenuOpen" @click="isCalendarLayersMenuOpen = false" class="fixed inset-0 z-40"></div>
                         <div v-if="isCalendarLayersMenuOpen" class="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-56 max-w-[calc(100vw-2rem)] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-xl p-2 z-50 space-y-1.5 text-xs">
                             <div class="flex items-center justify-between gap-2 px-1.5 py-1 rounded hover:bg-gray-50 dark:hover:bg-gray-700/60">
@@ -493,6 +504,14 @@
                                     :data-tooltip="googleCalendarPullWsKey"
                                 >↗</button>
                             </div>
+                            <div class="border-t border-gray-100 dark:border-gray-700 pt-1.5">
+                                <div class="flex items-center justify-between gap-2 px-1.5 py-1 rounded hover:bg-gray-50 dark:hover:bg-gray-700/60">
+                                    <label class="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1 text-gray-700 dark:text-gray-200 font-medium">
+                                        <input type="checkbox" v-model="isCalendarDetailsVisible" class="w-3.5 h-3.5 text-indigo-500 rounded border-gray-300 dark:border-gray-600 cursor-pointer shrink-0">
+                                        <span class="truncate">📋 {{ translate('Show details') }}</span>
+                                    </label>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <button
@@ -503,7 +522,8 @@
                             ? 'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-300 dark:border-indigo-700'
                             : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
                         :data-tooltip="calendarDisplayMode === 'field' ? translate('Show amounts') : translate('Show field values')"
-                    >{{ calendarDisplayMode === 'field' ? '🏷️ ' + translate('Field') : '💰 ' + translate('Amount') }}</button>
+                        :aria-label="calendarDisplayMode === 'field' ? translate('Field') : translate('Amount')"
+                    ><span>{{ calendarDisplayMode === 'field' ? '🏷️' : '💰' }}</span><span class="hidden sm:inline">{{ calendarDisplayMode === 'field' ? translate('Field') : translate('Amount') }}</span></button>
                     <button
                         v-if="isHeatmapChartOpen && isCalendarViewMode && !calendarOnlyMode && calendarDisplayMode === 'field' && hasCalendarCheckboxCol"
                         type="button"
@@ -512,7 +532,8 @@
                             ? 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-700'
                             : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'"
                         :data-tooltip="calendarShowDoneItems ? translate('Hide completed') : translate('Show completed')"
-                    >{{ calendarShowDoneItems ? '✅ ' + translate('Done') : '🚫 ' + translate('Done') }}</button>
+                        :aria-label="translate('Done')"
+                    ><span>{{ calendarShowDoneItems ? '✅' : '🚫' }}</span><span class="hidden sm:inline">{{ translate('Done') }}</span></button>
                 </div>
                 <span class="print:hidden absolute top-0 right-0 z-10 w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
                     <span class="transform transition-transform duration-300" :class="isHeatmapChartOpen ? 'rotate-180' : 'rotate-0'">▼</span>
@@ -525,14 +546,14 @@
                 </div>
             </div>
 
-            <div v-show="isHeatmapChartOpen && isCalendarViewMode" class="w-full"
+            <div v-show="isHeatmapChartOpen && isCalendarViewMode" class="w-full calendar-print-body"
                 @touchstart.passive="onCalendarTouchStart"
                 @touchend="onCalendarTouchEnd">
-                <div v-if="calendarGranularity === 'year'" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                <div v-if="calendarGranularity === 'year'" class="calendar-print-year-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
                     <div
                         v-for="m in calendarYearData.months"
                         :key="m.ym"
-                        class="rounded-lg border border-gray-100 dark:border-gray-700/80 bg-gray-50/50 dark:bg-gray-900/30 p-2 flex flex-col"
+                        class="calendar-print-year-card rounded-lg border border-gray-100 dark:border-gray-700/80 bg-gray-50/50 dark:bg-gray-900/30 p-2 flex flex-col"
                     >
                         <div class="flex items-center justify-between gap-1 mb-1.5">
                             <button
@@ -569,7 +590,7 @@
                                 @click="handleCalendarCellClick(cell)"
                                 :style="getCalendarCellStyle(cell)"
                                 :title="formatCalendarCellTooltip(cell)"
-                                class="relative rounded leading-none font-medium flex flex-col items-center justify-center border transition-colors cursor-pointer active:scale-95 overflow-hidden px-0.5"
+                                class="calendar-print-year-day relative rounded leading-none font-medium flex flex-col items-center justify-center border transition-colors cursor-pointer active:scale-95 overflow-hidden px-0.5"
                                 :class="[
                                     isCalendarAlmanacVisible ? 'min-h-[28px] py-0.5 gap-0.5' : 'h-6',
                                     selectedChartDate === cell.dayKey
@@ -608,6 +629,38 @@
                                 ></span>
                             </button>
                         </div>
+                        <div
+                            v-if="isCalendarDetailsVisible && calendarYearDetailMap[m.ym]?.length"
+                            class="calendar-print-year-details mt-1.5 pt-1.5 border-t border-gray-200/70 dark:border-gray-700/70 flex flex-wrap gap-1 text-[10px]"
+                        >
+                            <button
+                                v-for="item in calendarYearDetailMap[m.ym]"
+                                :key="item.key"
+                                type="button"
+                                @click="handleCalendarCellClick(item.cell)"
+                                class="inline-flex items-center gap-1 px-1 py-0.5 rounded bg-white/70 dark:bg-gray-800/60 hover:bg-white dark:hover:bg-gray-700/80 border border-gray-200/60 dark:border-gray-700/60 transition-colors cursor-pointer max-w-full"
+                            >
+                                <span
+                                    class="shrink-0 tabular-nums text-[9px] font-semibold leading-none"
+                                    :class="item.isToday
+                                        ? 'bg-indigo-600 text-white px-1 py-0.5 rounded'
+                                        : 'text-gray-500 dark:text-gray-400'"
+                                >{{ item.dateLabel }}</span>
+                                <span
+                                    v-if="item.type === 'holiday'"
+                                    class="leading-tight font-medium break-words"
+                                    :class="item.kind === 'makeup'
+                                        ? 'text-amber-600 dark:text-amber-400'
+                                        : (item.kind === 'custom'
+                                            ? 'text-violet-600 dark:text-violet-400'
+                                            : 'text-rose-600 dark:text-rose-400')"
+                                >🎉 {{ item.title }}</span>
+                                <span
+                                    v-else
+                                    class="leading-tight font-medium text-sky-700 dark:text-sky-300 break-words"
+                                >📆 {{ item.recurring ? '🔁 ' : '' }}<span v-if="item.time" class="tabular-nums mr-0.5 opacity-85">{{ item.time }}</span>{{ item.title }}</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
                 <template v-else>
@@ -631,11 +684,11 @@
                         :title="selectedChartDateColId ? translate('Filter') : ''"
                     >{{ wd }}</button>
                 </div>
-                <div class="flex flex-col">
+                <div class="calendar-print-weeks flex flex-col">
                     <div
                         v-for="(week, wIdx) in calendarWeeks"
                         :key="wIdx"
-                        class="grid grid-cols-7 relative"
+                        class="calendar-print-week grid grid-cols-7 relative"
                         :class="calendarMonthData.isDualMode && calendarMonthData.monthIncome > 0 ? 'min-h-[52px] sm:min-h-[64px]' : 'min-h-[42px] sm:min-h-[50px]'"
                     >
                         <button
@@ -645,7 +698,7 @@
                             @click="handleCalendarCellClick(cell)"
                             :style="[getCalendarCellStyle(cell), { gridColumn: cIdx + 1, gridRow: `1 / ${week.spanRows.length + 3}` }]"
                             :title="formatCalendarCellTooltip(cell)"
-                            class="rounded-md border transition-colors cursor-pointer active:scale-[0.98]"
+                            class="calendar-print-cell-bg rounded-md border transition-colors cursor-pointer active:scale-[0.98]"
                             :class="[
                                 selectedChartDate === cell.dayKey
                                     ? 'ring-2 ring-indigo-500 border-indigo-500 dark:border-indigo-400'
@@ -798,6 +851,38 @@
                             </template>
                         </div>
                     </div>
+                </div>
+                <div
+                    v-if="isCalendarDetailsVisible && calendarMonthDetailItems.length"
+                    class="calendar-print-details mt-2.5 pt-2.5 border-t border-gray-100 dark:border-gray-700/80 flex flex-wrap gap-1.5 text-xs"
+                >
+                    <button
+                        v-for="item in calendarMonthDetailItems"
+                        :key="item.key"
+                        type="button"
+                        @click="handleCalendarCellClick(item.cell)"
+                        class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-gray-50/80 dark:bg-gray-700/40 hover:bg-gray-100 dark:hover:bg-gray-700/70 border border-gray-200/70 dark:border-gray-600/60 transition-colors cursor-pointer max-w-full"
+                    >
+                        <span
+                            class="shrink-0 tabular-nums text-[11px] font-semibold"
+                            :class="item.isToday
+                                ? 'bg-indigo-600 text-white px-1.5 py-0.5 rounded'
+                                : 'text-gray-500 dark:text-gray-400'"
+                        >{{ item.dateLabel }}</span>
+                        <span
+                            v-if="item.type === 'holiday'"
+                            class="leading-snug font-medium break-words"
+                            :class="item.kind === 'makeup'
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : (item.kind === 'custom'
+                                    ? 'text-violet-600 dark:text-violet-400'
+                                    : 'text-rose-600 dark:text-rose-400')"
+                        >🎉 {{ item.title }}</span>
+                        <span
+                            v-else
+                            class="leading-snug font-medium text-sky-700 dark:text-sky-300 break-words"
+                        >📆 {{ item.recurring ? '🔁 ' : '' }}<span v-if="item.time" class="tabular-nums mr-1 opacity-85">{{ item.time }}</span>{{ item.title }}</span>
+                    </button>
                 </div>
                 </template>
             </div>
@@ -1065,6 +1150,101 @@ export default {
         watch(isCalendarAlmanacVisible, (val) => {
             try { val ? localStorage.removeItem('ty_calendar_almanac_visible') : localStorage.setItem('ty_calendar_almanac_visible', '0') } catch {}
         })
+        const isCalendarDetailsVisible = ref((() => {
+            try { return localStorage.getItem('ty_calendar_details_visible') === '1' } catch { return false }
+        })())
+        watch(isCalendarDetailsVisible, (val) => {
+            try { val ? localStorage.setItem('ty_calendar_details_visible', '1') : localStorage.removeItem('ty_calendar_details_visible') } catch {}
+        })
+        const buildDetailItemsForCells = (cells) => {
+            const items = []
+            const gcalByKey = new Map()
+            const fmtShort = (cell) => `${cell.month}/${cell.day}`
+            const fmtSingle = (cell) => {
+                const wd = cell.dayKey && cell.dayKey.length > 10 ? cell.dayKey.slice(10) : ''
+                return `${cell.month}/${cell.day}${wd}`
+            }
+            for (const cell of (cells || [])) {
+                for (let bIdx = 0; bIdx < (cell.holidayBadges || []).length; bIdx++) {
+                    const b = cell.holidayBadges[bIdx]
+                    items.push({
+                        key: `h-${cell.dateStr}-${bIdx}-${b.name}`,
+                        sortDate: cell.dateStr,
+                        sortOrder: 0,
+                        type: 'holiday',
+                        kind: b.kind,
+                        title: b.name || b.shortName,
+                        dateLabel: fmtSingle(cell),
+                        isToday: cell.isToday,
+                        cell
+                    })
+                }
+                for (let eIdx = 0; eIdx < (cell.gcalEvents || []).length; eIdx++) {
+                    const ev = cell.gcalEvents[eIdx]
+                    if (ev.isMultiDay && ev.eventKey) {
+                        const existing = gcalByKey.get(ev.eventKey)
+                        if (existing) {
+                            existing.endCell = cell
+                            if (cell.isToday) existing.isToday = true
+                            continue
+                        }
+                        const entry = {
+                            key: `g-${ev.eventKey}-${cell.dateStr}`,
+                            sortDate: cell.dateStr,
+                            sortOrder: 1,
+                            type: 'gcal',
+                            title: ev.title,
+                            time: ev.time || '',
+                            recurring: Boolean(ev.recurring),
+                            startCell: cell,
+                            endCell: cell,
+                            isToday: cell.isToday,
+                            cell
+                        }
+                        gcalByKey.set(ev.eventKey, entry)
+                        items.push(entry)
+                    } else {
+                        items.push({
+                            key: `g-${cell.dateStr}-${eIdx}-${ev.title}`,
+                            sortDate: cell.dateStr,
+                            sortOrder: 1,
+                            type: 'gcal',
+                            title: ev.title,
+                            time: ev.time || '',
+                            recurring: Boolean(ev.recurring),
+                            dateLabel: fmtSingle(cell),
+                            isToday: cell.isToday,
+                            cell
+                        })
+                    }
+                }
+            }
+            for (const entry of gcalByKey.values()) {
+                entry.dateLabel = entry.startCell.dateStr === entry.endCell.dateStr
+                    ? fmtSingle(entry.startCell)
+                    : `${fmtShort(entry.startCell)} ~ ${fmtShort(entry.endCell)}`
+            }
+            items.sort((a, b) => a.sortDate.localeCompare(b.sortDate) || a.sortOrder - b.sortOrder)
+            return items
+        }
+        const calendarMonthDetailItems = computed(() => {
+            if (!isCalendarDetailsVisible.value) return []
+            const gran = unref(props.ctx.calendarGranularity) || 'month'
+            if (gran === 'year') return []
+            const cells = (unref(props.ctx.calendarMonthData)?.cells || []).filter(c => c?.inMonth)
+            return buildDetailItemsForCells(cells)
+        })
+        const calendarYearDetailMap = computed(() => {
+            if (!isCalendarDetailsVisible.value) return {}
+            const gran = unref(props.ctx.calendarGranularity) || 'month'
+            if (gran !== 'year') return {}
+            const map = {}
+            const months = unref(props.ctx.calendarYearData)?.months || []
+            for (const m of months) {
+                map[m.ym] = buildDetailItemsForCells(m.days || [])
+            }
+            return map
+        })
         const almanacModule = shallowRef(null)
         let almanacLoadPromise = null
         const ensureAlmanacModule = () => {
@@ -1320,7 +1500,7 @@ export default {
             },
             { immediate: true }
         )
-        return { ...props.ctx, translate, calendarGranularityOptions, calendarHeaderSummary, calendarDetailCell, calendarDetailAlmanac, calendarAlmanacMap, calendarWeatherMap, formatCalendarCellTooltip, isCalendarAlmanacVisible, calendarOnlyMode, calendarWeeks, handleCalendarCellClick, navigateCalendarDetail, shiftCalendarDetailDays, goCalendarDetailToday, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
+        return { ...props.ctx, translate, calendarGranularityOptions, calendarHeaderSummary, calendarDetailCell, calendarDetailAlmanac, calendarAlmanacMap, calendarWeatherMap, formatCalendarCellTooltip, isCalendarAlmanacVisible, isCalendarDetailsVisible, calendarMonthDetailItems, calendarYearDetailMap, calendarOnlyMode, calendarWeeks, handleCalendarCellClick, navigateCalendarDetail, shiftCalendarDetailDays, goCalendarDetailToday, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
     }
 }
 </script>

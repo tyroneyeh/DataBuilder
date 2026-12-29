@@ -16,10 +16,126 @@
 .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
 @media print {
+    @page {
+        size: A4;
+        margin: 10mm;
+    }
     :root {
         color-scheme: light !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
+    }
+    .calendar-print-break-before {
+        break-before: page !important;
+        page-break-before: always !important;
+    }
+    .calendar-print-break-after {
+        break-after: page !important;
+        page-break-after: always !important;
+    }
+    .calendar-print-page {
+        width: 100% !important;
+        box-sizing: border-box !important;
+        margin-top: 0 !important;
+        padding: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
+    .calendar-print-page.calendar-print-month {
+        height: 250mm !important;
+    }
+    .calendar-print-page.calendar-print-month.calendar-print-break-before {
+        height: 262mm !important;
+    }
+    .calendar-print-page.calendar-print-month .calendar-print-body {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+    }
+    .calendar-print-page.calendar-print-month .calendar-print-weeks {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+    .calendar-print-page.calendar-print-month .calendar-print-week {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+    }
+    .calendar-print-page.calendar-print-month .calendar-print-cell-bg {
+        border-color: #d1d5db !important;
+    }
+    .calendar-print-page.calendar-print-month .calendar-print-details {
+        flex-shrink: 0 !important;
+        margin-top: 4px !important;
+        padding-top: 4px !important;
+        max-height: 50mm !important;
+        overflow: hidden !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-content: flex-start !important;
+        gap: 2px 4px !important;
+        font-size: 9px !important;
+        line-height: 1.2 !important;
+    }
+    .calendar-print-page.calendar-print-month .calendar-print-details > * {
+        padding: 1px 4px !important;
+        border-color: #d1d5db !important;
+    }
+    .calendar-print-page.calendar-print-year {
+        height: 250mm !important;
+    }
+    .calendar-print-page.calendar-print-year.calendar-print-break-before {
+        height: 262mm !important;
+    }
+    .calendar-print-page.calendar-print-year .calendar-print-body {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+    }
+    .calendar-print-page.calendar-print-year .calendar-print-year-grid {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        grid-template-rows: repeat(4, minmax(0, 1fr)) !important;
+        gap: 5px !important;
+    }
+    .calendar-print-page.calendar-print-year .calendar-print-year-card {
+        padding: 3px 4px !important;
+        border-color: #d1d5db !important;
+        overflow: hidden !important;
+        min-height: 0 !important;
+        break-inside: avoid !important;
+    }
+    .calendar-print-page.calendar-print-year .calendar-print-year-day {
+        min-height: 15px !important;
+        height: auto !important;
+        padding: 0 !important;
+    }
+    .calendar-print-page.calendar-print-year .calendar-print-year-details {
+        margin-top: 2px !important;
+        padding-top: 2px !important;
+        overflow: hidden !important;
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-content: flex-start !important;
+        gap: 1px 3px !important;
+        font-size: 7.5px !important;
+        line-height: 1.15 !important;
+    }
+    .calendar-print-page.calendar-print-year .calendar-print-year-details > * {
+        padding: 0 2px !important;
+        border-color: #d1d5db !important;
     }
     html, body, #app {
         background-color: #ffffff !important;
