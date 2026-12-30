@@ -67,6 +67,16 @@
             <button
                 v-if="columns.length > 0 && !isCurrentWorkspaceLocked"
                 type="button"
+                @click="isTableViewModalOpen = true"
+                class="sm:hidden relative px-2.5 rounded transition-colors leading-none outline-none shrink-0"
+                :class="hasActiveTableViewFilter
+                    ? 'text-indigo-600 dark:text-indigo-400'
+                    : 'text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400'"
+                :data-tooltip="translate('Table Display & Sort')"
+            >⇅<span v-if="hasActiveTableViewFilter" class="absolute top-0 right-1 w-1.5 h-1.5 rounded-full bg-indigo-500"></span></button>
+            <button
+                v-if="columns.length > 0 && !isCurrentWorkspaceLocked"
+                type="button"
                 @click="pasteRowFromClipboard"
                 class="text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 active:bg-indigo-100 dark:active:bg-gray-700 px-2.5 sm:py-2 rounded transition-colors leading-none outline-none shrink-0"
                 :data-tooltip="translate('Paste to add a row')"
@@ -214,7 +224,7 @@
             <tr class="print:break-inside-avoid">
                 <th class="print-nowrap sticky top-0 left-0 z-20 print:static bg-gray-200 dark:bg-gray-800 print:bg-gray-100 border border-gray-300 dark:border-gray-600 w-px whitespace-nowrap px-2 print:px-1.5 print:w-px text-center text-gray-600 dark:text-gray-300 font-semibold shadow-[2px_0_4px_rgba(0,0,0,0.05)] print:shadow-none" :data-tooltip="translate('Total')">#<span v-if="!isPrinting">{{ filteredRows.length }}</span></th>
                 <th v-if="columns.length === 0" class="sticky top-0 z-20 print:static border border-gray-300 dark:border-gray-600 text-left font-semibold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-4 py-1.5">{{ translate('Note') }}</th>
-                <th v-for="(col, index) in columns" :key="col.id" :data-col-index="index" class="group pr-8 sticky top-0 z-20 print:static overflow-hidden print:overflow-visible border border-gray-300 dark:border-gray-600 text-left text-nowrap font-semibold cursor-grab transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 print:text-black print:min-w-0 print:bg-gray-100 select-none [-webkit-touch-callout:none] md:touch-none landscape:touch-none active:scale-[0.98] active:bg-gray-200 dark:active:bg-gray-600 active:shadow-inner active:cursor-grabbing"
+                <th v-for="(col, index) in columns" :key="col.id" v-show="!isColumnHidden(col.id)" :data-col-index="index" class="group pr-8 sticky top-0 z-20 print:static overflow-hidden print:overflow-visible border border-gray-300 dark:border-gray-600 text-left text-nowrap font-semibold cursor-grab transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 print:text-black print:min-w-0 print:bg-gray-100 select-none [-webkit-touch-callout:none] md:touch-none landscape:touch-none active:scale-[0.98] active:bg-gray-200 dark:active:bg-gray-600 active:shadow-inner active:cursor-grabbing"
                     :class="[col.type === 'answer' ? 'w-px min-w-[120px] max-w-[160px]' : (['number', 'date', 'time', 'multiply', 'multiply3', 'minus', 'add', 'divide', 'category', 'photo', 'attachment', 'checkbox', 'color', 'lookup', 'autonumber'].includes(col.type) ? 'max-w-[140px]' : 'min-w-[140px]'),
                         editingColId === col.id ? 'cursor-text active:cursor-text' : ''
                     ]" @pointerdown.stop.prevent="startDragging('columns', index, $event)">
@@ -238,6 +248,10 @@
                             @keyup.enter="stopEditingCol"
                             class="w-full min-w-[60px] max-w-24 px-1 py-0.5 text-sm font-semibold text-blue-700 dark:text-blue-300 bg-white dark:bg-gray-800 border border-blue-400 dark:border-blue-500 rounded outline-none shadow-inner"
                         >
+                        <span v-if="!isPrinting && tableSort.colId === col.id"
+                            class="shrink-0 ml-0.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-400"
+                            :title="tableSort.dir === 'desc' ? translate('Descending') : translate('Ascending')"
+                        >{{ tableSort.dir === 'desc' ? '↓' : '↑' }}</span>
 
                         <span v-if="!isPrinting"
                             @pointerdown="col.type === 'ai' && $event.stopPropagation()"
@@ -383,7 +397,17 @@
 
                     <button v-if="!isPrinting" type="button" @pointerdown.stop @click="removeColumn(col.id, index)" class="absolute top-1/2 -translate-y-1/2 right-0 text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 opacity-100 [@media(any-hover:hover)]:opacity-0 [@media(any-hover:hover)]:group-hover:opacity-100 transition-opacity p-1" :data-tooltip="translate('Remove column')">✖</button>
                 </th>
-                <th v-if="!isPrinting" class="sticky top-0 z-10 print:static bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 w-px text-center whitespace-nowrap text-gray-600 dark:text-gray-300 font-semibold">{{ translate('Action') }}</th>
+                <th v-if="!isPrinting" class="sticky top-0 z-10 print:static bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 w-px text-center whitespace-nowrap text-gray-600 dark:text-gray-300 font-semibold p-0">
+                    <button
+                        type="button"
+                        @click.stop="isTableViewModalOpen = true"
+                        class="relative w-full h-full px-2.5 py-1.5 inline-flex items-center justify-center font-bold tracking-wider transition-colors"
+                        :class="hasActiveTableViewFilter
+                            ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-900/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/50'
+                            : 'text-gray-600 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-gray-200/70 dark:hover:bg-gray-600/70'"
+                        :data-tooltip="translate('Table Display & Sort')"
+                    >⋯<span v-if="hasActiveTableViewFilter" class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-indigo-500"></span></button>
+                </th>
             </tr>
         </thead>
 
@@ -429,6 +453,7 @@
                 </td>
 
                 <td v-for="(col, colIndex) in columns" :key="col.id"
+                    v-show="!isColumnHidden(col.id)"
                     :data-row-index="windowStart + index"
                     :data-col-index="colIndex"
                     @mousedown="handleMouseDown(windowStart + index, colIndex, $event)"
@@ -1543,6 +1568,7 @@
             <tr>
                 <td class="print-nowrap px-4 print:px-1.5 py-2 font-bold text-center text-gray-800 border border-gray-300">{{ translate('Total') }}</td>
                 <td v-for="col in columns" :key="'print-total-' + col.id"
+                    v-show="!isColumnHidden(col.id)"
                     class="px-4 py-2 font-bold text-gray-800 border border-gray-300"
                     :class="isNumericType(col.type) ? 'text-right' : 'text-left'">
                     <span v-if="isNumericType(col.type)">
@@ -1757,6 +1783,7 @@
         </div>
 
         <div v-for="(col, index) in columns" :key="'total-' + col.id"
+            v-show="!isColumnHidden(col.id)"
             class="w-full sm:flex-none flex shrink-0 sm:w-[var(--col-width)] bg-white sm:bg-gray-100 dark:bg-gray-800 items-center sm:items-start justify-between"
             :style="{'--col-width': colWidths[index + 1] ? colWidths[index + 1] + 'px' : 'auto'}"
             :class="[
@@ -2337,6 +2364,83 @@
 <CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :answer-eval="cellTextModalAnswerEval" :timer-info="cellTextModalTimerInfo" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" @toggle-read-both="toggleCellTextModalReadBoth" @select-answer="selectCellTextModalAnswer" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
 <CalculatorModal v-if="calculatorModal.isOpen" :modal="calculatorModal" @save="saveCalculatorModal" @close="closeCalculatorModal" />
 <LotteryModal v-if="lotteryModal.isOpen" :modal="lotteryModal" :rows="filteredRows" :active-check-draw="lotteryCheckByCol[lotteryModal.colId] || null" @close="closeLotteryModal" @fill-row="fillRowFromLottery" @import-draws="importLotteryDraws" @apply-check="applyLotteryCheck" />
+<div v-if="isTableViewModalOpen"
+    class="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+    @click.self="isTableViewModalOpen = false">
+    <div class="bg-white dark:bg-gray-800 rounded-t-2xl sm:rounded-xl shadow-2xl w-full sm:max-w-sm max-h-[85vh] flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
+        <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-100 dark:border-gray-700 shrink-0">
+            <h3 class="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                <span>⋯</span>
+                <span>{{ translate('Table Display & Sort') }}</span>
+            </h3>
+            <button type="button" @click="isTableViewModalOpen = false"
+                class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600 shrink-0">✕</button>
+        </div>
+        <div class="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-4">
+            <div class="space-y-1.5">
+                <div class="text-xs font-bold text-gray-600 dark:text-gray-300">{{ translate('Sort By') }}</div>
+                <div class="flex items-center gap-1.5">
+                    <select v-model="tableSort.colId"
+                        class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-xs text-gray-800 dark:text-gray-100 outline-none focus:border-indigo-500">
+                        <option value="">{{ translate('Default Order') }}</option>
+                        <option v-for="col in columns" :key="'sort-' + col.id" :value="col.id">{{ col.label }}</option>
+                    </select>
+                    <button type="button" :disabled="!tableSort.colId"
+                        @click="tableSort.dir = 'asc'"
+                        class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors disabled:opacity-40"
+                        :class="tableSort.colId && tableSort.dir === 'asc'
+                            ? 'bg-indigo-500 text-white border-indigo-500'
+                            : 'bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'">
+                        ↑ {{ translate('Ascending') }}
+                    </button>
+                    <button type="button" :disabled="!tableSort.colId"
+                        @click="tableSort.dir = 'desc'"
+                        class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors disabled:opacity-40"
+                        :class="tableSort.colId && tableSort.dir === 'desc'
+                            ? 'bg-indigo-500 text-white border-indigo-500'
+                            : 'bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'">
+                        ↓ {{ translate('Descending') }}
+                    </button>
+                </div>
+            </div>
+            <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-gray-600 dark:text-gray-300">
+                        {{ translate('Visible Columns') }} ({{ columns.length - hiddenColumnIds.length }}/{{ columns.length }})
+                    </span>
+                    <button v-if="hiddenColumnIds.length > 0" type="button" @click="showAllColumns"
+                        class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                        {{ translate('Show All') }}
+                    </button>
+                </div>
+                <div class="space-y-1 max-h-56 overflow-y-auto pr-0.5">
+                    <label v-for="col in columns" :key="'vis-' + col.id"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-gray-100 dark:border-gray-700/80 hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer select-none">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <input type="checkbox"
+                                :checked="!isColumnHidden(col.id)"
+                                @change="toggleColumnVisibility(col.id)"
+                                class="w-4 h-4 rounded accent-indigo-500 cursor-pointer shrink-0">
+                            <span class="text-xs font-medium text-gray-800 dark:text-gray-100 truncate">{{ col.label }}</span>
+                        </div>
+                        <span class="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">{{ col.type }}</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+        <div class="px-4 py-2.5 border-t border-gray-100 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/30 flex items-center justify-between gap-2 shrink-0">
+            <button v-if="hasActiveTableViewFilter" type="button" @click="resetTableViewSettings"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                {{ translate('Reset') }}
+            </button>
+            <span v-else></span>
+            <button type="button" @click="isTableViewModalOpen = false"
+                class="px-4 py-1.5 rounded-lg text-xs font-bold bg-indigo-500 hover:bg-indigo-600 text-white active:scale-95 transition-all">
+                {{ translate('Done') }}
+            </button>
+        </div>
+    </div>
+</div>
 <BookInfoModal v-if="bookInfoModal.isOpen" :modal="bookInfoModal" @close="closeBookInfoModal" @pick="selectBookResult" @load-more="loadMoreBookResults" @fill="fillBookInfoToCell" @speak="speakBookInfo" @back="backBookInfoResults" />
 <LocationPickerModal v-if="locationPickerModal.isOpen" :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" @search="searchLocationPlaces(false)" @load-more="searchLocationPlaces(true)" />
 <WhiteboardModal
@@ -4272,6 +4376,73 @@ export default {
         const isChartPrivacyMode = ref(localStorage.getItem('ty_chart_privacy') === '1')
         const customLegendItems = ref([])
         const hiddenCategoryNames = ref([])
+        const isTableViewModalOpen = ref(false)
+        const hiddenColumnIds = ref([])
+        const tableSort = ref({ colId: '', dir: 'asc' })
+
+        const loadWorkspaceTableViewSettings = () => {
+            const key = currentStorageKey.value
+            if (!key) return
+            try {
+                const rawHidden = localStorage.getItem(`${key}_hiddenCols`)
+                const parsedHidden = rawHidden ? JSON.parse(rawHidden) : []
+                hiddenColumnIds.value = Array.isArray(parsedHidden) ? parsedHidden.filter(id => typeof id === 'string') : []
+            } catch {
+                hiddenColumnIds.value = []
+            }
+            try {
+                const rawSort = localStorage.getItem(`${key}_sort`)
+                const parsedSort = rawSort ? JSON.parse(rawSort) : null
+                tableSort.value = parsedSort && typeof parsedSort.colId === 'string'
+                    ? { colId: parsedSort.colId, dir: parsedSort.dir === 'desc' ? 'desc' : 'asc' }
+                    : { colId: '', dir: 'asc' }
+            } catch {
+                tableSort.value = { colId: '', dir: 'asc' }
+            }
+        }
+
+        const isColumnHidden = (colId) => hiddenColumnIds.value.includes(colId)
+        const toggleColumnVisibility = (colId) => {
+            const next = new Set(hiddenColumnIds.value)
+            if (next.has(colId)) next.delete(colId)
+            else next.add(colId)
+            hiddenColumnIds.value = Array.from(next)
+            scheduleSyncColumnWidths()
+        }
+        const showAllColumns = () => {
+            hiddenColumnIds.value = []
+            scheduleSyncColumnWidths()
+        }
+        const resetTableViewSettings = () => {
+            hiddenColumnIds.value = []
+            tableSort.value = { colId: '', dir: 'asc' }
+            scheduleSyncColumnWidths()
+        }
+        const hasActiveTableViewFilter = computed(() =>
+            hiddenColumnIds.value.length > 0 || Boolean(tableSort.value.colId)
+        )
+
+        watch(hiddenColumnIds, (val) => {
+            const key = currentStorageKey.value
+            if (!key) return
+            try {
+                Array.isArray(val) && val.length
+                    ? localStorage.setItem(`${key}_hiddenCols`, JSON.stringify(val))
+                    : localStorage.removeItem(`${key}_hiddenCols`)
+            } catch {}
+            scheduleSyncColumnWidths()
+        }, { deep: true })
+
+        watch(tableSort, (val) => {
+            const key = currentStorageKey.value
+            if (!key) return
+            try {
+                val?.colId
+                    ? localStorage.setItem(`${key}_sort`, JSON.stringify({ colId: val.colId, dir: val.dir === 'desc' ? 'desc' : 'asc' }))
+                    : localStorage.removeItem(`${key}_sort`)
+            } catch {}
+        }, { deep: true })
+
         const selectedChartCatColId = ref(null)
         const selectedChartNumColId = ref(null)
         const selectedChartDateColId = ref('')
@@ -8529,6 +8700,48 @@ export default {
                 }
             }
 
+            const sortColId = tableSort.value.colId
+            if (sortColId) {
+                const sortCol = columns.value.find(c => c.id === sortColId)
+                if (sortCol) {
+                    const dir = tableSort.value.dir === 'desc' ? -1 : 1
+                    const isNum = isNumericType(sortCol.type) || ['rating', 'stock', 'autonumber', 'timer', 'countdown'].includes(sortCol.type)
+                    const getComparable = (row) => {
+                        if (sortCol.type === 'checkbox') return row[sortCol.id] ? 1 : 0
+                        if (sortCol.type === 'array' || sortCol.type === 'tags') {
+                            const arr = sortCol.type === 'array' ? normalizeArrayValue(row[sortCol.id], sortCol) : normalizeTags(row[sortCol.id])
+                            return arr.length ? arr.join(', ') : ''
+                        }
+                        if (isCalcType(sortCol.type)) {
+                            const dt = getCalcDateOrTimeResult(row, sortCol)
+                            if (dt !== null) return dt
+                            return getRowNumericValue(row, sortCol)
+                        }
+                        if (isNum) {
+                            const raw = row[sortCol.id]
+                            if (raw === '' || raw === null || raw === undefined) return null
+                            const n = Number(String(raw).replace(/,/g, ''))
+                            return Number.isFinite(n) ? n : null
+                        }
+                        const raw = row[sortCol.id]
+                        return raw === null || raw === undefined ? '' : String(raw).trim()
+                    }
+                    result = [...result].sort((a, b) => {
+                        const va = getComparable(a)
+                        const vb = getComparable(b)
+                        const emptyA = va === null || va === ''
+                        const emptyB = vb === null || vb === ''
+                        if (emptyA && emptyB) return 0
+                        if (emptyA) return 1
+                        if (emptyB) return -1
+                        if (typeof va === 'number' && typeof vb === 'number') {
+                            return (va - vb) * dir
+                        }
+                        return String(va).localeCompare(String(vb), undefined, { numeric: true, sensitivity: 'base' }) * dir
+                    })
+                }
+            }
+
             return result
         })
 
@@ -9093,6 +9306,7 @@ export default {
 
         const loadChartCols = () => {
             selectedChartCatColId.value = localStorage.getItem(`${currentStorageKey.value}_chartCatColId`)
+            loadWorkspaceTableViewSettings()
             selectedChartNumColId.value = localStorage.getItem(`${currentStorageKey.value}_chartNumColId`)
             selectedChartDateColId.value = localStorage.getItem(`${currentStorageKey.value}_chartDateColId`) || ''
         }
@@ -19723,7 +19937,7 @@ export default {
 
         const isAnyOverlayOpen = computed(() => Boolean(
             confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen ||
-            cellTextModal.value.isOpen || calculatorModal.value.isOpen || lotteryModal.value.isOpen || bookInfoModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
+            cellTextModal.value.isOpen || calculatorModal.value.isOpen || lotteryModal.value.isOpen || isTableViewModalOpen.value || bookInfoModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
             moodPicker.value.isOpen || samplePickerModal.value.isOpen || whiteboardModal.value.isOpen || gcalRecurringScopeModal.value.isOpen ||
             attachmentViewer.value.isOpen || attachmentList.value.isOpen ||
             onboardingTour.isOpen || tdxBigDeparture.isOpen || scanningTarget.value || isScannerOpen.value
@@ -19901,6 +20115,14 @@ export default {
             cellTextModal,
             calculatorModal,
             lotteryModal,
+            isTableViewModalOpen,
+            hiddenColumnIds,
+            tableSort,
+            isColumnHidden,
+            toggleColumnVisibility,
+            showAllColumns,
+            resetTableViewSettings,
+            hasActiveTableViewFilter,
             lotteryCheckByCol,
             lotteryFetchingCell,
             openLotteryModal,

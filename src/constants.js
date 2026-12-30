@@ -92,7 +92,7 @@ export const recurringOptions = computed(() => [
 
 export const SHARE_TOTAL_PERIOD_ORDER = ['day', 'week', 'month', 'year']
 export const MAX_HISTORY = 30
-export const WORKSPACE_STORAGE_SUFFIXES = ['_chartCatColId', '_chartNumColId', '_chartDateColId', '_scrollTop', '_last_sync_time']
+export const WORKSPACE_STORAGE_SUFFIXES = ['_chartCatColId', '_chartNumColId', '_chartDateColId', '_scrollTop', '_last_sync_time', '_hiddenCols', '_sort']
 export const SHEET_UPDATED_AT_META_KEY = 'ty_db_updated_at'
 export const AI_SYSTEM_INSTRUCTION = 'You are a helpful assistant filling in a single spreadsheet cell. Follow the user instruction accurately using the target column value and row context. Reply concisely in plain text without markdown formatting, code fences, or unnecessary preamble.'
 export const GEMINI_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash']
