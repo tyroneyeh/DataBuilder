@@ -369,6 +369,16 @@
                                 : 'text-gray-400 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400'"
                             :data-tooltip="areAllColumnCheckboxesChecked(col.id) ? translate('Uncheck all') : translate('Check all')"
                         >{{ areAllColumnCheckboxesChecked(col.id) ? '☑' : '☐' }}</button>
+                        <button v-else-if="!isPrinting && col.type === 'array'"
+                            type="button"
+                            @pointerdown.stop
+                            @click.stop="openLotteryModal(col, null, lotteryCheckByCol[col.id] ? 'check' : 'draws')"
+                            class="shrink-0 ml-0.5 text-xs leading-none transition-colors"
+                            :class="lotteryCheckByCol[col.id]
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300'"
+                            :data-tooltip="translate('Taiwan Lottery')"
+                        >🎱</button>
                     </div>
 
                     <button v-if="!isPrinting" type="button" @pointerdown.stop @click="removeColumn(col.id, index)" class="absolute top-1/2 -translate-y-1/2 right-0 text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 opacity-100 [@media(any-hover:hover)]:opacity-0 [@media(any-hover:hover)]:group-hover:opacity-100 transition-opacity p-1" :data-tooltip="translate('Remove column')">✖</button>
@@ -433,10 +443,10 @@
                         :title="isCalcType(col.type) && getCalcFormulaText(col) ? col.label + ': ' + getCalcFormulaText(col) : col.label"
                         :data-tooltip="isCalcType(col.type) && getCalcFormulaText(col) ? col.label + ': ' + getCalcFormulaText(col) : ''"
                         class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 flex items-center justify-end gap-1 text-right text-gray-500 dark:text-gray-400 font-bold text-sm transition-colors"
-                        :class="{'cursor-pointer hover:text-blue-600 dark:hover:text-blue-400': ['category', 'number', 'photo', 'book'].includes(col.type) || isCellTextExpandable(col.type)}"
+                        :class="{'cursor-pointer hover:text-blue-600 dark:hover:text-blue-400': ['category', 'number', 'photo', 'book', 'array'].includes(col.type) || isCellTextExpandable(col.type)}"
                     >
                         <span class="truncate">{{ col.label }}</span>
-                        <span v-if="['category', 'number', 'photo', 'book'].includes(col.type)" class="w-3 text-center text-xs opacity-50 shrink-0">▼</span>
+                        <span v-if="['category', 'number', 'photo', 'book', 'array'].includes(col.type)" class="w-3 text-center text-xs opacity-50 shrink-0">▼</span>
                         <span v-else-if="isCellTextExpandable(col.type)" class="w-3 text-center text-xs opacity-50 shrink-0">⤢</span>
                         <span v-else class="w-3 shrink-0" aria-hidden="true"></span>
                     </label>
@@ -770,11 +780,15 @@
                                 class="group/ball relative inline-flex items-center justify-center font-mono tabular-nums text-xs font-bold border shadow-xs transition-colors"
                                 :class="[
                                     /^\d{1,3}$/.test(item) ? 'w-6 h-6 rounded-full' : 'px-2 py-0.5 rounded-full max-w-full',
-                                    (isSpecialBallIndex(col, aIdx))
-                                        ? 'bg-rose-500 text-white border-rose-600 dark:bg-rose-600 dark:border-rose-500'
-                                        : (/^\d{1,3}$/.test(item)
-                                            ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/50 dark:text-amber-200 dark:border-amber-700'
-                                            : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600')
+                                    getLotteryBallHitType(col, item, aIdx) === 'special'
+                                        ? 'bg-rose-400 text-white border-rose-500 ring-2 ring-amber-300 dark:bg-rose-500/80 dark:border-rose-400'
+                                        : (getLotteryBallHitType(col, item, aIdx) === 'main'
+                                            ? 'bg-emerald-500 text-white border-emerald-600 ring-2 ring-emerald-300 dark:ring-emerald-700'
+                                            : (isSpecialBallIndex(col, aIdx)
+                                                ? 'bg-rose-100 text-rose-700 border-rose-300 dark:bg-rose-900/50 dark:text-rose-200 dark:border-rose-700'
+                                                : (/^\d{1,3}$/.test(item)
+                                                    ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/50 dark:text-amber-200 dark:border-amber-700'
+                                                    : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600')))
                                 ]"
                             >
                                 <span class="truncate">{{ item }}</span>
@@ -798,6 +812,14 @@
                                 @keydown.backspace="handleArrayBackspace($event, row, col)"
                                 @blur="addArrayItemsToRow(row, col)"
                             >
+                            <button
+                                type="button"
+                                tabindex="-1"
+                                @click.stop="fetchLatestLotteryForRow(row, col)"
+                                :disabled="lotteryFetchingCell === `${row.id}-${col.id}`"
+                                class="shrink-0 w-6 h-6 rounded-md text-xs flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 sm:opacity-0 sm:group-hover/arr:opacity-100 sm:focus-within:opacity-100 transition-opacity disabled:opacity-60"
+                                :data-tooltip="translate('Fetch Latest Draw')"
+                            >{{ lotteryFetchingCell === `${row.id}-${col.id}` ? '⏳' : '🎱' }}</button>
                             <button
                                 type="button"
                                 tabindex="-1"
@@ -2314,6 +2336,7 @@
 <AiPromptModal v-if="aiPromptModal.isOpen" ref="aiPromptModalRef" :modal="aiPromptModal" :source-columns="aiSourceColumns" :can-rerun="canAutoBatchRunAi" @save="saveAiPromptModal" @close="closeAiPromptModal" />
 <CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :answer-eval="cellTextModalAnswerEval" :timer-info="cellTextModalTimerInfo" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" @toggle-read-both="toggleCellTextModalReadBoth" @select-answer="selectCellTextModalAnswer" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
 <CalculatorModal v-if="calculatorModal.isOpen" :modal="calculatorModal" @save="saveCalculatorModal" @close="closeCalculatorModal" />
+<LotteryModal v-if="lotteryModal.isOpen" :modal="lotteryModal" :rows="filteredRows" :active-check-draw="lotteryCheckByCol[lotteryModal.colId] || null" @close="closeLotteryModal" @fill-row="fillRowFromLottery" @import-draws="importLotteryDraws" @apply-check="applyLotteryCheck" />
 <BookInfoModal v-if="bookInfoModal.isOpen" :modal="bookInfoModal" @close="closeBookInfoModal" @pick="selectBookResult" @load-more="loadMoreBookResults" @fill="fillBookInfoToCell" @speak="speakBookInfo" @back="backBookInfoResults" />
 <LocationPickerModal v-if="locationPickerModal.isOpen" :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" @search="searchLocationPlaces(false)" @load-more="searchLocationPlaces(true)" />
 <WhiteboardModal
@@ -2449,6 +2472,7 @@ const SamplePickerModal = defineAsyncComponent(() => import('./components/Sample
 const DailyAlmanacModal = defineAsyncComponent(() => import('./components/DailyAlmanacModal.vue'))
 const TdxModal = defineAsyncComponent(() => import('./components/TdxModal.vue'))
 const TdxDepartureModal = defineAsyncComponent(() => import('./components/TdxDepartureModal.vue'))
+const LotteryModal = defineAsyncComponent(() => import('./components/LotteryModal.vue'))
 const SummaryPanel = defineAsyncComponent(() => import('./components/SummaryPanel.vue'))
 const BudgetPanel = defineAsyncComponent(() => import('./components/BudgetPanel.vue'))
 const FeaturesPanel = defineAsyncComponent(() => import('./components/FeaturesPanel.vue'))
@@ -2529,7 +2553,7 @@ const loadHtml5Qrcode = () => {
 }
 
 export default {
-    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, BookInfoModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, DailyAlmanacModal, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
+    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, LotteryModal, BookInfoModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, DailyAlmanacModal, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
     directives: { barcode: barcodeDirective },
     setup() {
         const window = globalThis
@@ -4123,6 +4147,8 @@ export default {
                 openPhotoColumnModal(row, col)
             } else if (col.type === 'book') {
                 openBookInfoModal(row, col)
+            } else if (col.type === 'array') {
+                openLotteryModal(col, row, 'draws')
             } else if (isCellTextExpandable(col.type)) {
                 openCellTextModal(row, col)
             }
@@ -4426,6 +4452,177 @@ export default {
             }
             row[col.id] = normalizeArrayValue(nums, col)
             onDataEdited('rows')
+        }
+        const lotteryModal = ref({
+            isOpen: false,
+            colId: null,
+            colLabel: '',
+            preset: 'lotto649',
+            targetRowId: null,
+            targetDate: '',
+            initialTab: 'draws'
+        })
+        const lotteryCheckByCol = ref({})
+        const lotteryFetchingCell = ref(null)
+
+        const getRowDateForLottery = (row) => {
+            if (!row) return ''
+            const dateCol = columns.value.find(c => c.type === 'date')
+            if (!dateCol) return ''
+            const raw = String(row[dateCol.id] || '').trim()
+            const m = raw.match(/^(\d{4}-\d{2}-\d{2})/)
+            return m ? m[1] : ''
+        }
+
+        const openLotteryModal = (col, row = null, initialTab = 'draws') => {
+            if (!col || col.type !== 'array') return
+            const preset = ['lotto649', 'superlotto', 'daily539'].includes(col.arrayLotteryPreset)
+                ? col.arrayLotteryPreset
+                : 'lotto649'
+            lotteryModal.value = {
+                isOpen: true,
+                colId: col.id,
+                colLabel: col.label || col.id,
+                preset,
+                targetRowId: row?.id || null,
+                targetDate: getRowDateForLottery(row),
+                initialTab
+            }
+        }
+
+        const closeLotteryModal = () => {
+            lotteryModal.value.isOpen = false
+        }
+
+        const applyDrawToRow = (row, col, draw) => {
+            if (!row || !col || !draw?.numbers?.length) return
+            row[col.id] = normalizeArrayValue(draw.numbers, col)
+            if (draw.date) {
+                const dateCol = columns.value.find(c => c.type === 'date')
+                if (dateCol && !String(row[dateCol.id] || '').trim()) {
+                    row[dateCol.id] = draw.date
+                }
+            }
+            if (draw.period) {
+                const periodCol = columns.value.find(c => c.type === 'text' && /期|period/i.test(c.label || ''))
+                if (periodCol && !String(row[periodCol.id] || '').trim()) {
+                    row[periodCol.id] = draw.period
+                }
+            }
+            onDataEdited('rows')
+        }
+
+        const fetchLatestLotteryForRow = async (row, col) => {
+            if (!row || !col || col.type !== 'array') return
+            const cellKey = `${row.id}-${col.id}`
+            if (lotteryFetchingCell.value === cellKey) return
+            const game = ['lotto649', 'superlotto', 'daily539'].includes(col.arrayLotteryPreset)
+                ? col.arrayLotteryPreset
+                : 'lotto649'
+            const targetDate = getRowDateForLottery(row)
+            const params = new URLSearchParams({ game, pageSize: '30' })
+            if (targetDate) {
+                const ym = targetDate.slice(0, 7)
+                params.set('month', ym)
+                params.set('endMonth', ym)
+            }
+            lotteryFetchingCell.value = cellKey
+            try {
+                const res = await fetch(`/api/lottery?${params.toString()}`)
+                const data = await res.json()
+                if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
+                const draws = Array.isArray(data?.draws) ? data.draws : []
+                const picked = (targetDate && draws.find(d => d.date === targetDate)) || draws[0]
+                if (!picked) {
+                    showConfirm(translate('No matching draws found'), 1)
+                    return
+                }
+                applyDrawToRow(row, col, picked)
+            } catch (err) {
+                showConfirm('❌ ' + (err?.message || translate('Failed to fetch lottery results')), 1)
+            } finally {
+                if (lotteryFetchingCell.value === cellKey) lotteryFetchingCell.value = null
+            }
+        }
+
+        const fillRowFromLottery = ({ rowId, colId, draw }) => {
+            const row = rows.value.find(r => r.id === rowId)
+            const col = columns.value.find(c => c.id === colId)
+            if (row && col && draw) {
+                applyDrawToRow(row, col, draw)
+            }
+            closeLotteryModal()
+        }
+
+        const importLotteryDraws = ({ colId, draws }) => {
+            const col = columns.value.find(c => c.id === colId)
+            if (!col || !Array.isArray(draws) || !draws.length) return
+            const dateCol = columns.value.find(c => c.type === 'date')
+            const periodCol = columns.value.find(c => c.type === 'text' && /期|period/i.test(c.label || ''))
+            const existingSig = new Set(rows.value.map(r => {
+                const d = dateCol ? String(r[dateCol.id] || '').trim() : ''
+                const nums = normalizeArrayValue(r[col.id], col).join(',')
+                return `${d}|${nums}`
+            }))
+            const ordered = [...draws].sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.period || '').localeCompare(b.period || ''))
+            let added = 0
+            for (const draw of ordered) {
+                const normNums = normalizeArrayValue(draw.numbers, col)
+                const sig = `${dateCol ? (draw.date || '') : ''}|${normNums.join(',')}`
+                if (existingSig.has(sig)) continue
+                existingSig.add(sig)
+                const newRow = { id: generateId(), note: '' }
+                columns.value.forEach(c => {
+                    if (c.type === 'checkbox') newRow[c.id] = false
+                    else if (c.type === 'rating') newRow[c.id] = 0
+                    else if (c.type === 'photo' || c.type === 'tags' || c.type === 'array' || c.type === 'attachment') newRow[c.id] = []
+                    else newRow[c.id] = ''
+                })
+                newRow[col.id] = normNums
+                if (dateCol && draw.date) newRow[dateCol.id] = draw.date
+                if (periodCol && draw.period) newRow[periodCol.id] = draw.period
+                rows.value.push(newRow)
+                added++
+            }
+            if (added > 0) {
+                onDataEdited('rows')
+                closeLotteryModal()
+                showConfirm(`🎱 ${translate('Imported')} ${added}`, 1)
+            } else {
+                closeLotteryModal()
+                showConfirm(translate('All selected draws already exist'), 1)
+            }
+        }
+
+        const applyLotteryCheck = ({ colId, draw }) => {
+            if (!colId) return
+            if (draw) {
+                lotteryCheckByCol.value = { ...lotteryCheckByCol.value, [colId]: draw }
+                closeLotteryModal()
+            } else {
+                const next = { ...lotteryCheckByCol.value }
+                delete next[colId]
+                lotteryCheckByCol.value = next
+            }
+        }
+
+        const getLotteryBallHitType = (col, item, aIdx) => {
+            const draw = lotteryCheckByCol.value[col?.id]
+            if (!draw) return ''
+            const val = padLotteryItem(String(item ?? '').trim(), col)
+            if (!val) return ''
+            const mainSet = new Set((draw.mainNumbers || []).map(n => padLotteryItem(String(n), col)))
+            const special = draw.specialNumber ? padLotteryItem(String(draw.specialNumber), col) : ''
+            if (draw.game === 'superlotto') {
+                if (aIdx === 6) return (special && val === special) ? 'special' : ''
+                return mainSet.has(val) ? 'main' : ''
+            }
+            if (draw.game === 'daily539') {
+                return mainSet.has(val) ? 'main' : ''
+            }
+            if (mainSet.has(val)) return 'main'
+            if (special && val === special) return 'special'
+            return ''
         }
         const addTagToRow = (row, colId, rawValue) => {
             const draftKey = `${row.id}-${colId}`
@@ -19526,7 +19723,7 @@ export default {
 
         const isAnyOverlayOpen = computed(() => Boolean(
             confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen ||
-            cellTextModal.value.isOpen || calculatorModal.value.isOpen || bookInfoModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
+            cellTextModal.value.isOpen || calculatorModal.value.isOpen || lotteryModal.value.isOpen || bookInfoModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
             moodPicker.value.isOpen || samplePickerModal.value.isOpen || whiteboardModal.value.isOpen || gcalRecurringScopeModal.value.isOpen ||
             attachmentViewer.value.isOpen || attachmentList.value.isOpen ||
             onboardingTour.isOpen || tdxBigDeparture.isOpen || scanningTarget.value || isScannerOpen.value
@@ -19703,6 +19900,16 @@ export default {
             onToggleColumnReadAloud,
             cellTextModal,
             calculatorModal,
+            lotteryModal,
+            lotteryCheckByCol,
+            lotteryFetchingCell,
+            openLotteryModal,
+            closeLotteryModal,
+            fetchLatestLotteryForRow,
+            fillRowFromLottery,
+            importLotteryDraws,
+            applyLotteryCheck,
+            getLotteryBallHitType,
             bookInfoModal,
             openBookInfoModal,
             selectBookResult,

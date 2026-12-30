@@ -7,6 +7,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { fetchTwStockQuotes } from './functions/api/tw-stock.js'
+import { fetchTaiwanLottery } from './functions/api/lottery.js'
 import { chromeAiCommitPlugin } from './scripts/dev-commit-helper.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -142,17 +143,40 @@ async function cfAiDevMiddleware(req, res, next) {
     }
 }
 
+async function lotteryDevMiddleware(req, res, next) {
+    const reqUrl = new URL(req.url || '/', 'http://localhost')
+    if (reqUrl.pathname !== '/api/lottery') return next()
+    try {
+        const result = await fetchTaiwanLottery({
+            game: reqUrl.searchParams.get('game') || 'lotto649',
+            month: reqUrl.searchParams.get('month') || '',
+            endMonth: reqUrl.searchParams.get('endMonth') || '',
+            period: reqUrl.searchParams.get('period') || '',
+            pageNum: Number(reqUrl.searchParams.get('pageNum')) || 1,
+            pageSize: Number(reqUrl.searchParams.get('pageSize')) || 200
+        })
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.end(JSON.stringify(result))
+    } catch (err) {
+        res.statusCode = 502
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.end(JSON.stringify({ error: err?.message || 'Failed to fetch lottery results', draws: [] }))
+    }
+}
+
 function serveRootStaticAssets() {
     return {
         name: 'serve-root-static-assets',
         configureServer(server) {
             server.middlewares.use(twStockDevMiddleware)
+            server.middlewares.use(lotteryDevMiddleware)
             server.middlewares.use(tdxDevMiddleware)
             server.middlewares.use(cfAiDevMiddleware)
             server.middlewares.use(rootStaticMiddleware)
         },
         configurePreviewServer(server) {
             server.middlewares.use(twStockDevMiddleware)
+            server.middlewares.use(lotteryDevMiddleware)
             server.middlewares.use(tdxDevMiddleware)
             server.middlewares.use(cfAiDevMiddleware)
             server.middlewares.use(rootStaticMiddleware)
