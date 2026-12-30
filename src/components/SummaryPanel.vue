@@ -607,18 +607,18 @@
                             >
                                 <span class="text-[10px] leading-none">{{ cell.day }}</span>
                                 <span
-                                    v-if="isCalendarAlmanacVisible && calendarAlmanacMap[cell.dateStr]"
-                                    class="w-full text-center text-[7px] sm:text-[8px] leading-none truncate"
+                                    v-if="isCalendarAlmanacVisible"
+                                    class="w-full h-[9px] sm:h-[10px] text-center text-[7px] sm:text-[8px] leading-none truncate"
                                     :class="cell.isToday
                                         ? 'text-white/85 font-normal'
-                                        : (calendarAlmanacMap[cell.dateStr].shortKind === 'festival'
+                                        : (calendarAlmanacMap[cell.dateStr]?.shortKind === 'festival'
                                             ? 'text-rose-500 dark:text-rose-400 font-semibold'
-                                            : (calendarAlmanacMap[cell.dateStr].shortKind === 'term'
+                                            : (calendarAlmanacMap[cell.dateStr]?.shortKind === 'term'
                                                 ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
-                                                : (calendarAlmanacMap[cell.dateStr].shortKind === 'month'
+                                                : (calendarAlmanacMap[cell.dateStr]?.shortKind === 'month'
                                                     ? 'text-amber-600 dark:text-amber-400 font-semibold'
                                                     : 'text-gray-400 dark:text-gray-500 font-normal')))"
-                                >{{ calendarAlmanacMap[cell.dateStr].shortLabel }}</span>
+                                >{{ calendarAlmanacMap[cell.dateStr]?.shortLabel || '\u00A0' }}</span>
                                 <span
                                     v-if="cell.gcalEvents && cell.gcalEvents.length"
                                     class="absolute w-1 h-1 rounded-full"
@@ -734,16 +734,16 @@
                                 >{{ calendarWeatherMap[cell.dateStr].icon }}</span>
                             </div>
                             <span
-                                v-if="isCalendarAlmanacVisible && calendarAlmanacMap[cell.dateStr]"
-                                class="w-full text-center text-[8px] sm:text-[9px] leading-tight truncate mt-0.5"
-                                :class="calendarAlmanacMap[cell.dateStr].shortKind === 'festival'
+                                v-if="isCalendarAlmanacVisible"
+                                class="w-full h-[11px] sm:h-[13px] text-center text-[8px] sm:text-[9px] leading-tight truncate mt-0.5"
+                                :class="calendarAlmanacMap[cell.dateStr]?.shortKind === 'festival'
                                     ? 'text-rose-500 dark:text-rose-400 font-semibold'
-                                    : (calendarAlmanacMap[cell.dateStr].shortKind === 'term'
+                                    : (calendarAlmanacMap[cell.dateStr]?.shortKind === 'term'
                                         ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
-                                        : (calendarAlmanacMap[cell.dateStr].shortKind === 'month'
+                                        : (calendarAlmanacMap[cell.dateStr]?.shortKind === 'month'
                                             ? 'text-amber-600 dark:text-amber-400 font-semibold'
                                             : 'text-gray-400 dark:text-gray-500'))"
-                            >{{ calendarAlmanacMap[cell.dateStr].shortLabel }}</span>
+                            >{{ calendarAlmanacMap[cell.dateStr]?.shortLabel || '\u00A0' }}</span>
                             <span
                                 v-for="(badge, bIdx) in (cell.holidayBadges || []).slice(0, 2)"
                                 :key="bIdx"
@@ -1383,23 +1383,110 @@ export default {
             return almanacLoadPromise
         }
         const useTraditionalAlmanac = computed(() => unref(props.ctx.currentLanguage) !== 'zh-CN')
-        const calendarAlmanacMap = computed(() => {
-            if (!isCalendarAlmanacVisible.value || !almanacModule.value) return {}
+        const calendarAlmanacMap = shallowRef({})
+        const almanacPeriodCache = new Map()
+        let almanacComputeToken = 0
+        let almanacRafId = 0
+        let almanacTimerId = 0
+
+        const cancelPendingAlmanacCompute = () => {
+            almanacComputeToken++
+            if (almanacRafId) {
+                cancelAnimationFrame(almanacRafId)
+                almanacRafId = 0
+            }
+            if (almanacTimerId) {
+                clearTimeout(almanacTimerId)
+                almanacTimerId = 0
+            }
+        }
+
+        const scheduleAlmanacMapUpdate = () => {
+            cancelPendingAlmanacCompute()
+            const mod = almanacModule.value
+            if (!isCalendarAlmanacVisible.value || !mod) {
+                if (Object.keys(calendarAlmanacMap.value).length) calendarAlmanacMap.value = {}
+                return
+            }
             const gran = unref(props.ctx.calendarGranularity) || 'month'
+            const trad = useTraditionalAlmanac.value
+            let dateStrs = []
+            let cacheKey = ''
             if (gran === 'year') {
-                const months = unref(props.ctx.calendarYearData)?.months || []
-                const dateStrs = []
+                const yearData = unref(props.ctx.calendarYearData)
+                const months = yearData?.months || []
                 for (const m of months) {
                     for (const c of (m.days || [])) {
                         if (c?.dateStr) dateStrs.push(c.dateStr)
                     }
                 }
-                return almanacModule.value.getShortAlmanacMap(dateStrs, useTraditionalAlmanac.value)
+                cacheKey = `Y:${trad ? 'T' : 'S'}:${yearData?.year || ''}`
+            } else {
+                const monthData = unref(props.ctx.calendarMonthData)
+                const cells = monthData?.cells || []
+                dateStrs = cells.filter(c => c?.dateStr).map(c => c.dateStr)
+                cacheKey = `M:${trad ? 'T' : 'S'}:${monthData?.monthLabel || ''}`
             }
-            const cells = unref(props.ctx.calendarMonthData)?.cells || []
-            const dateStrs = cells.filter(c => c?.dateStr).map(c => c.dateStr)
-            return almanacModule.value.getMonthAlmanacMap(dateStrs, useTraditionalAlmanac.value)
-        })
+            if (!dateStrs.length) {
+                calendarAlmanacMap.value = {}
+                return
+            }
+            const cached = almanacPeriodCache.get(cacheKey)
+            if (cached) {
+                calendarAlmanacMap.value = cached
+                return
+            }
+
+            // Yield to paint first so clicking ◀/▶ paints the new month/year immediately (low INP)
+            const token = almanacComputeToken
+            almanacRafId = requestAnimationFrame(() => {
+                almanacRafId = 0
+                if (token !== almanacComputeToken) return
+                almanacTimerId = setTimeout(() => {
+                    almanacTimerId = 0
+                    if (token !== almanacComputeToken) return
+                    if (gran !== 'year') {
+                        const map = mod.getMonthAlmanacMap(dateStrs, trad)
+                        if (token !== almanacComputeToken) return
+                        if (almanacPeriodCache.size > 36) almanacPeriodCache.clear()
+                        almanacPeriodCache.set(cacheKey, map)
+                        calendarAlmanacMap.value = map
+                        return
+                    }
+                    // Chunk year view (365 days) so no single frame blocks >16ms
+                    const acc = {}
+                    const CHUNK = 90
+                    let offset = 0
+                    const runChunk = () => {
+                        if (token !== almanacComputeToken) return
+                        const slice = dateStrs.slice(offset, offset + CHUNK)
+                        Object.assign(acc, mod.getShortAlmanacMap(slice, trad))
+                        offset += CHUNK
+                        calendarAlmanacMap.value = { ...acc }
+                        if (offset < dateStrs.length) {
+                            almanacTimerId = setTimeout(runChunk, 0)
+                        } else {
+                            if (almanacPeriodCache.size > 36) almanacPeriodCache.clear()
+                            almanacPeriodCache.set(cacheKey, acc)
+                        }
+                    }
+                    runChunk()
+                }, 0)
+            })
+        }
+
+        watch(
+            [
+                isCalendarAlmanacVisible,
+                almanacModule,
+                useTraditionalAlmanac,
+                () => unref(props.ctx.calendarGranularity),
+                () => unref(props.ctx.calendarMonthData)?.monthLabel,
+                () => unref(props.ctx.calendarYearData)?.year
+            ],
+            () => { scheduleAlmanacMapUpdate() },
+            { immediate: true }
+        )
         const calendarDetailAlmanac = computed(() => {
             const cell = calendarDetailCell.value
             if (!cell || !isCalendarAlmanacVisible.value || !almanacModule.value) return null
@@ -1607,6 +1694,7 @@ export default {
             window.addEventListener('ty-almanac-geo-updated', onAlmanacGeoUpdated)
         })
         onUnmounted(() => {
+            cancelPendingAlmanacCompute()
             window.removeEventListener('ty-almanac-geo-updated', onAlmanacGeoUpdated)
         })
         watch(
