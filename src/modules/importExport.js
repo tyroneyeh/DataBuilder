@@ -38,6 +38,7 @@ export function createImportExportModule(ctx) {
         isNumericType,
         isProcessing,
         normalizeTags,
+        normalizeArrayValue,
         normalizeTimerValue,
         normalizeCountdownValue,
         onDataEdited,
@@ -191,6 +192,8 @@ export function createImportExportModule(ctx) {
                 cleanRow[col.label] = formatTimerMs(getCountdownRemainingMs(row[col.id], Date.now()))
             } else if (col.type === 'tags') {
                 cleanRow[col.label] = normalizeTags(row[col.id])
+            } else if (col.type === 'array') {
+                cleanRow[col.label] = normalizeArrayValue(row[col.id], col)
             } else if (col.type === 'date' || col.type === 'time') {
                 cleanRow[col.label] = row[col.id] || ''
             } else if (col.type === 'photo') {
@@ -287,6 +290,8 @@ export function createImportExportModule(ctx) {
                     rowData.push(formatTimerMs(getCountdownRemainingMs(row[col.id], Date.now())))
                 } else if (col.type === 'tags') {
                     rowData.push(normalizeTags(row[col.id]).join(', '))
+                } else if (col.type === 'array') {
+                    rowData.push(normalizeArrayValue(row[col.id], col).join(', '))
                 } else if (col.type === 'photo') {
                     rowData.push(exportIncludePhotos.value ? getPhotoCellExportValue(row, col, idx).join('; ') : '')
                 } else if (col.type === 'attachment') {
@@ -577,6 +582,8 @@ export function createImportExportModule(ctx) {
                         newRow[col.id] = normalizeCountdownValue(val)
                     } else if (col.type === 'tags') {
                         newRow[col.id] = normalizeTags(val)
+                    } else if (col.type === 'array') {
+                        newRow[col.id] = normalizeArrayValue(val, col)
                     } else if (col.type === 'date') {
                         newRow[col.id] = formatDate(val)
                         if (!dateColId) dateColId = col.id
@@ -601,7 +608,7 @@ export function createImportExportModule(ctx) {
                     newRow[col.id] = createEmptyTimer()
                 } else if (col.type === 'countdown') {
                     newRow[col.id] = createEmptyCountdown(col.defaultCountdownMs || 0)
-                } else if (col.type === 'tags' || col.type === 'photo' || col.type === 'attachment') {
+                } else if (col.type === 'tags' || col.type === 'array' || col.type === 'photo' || col.type === 'attachment') {
                     newRow[col.id] = []
                 } else if (col.type === 'color') {
                     newRow[col.id] = '#3b82f6'

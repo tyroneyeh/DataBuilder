@@ -118,7 +118,7 @@
                 <div v-if="!isSummaryCountMode" class="flex items-center justify-between w-full sm:w-auto sm:border-r border-gray-200 dark:border-gray-600 sm:pr-4">
                     <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">🏷️ {{ translate('Label') }}:</span>
                     <select v-model="selectedChartCatColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
-                        <option v-for="col in columns.filter(c => ['text', 'category'].includes(c.type))" :key="col.id" :value="col.id">
+                        <option v-for="col in columns.filter(c => ['text', 'category', 'array'].includes(c.type))" :key="col.id" :value="col.id">
                             {{ col.label }}
                         </option>
                     </select>
@@ -132,7 +132,7 @@
                         </option>
                     </select>
                 </div>
-                <div v-if="!isSummaryCountMode" class="flex items-center justify-between w-full sm:w-auto">
+                <div v-if="!isSummaryCountMode && columns.some(c => isNumericType(c.type))" class="flex items-center justify-between w-full sm:w-auto">
                     <span class="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">💰 {{ translate('Value') }}:</span>
                     <select v-model="selectedChartNumColId" class="ml-3 w-full sm:w-auto bg-white dark:bg-gray-700 dark:text-white border border-gray-200 dark:border-gray-600 rounded px-2 py-1 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-gray-700">
                         <option v-for="col in columns.filter(c => isNumericType(c.type))" :key="col.id" :value="col.id">
@@ -887,6 +887,127 @@
                 </template>
             </div>
         </div>
+        <div
+            v-if="summarySettings.showArrayStats && arrayFrequencyStats"
+            class="w-full bg-white dark:bg-gray-800 p-2 print:shadow-none print:border-none rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm mt-2 print:break-inside-avoid"
+            :class="{ 'print:hidden': !isArrayStatsOpen }"
+        >
+            <div
+                @click="isArrayStatsOpen = !isArrayStatsOpen"
+                class="flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none"
+                :class="isArrayStatsOpen ? 'mb-2' : ''"
+            >
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-gray-600 dark:text-gray-300 text-sm font-bold">🎱 {{ translate('Number Frequency') }}</span>
+                    <select
+                        v-if="arrayColumns.length > 1"
+                        v-model="selectedArrayStatsColId"
+                        @click.stop
+                        class="print:hidden text-xs px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 outline-none"
+                    >
+                        <option v-for="c in arrayColumns" :key="c.id" :value="c.id">{{ c.label }}</option>
+                    </select>
+                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                        {{ arrayFrequencyStats.totalDraws }} {{ translate('Items') }}
+                    </span>
+                </div>
+                <div class="flex items-center gap-1.5 print:hidden">
+                    <div v-if="isArrayStatsOpen && arrayFrequencyStats.items.length" class="inline-flex bg-gray-100 dark:bg-gray-700/80 p-0.5 rounded-md text-[11px] font-bold" @click.stop>
+                        <button
+                            type="button"
+                            @click="arrayStatsSortMode = 'freq'"
+                            class="px-2 py-0.5 rounded transition-colors"
+                            :class="arrayStatsSortMode === 'freq' ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-xs' : 'text-gray-500 dark:text-gray-400'"
+                        >{{ translate('By Count') }}</button>
+                        <button
+                            type="button"
+                            @click="arrayStatsSortMode = 'value'"
+                            class="px-2 py-0.5 rounded transition-colors"
+                            :class="arrayStatsSortMode === 'value' ? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-xs' : 'text-gray-500 dark:text-gray-400'"
+                        >{{ translate('By Number') }}</button>
+                    </div>
+                    <span class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 transition-all text-xs">
+                        <span class="transform transition-transform duration-300" :class="isArrayStatsOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+                    </span>
+                </div>
+            </div>
+            <div v-show="isArrayStatsOpen" class="space-y-2">
+                <div v-if="arrayFrequencyStats.totalDraws === 0" class="text-xs text-gray-400 dark:text-gray-500 py-2 text-center">
+                    {{ translate('No data yet') }}
+                </div>
+                <template v-else>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+                        <div class="flex flex-wrap items-center gap-1">
+                            <span class="font-bold text-rose-600 dark:text-rose-400">🔥 {{ translate('Hot') }}:</span>
+                            <button
+                                v-for="h in arrayFrequencyStats.hot"
+                                :key="'hot-' + h.value"
+                                type="button"
+                                @click="toggleArrayNumberFilter(arrayFrequencyStats.col.id, h.value)"
+                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-mono tabular-nums text-[11px] font-bold border transition-colors cursor-pointer"
+                                :class="String(columnFilters[arrayFrequencyStats.col.id] || '').trim() === h.value
+                                    ? 'bg-rose-600 text-white border-rose-600'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700 hover:bg-rose-100'"
+                                :title="`${h.value}: ${h.count} (${h.pct}%)`"
+                            >
+                                <span>{{ h.value }}</span>
+                                <span class="text-[10px] opacity-80">×{{ h.count }}</span>
+                            </button>
+                        </div>
+                        <div v-if="arrayFrequencyStats.items.length > 6" class="flex flex-wrap items-center gap-1">
+                            <span class="font-bold text-sky-600 dark:text-sky-400">❄️ {{ translate('Cold') }}:</span>
+                            <button
+                                v-for="c in arrayFrequencyStats.cold"
+                                :key="'cold-' + c.value"
+                                type="button"
+                                @click="toggleArrayNumberFilter(arrayFrequencyStats.col.id, c.value)"
+                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-mono tabular-nums text-[11px] font-bold border transition-colors cursor-pointer"
+                                :class="String(columnFilters[arrayFrequencyStats.col.id] || '').trim() === c.value
+                                    ? 'bg-sky-600 text-white border-sky-600'
+                                    : 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/40 dark:text-sky-300 dark:border-sky-700 hover:bg-sky-100'"
+                                :title="`${c.value}: ${c.count} (${c.pct}%)`"
+                            >
+                                <span>{{ c.value }}</span>
+                                <span class="text-[10px] opacity-80">×{{ c.count }}</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-1 pt-1 border-t border-gray-100 dark:border-gray-700/80">
+                        <button
+                            v-for="item in (arrayStatsSortMode === 'value' ? arrayFrequencyStats.itemsByValue : arrayFrequencyStats.items)"
+                            :key="'all-' + item.value"
+                            type="button"
+                            @click="toggleArrayNumberFilter(arrayFrequencyStats.col.id, item.value)"
+                            class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-mono tabular-nums text-[11px] border transition-colors cursor-pointer"
+                            :class="String(columnFilters[arrayFrequencyStats.col.id] || '').trim() === item.value
+                                ? 'bg-indigo-600 text-white border-indigo-600 font-bold'
+                                : 'bg-gray-50 dark:bg-gray-700/50 text-gray-700 dark:text-gray-200 border-gray-200/80 dark:border-gray-600/70 hover:border-indigo-400'"
+                            :title="`${item.value}: ${item.count} (${item.pct}%)`"
+                        >
+                            <span class="font-bold">{{ item.value }}</span>
+                            <span class="text-[10px] opacity-75">{{ item.count }}</span>
+                        </button>
+                    </div>
+                    <div v-if="arrayFrequencyStats.specialItems?.length" class="flex flex-wrap items-center gap-1 pt-1.5 border-t border-gray-100 dark:border-gray-700/80 text-xs">
+                        <span class="font-bold text-rose-600 dark:text-rose-400 mr-0.5">🔴 {{ translate('Special Ball') }}:</span>
+                        <button
+                            v-for="sp in (arrayStatsSortMode === 'value' ? arrayFrequencyStats.specialItemsByValue : arrayFrequencyStats.specialItems)"
+                            :key="'sp-' + sp.value"
+                            type="button"
+                            @click="toggleArrayNumberFilter(arrayFrequencyStats.col.id, sp.value)"
+                            class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-mono tabular-nums text-[11px] font-bold border transition-colors cursor-pointer"
+                            :class="String(columnFilters[arrayFrequencyStats.col.id] || '').trim() === sp.value
+                                ? 'bg-rose-600 text-white border-rose-600'
+                                : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700 hover:bg-rose-100'"
+                            :title="`${translate('Special Ball')} ${sp.value}: ${sp.count} (${sp.pct}%)`"
+                        >
+                            <span>{{ sp.value }}</span>
+                            <span class="text-[10px] opacity-80">×{{ sp.count }}</span>
+                        </button>
+                    </div>
+                </template>
+            </div>
+        </div>
     </div>
     <Teleport to="body">
         <div v-if="calendarDetailCell"
@@ -1057,6 +1178,8 @@ export default {
     },
     setup(props) {
         const isCalendarLayersMenuOpen = ref(false)
+        const isArrayStatsOpen = ref(true)
+        const arrayStatsSortMode = ref('freq')
         const calendarDetailDateStr = ref(null)
         const calendarGranularityOptions = computed(() => {
             const lang = unref(props.ctx.currentLanguage) || 'zh-TW'
@@ -1500,7 +1623,7 @@ export default {
             },
             { immediate: true }
         )
-        return { ...props.ctx, translate, calendarGranularityOptions, calendarHeaderSummary, calendarDetailCell, calendarDetailAlmanac, calendarAlmanacMap, calendarWeatherMap, formatCalendarCellTooltip, isCalendarAlmanacVisible, isCalendarDetailsVisible, calendarMonthDetailItems, calendarYearDetailMap, calendarOnlyMode, calendarWeeks, handleCalendarCellClick, navigateCalendarDetail, shiftCalendarDetailDays, goCalendarDetailToday, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
+        return { ...props.ctx, translate, isArrayStatsOpen, arrayStatsSortMode, calendarGranularityOptions, calendarHeaderSummary, calendarDetailCell, calendarDetailAlmanac, calendarAlmanacMap, calendarWeatherMap, formatCalendarCellTooltip, isCalendarAlmanacVisible, isCalendarDetailsVisible, calendarMonthDetailItems, calendarYearDetailMap, calendarOnlyMode, calendarWeeks, handleCalendarCellClick, navigateCalendarDetail, shiftCalendarDetailDays, goCalendarDetailToday, isCalendarLayersMenuOpen, isCalendarViewMode, isHeatmapViewMode, pieChartStats, openSummarySection, onCalendarTouchStart, onCalendarTouchEnd }
     }
 }
 </script>

@@ -759,6 +759,54 @@
                             </span>
                         </template>
                     </div>
+                    <div v-else-if="col.type === 'array'" class="group/arr flex flex-wrap items-center justify-end sm:justify-start print:justify-start flex-1 min-w-0 sm:w-full gap-1 px-1.5 py-1 min-h-[36px]">
+                        <template v-if="isPrinting">
+                            <span class="text-sm font-mono tabular-nums text-gray-800">{{ normalizeArrayValue(row[col.id], col).join(', ') }}</span>
+                        </template>
+                        <template v-else>
+                            <span
+                                v-for="(item, aIdx) in normalizeArrayValue(row[col.id], col)"
+                                :key="aIdx"
+                                class="group/ball relative inline-flex items-center justify-center font-mono tabular-nums text-xs font-bold border shadow-xs transition-colors"
+                                :class="[
+                                    /^\d{1,3}$/.test(item) ? 'w-6 h-6 rounded-full' : 'px-2 py-0.5 rounded-full max-w-full',
+                                    (isSpecialBallIndex(col, aIdx))
+                                        ? 'bg-rose-500 text-white border-rose-600 dark:bg-rose-600 dark:border-rose-500'
+                                        : (/^\d{1,3}$/.test(item)
+                                            ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/50 dark:text-amber-200 dark:border-amber-700'
+                                            : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600')
+                                ]"
+                            >
+                                <span class="truncate">{{ item }}</span>
+                                <button
+                                    type="button"
+                                    tabindex="-1"
+                                    @click.stop="removeArrayItemFromRow(row, col, aIdx)"
+                                    class="opacity-0 group-hover/ball:opacity-100 focus:opacity-100 absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-gray-600 hover:bg-red-500 text-white text-[9px] leading-none flex items-center justify-center transition-opacity"
+                                    :title="translate('Delete')"
+                                >×</button>
+                            </span>
+                            <input
+                                :ref="(el) => { if (el) inputRefs[`${row.id}-${col.id}`] = el; else delete inputRefs[`${row.id}-${col.id}`] }"
+                                v-model="arrayDrafts[`${row.id}-${col.id}`]"
+                                type="text"
+                                :placeholder="'+ ' + translate('Array')"
+                                class="min-w-[52px] flex-1 bg-transparent outline-none text-sm font-mono text-right sm:text-left text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 py-0.5"
+                                @keydown.enter.prevent="addArrayItemsToRow(row, col)"
+                                @keydown.comma.prevent="addArrayItemsToRow(row, col)"
+                                @keydown.space.prevent="addArrayItemsToRow(row, col)"
+                                @keydown.backspace="handleArrayBackspace($event, row, col)"
+                                @blur="addArrayItemsToRow(row, col)"
+                            >
+                            <button
+                                type="button"
+                                tabindex="-1"
+                                @click.stop="generateLotteryForRow(row, col)"
+                                class="shrink-0 w-6 h-6 rounded-md text-xs flex items-center justify-center text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40 sm:opacity-0 sm:group-hover/arr:opacity-100 sm:focus-within:opacity-100 transition-opacity"
+                                :data-tooltip="translate('Random Pick')"
+                            >🎲</button>
+                        </template>
+                    </div>
                     <div v-else-if="col.type === 'tags'" class="flex flex-wrap items-center justify-end sm:justify-start print:justify-start flex-1 min-w-0 sm:w-full gap-1 px-1.5 py-1 min-h-[36px]">
                         <template v-if="isPrinting">
                             <span class="text-sm text-gray-800">{{ normalizeTags(row[col.id]).join(', ') }}</span>
@@ -1754,7 +1802,7 @@
                     </Teleport>
                 </div>
 
-                <div v-else-if="['text', 'category', 'url', 'tel', 'email', 'location', 'weather', 'tdx', 'tags', 'color', 'translate', 'ai', 'updatedAt', 'autonumber'].includes(col.type) && !isPrinting" class="relative flex">
+                <div v-else-if="['text', 'category', 'url', 'tel', 'email', 'location', 'weather', 'tdx', 'tags', 'array', 'color', 'translate', 'ai', 'updatedAt', 'autonumber'].includes(col.type) && !isPrinting" class="relative flex">
                     <input
                         type="text"
                         enterkeyhint="search"
@@ -3135,6 +3183,13 @@ export default {
         }
         const newColDecimals = ref('')
         const newTimeFormat = ref('HH:mm')
+        const newArraySort = ref(true)
+        const newArrayUnique = ref(true)
+        const newArrayLotteryPreset = ref('lotto649')
+        const newArrayLotteryMin = ref(1)
+        const newArrayLotteryMax = ref(49)
+        const newArrayLotteryCount = ref(6)
+        const newArrayLotterySpecialMax = ref(0)
         const newAutoNumPrefix = ref('')
         const newAutoNumStart = ref(1)
         const newAutoNumPad = ref(0)
@@ -4167,13 +4222,15 @@ export default {
                 const showPieChart = saved.showPieChart !== false
                 const showTrendChart = saved.showTrendChart !== false
                 const showHeatmapChart = saved.showHeatmapChart !== false
-                const hasAnySub = showFilters || showPieChart || showTrendChart || showHeatmapChart
+                const showArrayStats = saved.showArrayStats !== false
+                const hasAnySub = showFilters || showPieChart || showTrendChart || showHeatmapChart || showArrayStats
                 return {
                     showSummary: saved.showSummary !== false && hasAnySub,
                     showFilters,
                     showPieChart,
                     showTrendChart,
-                    showHeatmapChart
+                    showHeatmapChart,
+                    showArrayStats
                 }
             } catch {
                 return {
@@ -4181,7 +4238,8 @@ export default {
                     showFilters: true,
                     showPieChart: true,
                     showTrendChart: true,
-                    showHeatmapChart: true
+                    showHeatmapChart: true,
+                    showArrayStats: true
                 }
             }
         })())
@@ -4235,6 +4293,140 @@ export default {
             return []
         }
         const tagDrafts = reactive({})
+        const arrayDrafts = reactive({})
+        const compareArrayItems = (a, b) => {
+            const numA = /^-?\d+(?:\.\d+)?$/.test(a) ? Number(a) : NaN
+            const numB = /^-?\d+(?:\.\d+)?$/.test(b) ? Number(b) : NaN
+            if (!Number.isNaN(numA) && !Number.isNaN(numB)) return numA - numB
+            return a.localeCompare(b, undefined, { numeric: true })
+        }
+        const padLotteryItem = (token, col) => {
+            if (!col?.arrayLotteryPreset) return token
+            if (!/^\d{1,2}$/.test(token)) return token
+            const max = col.arrayLotteryPreset === 'custom' ? Number(col.arrayLotteryMax || 49) : 49
+            return max >= 10 ? token.padStart(2, '0') : token
+        }
+        const getArrayMainCount = (col) => {
+            const preset = col?.arrayLotteryPreset
+            if (preset === 'lotto649' || preset === 'superlotto') return 6
+            if (preset === 'custom' && Number(col?.arrayLotterySpecialMax) > 0) {
+                return Math.max(1, Math.min(50, Math.floor(Number(col?.arrayLotteryCount) || 6)))
+            }
+            return 0
+        }
+        const isSpecialBallIndex = (col, idx) => {
+            const mainCount = getArrayMainCount(col)
+            return mainCount > 0 && idx === mainCount
+        }
+        const normalizeArrayValue = (val, col = null) => {
+            let list = []
+            if (Array.isArray(val)) {
+                list = val.map(v => String(v ?? '').trim()).filter(Boolean)
+            } else if (val !== null && val !== undefined && String(val).trim() !== '') {
+                list = String(val).trim().split(/[\s,，、;；]+/).map(v => v.trim()).filter(Boolean)
+            }
+            if (!list.length) return []
+            if (col?.arrayLotteryPreset) {
+                list = list.map(t => padLotteryItem(t, col))
+            }
+            const mainCount = getArrayMainCount(col)
+            const isSeparateSpecialPool = col?.arrayLotteryPreset === 'superlotto' || (col?.arrayLotteryPreset === 'custom' && Number(col?.arrayLotterySpecialMax) > 0)
+            if (col?.arrayUnique) {
+                if (isSeparateSpecialPool && mainCount > 0 && list.length > mainCount) {
+                    const main = Array.from(new Set(list.slice(0, mainCount)))
+                    list = [...main, ...list.slice(mainCount)]
+                } else {
+                    list = Array.from(new Set(list))
+                }
+            }
+            if (col?.arraySort) {
+                if (mainCount > 0 && list.length > mainCount) {
+                    const main = list.slice(0, mainCount).sort(compareArrayItems)
+                    list = [...main, ...list.slice(mainCount)]
+                } else {
+                    list = [...list].sort(compareArrayItems)
+                }
+            }
+            return list
+        }
+        const addArrayItemsToRow = (row, col, rawValue) => {
+            const draftKey = `${row.id}-${col.id}`
+            const text = (rawValue !== undefined ? String(rawValue) : (arrayDrafts[draftKey] || '')).trim()
+            if (!text) return
+            const current = normalizeArrayValue(row[col.id], col)
+            const incoming = text.split(/[\s,，、;；]+/).map(t => padLotteryItem(t.trim(), col)).filter(Boolean)
+            if (incoming.length > 0) {
+                row[col.id] = normalizeArrayValue([...current, ...incoming], col)
+                onDataEdited('rows')
+            }
+            arrayDrafts[draftKey] = ''
+        }
+        const removeArrayItemFromRow = (row, col, idx) => {
+            const current = normalizeArrayValue(row[col.id], col)
+            current.splice(idx, 1)
+            row[col.id] = current
+            onDataEdited('rows')
+        }
+        const handleArrayBackspace = (event, row, col) => {
+            const draftKey = `${row.id}-${col.id}`
+            if (!arrayDrafts[draftKey]) {
+                const current = normalizeArrayValue(row[col.id], col)
+                if (current.length > 0) {
+                    event.preventDefault()
+                    current.pop()
+                    row[col.id] = current
+                    onDataEdited('rows')
+                }
+            }
+        }
+        const pickRandomInts = (min, max, count, unique = true) => {
+            const lo = Math.min(min, max)
+            const hi = Math.max(min, max)
+            const span = hi - lo + 1
+            if (span <= 0 || count <= 0) return []
+            const pad = hi >= 10
+            const fmt = (n) => (pad ? String(n).padStart(2, '0') : String(n))
+            if (unique && count <= span) {
+                const pool = []
+                for (let n = lo; n <= hi; n++) pool.push(n)
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1))
+                    ;[pool[i], pool[j]] = [pool[j], pool[i]]
+                }
+                return pool.slice(0, count).map(fmt)
+            }
+            const out = []
+            for (let i = 0; i < count; i++) {
+                out.push(fmt(lo + Math.floor(Math.random() * span)))
+            }
+            return out
+        }
+        const generateLotteryForRow = (row, col) => {
+            const preset = col?.arrayLotteryPreset || 'lotto649'
+            let nums = []
+            if (preset === 'daily539') {
+                nums = pickRandomInts(1, 39, 5, true)
+            } else if (preset === 'superlotto') {
+                const main = pickRandomInts(1, 38, 6, true).sort(compareArrayItems)
+                const special = pickRandomInts(1, 8, 1, true)
+                nums = [...main, ...special]
+            } else if (preset === 'custom') {
+                const min = Number.isFinite(Number(col?.arrayLotteryMin)) ? Math.floor(Number(col.arrayLotteryMin)) : 1
+                const max = Number.isFinite(Number(col?.arrayLotteryMax)) ? Math.floor(Number(col.arrayLotteryMax)) : 49
+                const count = Math.max(1, Math.min(50, Math.floor(Number(col?.arrayLotteryCount) || 6)))
+                const specialMax = Math.floor(Number(col?.arrayLotterySpecialMax) || 0)
+                nums = pickRandomInts(min, max, count, col?.arrayUnique !== false)
+                if (specialMax > 0) {
+                    nums = [...nums, ...pickRandomInts(1, specialMax, 1, true)]
+                }
+            } else {
+                const drawn = pickRandomInts(1, 49, 7, true)
+                const main = drawn.slice(0, 6).sort(compareArrayItems)
+                nums = [...main, drawn[6]]
+            }
+            row[col.id] = normalizeArrayValue(nums, col)
+            onDataEdited('rows')
+        }
         const addTagToRow = (row, colId, rawValue) => {
             const draftKey = `${row.id}-${colId}`
             const text = (rawValue !== undefined ? String(rawValue) : (tagDrafts[draftKey] || '')).trim()
@@ -4409,6 +4601,7 @@ export default {
                 {value: 'mood', label: translate('Mood')},
                 {value: 'progress', label: translate('Progress')},
                 {value: 'tags', label: translate('Tags')},
+                {value: 'array', label: translate('Array')},
                 {value: 'color', label: translate('Color')},
                 {value: 'barcode', label: translate('Barcode')},
                 {value: 'answer', label: translate('Quiz Answer')},
@@ -7117,13 +7310,14 @@ export default {
 
         let prevShowSummary = summarySettings.showSummary
         watch(summarySettings, (newVal) => {
-            const hasAnySub = Boolean(newVal?.showFilters || newVal?.showPieChart || newVal?.showTrendChart || newVal?.showHeatmapChart)
+            const hasAnySub = Boolean(newVal?.showFilters || newVal?.showPieChart || newVal?.showTrendChart || newVal?.showHeatmapChart || newVal?.showArrayStats)
             if (newVal?.showSummary && !prevShowSummary && !hasAnySub) {
                 prevShowSummary = true
                 summarySettings.showFilters = true
                 summarySettings.showPieChart = true
                 summarySettings.showTrendChart = true
                 summarySettings.showHeatmapChart = true
+                summarySettings.showArrayStats = true
                 return
             }
             if (newVal?.showSummary && !hasAnySub) {
@@ -7137,7 +7331,8 @@ export default {
                 showFilters: newVal?.showFilters !== false,
                 showPieChart: newVal?.showPieChart !== false,
                 showTrendChart: newVal?.showTrendChart !== false,
-                showHeatmapChart: newVal?.showHeatmapChart !== false
+                showHeatmapChart: newVal?.showHeatmapChart !== false,
+                showArrayStats: newVal?.showArrayStats !== false
             }))
             if (newVal?.showSummary !== false && isChartOpen.value) {
                 nextTick(() => {
@@ -8003,6 +8198,21 @@ export default {
                             if (!tagStr) return false
                             return checkMultiConditions(tagStr, filterTextStr)
                         }
+                        if (colDef.type === 'array') {
+                            const arr = normalizeArrayValue(rawValue, colDef)
+                            if (!arr.length) return false
+                            const tokens = filterTextStr.split(/[\s,，、]+/).map(t => t.trim()).filter(Boolean)
+                            if (tokens.length > 1) {
+                                return tokens.every(tok => {
+                                    const padded = padLotteryItem(tok, colDef).toLowerCase()
+                                    const lower = tok.toLowerCase()
+                                    return arr.some(v => v.toLowerCase() === padded || v.toLowerCase() === lower || v.toLowerCase().includes(lower))
+                                })
+                            }
+                            const padded = padLotteryItem(filterTextStr, colDef).toLowerCase()
+                            const lower = filterTextStr.toLowerCase()
+                            return arr.some(v => v.toLowerCase() === padded || v.toLowerCase() === lower || v.toLowerCase().includes(lower))
+                        }
                         if (isNumericType(colDef.type)) {
                             const condition = parseFilterCondition(filterText)
                             if (condition) {
@@ -8094,8 +8304,14 @@ export default {
 
             if (catColId && hiddenCategoryNames.value.length > 0) {
                 const hiddenCategories = new Set(hiddenCategoryNames.value)
+                const catColDef = columns.value.find(c => c.id === catColId)
                 if (hiddenCategories.size > 0) {
                     result = result.filter(row => {
+                        if (catColDef?.type === 'array') {
+                            const arr = normalizeArrayValue(row[catColId], catColDef)
+                            if (!arr.length) return !hiddenCategories.has(translate('Uncategorized'))
+                            return arr.some(v => !hiddenCategories.has(v))
+                        }
                         const rawVal = row[catColId]
                         const catValue = rawVal && String(rawVal).trim() !== ''
                             ? String(rawVal).trim()
@@ -10810,6 +11026,7 @@ export default {
                                 gcalOverlayNeedsRefresh = false
                             },
                             normalizeTags,
+                            normalizeArrayValue,
                             normalizeTimeString,
                             normalizeTimerValue,
                             normalizeCountdownValue,
@@ -11341,6 +11558,33 @@ export default {
                 else delete existingCol.barcodeFormat
                 if (newColType.value === 'time' && newTimeFormat.value === 'HH:mm:ss') existingCol.timeFormat = 'HH:mm:ss'
                 else delete existingCol.timeFormat
+                if (newColType.value === 'array') {
+                    existingCol.arraySort = Boolean(newArraySort.value)
+                    existingCol.arrayUnique = Boolean(newArrayUnique.value)
+                    if (newArrayLotteryPreset.value) existingCol.arrayLotteryPreset = newArrayLotteryPreset.value
+                    else delete existingCol.arrayLotteryPreset
+                    if (newArrayLotteryPreset.value === 'custom') {
+                        existingCol.arrayLotteryMin = Number.isFinite(Number(newArrayLotteryMin.value)) ? Math.floor(Number(newArrayLotteryMin.value)) : 1
+                        existingCol.arrayLotteryMax = Number.isFinite(Number(newArrayLotteryMax.value)) ? Math.floor(Number(newArrayLotteryMax.value)) : 49
+                        existingCol.arrayLotteryCount = Math.max(1, Math.min(50, Math.floor(Number(newArrayLotteryCount.value) || 6)))
+                        const spMax = Math.floor(Number(newArrayLotterySpecialMax.value) || 0)
+                        if (spMax > 0) existingCol.arrayLotterySpecialMax = spMax
+                        else delete existingCol.arrayLotterySpecialMax
+                    } else {
+                        delete existingCol.arrayLotteryMin
+                        delete existingCol.arrayLotteryMax
+                        delete existingCol.arrayLotteryCount
+                        delete existingCol.arrayLotterySpecialMax
+                    }
+                } else {
+                    delete existingCol.arraySort
+                    delete existingCol.arrayUnique
+                    delete existingCol.arrayLotteryPreset
+                    delete existingCol.arrayLotteryMin
+                    delete existingCol.arrayLotteryMax
+                    delete existingCol.arrayLotteryCount
+                    delete existingCol.arrayLotterySpecialMax
+                }
                 if (newColType.value === 'countdown') {
                     const defMs = parseTimerDurationMs(newCountdownDefault.value)
                     if (defMs > 0) existingCol.defaultCountdownMs = defMs
@@ -11517,6 +11761,17 @@ export default {
                 if (defMs > 0) newColData.defaultCountdownMs = defMs
             } else if (newColType.value === 'time' && newTimeFormat.value === 'HH:mm:ss') {
                 newColData.timeFormat = 'HH:mm:ss'
+            } else if (newColType.value === 'array') {
+                newColData.arraySort = Boolean(newArraySort.value)
+                newColData.arrayUnique = Boolean(newArrayUnique.value)
+                if (newArrayLotteryPreset.value) newColData.arrayLotteryPreset = newArrayLotteryPreset.value
+                if (newArrayLotteryPreset.value === 'custom') {
+                    newColData.arrayLotteryMin = Number.isFinite(Number(newArrayLotteryMin.value)) ? Math.floor(Number(newArrayLotteryMin.value)) : 1
+                    newColData.arrayLotteryMax = Number.isFinite(Number(newArrayLotteryMax.value)) ? Math.floor(Number(newArrayLotteryMax.value)) : 49
+                    newColData.arrayLotteryCount = Math.max(1, Math.min(50, Math.floor(Number(newArrayLotteryCount.value) || 6)))
+                    const spMax = Math.floor(Number(newArrayLotterySpecialMax.value) || 0)
+                    if (spMax > 0) newColData.arrayLotterySpecialMax = spMax
+                }
             }
 
             if (newColType.value === 'translate' || newColType.value === 'ai' || newColType.value === 'exchange' || newColType.value === 'stock' || (newColType.value === 'weather' && newColData.sourceCol)) {
@@ -11535,7 +11790,7 @@ export default {
                 rows.value.forEach((row, rowIdx) => {
                     if (newColType.value === 'number') row[newColId] = null
                     else if (newColType.value === 'checkbox') row[newColId] = false
-                    else if (newColType.value === 'photo' || newColType.value === 'tags' || newColType.value === 'attachment') row[newColId] = []
+                    else if (newColType.value === 'photo' || newColType.value === 'tags' || newColType.value === 'array' || newColType.value === 'attachment') row[newColId] = []
                     else if (newColType.value === 'rating' || newColType.value === 'progress') row[newColId] = 0
                     else if (newColType.value === 'timer') row[newColId] = createEmptyTimer()
                     else if (newColType.value === 'countdown') row[newColId] = createEmptyCountdown(newColData.defaultCountdownMs || 0)
@@ -12036,7 +12291,7 @@ export default {
                 else if (col.type === 'time') newRow[col.id] = blankDateTime ? '' : (col.timeFormat === 'HH:mm:ss' ? currentTimeWithSeconds : currentTime)
                 else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
                 else if (col.type === 'autonumber') newRow[col.id] = getNextAutoNumber(col)
-                else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
+                else if (col.type === 'photo' || col.type === 'tags' || col.type === 'array' || col.type === 'attachment') newRow[col.id] = []
                 else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                 else if (col.type === 'timer') newRow[col.id] = createEmptyTimer()
                 else if (col.type === 'countdown') newRow[col.id] = createEmptyCountdown(col.defaultCountdownMs || 0)
@@ -12198,6 +12453,9 @@ export default {
                     if (Array.isArray(rawVal)) return rawVal.map(v => String(v).trim()).filter(Boolean)
                     return String(rawVal).split(/[,，、]/).map(v => v.trim()).filter(Boolean)
                 }
+                if (col.type === 'array') {
+                    return normalizeArrayValue(rawVal, col)
+                }
                 if (col.type === 'rating' || col.type === 'progress') {
                     const n = Number(String(rawVal).replace(/[^\d.-]/g, ''))
                     return Number.isFinite(n) ? n : 0
@@ -12282,7 +12540,7 @@ export default {
                     else if (col.type === 'time') newRow[col.id] = col.timeFormat === 'HH:mm:ss' ? currentTimeWithSeconds : currentTime
                     else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
                     else if (col.type === 'autonumber') newRow[col.id] = getNextAutoNumber(col, newRowsToInsert)
-                    else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
+                    else if (col.type === 'photo' || col.type === 'tags' || col.type === 'array' || col.type === 'attachment') newRow[col.id] = []
                     else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                     else if (col.type === 'color') newRow[col.id] = '#3b82f6'
                     else if (col.type === 'checkbox') newRow[col.id] = false
@@ -13157,6 +13415,7 @@ export default {
                             isNumericType,
                             isProcessing,
                             normalizeTags,
+                            normalizeArrayValue,
                             normalizeTimerValue,
                             normalizeCountdownValue,
                             onDataEdited,
@@ -13261,7 +13520,9 @@ export default {
             const catExists = columns.value.some(c => c.id === selectedChartCatColId.value)
             const numExists = columns.value.some(c => c.id === selectedChartNumColId.value)
             if (!catExists) {
-                const defaultCat = columns.value.find(c => c.type === 'category') || columns.value.find(c => c.type === 'text')
+                const defaultCat = columns.value.find(c => c.type === 'category')
+                    || columns.value.find(c => c.type === 'array')
+                    || columns.value.find(c => c.type === 'text')
                 selectedChartCatColId.value = defaultCat ? defaultCat.id : null
             }
             if (!numExists) {
@@ -13271,8 +13532,13 @@ export default {
         }
 
         const hasNumericSummary = computed(() => {
-            if (!hasNumberColumn.value || rows.value.length === 0) return false
-            const hasLabelCol = columns.value.some(c => ['text', 'category'].includes(c.type))
+            if (rows.value.length === 0) return false
+            const arrCols = columns.value.filter(c => c.type === 'array')
+            if (arrCols.length > 0 && rows.value.some(row => arrCols.some(col => normalizeArrayValue(row[col.id], col).length > 0))) {
+                return true
+            }
+            if (!hasNumberColumn.value) return false
+            const hasLabelCol = columns.value.some(c => ['text', 'category', 'array'].includes(c.type))
             if (!hasLabelCol) return false
             const numCols = columns.value.filter(c => isNumericType(c.type))
             if (!numCols.length) return false
@@ -13289,7 +13555,73 @@ export default {
             return rows.value.some(row => dateCols.some(col => row[col.id]))
         })
 
-        const canOpenSummary = computed(() => hasNumericSummary.value || isSummaryCountMode.value || summarySettings.showHeatmapChart)
+        const arrayColumns = computed(() => columns.value.filter(c => c.type === 'array'))
+        const selectedArrayStatsColId = ref('')
+        watch(arrayColumns, (cols) => {
+            if (!cols.length) {
+                selectedArrayStatsColId.value = ''
+                return
+            }
+            if (!cols.some(c => c.id === selectedArrayStatsColId.value)) {
+                selectedArrayStatsColId.value = cols[0].id
+            }
+        }, { immediate: true })
+        const arrayFrequencyStats = computed(() => {
+            const col = arrayColumns.value.find(c => c.id === selectedArrayStatsColId.value) || arrayColumns.value[0]
+            if (!col) return null
+            const mainCount = getArrayMainCount(col)
+            const counts = new Map()
+            const specialCounts = new Map()
+            let totalDraws = 0
+            let totalItems = 0
+            for (const row of coreFilteredRows.value) {
+                const arr = normalizeArrayValue(row[col.id], col)
+                if (!arr.length) continue
+                totalDraws++
+                arr.forEach((v, idx) => {
+                    if (mainCount > 0 && idx === mainCount) {
+                        specialCounts.set(v, (specialCounts.get(v) || 0) + 1)
+                    } else {
+                        counts.set(v, (counts.get(v) || 0) + 1)
+                    }
+                    totalItems++
+                })
+            }
+            if (totalDraws === 0) return { col, totalDraws: 0, totalItems: 0, items: [], itemsByValue: [], hot: [], cold: [], specialItems: [], specialItemsByValue: [], maxCount: 0 }
+            const toEntries = (map) => Array.from(map.entries()).map(([value, count]) => ({
+                value,
+                count,
+                pct: Math.round((count / totalDraws) * 1000) / 10
+            }))
+            const items = toEntries(counts)
+            const byFreqDesc = [...items].sort((a, b) => b.count - a.count || compareArrayItems(a.value, b.value))
+            const byFreqAsc = [...items].sort((a, b) => a.count - b.count || compareArrayItems(a.value, b.value))
+            const byValueAsc = [...items].sort((a, b) => compareArrayItems(a.value, b.value))
+            const specialRaw = toEntries(specialCounts)
+            const specialItems = [...specialRaw].sort((a, b) => b.count - a.count || compareArrayItems(a.value, b.value))
+            const specialItemsByValue = [...specialRaw].sort((a, b) => compareArrayItems(a.value, b.value))
+            return {
+                col,
+                totalDraws,
+                totalItems,
+                items: byFreqDesc,
+                itemsByValue: byValueAsc,
+                hot: byFreqDesc.slice(0, 6),
+                cold: byFreqAsc.slice(0, 6),
+                specialItems,
+                specialItemsByValue,
+                maxCount: byFreqDesc[0]?.count || 0
+            }
+        })
+        const toggleArrayNumberFilter = (colId, val) => {
+            if (!colId || !val) return
+            const cur = String(columnFilters.value[colId] || '').trim()
+            const next = cur === val ? '' : val
+            columnFilters.value = { ...columnFilters.value, [colId]: next }
+            appliedFilters.value = { ...appliedFilters.value, [colId]: next }
+        }
+
+        const canOpenSummary = computed(() => hasNumericSummary.value || isSummaryCountMode.value || summarySettings.showHeatmapChart || arrayColumns.value.length > 0)
 
         const toggleChart = () => {
             if (!canOpenSummary.value) return
@@ -13309,12 +13641,16 @@ export default {
         }
 
         const getChartData = () => {
-            const numCol = columns.value.find(c => c.id === selectedChartNumColId.value) || columns.value.find(c => c.type?.startsWith('number'))
-            if (!numCol) return null
-            selectedChartNumColId.value = numCol.id
-
             const colId = selectedChartCatColId.value
             if (!colId) return null
+            const catCol = columns.value.find(c => c.id === colId)
+            const isArrayCat = catCol?.type === 'array'
+
+            const numCol = columns.value.find(c => c.id === selectedChartNumColId.value) || columns.value.find(c => c.type?.startsWith('number'))
+            if (!isArrayCat) {
+                if (!numCol) return null
+                selectedChartNumColId.value = numCol.id
+            }
 
             const dateColIdForFilter = selectedChartDateColId.value || columns.value.find(c => c.type === 'date')?.id
 
@@ -13332,6 +13668,15 @@ export default {
                         const yFilter = yearFilters.value.find(x => x.year === y)
                         if (yFilter && !yFilter.active) return
                     }
+                }
+
+                if (isArrayCat) {
+                    const arr = normalizeArrayValue(row[colId], catCol)
+                    arr.forEach(item => {
+                        totals[item] = (totals[item] || 0) - 1
+                        counts[item] = (counts[item] || 0) + 1
+                    })
+                    return
                 }
 
                 const rawVal = row[colId]
@@ -13360,8 +13705,10 @@ export default {
             const numCol = columns.value.find(c => c.id === selectedChartNumColId.value)
             const dateColId = selectedChartDateColId.value
             const catColId = selectedChartCatColId.value
+            const catCol = columns.value.find(c => c.id === catColId)
+            const isArrayCat = catCol?.type === 'array'
 
-            if (!numCol || !dateColId) return null
+            if (!dateColId || (!numCol && !isArrayCat)) return null
 
             const trendData = {}
             const expenseTotalByDate = {}
@@ -13385,6 +13732,21 @@ export default {
                     if (yFilter && !yFilter.active) return
                 }
                 const dateLabel = getDateGroupKey(dateVal, timeUnit.value)
+                if (isArrayCat) {
+                    const arr = normalizeArrayValue(row[catColId], catCol)
+                    if (!arr.length) return
+                    arr.forEach(item => {
+                        if (hiddenCategoryNames.value.includes(item)) return
+                        expenseTotalByDate[dateLabel] = (expenseTotalByDate[dateLabel] || 0) + 1
+                        expenseCategories.add(item)
+                        if (chartViewMode.value === 'income') return
+                        const bucket = (topCategoriesSet && topCategoriesSet.size > 0 && !topCategoriesSet.has(item)) ? otherLabel : item
+                        if (!trendData[dateLabel]) trendData[dateLabel] = {}
+                        trendData[dateLabel][bucket] = (trendData[dateLabel][bucket] || 0) + 1
+                        allCategories.add(bucket)
+                    })
+                    return
+                }
                 let catLabel = translate('Uncategorized')
                 if (catColId) {
                     const rawCat = row[catColId]
@@ -16439,7 +16801,7 @@ export default {
                     val = calc ? calc.toLocaleString() : ''
                 } else if (col.type === 'attachment') {
                     val = getAttachmentNames(row[col.id]).join(', ')
-                } else if (col.type === 'tags') {
+                } else if (col.type === 'tags' || col.type === 'array') {
                     val = Array.isArray(row[col.id]) ? row[col.id].join(', ') : ''
                 } else if (col.type === 'mood') {
                     val = getMoodDisplay(row[col.id])
@@ -18076,6 +18438,7 @@ export default {
                                 newVal = (cells[pasteColIdx] || '').trim()
                             }
                             if (colType === 'tags') newVal = normalizeTags(newVal)
+                            else if (colType === 'array') newVal = normalizeArrayValue(newVal, columns.value[c])
                             else if (colType === 'rating') newVal = Math.min(5, Math.max(0, Math.round(Number(newVal) || 0)))
                             else if (colType === 'progress') newVal = clampProgress(newVal)
                             else if (colType === 'timer') newVal = normalizeTimerValue(newVal)
@@ -18106,7 +18469,7 @@ export default {
                         const newRow = { id: generateId(), note: '', isExpanded: false }
                         columns.value.forEach(col => {
                             if (col.type === 'number') newRow[col.id] = null
-                            else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
+                            else if (col.type === 'photo' || col.type === 'tags' || col.type === 'array' || col.type === 'attachment') newRow[col.id] = []
                             else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                             else if (col.type === 'timer') newRow[col.id] = createEmptyTimer()
                 else if (col.type === 'countdown') newRow[col.id] = createEmptyCountdown(col.defaultCountdownMs || 0)
@@ -18136,6 +18499,8 @@ export default {
                                 let finalVal = cellValue.trim()
                                 if (colType === 'tags') {
                                     finalVal = normalizeTags(finalVal)
+                                } else if (colType === 'array') {
+                                    finalVal = normalizeArrayValue(finalVal, columns.value[targetColIndex])
                                 } else if (colType === 'rating') {
                                     finalVal = Math.min(5, Math.max(0, Math.round(Number(finalVal) || 0)))
                                 } else if (colType === 'progress') {
@@ -18476,7 +18841,7 @@ export default {
                         const colId = columns.value[c].id
                         const colType = columns.value[c].type
                         if (!isCalcType(colType) && colType !== 'exchange' && colType !== 'stock' && filteredRows.value[r]) {
-                            if (colType === 'tags' || colType === 'photo' || colType === 'attachment') filteredRows.value[r][colId] = []
+                            if (colType === 'tags' || colType === 'array' || colType === 'photo' || colType === 'attachment') filteredRows.value[r][colId] = []
                             else if (colType === 'rating' || colType === 'progress') filteredRows.value[r][colId] = 0
                             else if (colType === 'timer') filteredRows.value[r][colId] = createEmptyTimer()
                             else if (colType === 'countdown') filteredRows.value[r][colId] = createEmptyCountdown()
@@ -19086,14 +19451,14 @@ export default {
         watch(isSettingsOpen, (v) => { if (v) hasOpenedSettings.value = true })
 
         const summaryCtx = {
-            activeChartViewIndex, calendarDisplayMode, calendarExpandedDates, calendarGranularity, calendarMonthData, calendarShowDoneItems, calendarViewMonth, calendarWeekdayHeaders, calendarYearData, canOpenSummary, chartBalance, 
-            chartViewMode, chartViewModes, columns, currentLanguage, customLegendItems, debouncedUpdateChart, formatNumber, 
+            activeChartViewIndex, arrayColumns, arrayFrequencyStats, calendarDisplayMode, calendarExpandedDates, calendarGranularity, calendarMonthData, calendarShowDoneItems, calendarViewMonth, calendarWeekdayHeaders, calendarYearData, canOpenSummary, chartBalance, 
+            chartViewMode, chartViewModes, columnFilters, columns, currentLanguage, customLegendItems, debouncedUpdateChart, formatNumber, 
             getCalendarCellStyle, getCalendarCellTooltip, hasBudgetCategories, hasCalendarCheckboxCol, hasCalendarFieldCol, hasDateColumn, 
             hasFutureDatedRows, hasHeatmapData, hasIncomeCategories, hasNumericSummary, hasTrendData, heatmapRecordedDays, 
             heatmapViewMode, heatmapWrapperStyle, isChartOpen, isChartPrivacyMode, isCollapseFutureEnabled, 
             isFilterOpen, isHeatmapChartOpen, isInitialDataLoaded, isNumericType, isPieChartOpen, isPrinting, 
             isSummaryCountMode, isTableOpen, isTrendChartOpen, legendBudgetPct, legendRankTextColor, lockedChartMinHeight, 
-            monthFilters, monthHeatClasses, selectCalendarMonth, selectedChartCatColId, selectedChartDate, selectedChartDateColId, selectedChartWeekday, toggleChartMonthFilter, toggleChartWeekdayFilter, 
+            monthFilters, monthHeatClasses, selectCalendarMonth, selectedArrayStatsColId, selectedChartCatColId, selectedChartDate, selectedChartDateColId, selectedChartWeekday, toggleArrayNumberFilter, toggleChartMonthFilter, toggleChartWeekdayFilter,  
             selectedChartNumColId, setCalendarGranularity, setHeatmapViewMode, showTwCalendarHolidays, stepCalendarMonth, summarySettings, timeUnit, todayDateKey,  
             holidayWorkspaceKey, openHolidayWorkspace,
             googleCalendarPullWsKey, isCalendarHolidaysVisible, isGoogleCalendarOverlayEnabled, openGcalWorkspace,
@@ -19128,7 +19493,7 @@ export default {
             googleVisionKey, googleBooksKey, hasDateColumn, isAutoSyncEnabled, isCalcType, isCalendarPushEnabled, isDark, isGoogleCalendarListLoading,
             isGoogleCalendarOverlayEnabled, isGoogleCalendarSyncing, isGoogleCalendarWritable, isSheetSnapshotEnabled,
             fetchGoogleCalendarList, openGcalWorkspace, syncGoogleCalendarToWorkspace, 
-            isInsertBeforeFutureEnabled, isPrinting, isSettingsOpen, isVoiceEnabled, newBarcodeFormat, newCountdownDefault, newTimeFormat, 
+            isInsertBeforeFutureEnabled, isPrinting, isSettingsOpen, isVoiceEnabled, newArrayLotteryCount, newArrayLotteryMax, newArrayLotteryMin, newArrayLotteryPreset, newArrayLotterySpecialMax, newArraySort, newArrayUnique, newBarcodeFormat, newCountdownDefault, newTimeFormat, 
             newAnswerWorkspace, newAnswerColId, newAnswerKeyColId, newAnswerTargetKeyColId, newAnswerGradingMode,
             newAnswerInputStyle, newAnswerOptionsColId,
             answerWorkspaceCols, answerWorkspaceOptions, answerKeySourceColumns, createAnswerWorkspaceForCol,
@@ -19287,6 +19652,20 @@ export default {
             barcodeFormatHints: BARCODE_FORMAT_HINTS,
             newColDecimals,
             newTimeFormat,
+            newArraySort,
+            newArrayUnique,
+            newArrayLotteryPreset,
+            newArrayLotteryMin,
+            newArrayLotteryMax,
+            newArrayLotteryCount,
+            newArrayLotterySpecialMax,
+            arrayDrafts,
+            isSpecialBallIndex,
+            normalizeArrayValue,
+            addArrayItemsToRow,
+            removeArrayItemFromRow,
+            handleArrayBackspace,
+            generateLotteryForRow,
             newAutoNumPrefix,
             newAutoNumStart,
             newAutoNumPad,

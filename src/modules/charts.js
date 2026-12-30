@@ -869,7 +869,7 @@ export function createChartsModule(ctx) {
         const amountColId = selectedChartNumColId.value
         const catColId = selectedChartCatColId.value
         const amountColDef = columns.value.find(c => c.id === amountColId)
-        const countMode = isSummaryCountMode.value
+        const countMode = isSummaryCountMode.value || !amountColDef
         chartBaseRows.value.forEach(row => {
             const rawDate = row[dateColId]
             if (!rawDate) return

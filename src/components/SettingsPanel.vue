@@ -135,6 +135,44 @@
                             <option value="HH:mm:ss">HH:mm:ss</option>
                         </select>
                     </div>
+                    <div v-else-if="newColType === 'array'" class="w-full md:flex-[2] flex flex-wrap items-center gap-2 bg-amber-50 dark:bg-amber-900/25 px-2.5 py-1.5 rounded-md border border-amber-200 dark:border-amber-800 min-w-0">
+                        <label class="flex items-center gap-1 text-xs font-semibold text-amber-800 dark:text-amber-200">
+                            <span class="whitespace-nowrap">🎲 {{ translate('Lottery Preset') }}:</span>
+                            <select v-model="newArrayLotteryPreset" class="border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white dark:bg-gray-700 dark:text-white text-xs">
+                                <option value="">{{ translate('General Array') }}</option>
+                                <option value="lotto649">{{ translate('Lotto 6/49') }}</option>
+                                <option value="daily539">{{ translate('Daily 5/39') }}</option>
+                                <option value="superlotto">{{ translate('Super Lotto 6/38+1/8') }}</option>
+                                <option value="custom">{{ translate('Custom Range') }}</option>
+                            </select>
+                        </label>
+                        <template v-if="newArrayLotteryPreset === 'custom'">
+                            <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+                                <span>{{ translate('Min') }}</span>
+                                <input v-model.number="newArrayLotteryMin" type="number" class="w-14 border border-gray-300 dark:border-gray-600 px-1.5 py-1 rounded-md bg-white dark:bg-gray-700 dark:text-white text-xs font-mono text-center">
+                            </label>
+                            <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+                                <span>{{ translate('Max') }}</span>
+                                <input v-model.number="newArrayLotteryMax" type="number" class="w-14 border border-gray-300 dark:border-gray-600 px-1.5 py-1 rounded-md bg-white dark:bg-gray-700 dark:text-white text-xs font-mono text-center">
+                            </label>
+                            <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+                                <span>{{ translate('Count') }}</span>
+                                <input v-model.number="newArrayLotteryCount" type="number" min="1" max="50" class="w-14 border border-gray-300 dark:border-gray-600 px-1.5 py-1 rounded-md bg-white dark:bg-gray-700 dark:text-white text-xs font-mono text-center">
+                            </label>
+                            <label class="flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400">
+                                <span class="whitespace-nowrap">🔴 {{ translate('Special Max') }}</span>
+                                <input v-model.number="newArrayLotterySpecialMax" type="number" min="0" placeholder="0" class="w-14 border border-gray-300 dark:border-gray-600 px-1.5 py-1 rounded-md bg-white dark:bg-gray-700 dark:text-white text-xs font-mono text-center">
+                            </label>
+                        </template>
+                        <label class="flex items-center gap-1 text-xs text-gray-700 dark:text-gray-200 cursor-pointer select-none whitespace-nowrap">
+                            <input type="checkbox" v-model="newArraySort" class="w-3.5 h-3.5 text-amber-500 rounded border-gray-300 dark:border-gray-600 cursor-pointer">
+                            <span>{{ translate('Auto Sort') }}</span>
+                        </label>
+                        <label class="flex items-center gap-1 text-xs text-gray-700 dark:text-gray-200 cursor-pointer select-none whitespace-nowrap">
+                            <input type="checkbox" v-model="newArrayUnique" class="w-3.5 h-3.5 text-amber-500 rounded border-gray-300 dark:border-gray-600 cursor-pointer">
+                            <span>{{ translate('Unique') }}</span>
+                        </label>
+                    </div>
                     <div v-else-if="newColType === 'answer'" class="flex flex-wrap items-center gap-2 bg-fuchsia-50 dark:bg-fuchsia-900/25 px-2 py-1.5 rounded-md border border-fuchsia-200 dark:border-fuchsia-800 flex-[2.5] min-w-0">
                         <select v-model="newAnswerWorkspace" class="flex-1 min-w-[120px] border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-fuchsia-500 bg-white dark:bg-gray-700 dark:text-white text-sm">
                             <option value="" disabled>{{ translate('Answer Workspace') }}</option>
@@ -840,6 +878,13 @@
                                 <span class="text-sm text-gray-700 dark:text-gray-300">🔥 {{ translate('Heatmap') }} / {{ translate('Calendar') }}</span>
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" v-model="summarySettings.showHeatmapChart" class="sr-only peer">
+                                    <div class="toggle-track"></div>
+                                </label>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-gray-700 dark:text-gray-300">🎱 {{ translate('Number Frequency') }}</span>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input type="checkbox" v-model="summarySettings.showArrayStats" class="sr-only peer">
                                     <div class="toggle-track"></div>
                                 </label>
                             </div>

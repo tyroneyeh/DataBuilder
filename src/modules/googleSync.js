@@ -63,6 +63,7 @@ export function createGoogleSyncModule(ctx) {
         lastTranslatedSourceMap,
         markGcalOverlayLoaded,
         normalizeTags,
+        normalizeArrayValue,
         normalizeTimeString,
         normalizeTimerValue,
         normalizeCountdownValue,
@@ -138,6 +139,8 @@ export function createGoogleSyncModule(ctx) {
                         val = ''
                     } else if (col.type === 'tags') {
                         val = normalizeTags(val)
+                    } else if (col.type === 'array') {
+                        val = normalizeArrayValue(val, col)
                     } else if (col.type === 'rating') {
                         val = Math.min(5, Math.max(0, Math.round(Number(val) || 0)))
                     } else if (col.type === 'progress') {
@@ -156,7 +159,7 @@ export function createGoogleSyncModule(ctx) {
                     newRow[col.id] = val
                 } else {
                     if (col.type === 'number') newRow[col.id] = null
-                    else if (col.type === 'photo' || col.type === 'tags' || col.type === 'attachment') newRow[col.id] = []
+                    else if (col.type === 'photo' || col.type === 'tags' || col.type === 'array' || col.type === 'attachment') newRow[col.id] = []
                     else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                     else if (col.type === 'timer') newRow[col.id] = createEmptyTimer()
                     else if (col.type === 'countdown') newRow[col.id] = createEmptyCountdown(col.defaultCountdownMs || 0)
@@ -292,6 +295,8 @@ export function createGoogleSyncModule(ctx) {
                     rowArray.push(getRowNumericValue(row, c, 0, columnsData))
                 } else if (c.type === 'tags') {
                     rowArray.push(sanitizeSheetCell(normalizeTags(row[c.id]).join(', ')))
+                } else if (c.type === 'array') {
+                    rowArray.push(sanitizeSheetCell(normalizeArrayValue(row[c.id], c).join(', ')))
                 } else if (c.type === 'photo' || c.type === 'attachment') {
                     const val = row[c.id]
                     const count = Array.isArray(val) ? val.length : (val ? 1 : 0)
@@ -1355,7 +1360,7 @@ export function createGoogleSyncModule(ctx) {
                     val = calc ? calc.toLocaleString() : ''
                 } else if (col.type === 'attachment') {
                     val = getAttachmentNames(row[col.id]).join(', ')
-                } else if (col.type === 'tags') {
+                } else if (col.type === 'tags' || col.type === 'array') {
                     val = Array.isArray(row[col.id]) ? row[col.id].join(', ') : ''
                 } else if (col.type === 'checkbox') {
                     val = row[col.id] ? translate('Checked') : translate('Unchecked')
@@ -1426,7 +1431,7 @@ export function createGoogleSyncModule(ctx) {
             const val = row[col.id]
             if (col.type === 'checkbox') {
                 if (val === true) return true
-            } else if (col.type === 'tags' || col.type === 'attachment') {
+            } else if (col.type === 'tags' || col.type === 'array' || col.type === 'attachment') {
                 if (Array.isArray(val) && val.length > 0) return true
             } else if (col.type === 'rating' || col.type === 'progress') {
                 if (Number(val) > 0) return true
