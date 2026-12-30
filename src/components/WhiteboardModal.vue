@@ -27,10 +27,54 @@
                     <!-- Group 1: Tools -->
                     <div v-if="toolbarFitLevel >= 1" class="flex items-center gap-0.5 bg-gray-100 dark:bg-gray-700/70 p-0.5 rounded-lg shrink-0">
                         <button
+                            type="button"
+                            @click="activeTool = 'select'; shapeMenuOpen = false; brushMenuOpen = false"
+                            class="px-2 py-1 rounded-md font-medium transition-all"
+                            :class="activeTool === 'select'
+                                ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
+                                : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
+                            :title="translate('Select')"
+                        >👆</button>
+                        <div class="relative">
+                            <button
+                                type="button"
+                                @click.stop="toggleBrushMenu"
+                                class="px-2 py-1 rounded-md font-medium transition-all inline-flex items-center gap-0.5"
+                                :class="isBrushToolActive
+                                    ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
+                                    : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
+                                :title="translate(activeBrushDef.label)"
+                            >
+                                <span>{{ activeBrushDef.icon }}</span>
+                                <span class="text-[9px] opacity-70">▾</span>
+                            </button>
+                            <div
+                                v-if="brushMenuOpen"
+                                class="absolute left-0 top-full mt-1 z-40 p-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg w-48"
+                                @click.stop
+                            >
+                                <div class="grid grid-cols-2 gap-1">
+                                    <button
+                                        v-for="b in brushTools"
+                                        :key="b.id"
+                                        type="button"
+                                        @click="selectBrushTool(b.id)"
+                                        class="px-2 py-1.5 rounded-md flex items-center gap-1.5 text-xs font-medium transition-colors text-left"
+                                        :class="activeTool === b.id
+                                            ? 'bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 ring-1 ring-sky-400'
+                                            : 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200'"
+                                    >
+                                        <span class="text-sm shrink-0">{{ b.icon }}</span>
+                                        <span class="truncate">{{ translate(b.label) }}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <button
                             v-for="t in tools"
                             :key="t.id"
                             type="button"
-                            @click="activeTool = t.id; shapeMenuOpen = false"
+                            @click="activeTool = t.id; shapeMenuOpen = false; brushMenuOpen = false"
                             class="px-2 py-1 rounded-md font-medium transition-all"
                             :class="activeTool === t.id
                                 ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
@@ -88,7 +132,7 @@
                             v-for="c in palette"
                             :key="c"
                             type="button"
-                            @click="strokeColor = c; activeTool === 'eraser' && (activeTool = 'pen')"
+                            @click="strokeColor = c; activeTool === 'eraser' && (activeTool = lastBrushTool)"
                             class="w-5 h-5 rounded-full border transition-transform active:scale-90"
                             :class="strokeColor === c ? 'ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-gray-800 scale-110' : 'border-gray-300 dark:border-gray-600'"
                             :style="{ backgroundColor: c }"
@@ -97,7 +141,7 @@
                             v-model="strokeColor"
                             type="color"
                             class="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0"
-                            @input="activeTool === 'eraser' && (activeTool = 'pen')"
+                            @input="activeTool === 'eraser' && (activeTool = lastBrushTool)"
                         >
                     </div>
 
@@ -123,7 +167,7 @@
                     <button
                         v-if="toolbarFitLevel < 3"
                         type="button"
-                        @click.stop="toolbarMenuOpen = !toolbarMenuOpen; shapeMenuOpen = false"
+                        @click.stop="toolbarMenuOpen = !toolbarMenuOpen; shapeMenuOpen = false; brushMenuOpen = false"
                         class="px-2 py-1 text-xs font-bold rounded border transition-colors shrink-0"
                         :class="toolbarMenuOpen
                             ? 'border-sky-400 bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300'
@@ -148,6 +192,18 @@
                         class="px-2 py-1 text-xs font-medium rounded border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition-colors"
                         :title="translate('Delete')"
                     >⌫</button>
+                    <button
+                        type="button"
+                        @click.stop="layerPanelOpen = !layerPanelOpen; shapeMenuOpen = false; brushMenuOpen = false; exportMenuOpen = false"
+                        class="px-2 py-1 text-xs font-medium rounded border transition-colors inline-flex items-center gap-0.5"
+                        :class="layerPanelOpen
+                            ? 'border-sky-400 bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300'
+                            : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600'"
+                        :title="translate('Layers')"
+                    >
+                        <span>📚</span>
+                        <span v-if="items.length" class="text-[10px] font-mono tabular-nums opacity-75">{{ items.length }}</span>
+                    </button>
                     <button
                         type="button"
                         @click="undo"
@@ -215,10 +271,54 @@
                     <!-- Overflow Group 1: Tools -->
                     <div v-if="toolbarFitLevel < 1" class="flex flex-wrap items-center gap-0.5 bg-gray-100 dark:bg-gray-700/70 p-0.5 rounded-lg">
                         <button
+                            type="button"
+                            @click="activeTool = 'select'; shapeMenuOpen = false; brushMenuOpen = false; toolbarMenuOpen = false"
+                            class="px-2 py-1 rounded-md font-medium transition-all"
+                            :class="activeTool === 'select'
+                                ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
+                                : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
+                            :title="translate('Select')"
+                        >👆</button>
+                        <div class="relative">
+                            <button
+                                type="button"
+                                @click.stop="toggleBrushMenu"
+                                class="px-2 py-1 rounded-md font-medium transition-all inline-flex items-center gap-0.5"
+                                :class="isBrushToolActive
+                                    ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
+                                    : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
+                                :title="translate(activeBrushDef.label)"
+                            >
+                                <span>{{ activeBrushDef.icon }}</span>
+                                <span class="text-[9px] opacity-70">▾</span>
+                            </button>
+                            <div
+                                v-if="brushMenuOpen"
+                                class="absolute left-0 top-full mt-1 z-40 p-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg w-48"
+                                @click.stop
+                            >
+                                <div class="grid grid-cols-2 gap-1">
+                                    <button
+                                        v-for="b in brushTools"
+                                        :key="'ovb-' + b.id"
+                                        type="button"
+                                        @click="selectBrushTool(b.id)"
+                                        class="px-2 py-1.5 rounded-md flex items-center gap-1.5 text-xs font-medium transition-colors text-left"
+                                        :class="activeTool === b.id
+                                            ? 'bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 ring-1 ring-sky-400'
+                                            : 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200'"
+                                    >
+                                        <span class="text-sm shrink-0">{{ b.icon }}</span>
+                                        <span class="truncate">{{ translate(b.label) }}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <button
                             v-for="t in tools"
                             :key="'ov-' + t.id"
                             type="button"
-                            @click="activeTool = t.id; shapeMenuOpen = false; toolbarMenuOpen = false"
+                            @click="activeTool = t.id; shapeMenuOpen = false; brushMenuOpen = false; toolbarMenuOpen = false"
                             class="px-2 py-1 rounded-md font-medium transition-all"
                             :class="activeTool === t.id
                                 ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
@@ -276,7 +376,7 @@
                             v-for="c in palette"
                             :key="'ovc-' + c"
                             type="button"
-                            @click="strokeColor = c; activeTool === 'eraser' && (activeTool = 'pen')"
+                            @click="strokeColor = c; activeTool === 'eraser' && (activeTool = lastBrushTool)"
                             class="w-5 h-5 rounded-full border transition-transform active:scale-90"
                             :class="strokeColor === c ? 'ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-gray-800 scale-110' : 'border-gray-300 dark:border-gray-600'"
                             :style="{ backgroundColor: c }"
@@ -285,7 +385,7 @@
                             v-model="strokeColor"
                             type="color"
                             class="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0"
-                            @input="activeTool === 'eraser' && (activeTool = 'pen')"
+                            @input="activeTool === 'eraser' && (activeTool = lastBrushTool)"
                         >
                     </div>
 
@@ -314,6 +414,75 @@
                 ref="containerRef"
                 class="relative flex-1 min-h-0 w-full overflow-hidden flex items-center justify-center bg-white dark:bg-gray-900 select-none touch-none"
             >
+                <!-- Floating Layers Panel -->
+                <div
+                    v-if="layerPanelOpen"
+                    class="absolute right-2 top-2 bottom-2 z-30 w-60 max-w-[calc(100%-1rem)] rounded-xl bg-white/95 dark:bg-gray-800/95 backdrop-blur-xs border border-gray-200 dark:border-gray-700 shadow-xl flex flex-col overflow-hidden text-xs touch-auto"
+                    @click.stop
+                    @mousedown.stop
+                    @touchstart.stop
+                >
+                    <div class="flex items-center justify-between gap-1.5 px-2.5 py-2 border-b border-gray-100 dark:border-gray-700 shrink-0">
+                        <span class="font-bold text-gray-800 dark:text-gray-100">📚 {{ translate('Layers') }} ({{ items.length }})</span>
+                        <div class="flex items-center gap-0.5">
+                            <button type="button" @click="moveLayer(selectedId, 'top')" :disabled="!selectedId"
+                                class="w-6 h-6 rounded hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-30 flex items-center justify-center text-gray-600 dark:text-gray-300"
+                                :title="translate('Bring to Front')">⤒</button>
+                            <button type="button" @click="moveLayer(selectedId, 'up')" :disabled="!selectedId"
+                                class="w-6 h-6 rounded hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-30 flex items-center justify-center text-gray-600 dark:text-gray-300"
+                                :title="translate('Bring Forward')">↑</button>
+                            <button type="button" @click="moveLayer(selectedId, 'down')" :disabled="!selectedId"
+                                class="w-6 h-6 rounded hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-30 flex items-center justify-center text-gray-600 dark:text-gray-300"
+                                :title="translate('Send Backward')">↓</button>
+                            <button type="button" @click="moveLayer(selectedId, 'bottom')" :disabled="!selectedId"
+                                class="w-6 h-6 rounded hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-30 flex items-center justify-center text-gray-600 dark:text-gray-300"
+                                :title="translate('Send to Back')">⤓</button>
+                            <button type="button" @click="layerPanelOpen = false"
+                                class="w-6 h-6 rounded hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 ml-0.5">✕</button>
+                        </div>
+                    </div>
+                    <div class="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-1">
+                        <div v-if="!layerEntries.length" class="py-8 text-center text-gray-400 dark:text-gray-500">
+                            {{ translate('No layers yet') }}
+                        </div>
+                        <div
+                            v-for="entry in layerEntries"
+                            :key="'layer-' + entry.item.id"
+                            @click="selectLayerFromPanel(entry.item)"
+                            class="flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border cursor-pointer transition-colors"
+                            :class="selectedId === entry.item.id
+                                ? 'border-sky-400 bg-sky-50/80 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200'
+                                : 'border-gray-100 dark:border-gray-700/80 hover:bg-gray-50 dark:hover:bg-gray-700/50 text-gray-700 dark:text-gray-200'"
+                        >
+                            <div class="flex items-center gap-1.5 min-w-0 flex-1" :class="entry.item.hidden ? 'opacity-40' : ''">
+                                <span
+                                    v-if="entry.item.color"
+                                    class="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15"
+                                    :style="{ backgroundColor: entry.item.color }"
+                                ></span>
+                                <span class="shrink-0">{{ entry.icon }}</span>
+                                <span class="truncate text-[11px] font-medium">{{ entry.label }}</span>
+                            </div>
+                            <div class="flex items-center gap-0.5 shrink-0" @click.stop>
+                                <button type="button" @click="moveLayer(entry.item.id, 'up')" :disabled="entry.index >= items.length - 1"
+                                    class="w-5 h-5 rounded hover:bg-gray-200/70 dark:hover:bg-gray-600/70 disabled:opacity-25 flex items-center justify-center text-[10px]"
+                                    :title="translate('Bring Forward')">↑</button>
+                                <button type="button" @click="moveLayer(entry.item.id, 'down')" :disabled="entry.index <= 0"
+                                    class="w-5 h-5 rounded hover:bg-gray-200/70 dark:hover:bg-gray-600/70 disabled:opacity-25 flex items-center justify-center text-[10px]"
+                                    :title="translate('Send Backward')">↓</button>
+                                <button type="button" @click="toggleLayerHidden(entry.item.id)"
+                                    class="w-5 h-5 rounded hover:bg-gray-200/70 dark:hover:bg-gray-600/70 flex items-center justify-center text-[11px]"
+                                    :title="entry.item.hidden ? translate('Show') : translate('Hide')">{{ entry.item.hidden ? '🙈' : '👁️' }}</button>
+                                <button type="button" @click="toggleLayerLocked(entry.item.id)"
+                                    class="w-5 h-5 rounded hover:bg-gray-200/70 dark:hover:bg-gray-600/70 flex items-center justify-center text-[11px]"
+                                    :title="entry.item.locked ? translate('Unlock') : translate('Lock')">{{ entry.item.locked ? '🔒' : '🔓' }}</button>
+                                <button type="button" @click="deleteLayerById(entry.item.id)"
+                                    class="w-5 h-5 rounded hover:bg-rose-100 dark:hover:bg-rose-900/50 text-gray-400 hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center text-[10px]"
+                                    :title="translate('Delete')">✕</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 <div
                     class="w-full h-full overflow-hidden touch-none"
                     :style="{ width: `${stageSize.width}px`, height: `${stageSize.height}px` }"
@@ -342,7 +511,7 @@
                         <VLayer ref="drawLayerRef">
                             <template v-for="item in renderedItems" :key="item.id">
                                 <VLine
-                                    v-if="item.kind === 'line' || item.kind === 'pen' || item.kind === 'highlighter' || item.kind === 'eraser'"
+                                    v-if="item.kind === 'line' || item.kind === 'eraser' || BRUSH_TOOL_IDS.has(item.kind)"
                                     :config="item.config"
                                     @click="selectItem(item.id, $event)"
                                     @tap="selectItem(item.id, $event)"
@@ -511,10 +680,19 @@ const props = defineProps({
 
 const emit = defineEmits(['save', 'close'])
 
-const tools = [
-    { id: 'select', icon: '👆', label: 'Select' },
+const brushTools = [
     { id: 'pen', icon: '✏️', label: 'Pen' },
+    { id: 'marker', icon: '🖊️', label: 'Marker' },
     { id: 'highlighter', icon: '🖍️', label: 'Highlighter' },
+    { id: 'pencil', icon: '✎', label: 'Pencil' },
+    { id: 'brush', icon: '🖌️', label: 'Watercolor' },
+    { id: 'neon', icon: '✨', label: 'Neon' },
+    { id: 'dashed', icon: '┄', label: 'Dashed Pen' },
+    { id: 'dotted', icon: '⋯', label: 'Dotted Pen' }
+]
+const BRUSH_TOOL_IDS = new Set(brushTools.map(b => b.id))
+
+const tools = [
     { id: 'bucket', icon: '🪣', label: 'Fill Bucket' },
     { id: 'eraser', icon: '🧹', label: 'Eraser' },
     { id: 'line', icon: '╱', label: 'Line' },
@@ -625,13 +803,29 @@ const ensureImageLoaded = (src) => {
 }
 
 const activeTool = ref('pen')
+const lastBrushTool = ref('pen')
+const brushMenuOpen = ref(false)
+const layerPanelOpen = ref(false)
 const lastShapeTool = ref('rect')
 const shapeMenuOpen = ref(false)
 const shapeFilled = ref(false)
+const isBrushToolActive = computed(() => BRUSH_TOOL_IDS.has(activeTool.value))
+const activeBrushDef = computed(() => brushTools.find(b => b.id === (isBrushToolActive.value ? activeTool.value : lastBrushTool.value)) || brushTools[0])
+const toggleBrushMenu = () => {
+    brushMenuOpen.value = !brushMenuOpen.value
+    if (brushMenuOpen.value) shapeMenuOpen.value = false
+}
+const selectBrushTool = (id) => {
+    lastBrushTool.value = id
+    activeTool.value = id
+    brushMenuOpen.value = false
+    toolbarMenuOpen.value = false
+}
 const isShapeToolActive = computed(() => SHAPE_TOOL_IDS.has(activeTool.value))
 const activeShapeDef = computed(() => shapeTools.find(s => s.id === (isShapeToolActive.value ? activeTool.value : lastShapeTool.value)) || shapeTools[0])
 const toggleShapeMenu = () => {
     shapeMenuOpen.value = !shapeMenuOpen.value
+    if (shapeMenuOpen.value) brushMenuOpen.value = false
 }
 const selectShapeTool = (id) => {
     lastShapeTool.value = id
@@ -797,6 +991,75 @@ const deleteSelected = () => {
     pushHistory()
 }
 
+const getLayerMeta = (it, idx) => {
+    const brush = brushTools.find(b => b.id === it.kind)
+    if (brush) return { icon: brush.icon, label: `${props.translate(brush.label)} #${idx + 1}` }
+    const shape = shapeTools.find(s => s.id === it.kind)
+    if (shape) return { icon: shape.icon, label: `${props.translate(shape.label)} #${idx + 1}` }
+    if (it.kind === 'text') {
+        const snippet = String(it.text || '').replace(/\s+/g, ' ').trim().slice(0, 14)
+        return { icon: 'T', label: snippet || `${props.translate('Text')} #${idx + 1}` }
+    }
+    if (it.kind === 'image') return { icon: '🖼️', label: `${props.translate('Photo')} #${idx + 1}` }
+    if (it.kind === 'line') return { icon: '╱', label: `${props.translate('Line')} #${idx + 1}` }
+    if (it.kind === 'arrow') return { icon: '↗', label: `${props.translate('Arrow')} #${idx + 1}` }
+    if (it.kind === 'eraser') return { icon: '🧹', label: `${props.translate('Eraser')} #${idx + 1}` }
+    return { icon: '◆', label: `${it.kind} #${idx + 1}` }
+}
+
+const layerEntries = computed(() =>
+    items.value.map((item, index) => ({
+        item,
+        index,
+        ...getLayerMeta(item, index)
+    })).reverse()
+)
+
+const moveLayer = (id, dir) => {
+    if (!id) return
+    const idx = items.value.findIndex(it => it.id === id)
+    if (idx === -1) return
+    const next = [...items.value]
+    const [target] = next.splice(idx, 1)
+    let destIdx = idx
+    if (dir === 'top') destIdx = next.length
+    else if (dir === 'bottom') destIdx = 0
+    else if (dir === 'up') destIdx = Math.min(next.length, idx + 1)
+    else if (dir === 'down') destIdx = Math.max(0, idx - 1)
+    if (destIdx === idx) return
+    next.splice(destIdx, 0, target)
+    items.value = next
+    pushHistory()
+}
+
+const toggleLayerHidden = (id) => {
+    const next = items.value.map(it => it.id === id ? { ...it, hidden: !it.hidden } : it)
+    items.value = next
+    const target = next.find(it => it.id === id)
+    if (target?.hidden && selectedId.value === id) selectedId.value = null
+    pushHistory()
+}
+
+const toggleLayerLocked = (id) => {
+    const next = items.value.map(it => it.id === id ? { ...it, locked: !it.locked } : it)
+    items.value = next
+    const target = next.find(it => it.id === id)
+    if (target?.locked && selectedId.value === id) selectedId.value = null
+    pushHistory()
+}
+
+const deleteLayerById = (id) => {
+    items.value = items.value.filter(it => it.id !== id)
+    if (selectedId.value === id) selectedId.value = null
+    pushHistory()
+}
+
+const selectLayerFromPanel = (item) => {
+    if (!item || item.hidden || item.locked || item.kind === 'eraser') return
+    activeTool.value = 'select'
+    selectedId.value = item.id
+}
+
 let copiedItem = null
 let pasteCount = 0
 
@@ -892,17 +1155,51 @@ const resolveShapeFill = (it) => {
 }
 
 const toKonvaItem = (it) => {
-    const selectable = activeTool.value === 'select' && it.kind !== 'eraser'
-    const bucketListening = activeTool.value === 'bucket' && isFillableVectorKind(it.kind)
+    const selectable = activeTool.value === 'select' && it.kind !== 'eraser' && !it.locked && !it.hidden
+    const bucketListening = activeTool.value === 'bucket' && !it.locked && !it.hidden && isFillableVectorKind(it.kind)
     const common = {
         name: it.id,
         scaleX: it.scaleX ?? 1,
         scaleY: it.scaleY ?? 1,
         rotation: it.rotation ?? 0,
+        visible: !it.hidden,
         draggable: selectable,
         listening: selectable || bucketListening
     }
-    if (it.kind === 'pen' || it.kind === 'highlighter' || it.kind === 'eraser' || it.kind === 'line') {
+    if (it.kind === 'line' || it.kind === 'eraser' || BRUSH_TOOL_IDS.has(it.kind)) {
+        const w = it.width || 4
+        let opacity = 1
+        let lineCap = 'round'
+        let dash = undefined
+        let shadowColor = undefined
+        let shadowBlur = 0
+        let shadowOpacity = 0
+        if (it.kind === 'highlighter') {
+            opacity = 0.36
+            lineCap = 'butt'
+        } else if (it.kind === 'marker') {
+            opacity = 0.9
+            lineCap = 'square'
+        } else if (it.kind === 'pencil') {
+            opacity = 0.65
+            shadowColor = it.color
+            shadowBlur = 1.5
+            shadowOpacity = 0.45
+        } else if (it.kind === 'brush') {
+            opacity = 0.55
+            shadowColor = it.color
+            shadowBlur = Math.max(6, w * 1.3)
+            shadowOpacity = 0.65
+        } else if (it.kind === 'neon') {
+            opacity = 0.95
+            shadowColor = it.color
+            shadowBlur = Math.max(12, w * 2.5)
+            shadowOpacity = 0.95
+        } else if (it.kind === 'dashed') {
+            dash = [Math.max(8, w * 2.5), Math.max(6, w * 1.8)]
+        } else if (it.kind === 'dotted') {
+            dash = [1, Math.max(8, w * 2.4)]
+        }
         return {
             id: it.id,
             kind: it.kind,
@@ -912,12 +1209,17 @@ const toKonvaItem = (it) => {
                 y: it.y ?? 0,
                 points: it.points,
                 stroke: it.kind === 'eraser' ? '#000000' : it.color,
-                strokeWidth: it.width,
-                hitStrokeWidth: Math.max(18, (it.width || 4) + 12),
-                tension: it.kind === 'line' ? 0 : 0.4,
-                lineCap: 'round',
+                strokeWidth: w,
+                hitStrokeWidth: Math.max(18, w + 12),
+                tension: it.kind === 'line' ? 0 : (it.kind === 'pencil' ? 0.15 : 0.4),
+                lineCap,
                 lineJoin: 'round',
-                opacity: it.kind === 'highlighter' ? 0.36 : 1,
+                dash,
+                opacity,
+                shadowColor,
+                shadowBlur,
+                shadowOpacity,
+                shadowEnabled: shadowBlur > 0,
                 globalCompositeOperation: it.kind === 'eraser' ? 'destination-out' : 'source-over'
             }
         }
@@ -1590,6 +1892,135 @@ const recognizeStrokeShape = (item) => {
         }
     }
 
+    // 4. Smooth arc / curve (circular arc fit for open arcs, then general curve smoothing for S-curves, figure-8, loops, etc.)
+    if (pathLen >= 40) {
+        // 4a. Try exact circular arc fit through (first, apex, last) for open arcs
+        if (endDist >= 24) {
+            let apexIdx = Math.floor(pts.length / 2)
+            let maxChordDev = 0
+            for (let i = 1; i < pts.length - 1; i++) {
+                const d = perpDistance(pts[i], first, last)
+                if (d > maxChordDev) {
+                    maxChordDev = d
+                    apexIdx = i
+                }
+            }
+            const apex = pts[apexIdx]
+
+            if (maxChordDev >= 10) {
+                const ax = first.x, ay = first.y
+                const bx = apex.x, by = apex.y
+                const cx2 = last.x, cy2 = last.y
+                const d = 2 * (ax * (by - cy2) + bx * (cy2 - ay) + cx2 * (ay - by))
+                if (Math.abs(d) > 1e-3) {
+                    const a2 = ax * ax + ay * ay
+                    const b2 = bx * bx + by * by
+                    const c2 = cx2 * cx2 + cy2 * cy2
+                    const ux = (a2 * (by - cy2) + b2 * (cy2 - ay) + c2 * (ay - by)) / d
+                    const uy = (a2 * (cx2 - bx) + b2 * (ax - cx2) + c2 * (bx - ax)) / d
+                    const r = Math.hypot(ax - ux, ay - uy)
+                    if (Number.isFinite(r) && r >= 14 && r <= diag * 12) {
+                        let radialErrSum = 0
+                        for (const p of pts) {
+                            radialErrSum += Math.abs(Math.hypot(p.x - ux, p.y - uy) - r)
+                        }
+                        const meanRadialErr = radialErrSum / pts.length
+                        if (meanRadialErr <= Math.max(10, Math.min(r * 0.14, diag * 0.12))) {
+                            const aStart = Math.atan2(ay - uy, ax - ux)
+                            const aMid = Math.atan2(by - uy, bx - ux)
+                            const aEnd = Math.atan2(cy2 - uy, cx2 - ux)
+                            const normAngle = (a) => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
+                            const ccwEnd = normAngle(aEnd - aStart)
+                            const ccwMid = normAngle(aMid - aStart)
+                            const sweep = ccwMid <= ccwEnd ? ccwEnd : (ccwEnd - Math.PI * 2)
+                            const steps = Math.max(24, Math.min(64, Math.round(Math.abs(sweep) * r / 8)))
+                            const smoothPts = []
+                            for (let i = 0; i <= steps; i++) {
+                                const ang = aStart + (sweep * i) / steps
+                                smoothPts.push(
+                                    Math.round((ux + r * Math.cos(ang)) * 10) / 10,
+                                    Math.round((uy + r * Math.sin(ang)) * 10) / 10
+                                )
+                            }
+                            return {
+                                id: item.id,
+                                kind: item.kind,
+                                color: item.color,
+                                width: item.width,
+                                points: smoothPts
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4b. General curve smoothing (open curves, S-curves, figure-8, closed loops)
+        const isClosedCurve = endDist < Math.max(24, diag * 0.15)
+        const targetN = Math.max(20, Math.min(56, Math.round(pathLen / 12)))
+        let sampled = [first]
+        const segStep = pathLen / (targetN - 1)
+        let accum = 0
+        let prevP = first
+        for (let i = 1; i < pts.length && sampled.length < targetN - 1; i++) {
+            const p = pts[i]
+            let segLen = Math.hypot(p.x - prevP.x, p.y - prevP.y)
+            while (accum + segLen >= segStep && sampled.length < targetN - 1) {
+                const t = (segStep - accum) / Math.max(1e-6, segLen)
+                const nx = prevP.x + (p.x - prevP.x) * t
+                const ny = prevP.y + (p.y - prevP.y) * t
+                sampled.push({ x: nx, y: ny })
+                prevP = { x: nx, y: ny }
+                segLen = Math.hypot(p.x - prevP.x, p.y - prevP.y)
+                accum = 0
+            }
+            accum += segLen
+            prevP = p
+        }
+        sampled.push(isClosedCurve ? first : last)
+
+        for (let pass = 0; pass < 4; pass++) {
+            if (isClosedCurve && sampled.length >= 4) {
+                const ring = sampled.slice(0, -1)
+                const len = ring.length
+                const nextRing = ring.map((_, i) => {
+                    const p0 = ring[(i - 1 + len) % len]
+                    const p1 = ring[i]
+                    const p2 = ring[(i + 1) % len]
+                    return {
+                        x: p0.x * 0.25 + p1.x * 0.5 + p2.x * 0.25,
+                        y: p0.y * 0.25 + p1.y * 0.5 + p2.y * 0.25
+                    }
+                })
+                sampled = [...nextRing, nextRing[0]]
+            } else {
+                const next = [sampled[0]]
+                for (let i = 1; i < sampled.length - 1; i++) {
+                    const p0 = sampled[i - 1]
+                    const p1 = sampled[i]
+                    const p2 = sampled[i + 1]
+                    next.push({
+                        x: p0.x * 0.25 + p1.x * 0.5 + p2.x * 0.25,
+                        y: p0.y * 0.25 + p1.y * 0.5 + p2.y * 0.25
+                    })
+                }
+                next.push(sampled[sampled.length - 1])
+                sampled = next
+            }
+        }
+        const smoothPts = []
+        for (const p of sampled) {
+            smoothPts.push(Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10)
+        }
+        return {
+            id: item.id,
+            kind: item.kind,
+            color: item.color,
+            width: item.width,
+            points: smoothPts
+        }
+    }
+
     return null
 }
 
@@ -1599,7 +2030,7 @@ const scheduleHoldSnap = (pt) => {
     holdSnapTimer = setTimeout(() => {
         holdSnapTimer = null
         if (!isDrawing || draftSnapped || !draftItem.value) return
-        if (draftItem.value.kind !== 'pen' && draftItem.value.kind !== 'highlighter') return
+        if (!BRUSH_TOOL_IDS.has(draftItem.value.kind)) return
         const snapped = recognizeStrokeShape(draftItem.value)
         if (!snapped) return
         draftItem.value = snapped
@@ -1804,11 +2235,17 @@ const handlePointerDown = (e) => {
     const tool = activeTool.value
     const width = tool === 'highlighter'
         ? Math.max(16, strokeWidth.value * 3.5)
-        : (tool === 'eraser' ? Math.max(14, strokeWidth.value * 3.5) : strokeWidth.value)
+        : (tool === 'marker'
+            ? Math.max(8, Math.round(strokeWidth.value * 2.2))
+            : (tool === 'brush'
+                ? Math.max(10, strokeWidth.value * 2)
+                : (tool === 'pencil'
+                    ? Math.max(1.5, strokeWidth.value * 0.65)
+                    : (tool === 'eraser' ? Math.max(14, strokeWidth.value * 3.5) : strokeWidth.value))))
 
-    if (tool === 'pen' || tool === 'highlighter' || tool === 'eraser') {
+    if (tool === 'eraser' || BRUSH_TOOL_IDS.has(tool)) {
         draftItem.value = { id, kind: tool, color: strokeColor.value, width, points: [pt.x, pt.y, pt.x + 0.1, pt.y + 0.1] }
-        if (tool === 'pen' || tool === 'highlighter') {
+        if (BRUSH_TOOL_IDS.has(tool)) {
             scheduleHoldSnap(pt)
         }
     } else if (tool === 'line' || tool === 'arrow' || tool === 'doubleArrow') {
@@ -1841,9 +2278,9 @@ const handlePointerMove = (e) => {
         }
         return
     }
-    if (cur.kind === 'pen' || cur.kind === 'highlighter' || cur.kind === 'eraser') {
+    if (cur.kind === 'eraser' || BRUSH_TOOL_IDS.has(cur.kind)) {
         draftItem.value = { ...cur, points: [...cur.points, pt.x, pt.y] }
-        if (cur.kind === 'pen' || cur.kind === 'highlighter') {
+        if (BRUSH_TOOL_IDS.has(cur.kind)) {
             if (!holdAnchor || Math.hypot(pt.x - holdAnchor.x, pt.y - holdAnchor.y) > HOLD_MOVE_TOLERANCE) {
                 scheduleHoldSnap(pt)
             }
@@ -2131,8 +2568,20 @@ const onKeyDown = (e) => {
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId.value) {
         e.preventDefault()
         deleteSelected()
+    } else if (e.key === ']' && selectedId.value) {
+        e.preventDefault()
+        moveLayer(selectedId.value, e.shiftKey ? 'top' : 'up')
+    } else if (e.key === '[' && selectedId.value) {
+        e.preventDefault()
+        moveLayer(selectedId.value, e.shiftKey ? 'bottom' : 'down')
     } else if (e.key === 'Escape') {
-        if (selectedId.value) selectedId.value = null
+        if (brushMenuOpen.value || shapeMenuOpen.value || exportMenuOpen.value || toolbarMenuOpen.value) {
+            brushMenuOpen.value = false
+            shapeMenuOpen.value = false
+            exportMenuOpen.value = false
+            toolbarMenuOpen.value = false
+        } else if (layerPanelOpen.value) layerPanelOpen.value = false
+        else if (selectedId.value) selectedId.value = null
         else if (isFullscreen.value) toggleFullscreen()
         else emit('close')
     }
