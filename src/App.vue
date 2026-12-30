@@ -383,7 +383,7 @@
                                 : 'text-gray-400 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400'"
                             :data-tooltip="areAllColumnCheckboxesChecked(col.id) ? translate('Uncheck all') : translate('Check all')"
                         >{{ areAllColumnCheckboxesChecked(col.id) ? '☑' : '☐' }}</button>
-                        <button v-else-if="!isPrinting && col.type === 'array'"
+                        <button v-else-if="!isPrinting && isTaiwanLotteryColumn(col)"
                             type="button"
                             @pointerdown.stop
                             @click.stop="openLotteryModal(col, null, lotteryCheckByCol[col.id] ? 'check' : 'draws')"
@@ -468,10 +468,10 @@
                         :title="isCalcType(col.type) && getCalcFormulaText(col) ? col.label + ': ' + getCalcFormulaText(col) : col.label"
                         :data-tooltip="isCalcType(col.type) && getCalcFormulaText(col) ? col.label + ': ' + getCalcFormulaText(col) : ''"
                         class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 flex items-center justify-end gap-1 text-right text-gray-500 dark:text-gray-400 font-bold text-sm transition-colors"
-                        :class="{'cursor-pointer hover:text-blue-600 dark:hover:text-blue-400': ['category', 'number', 'photo', 'book', 'array'].includes(col.type) || isCellTextExpandable(col.type)}"
+                        :class="{'cursor-pointer hover:text-blue-600 dark:hover:text-blue-400': ['category', 'number', 'photo', 'book'].includes(col.type) || isTaiwanLotteryColumn(col) || isCellTextExpandable(col.type)}"
                     >
                         <span class="truncate">{{ col.label }}</span>
-                        <span v-if="['category', 'number', 'photo', 'book', 'array'].includes(col.type)" class="w-3 text-center text-xs opacity-50 shrink-0">▼</span>
+                        <span v-if="['category', 'number', 'photo', 'book'].includes(col.type) || isTaiwanLotteryColumn(col)" class="w-3 text-center text-xs opacity-50 shrink-0">▼</span>
                         <span v-else-if="isCellTextExpandable(col.type)" class="w-3 text-center text-xs opacity-50 shrink-0">⤢</span>
                         <span v-else class="w-3 shrink-0" aria-hidden="true"></span>
                     </label>
@@ -838,6 +838,7 @@
                                 @blur="addArrayItemsToRow(row, col)"
                             >
                             <button
+                                v-if="isTaiwanLotteryColumn(col)"
                                 type="button"
                                 tabindex="-1"
                                 @click.stop="fetchLatestLotteryForRow(row, col)"
@@ -846,6 +847,7 @@
                                 :data-tooltip="translate('Fetch Latest Draw')"
                             >{{ lotteryFetchingCell === `${row.id}-${col.id}` ? '⏳' : '🎱' }}</button>
                             <button
+                                v-if="col.arrayLotteryPreset"
                                 type="button"
                                 tabindex="-1"
                                 @click.stop="generateLotteryForRow(row, col)"
@@ -3313,7 +3315,7 @@ export default {
         const newTimeFormat = ref('HH:mm')
         const newArraySort = ref(true)
         const newArrayUnique = ref(true)
-        const newArrayLotteryPreset = ref('lotto649')
+        const newArrayLotteryPreset = ref('')
         const newArrayLotteryMin = ref(1)
         const newArrayLotteryMax = ref(49)
         const newArrayLotteryCount = ref(6)
@@ -4251,7 +4253,7 @@ export default {
                 openPhotoColumnModal(row, col)
             } else if (col.type === 'book') {
                 openBookInfoModal(row, col)
-            } else if (col.type === 'array') {
+            } else if (isTaiwanLotteryColumn(col)) {
                 openLotteryModal(col, row, 'draws')
             } else if (isCellTextExpandable(col.type)) {
                 openCellTextModal(row, col)
@@ -4599,7 +4601,8 @@ export default {
             return out
         }
         const generateLotteryForRow = (row, col) => {
-            const preset = col?.arrayLotteryPreset || 'lotto649'
+            const preset = col?.arrayLotteryPreset
+            if (!preset) return
             let nums = []
             if (preset === 'daily539') {
                 nums = pickRandomInts(1, 39, 5, true)
@@ -4624,6 +4627,7 @@ export default {
             row[col.id] = normalizeArrayValue(nums, col)
             onDataEdited('rows')
         }
+        const isTaiwanLotteryColumn = (col) => col?.type === 'array' && ['lotto649', 'superlotto', 'daily539'].includes(col.arrayLotteryPreset)
         const lotteryModal = ref({
             isOpen: false,
             colId: null,
@@ -20115,6 +20119,7 @@ export default {
             cellTextModal,
             calculatorModal,
             lotteryModal,
+            isTaiwanLotteryColumn,
             isTableViewModalOpen,
             hiddenColumnIds,
             tableSort,
