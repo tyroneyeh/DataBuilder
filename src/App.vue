@@ -202,6 +202,13 @@
         <button
             v-if="columns.length > 0 && !isCurrentWorkspaceLocked"
             type="button"
+            @click.stop="openReplaceModal()"
+            class="px-2 py-0.5 rounded-full text-xs font-bold transition-colors leading-none outline-none shrink-0 bg-gray-100 text-gray-600 hover:bg-sky-50 hover:text-sky-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-sky-900/40 dark:hover:text-sky-300"
+            :data-tooltip="translate('Find & Replace') + ' (Ctrl+H)'"
+        >🔎</button>
+        <button
+            v-if="columns.length > 0 && !isCurrentWorkspaceLocked"
+            type="button"
             @click.stop="isTableViewModalOpen = true"
             class="sm:hidden relative px-2 py-0.5 rounded-full text-xs font-bold transition-colors leading-none outline-none shrink-0"
             :class="hasActiveTableViewFilter
@@ -1642,8 +1649,8 @@
                 <button type="button" @click="pasteIntoSelection(); closeActionMenu()" class="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50">📥 {{ translate('Paste') }}</button>
                 <button type="button" @click="cutSelectedCells(); closeActionMenu()" class="bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50">✂️ {{ translate('Cut') }}</button>
                 <button type="button" @click="handleDelete(); closeActionMenu()" class="bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50">🧹 {{ translate('Delete') }}</button>
-                <button type="button" @click="openReplaceModal('selection'); closeActionMenu()" class="col-span-2 bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-900/30 dark:text-sky-300 dark:hover:bg-sky-900/50">🔎 {{ translate('Find & Replace') }}</button>
             </template>
+            <button type="button" @click="openReplaceModal(); closeActionMenu()" class="col-span-2 bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-900/30 dark:text-sky-300 dark:hover:bg-sky-900/50">🔎 {{ translate('Find & Replace') }}</button>
         </div>
         <button @click="ExpandNote"
             :class="[
