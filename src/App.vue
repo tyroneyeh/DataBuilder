@@ -1640,6 +1640,7 @@
                 <button type="button" @click="pasteIntoSelection(); closeActionMenu()" class="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50">📥 {{ translate('Paste') }}</button>
                 <button type="button" @click="cutSelectedCells(); closeActionMenu()" class="bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50">✂️ {{ translate('Cut') }}</button>
                 <button type="button" @click="handleDelete(); closeActionMenu()" class="bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50">🧹 {{ translate('Delete') }}</button>
+                <button type="button" @click="openReplaceModal('selection'); closeActionMenu()" class="col-span-2 bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-900/30 dark:text-sky-300 dark:hover:bg-sky-900/50">🔎 {{ translate('Find & Replace') }}</button>
             </template>
         </div>
         <button @click="ExpandNote"
@@ -2443,6 +2444,7 @@
         </div>
     </div>
 </div>
+<ReplaceModal v-if="replaceModal.isOpen" :modal="replaceModal" :has-selection="Boolean(selectedBox)" :match-stats="replaceMatchStats" @close="closeReplaceModal" @replace="executeReplaceAll" />
 <BookInfoModal v-if="bookInfoModal.isOpen" :modal="bookInfoModal" @close="closeBookInfoModal" @pick="selectBookResult" @load-more="loadMoreBookResults" @fill="fillBookInfoToCell" @speak="speakBookInfo" @back="backBookInfoResults" />
 <LocationPickerModal v-if="locationPickerModal.isOpen" :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" @search="searchLocationPlaces(false)" @load-more="searchLocationPlaces(true)" />
 <WhiteboardModal
@@ -2579,6 +2581,7 @@ const DailyAlmanacModal = defineAsyncComponent(() => import('./components/DailyA
 const TdxModal = defineAsyncComponent(() => import('./components/TdxModal.vue'))
 const TdxDepartureModal = defineAsyncComponent(() => import('./components/TdxDepartureModal.vue'))
 const LotteryModal = defineAsyncComponent(() => import('./components/LotteryModal.vue'))
+const ReplaceModal = defineAsyncComponent(() => import('./components/ReplaceModal.vue'))
 const SummaryPanel = defineAsyncComponent(() => import('./components/SummaryPanel.vue'))
 const BudgetPanel = defineAsyncComponent(() => import('./components/BudgetPanel.vue'))
 const FeaturesPanel = defineAsyncComponent(() => import('./components/FeaturesPanel.vue'))
@@ -2659,7 +2662,7 @@ const loadHtml5Qrcode = () => {
 }
 
 export default {
-    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, LotteryModal, BookInfoModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, DailyAlmanacModal, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
+    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, LotteryModal, ReplaceModal, BookInfoModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, DailyAlmanacModal, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
     directives: { barcode: barcodeDirective },
     setup() {
         const window = globalThis
@@ -4379,6 +4382,138 @@ export default {
         const customLegendItems = ref([])
         const hiddenCategoryNames = ref([])
         const isTableViewModalOpen = ref(false)
+        const replaceModal = ref({
+            isOpen: false,
+            find: '',
+            replace: '',
+            scope: 'selection',
+            caseSensitive: false,
+            wholeCell: false,
+            useRegex: false
+        })
+
+        const NON_REPLACEABLE_COL_TYPES = new Set([
+            'photo', 'attachment', 'checkbox', 'rating', 'progress',
+            'timer', 'countdown', 'whiteboard', 'stock', 'exchange',
+            'updatedAt', 'autonumber', 'lookup'
+        ])
+
+        const buildReplaceMatcher = () => {
+            const { find, caseSensitive, wholeCell, useRegex } = replaceModal.value
+            if (!find) return { regex: null, error: '' }
+            try {
+                const escaped = useRegex ? find : find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+                const pattern = wholeCell ? `^(?:${escaped})$` : escaped
+                const flags = `${wholeCell ? '' : 'g'}${caseSensitive ? '' : 'i'}`
+                return { regex: new RegExp(pattern, flags), error: '' }
+            } catch (err) {
+                return { regex: null, error: err?.message || 'Invalid regex' }
+            }
+        }
+
+        const getReplaceTargetBounds = () => {
+            const rowsList = filteredRows.value
+            const colsList = columns.value
+            if (!rowsList.length || !colsList.length) return null
+            if (replaceModal.value.scope === 'selection' && selectedBox.value) {
+                const b = selectedBox.value
+                return {
+                    minRow: Math.max(0, b.minRow),
+                    maxRow: Math.min(rowsList.length - 1, b.maxRow),
+                    minCol: Math.max(0, b.minCol),
+                    maxCol: Math.min(colsList.length - 1, b.maxCol)
+                }
+            }
+            return { minRow: 0, maxRow: rowsList.length - 1, minCol: 0, maxCol: colsList.length - 1 }
+        }
+
+        const replaceMatchStats = computed(() => {
+            if (!replaceModal.value.isOpen || !replaceModal.value.find) return { count: 0, error: '' }
+            const { regex, error } = buildReplaceMatcher()
+            if (error || !regex) return { count: 0, error }
+            const bounds = getReplaceTargetBounds()
+            if (!bounds) return { count: 0, error: '' }
+            const rowsList = filteredRows.value
+            const colsList = columns.value
+            let count = 0
+            for (let r = bounds.minRow; r <= bounds.maxRow; r++) {
+                const row = rowsList[r]
+                if (!row) continue
+                for (let c = bounds.minCol; c <= bounds.maxCol; c++) {
+                    const col = colsList[c]
+                    if (!col || isCalcType(col.type) || NON_REPLACEABLE_COL_TYPES.has(col.type)) continue
+                    const val = row[col.id]
+                    if (col.type === 'tags' || col.type === 'array') {
+                        const arr = Array.isArray(val) ? val : []
+                        if (arr.some(item => { regex.lastIndex = 0; return regex.test(String(item ?? '')) })) count++
+                    } else if (val !== null && val !== undefined && String(val) !== '') {
+                        regex.lastIndex = 0
+                        if (regex.test(String(val))) count++
+                    }
+                }
+            }
+            return { count, error: '' }
+        })
+
+        const openReplaceModal = (preferredScope = null) => {
+            if (isCurrentWorkspaceLocked.value) return
+            const scope = preferredScope === 'filtered'
+                ? 'filtered'
+                : (selectedBox.value ? 'selection' : 'filtered')
+            replaceModal.value.scope = scope
+            replaceModal.value.isOpen = true
+        }
+
+        const closeReplaceModal = () => {
+            replaceModal.value.isOpen = false
+        }
+
+        const executeReplaceAll = () => {
+            const { regex, error } = buildReplaceMatcher()
+            if (error || !regex) return
+            const bounds = getReplaceTargetBounds()
+            if (!bounds) return
+            const rowsList = filteredRows.value
+            const colsList = columns.value
+            const rep = replaceModal.value.replace
+            let changedCells = 0
+            for (let r = bounds.minRow; r <= bounds.maxRow; r++) {
+                const row = rowsList[r]
+                if (!row) continue
+                for (let c = bounds.minCol; c <= bounds.maxCol; c++) {
+                    const col = colsList[c]
+                    if (!col || isCalcType(col.type) || NON_REPLACEABLE_COL_TYPES.has(col.type)) continue
+                    const val = row[col.id]
+                    if (col.type === 'tags' || col.type === 'array') {
+                        const arr = Array.isArray(val) ? val : []
+                        let itemChanged = false
+                        const nextArr = arr.map(item => {
+                            const s = String(item ?? '')
+                            regex.lastIndex = 0
+                            const next = s.replace(regex, rep)
+                            if (next !== s) itemChanged = true
+                            return next
+                        }).filter(s => s.trim() !== '')
+                        if (itemChanged) {
+                            row[col.id] = col.type === 'array' ? normalizeArrayValue(nextArr, col) : nextArr
+                            changedCells++
+                        }
+                    } else if (val !== null && val !== undefined && String(val) !== '') {
+                        const s = String(val)
+                        regex.lastIndex = 0
+                        const next = s.replace(regex, rep)
+                        if (next !== s) {
+                            row[col.id] = next
+                            changedCells++
+                        }
+                    }
+                }
+            }
+            if (changedCells > 0) {
+                onDataEdited('rows')
+            }
+            closeReplaceModal()
+        }
         const hiddenColumnIds = ref([])
         const tableSort = ref({ colId: '', dir: 'asc' })
 
@@ -18560,6 +18695,15 @@ export default {
                 }
             }
 
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h') {
+                const modalOpen = confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen || cellTextModal.value.isOpen || locationPickerModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen || whiteboardModal.value.isOpen
+                if (!modalOpen && !isCurrentWorkspaceLocked.value && columns.value.length > 0) {
+                    e.preventDefault()
+                    openReplaceModal()
+                    return
+                }
+            }
+
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
                 const modalOpen = confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen || cellTextModal.value.isOpen || locationPickerModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen
                 const filterInput = !modalOpen ? filterContainer.value?.querySelector('input[enterkeyhint="search"]') : null
@@ -19942,7 +20086,7 @@ export default {
 
         const isAnyOverlayOpen = computed(() => Boolean(
             confirmModal.value.isOpen || workspaceModal.value.isOpen || recurringModal.value.isOpen || aiPromptModal.value.isOpen ||
-            cellTextModal.value.isOpen || calculatorModal.value.isOpen || lotteryModal.value.isOpen || isTableViewModalOpen.value || bookInfoModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
+            cellTextModal.value.isOpen || calculatorModal.value.isOpen || lotteryModal.value.isOpen || isTableViewModalOpen.value || replaceModal.value.isOpen || bookInfoModal.value.isOpen || locationPickerModal.value.isOpen || tdxModal.value.isOpen || shareModal.value.isOpen || photoViewer.value.isOpen ||
             moodPicker.value.isOpen || samplePickerModal.value.isOpen || whiteboardModal.value.isOpen || gcalRecurringScopeModal.value.isOpen ||
             attachmentViewer.value.isOpen || attachmentList.value.isOpen ||
             onboardingTour.isOpen || tdxBigDeparture.isOpen || scanningTarget.value || isScannerOpen.value
@@ -20122,6 +20266,11 @@ export default {
             lotteryModal,
             isTaiwanLotteryColumn,
             isTableViewModalOpen,
+            replaceModal,
+            replaceMatchStats,
+            openReplaceModal,
+            closeReplaceModal,
+            executeReplaceAll,
             hiddenColumnIds,
             tableSort,
             isColumnHidden,
