@@ -1859,10 +1859,10 @@ export function createGoogleSyncModule(ctx) {
         try {
             const token = await getValidGoogleToken(!silent, { requireCalendarRead: true })
             const timeMin = fromToday
-                ? new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate(), 0, 0, 0).toISOString()
+                ? new Date(nowDate.getFullYear(), nowDate.getMonth(), 1, 0, 0, 0).toISOString()
                 : new Date(yearNum, 0, 1, 0, 0, 0).toISOString()
             const timeMax = fromToday
-                ? new Date(nowDate.getFullYear() + 1, nowDate.getMonth(), nowDate.getDate(), 23, 59, 59).toISOString()
+                ? new Date(nowDate.getFullYear() + 1, nowDate.getMonth(), 1, 0, 0, 0).toISOString()
                 : new Date(yearNum + 1, 0, 1, 0, 0, 0).toISOString()
             const allEvents = []
             let pageToken = ''
