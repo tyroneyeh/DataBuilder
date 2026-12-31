@@ -109,20 +109,7 @@
 
 </div>
 
-<div v-if="isCurrentWorkspaceLocked" class="my-8 mx-auto max-w-sm px-6 py-10 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg text-center flex flex-col items-center gap-3 print:hidden">
-    <div class="w-16 h-16 rounded-full bg-amber-50 dark:bg-amber-900/30 flex items-center justify-center text-3xl">🔒</div>
-    <div class="text-lg font-extrabold text-gray-900 dark:text-white break-all">{{ currentStorageKey }}</div>
-    <p class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">{{ translate('This workspace is protected by biometric authentication.') }}</p>
-    <button
-        type="button"
-        @click="unlockCurrentWorkspace"
-        :disabled="workspaceBioPending"
-        class="mt-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-md transition-all disabled:opacity-60 flex items-center gap-2"
-    >
-        <span :class="workspaceBioPending ? 'animate-spin' : ''">{{ workspaceBioPending ? '⏳' : '🔓' }}</span>
-        <span>{{ translate('Verify & Unlock') }}</span>
-    </button>
-</div>
+<WorkspaceLockScreen v-if="isCurrentWorkspaceLocked" :workspace-name="currentStorageKey" :pending="workspaceBioPending" @unlock="unlockCurrentWorkspace" />
 <template v-else>
 <h3 v-if="isPrinting" class="font-bold text-center">{{ currentStorageKey }}</h3>
 
@@ -1634,576 +1621,11 @@
     </ul>
     </Teleport>
 </div>
-<div v-if="!isPrinting && activeMenuRow" class="absolute print:hidden" :style="menuStyle">
-    <div
-        v-if="activeMenuRow"
-        @click="closeActionMenu"
-        @contextmenu.prevent="closeActionMenu"
-        class="fixed inset-0 z-40 cursor-pointer"
-        style="-webkit-tap-highlight-color: transparent"
-    ></div>
-    <div
-        v-if="activeMenuRow"
-        class="absolute right-1 w-[180px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-xl rounded-md z-[99] flex flex-col overflow-hidden transform origin-top-right [&>button]:px-3 [&>button]:py-3 sm:[&>button]:py-2 [&>button]:text-base sm:[&>button]:text-sm [&>button]:text-left [&>button]:flex [&>button]:items-center [&>button]:transition-colors"
-    >
-        <div v-if="columns.length > 0" class="grid grid-cols-2 gap-1 p-1.5 border-b border-gray-200 dark:border-gray-700 [&>button]:px-2 [&>button]:py-2 sm:[&>button]:py-1.5 [&>button]:rounded [&>button]:text-sm sm:[&>button]:text-xs [&>button]:font-medium [&>button]:flex [&>button]:items-center [&>button]:justify-center [&>button]:gap-1 [&>button]:transition-colors">
-            <button type="button" @click="selectActiveMenuRow()" class="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-300 dark:hover:bg-indigo-900/50">↔️ {{ translate('Select row') }}</button>
-            <button type="button" @click="selectAllTableCells()" class="bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-900/30 dark:text-violet-300 dark:hover:bg-violet-900/50">⊞ {{ translate('Select all') }}</button>
-            <template v-if="selectedBox">
-                <button type="button" @click="copySelectedCells(); closeActionMenu()" class="bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50">📋 {{ translate('Copy') }}</button>
-                <button type="button" @click="pasteIntoSelection(); closeActionMenu()" class="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50">📥 {{ translate('Paste') }}</button>
-                <button type="button" @click="cutSelectedCells(); closeActionMenu()" class="bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50">✂️ {{ translate('Cut') }}</button>
-                <button type="button" @click="handleDelete(); closeActionMenu()" class="bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50">🧹 {{ translate('Delete') }}</button>
-            </template>
-            <button type="button" @click="openReplaceModal(); closeActionMenu()" class="col-span-2 bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-900/30 dark:text-sky-300 dark:hover:bg-sky-900/50">🔎 {{ translate('Find & Replace') }}</button>
-        </div>
-        <button @click="ExpandNote"
-            :class="[
-                activeMenuRow.isExpanded ? 'text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-gray-700' :
-                activeMenuRow.note && activeMenuRow.note.trim() !== '' ? 'text-white bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 shadow-sm' : 'text-blue-500 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-gray-700'
-            ]"
-        >📝 {{ activeMenuRow.note && activeMenuRow.note.trim() !== '' && !activeMenuRow.isExpanded ? translate('Note (*)') : translate('Note') }}</button>
-        <button @click="addRow(null, { blankDateTime: true })" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">➕ {{ translate('Add') }}</button>
-        <button @click="copyRow(0)" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">📄 {{ translate('Copy row') }}</button>
-        <button v-if="hasDateColumn" @click="copyRow(1)" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">📄 {{ translate('Copy row (no date)') }}</button>
-        <button v-if="hasDateColumn" @click="openRecurringModal()"
-            :class="activeMenuRow.recurring?.frequency ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 font-medium' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'"
-        >🔁 {{ translate('Recurring') }}<span v-if="activeMenuRow.recurring?.frequency" class="ml-auto text-xs opacity-80">{{ getRecurringLabel(activeMenuRow.recurring.frequency, activeMenuRow.recurring.intervalDays) }}</span></button>
-        <button v-if="hasDateColumn" @click="pushRowToCalendar()" class="text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">📅 {{ translate('Add to Calendar') }}</button>
-        <button @click="shareRow" class="text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 font-medium">🔗 {{ translate('Share') }}</button>
-        <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-        <button @click="removeRow()" class="text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-gray-700">✖ {{ translate('Delete') }}</button>
-    </div>
-</div>
-<div v-if="scanningTarget" class="fixed bottom-0 left-0 z-50 w-full bg-white dark:bg-gray-900 rounded-t-2xl shadow-[0_-10px_40px_rgba(0,0,0,0.1)] dark:shadow-[0_-10px_40px_rgba(0,0,0,0.5)] overflow-hidden border-t border-gray-200 dark:border-gray-800 transition-colors duration-300">
-    <div class="relative flex justify-center items-center pt-4 pb-2">
-        <button @click="closeScanner" class="absolute right-4 text-gray-400 hover:text-red-500 dark:text-gray-500 dark:hover:text-red-400 transition-colors bg-gray-100 hover:bg-red-50 dark:bg-gray-800 dark:hover:bg-gray-700 p-1.5 rounded-full focus:outline-none">✖</button>
-    </div>
-    <div class="px-0 py-2 flex flex-col">
-        <div v-if="!isScannerOpen" class="w-full flex flex-col gap-1">
-            <button
-                v-for="option in scanModeOptions"
-                :key="option.id"
-                @click="selectedScanMode = option.id"
-                class="flex items-center p-1 border-2 rounded-xl transition-all text-left group focus:outline-none"
-                :class="selectedScanMode === option.id
-                    ? 'border-indigo-600 bg-indigo-50 dark:border-indigo-500 dark:bg-indigo-900/30'
-                    : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800 hover:border-indigo-300 dark:hover:border-gray-500'"
-            >
-                <div class="flex-1">
-                    <div class="font-bold transition-colors"
-                        :class="selectedScanMode === option.id ? 'text-indigo-700 dark:text-indigo-400' : 'text-gray-700 dark:text-gray-200'">
-                        {{ option.label }}
-                    </div>
-                    <div class="text-xs mt-0.5 transition-colors"
-                        :class="selectedScanMode === option.id ? 'text-indigo-500/80 dark:text-indigo-300/80' : 'text-gray-500 dark:text-gray-400'">
-                        {{ option.description }}
-                    </div>
-                </div>
-                <div v-if="selectedScanMode === option.id" class="text-indigo-600 dark:text-indigo-400 shrink-0 ml-3">
-                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"></path></svg>
-                </div>
-            </button>
-
-            <div class="flex flex-col gap-3 mt-3 *:py-3.5 *:rounded-xl *:font-bold *:active:scale-95 *:transition-all *:flex *:items-center *:justify-center *:gap-2 *:focus:outline-none">
-                <button
-                    @click="triggerQRFileUpload"
-                    class="flex-1 bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-200 dark:hover:bg-gray-600"
-                >🖼️</button>
-                <button
-                    @click="openScanner"
-                    class="flex-[2] bg-indigo-600 text-white shadow-md hover:bg-indigo-700 hover:shadow-lg"
-                >🚀</button>
-            </div>
-        </div>
-
-        <div v-if="selectedScanMode === 'OCR_PLATE'" class="mt-4 border-2 border-red-500 p-2">
-            <p class="text-red-500 text-xs">🔍 {{ translate('The final image sent by OCR to Tesseract') }}:</p>
-            <img v-if="debugImageUrl" :src="debugImageUrl" class="w-full max-w-sm" />
-        </div>
-        <div v-if="isScannerOpen && selectedScanMode === 'OCR_PLATE'" class="flex items-center justify-between bg-white dark:bg-gray-800 p-3 rounded-xl mt-2 border border-gray-200 dark:border-gray-700 shadow-sm transition-all">
-            <div class="flex items-center gap-2">
-                <span class="text-sm font-bold text-gray-800 dark:text-gray-200">🤖 {{ translate('Edge AI Automatic Capture') }}</span>
-                <span class="text-xs text-gray-500 hidden sm:inline">{{ translate('Aim at the target and hold for 1 second to automatically take a picture.') }}</span>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" v-model="isAutoScanEnabled" class="sr-only peer">
-                <div class="toggle-track bg-gray-300 dark:bg-gray-600 dark:border-gray-600"></div>
-            </label>
-        </div>
-        <div v-if="isScannerOpen && scanningTarget?.mode === 'qrImport'" class="flex items-center justify-between gap-2 bg-indigo-50 dark:bg-indigo-900/40 px-3 py-2 rounded-xl mt-2 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-200 text-sm font-bold">
-            <span>
-                <template v-if="qrImportStatus.total > 0">
-                    📦 {{ translate('Received part {0}/{1}. Please scan the next QR code ({2} remaining).', [qrImportStatus.received, qrImportStatus.total, qrImportStatus.total - qrImportStatus.received]) }}<template v-if="qrImportStatus.missing?.length"> · {{ translate('Missing') }}: {{ qrImportStatus.missing.join(', ') }}</template>
-                </template>
-                <template v-else>
-                    📷 {{ translate('Point camera at a TY-DB share QR code') }}
-                </template>
-            </span>
-            <button type="button" @click="triggerQRFileUpload" class="shrink-0 px-2 py-1 rounded-lg bg-white dark:bg-gray-800 border border-indigo-200 dark:border-indigo-700 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-800/60 transition-colors" :title="translate('Scan from image')">🖼️</button>
-        </div>
-        <div v-show="isScannerOpen" class="relative w-full rounded-xl overflow-hidden bg-black shadow-inner border border-gray-200 dark:border-gray-700 mt-2" :class="scanningTarget?.mode === 'qrImport' ? 'h-[50vh]' : 'h-[30vh]'">
-            <div class="absolute top-1/2 left-0 w-full transform -translate-y-1/2">
-                <div id="reader" class="w-full"></div>
-            </div>
-
-            <div v-if="selectedScanMode.startsWith('1D_')"
-                class="absolute top-1/2 left-[10%] right-[10%] h-[2px] bg-red-500 shadow-[0_0_12px_4px_rgba(239,68,68,0.8)] z-50 pointer-events-none animate-pulse transform -translate-y-1/2">
-            </div>
-            <button
-                v-if="selectedScanMode === 'OCR_PLATE'"
-                @click="captureForOCR"
-                :disabled="isProcessing"
-                class="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-white/90 text-indigo-600 dark:bg-gray-800/90 dark:text-indigo-400 px-6 py-3 rounded-full font-extrabold shadow-[0_4px_20px_rgba(0,0,0,0.3)] flex items-center justify-center gap-2 z-50 active:scale-95 transition-all backdrop-blur-sm border border-gray-200 dark:border-gray-600 disabled:opacity-50"
-            >
-                <span v-if="!isProcessing">📸 {{ translate('Photo recognition') }}</span>
-                <span v-else>⏳ {{ translate('Recognition in progress...') }}</span>
-            </button>
-            <div
-                v-if="isZoomSupported"
-                class="absolute right-0 top-1/2 transform -translate-y-1/2 z-50 flex flex-col items-center gap-2 bg-black/40 backdrop-blur-sm p-2 rounded-full border border-white/20"
-            >
-                <span class="text-white text-[10px] font-bold">{{ maxZoom }}x</span>
-                <div class="h-24 w-4 relative my-2 flex justify-center">
-                    <input
-                        type="range"
-                        v-model.number="currentZoom"
-                        :min="minZoom"
-                        :max="maxZoom"
-                        step="0.1"
-                        class="w-24 h-1 absolute top-[45%] origin-center -rotate-90 appearance-none bg-gray-300 rounded-lg outline-none accent-indigo-500 cursor-ns-resize"
-                    >
-                </div>
-                <span class="text-white text-[10px] font-bold">1x</span>
-            </div>
-        </div>
-        <button
-            v-if="isTorchSupported"
-            @click="toggleTorch"
-            type="button"
-            class="absolute top-4 left-1/2 transform -translate-x-1/2 z-50 w-10 h-10 flex items-center justify-center rounded-full backdrop-blur-md shadow-lg transition-all duration-300 border"
-            :class="isTorchOn ? 'bg-yellow-400 text-black border-yellow-300 shadow-yellow-500/50' : 'bg-black/50 text-white border-white/20'"
-        >
-            <span class="text-lg">{{ isTorchOn ? '💡' : '🔦' }}</span>
-        </button>
-    </div>
-</div>
+<RowActionMenu v-if="!isPrinting && activeMenuRow" :ctx="rowActionMenuCtx" />
+<ScannerDrawer v-if="scanningTarget" :ctx="scannerDrawerCtx" />
 
 <div v-if="isInitialDataLoaded && !isPrinting" ref="filterContainer" :style="{ '--mobile-label-w': mobileCardLabelWidth }" @scroll="handleFilterScroll" @focusin="onFilterFocusIn" @focusout="onFilterFocusOut" class="font-semibold text-gray-700 dark:text-gray-200 print:hidden mt-4 sm:mt-0 bg-white dark:bg-gray-800 sm:bg-transparent dark:sm:bg-transparent rounded-lg border border-gray-200 dark:border-gray-700 sm:border-none shadow-sm sm:shadow-none p-2 sm:p-0 flex flex-col w-full overflow-x-auto">
-    <div class="flex flex-col items-center sm:flex-row w-full print:flex-row">
-
-        <div class="px-2 sm:px-0 py-1.5 bg-gray-100 sm:bg-gray-200 dark:bg-gray-700 dark:sm:bg-gray-800 border-b sm:border-t-2 border-gray-200 sm:border-gray-300 dark:border-gray-600 flex items-center justify-between sm:block sm:text-center shadow-[2px_0_4px_rgba(0,0,0,0.05)] rounded-t-lg sm:rounded-none shrink-0 w-full sm:w-[var(--col-width)]"
-            :style="{'--col-width': colWidths[0] ? colWidths[0] + 'px' : 'auto'}"
-            :data-tooltip="filteredRows.length">
-            <span>{{ translate('Total') }}</span>
-            <span class="sm:hidden text-sm font-mono text-gray-500 dark:text-gray-400">{{ filteredRows.length }} {{ translate('Items') }}</span>
-        </div>
-
-        <div v-for="(col, index) in columns" :key="'total-' + col.id"
-            v-show="!isColumnHidden(col.id)"
-            class="w-full sm:flex-none flex shrink-0 sm:w-[var(--col-width)] bg-white sm:bg-gray-100 dark:bg-gray-800 items-center sm:items-start justify-between"
-            :style="{'--col-width': colWidths[index + 1] ? colWidths[index + 1] + 'px' : 'auto'}"
-            :class="[
-                isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock' || col.type === 'lookup' ? 'sm:justify-end' : 'sm:justify-start',
-                { 'sm:border border-gray-100 sm:border-gray-300 dark:border-gray-600 last:border-b-0 sm:last:border-b': !['password', 'totp'].includes(col.type) }
-            ]">
-
-            <span v-if="!isPrinting" :title="isCalcType(col.type) && getCalcFormulaText(col) ? col.label + ': ' + getCalcFormulaText(col) : col.label" :data-tooltip="isCalcType(col.type) && getCalcFormulaText(col) ? col.label + ': ' + getCalcFormulaText(col) : ''" class="sm:hidden w-[var(--mobile-label-w)] shrink-0 mr-3 truncate text-right text-gray-500 dark:text-gray-400 font-bold text-sm">{{ col.label }}</span>
-
-            <div class="relative flex-1 min-w-0 w-full" :class="{'text-right': isNumericType(col.type)}">
-
-                <div v-if="isNumericType(col.type) && !isPrinting" class="relative text-blue-700 dark:text-blue-400 font-bold" :data-tooltip="isChartPrivacyMode ? '***' : (getDisplayColumnTotal(col, index) || 0).toLocaleString()">
-                    <div v-if="dateRangeOpenState[col.id]"
-                        @click.stop="toggleDateFilter($event, col.id, false)"
-                        class="fixed inset-0 cursor-default"
-                        style="-webkit-tap-highlight-color: transparent">
-                    </div>
-                    <div class="relative flex">
-                        <input
-                            type="text"
-                            inputmode="decimal"
-                            :value="(dateRangeOpenState[col.id] || (dateRangeFilters[col.id] && (dateRangeFilters[col.id].start !== '' || dateRangeFilters[col.id].end !== ''))) ? (dateRangeFilters[col.id]?.start || '') : (isChartPrivacyMode ? '***' : formatColNumber(col, getDisplayColumnTotal(col, index)))"
-                            @input="updateDateRange(col.id, 'start', $event.target.value)"
-                            @focus="toggleDateFilter($event, col.id, true)"
-                            @click.stop="toggleDateFilter($event, col.id, true)"
-                            :placeholder="dateRangeOpenState[col.id] ? 'Min...' : ''"
-                            class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-right transition-colors shadow-inner"
-                            :class="[
-                                (dateRangeFilters[col.id] && (dateRangeFilters[col.id].start !== '' || dateRangeFilters[col.id].end !== '')) ? 'text-gray-900 dark:text-white pr-8' : 'text-blue-700 dark:text-blue-400'
-                            ]"
-                        >
-                        <button
-                            v-show="dateRangeFilters[col.id] && (dateRangeFilters[col.id].start !== '' || dateRangeFilters[col.id].end !== '')"
-                            @click.stop="clearDateRange(col.id)"
-                            class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full"
-                            :title="translate('Clear filter')"
-                        >✖</button>
-                    </div>
-                    <Teleport to="body">
-                    <div v-if="dateRangeOpenState[col.id]"
-                        class="absolute top-full left-0 w-[160px] p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-2xl rounded-lg sm:rounded-none origin-top-left transition-all"
-                        :style="menuStyle"
-                    >
-                        <div class="flex items-center justify-between mb-2">
-                            <label class="block text-xs font-bold text-gray-500 dark:text-gray-400">
-                                {{ translate('To') }}
-                            </label>
-                            <button
-                                @click.stop="filterMatchMode[col.id] = (filterMatchMode[col.id] === 'range' ? 'exact' : 'range')"
-                                class="text-[10px] px-1.5 py-0.5 rounded font-bold border transition-colors select-none whitespace-nowrap ml-2"
-                                :class="filterMatchMode[col.id] === 'range' ? 'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-gray-100 text-gray-500 border-gray-300 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400'"
-                            >
-                                {{ filterMatchMode[col.id] === 'range' ? '≧ Min' : '＝ Exact' }}
-                            </button>
-                        </div>
-                        <input
-                            type="text"
-                            inputmode="decimal"
-                            :value="dateRangeFilters[col.id]?.end || ''"
-                            @input="updateDateRange(col.id, 'end', $event.target.value)"
-                            class="w-full text-sm px-2 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner text-left"
-                            :placeholder="translate('Max') +'...'"
-                        >
-                    </div>
-                    </Teleport>
-                </div>
-
-                <div v-else-if="['text', 'category', 'url', 'tel', 'email', 'location', 'weather', 'tdx', 'tags', 'array', 'color', 'translate', 'ai', 'updatedAt', 'autonumber'].includes(col.type) && !isPrinting" class="relative flex">
-                    <input
-                        type="text"
-                        enterkeyhint="search"
-                        v-model="columnFilters[col.id]"
-                        @click.stop="openGlobalMenu($event, null, col)"
-                        :placeholder="'🔍 ' + translate('Filter...')"
-                        class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 transition-colors shadow-inner pr-8"
-                    >
-                    <button
-                        v-show="!columnFilters[col.id]"
-                        tabindex="-1"
-                        @click.stop="scanningTarget = { row: null, col }"
-                        class="absolute opacity-100 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity shrink-0 right-2 top-1/2 -translate-y-1/2 [@media(pointer:coarse)_and_(orientation:landscape)]:hidden"
-                    >
-                        <span class="icon-mask icon-camera w-5 h-5 bg-current block"></span>
-                    </button>
-                    <button
-                        v-show="columnFilters[col.id]"
-                        @click="clearFilter(col.id)"
-                        class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
-                        :title="translate('Clear filter')"
-                    >✖</button>
-                </div>
-
-                <div v-else-if="['date', 'time'].includes(col.type) && !isPrinting" class="relative">
-                    <div v-if="dateRangeOpenState[col.id]"
-                        @click.stop="toggleDateFilter($event, col.id, false)"
-                        class="fixed inset-0 cursor-default"
-                        style="-webkit-tap-highlight-color: transparent">
-                    </div>
-                    <div class="relative">
-                        <input
-                            :type="col.type"
-                            :step="col.type === 'time' && col.timeFormat === 'HH:mm:ss' ? 1 : undefined"
-                            :value="dateRangeFilters[col.id]?.start || ''"
-                            @input="updateDateRange(col.id, 'start', $event.target.value)"
-                            @click.stop="toggleDateFilter($event, col.id, true)"
-                            class="block w-full min-w-0 max-w-full min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner cursor-pointer"
-                        >
-                        <button
-                            v-show="dateRangeFilters[col.id]?.start || dateRangeFilters[col.id]?.end"
-                            @click.stop="clearDateRange(col.id)"
-                            class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors bg-white dark:bg-gray-700 rounded-full"
-                            :title="translate('Clear filter')"
-                        >✖</button>
-                    </div>
-                    <Teleport to="body">
-                    <div v-if="dateRangeOpenState[col.id]"
-                        class="absolute top-full left-0 mt-2 w-[160px] p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-2xl rounded-lg sm:rounded-none origin-top-left transition-all"
-                        :style="menuStyle"
-                    >
-                        <div class="flex items-center justify-between mb-2">
-                            <label class="block text-xs font-bold text-gray-500 dark:text-gray-400">
-                                {{ translate('To') }}
-                            </label>
-                            <button
-                                @click.stop="filterMatchMode[col.id] = (filterMatchMode[col.id] === 'range' ? 'exact' : 'range')"
-                                class="text-[10px] px-1.5 py-0.5 rounded font-bold border transition-colors select-none whitespace-nowrap ml-2"
-                                :class="filterMatchMode[col.id] === 'range' ? 'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-gray-100 text-gray-500 border-gray-300 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400'"
-                            >
-                                {{ filterMatchMode[col.id] === 'range' ? '≧ Min' : '＝ Exact' }}
-                            </button>
-                        </div>
-                        <input
-                            :type="col.type"
-                            :step="col.type === 'time' && col.timeFormat === 'HH:mm:ss' ? 1 : undefined"
-                            :min="dateRangeFilters[col.id]?.start || ''"
-                            :value="dateRangeFilters[col.id]?.end || ''"
-                            @input="updateDateRange(col.id, 'end', $event.target.value)"
-                            class="block w-full min-w-0 max-w-full min-h-[38px] text-sm px-2 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-700 dark:text-gray-200 transition-colors shadow-inner cursor-pointer"
-                        >
-                    </div>
-                    </Teleport>
-                </div>
-
-                <div v-else-if="col.type === 'photo' && !isPrinting" class="relative">
-                    <select
-                        v-model="columnFilters[col.id]"
-                        class="filter-select"
-                    >
-                        <option value="">{{ translate('All') }}</option>
-                        <option value="has_photo">🖼️ {{ translate('Photo') }}</option>
-                        <option value="no_photo">🚫 {{ translate('No Photo') }}</option>
-                    </select>
-                    <button
-                        v-show="columnFilters[col.id]"
-                        @click="clearFilter(col.id)"
-                        class="filter-clear-btn"
-                        :title="translate('Clear filter')"
-                    >✖</button>
-                </div>
-
-                <div v-else-if="col.type === 'attachment' && !isPrinting" class="relative">
-                    <select
-                        v-model="columnFilters[col.id]"
-                        class="filter-select"
-                    >
-                        <option value="">{{ translate('All') }}</option>
-                        <option value="has_file">📎 {{ translate('Attachment') }}</option>
-                        <option value="no_file">🚫 {{ translate('No files') }}</option>
-                    </select>
-                    <button
-                        v-show="columnFilters[col.id]"
-                        @click="clearFilter(col.id)"
-                        class="filter-clear-btn"
-                        :title="translate('Clear filter')"
-                    >✖</button>
-                </div>
-
-                <div v-else-if="col.type === 'whiteboard' && !isPrinting" class="relative">
-                    <select
-                        v-model="columnFilters[col.id]"
-                        class="filter-select"
-                    >
-                        <option value="">{{ translate('All') }}</option>
-                        <option value="has_whiteboard">🎨 {{ translate('Whiteboard') }}</option>
-                        <option value="no_whiteboard">🚫 {{ translate('No Whiteboard') }}</option>
-                    </select>
-                    <button
-                        v-show="columnFilters[col.id]"
-                        @click="clearFilter(col.id)"
-                        class="filter-clear-btn"
-                        :title="translate('Clear filter')"
-                    >✖</button>
-                </div>
-
-                <div v-else-if="col.type === 'checkbox' && !isPrinting" class="relative w-full sm:w-auto"
-                    :data-tooltip="columnTotals[col.id] ? `${columnTotals[col.id]} (${getCheckboxProgressPercent(columnTotals[col.id])}%)` : '0 / 0'">
-                    <div class="relative w-full min-h-[38px] bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none overflow-hidden shadow-inner focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-colors">
-                        <div class="absolute left-0 top-0 h-full transition-all duration-500 ease-out opacity-20 dark:opacity-30 pointer-events-none"
-                            :class="getProgressBarColor(getCheckboxProgressPercent(columnTotals[col.id]))"
-                            :style="{ width: getCheckboxProgressPercent(columnTotals[col.id]) + '%' }">
-                        </div>
-                        <select
-                            v-model="columnFilters[col.id]"
-                            class="relative w-full text-sm px-2 py-2 bg-transparent border-none outline-none text-gray-700 dark:text-gray-200 cursor-pointer pr-8 appearance-none"
-                        >
-                            <option value="" class="bg-white dark:bg-gray-700">{{ translate('All') }}</option>
-                            <option value="true" class="bg-white dark:bg-gray-700">✅ {{ translate('Checked') }}</option>
-                            <option value="false" class="bg-white dark:bg-gray-700">⬜ {{ translate('Unchecked') }}</option>
-                        </select>
-                        <button
-                            v-show="columnFilters[col.id]"
-                            @click="clearFilter(col.id)"
-                            class="filter-clear-btn shadow-sm"
-                            :title="translate('Clear filter')"
-                        >✖</button>
-                    </div>
-                </div>
-
-                <div v-else-if="col.type === 'rating' && !isPrinting" class="relative w-full sm:w-auto"
-                    :data-tooltip="columnTotals[col.id] ? `${columnTotals[col.id]} ★` : '0 ★'">
-                    <select
-                        v-model="columnFilters[col.id]"
-                        class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-amber-600 dark:text-amber-400 font-medium transition-colors shadow-inner pr-8 cursor-pointer"
-                    >
-                        <option value="" class="bg-white dark:bg-gray-700">{{ columnTotals[col.id] ? `★ ${columnTotals[col.id]}` : translate('All') }}</option>
-                        <option value="5" class="bg-white dark:bg-gray-700">★★★★★ (5)</option>
-                        <option value="4" class="bg-white dark:bg-gray-700">★★★★+ (4+)</option>
-                        <option value="3" class="bg-white dark:bg-gray-700">★★★+ (3+)</option>
-                        <option value="2" class="bg-white dark:bg-gray-700">★★+ (2+)</option>
-                        <option value="1" class="bg-white dark:bg-gray-700">★+ (1+)</option>
-                        <option value="0" class="bg-white dark:bg-gray-700">☆ (0)</option>
-                    </select>
-                    <button
-                        v-show="columnFilters[col.id]"
-                        @click="clearFilter(col.id)"
-                        class="filter-clear-btn"
-                        :title="translate('Clear filter')"
-                    >✖</button>
-                </div>
-
-                <div v-else-if="col.type === 'mood' && !isPrinting" class="relative w-full sm:w-auto">
-                    <select
-                        v-model="columnFilters[col.id]"
-                        class="w-full min-w-0 min-h-[38px] text-sm px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-pink-600 dark:text-pink-400 font-medium transition-colors shadow-inner pr-8 cursor-pointer"
-                    >
-                        <option value="" class="bg-white dark:bg-gray-700">{{ translate('All') }}</option>
-                        <option v-for="m in moodOptions" :key="'flt-mood-' + m.emoji" :value="m.emoji" class="bg-white dark:bg-gray-700">{{ m.emoji }} {{ m.label }}</option>
-                        <option value="__none__" class="bg-white dark:bg-gray-700">— {{ translate('None') }}</option>
-                    </select>
-                    <button
-                        v-show="columnFilters[col.id]"
-                        @click="clearFilter(col.id)"
-                        class="filter-clear-btn"
-                        :title="translate('Clear filter')"
-                    >✖</button>
-                </div>
-
-                <div v-else-if="col.type === 'timer' && !isPrinting" class="relative w-full sm:w-auto"
-                    :data-tooltip="formatTimerMs(columnTotals[col.id] || 0)">
-                    <select
-                        v-model="columnFilters[col.id]"
-                        class="w-full min-h-[38px] text-sm font-mono tabular-nums px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-indigo-700 dark:text-indigo-300 transition-colors shadow-inner cursor-pointer pr-8 appearance-none"
-                    >
-                        <option value="" class="bg-white dark:bg-gray-700">⏱️ {{ formatTimerMs(columnTotals[col.id] || 0) }}</option>
-                        <option value="running" class="bg-white dark:bg-gray-700">▶ {{ translate('Running') }}</option>
-                        <option value="recorded" class="bg-white dark:bg-gray-700">⏱️ &gt; 00:00:00</option>
-                        <option value="zero" class="bg-white dark:bg-gray-700">⬜ 00:00:00</option>
-                    </select>
-                    <button
-                        v-show="columnFilters[col.id]"
-                        @click="clearFilter(col.id)"
-                        class="filter-clear-btn shadow-sm"
-                        :title="translate('Clear filter')"
-                    >✖</button>
-                </div>
-
-                <div v-else-if="col.type === 'countdown' && !isPrinting" class="relative w-full sm:w-auto"
-                    :data-tooltip="formatTimerMs(columnTotals[col.id] || 0)">
-                    <select
-                        v-model="columnFilters[col.id]"
-                        class="w-full min-h-[38px] text-sm font-mono tabular-nums px-2 py-2 bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 text-orange-700 dark:text-orange-300 transition-colors shadow-inner cursor-pointer pr-8 appearance-none"
-                    >
-                        <option value="" class="bg-white dark:bg-gray-700">⏳ {{ formatTimerMs(columnTotals[col.id] || 0) }}</option>
-                        <option value="running" class="bg-white dark:bg-gray-700">▶ {{ translate('Running') }}</option>
-                        <option value="finished" class="bg-white dark:bg-gray-700">⏰ {{ translate('Finished') }}</option>
-                        <option value="recorded" class="bg-white dark:bg-gray-700">⏳ &gt; 00:00:00</option>
-                        <option value="zero" class="bg-white dark:bg-gray-700">⬜ 00:00:00</option>
-                    </select>
-                    <button
-                        v-show="columnFilters[col.id]"
-                        @click="clearFilter(col.id)"
-                        class="filter-clear-btn shadow-sm"
-                        :title="translate('Clear filter')"
-                    >✖</button>
-                </div>
-
-                <div v-else-if="col.type === 'progress' && !isPrinting" class="relative w-full sm:w-auto"
-                    :data-tooltip="`${columnTotals[col.id] || 0}%`">
-                    <div class="relative w-full min-h-[38px] bg-white dark:bg-gray-700 border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none overflow-hidden shadow-inner focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-colors">
-                        <div class="absolute left-0 top-0 h-full transition-all duration-500 ease-out opacity-20 dark:opacity-30 pointer-events-none"
-                            :class="getProgressBarColor(columnTotals[col.id] || 0)"
-                            :style="{ width: (columnTotals[col.id] || 0) + '%' }">
-                        </div>
-                        <select
-                            v-model="columnFilters[col.id]"
-                            class="relative w-full text-sm px-2 py-2 bg-transparent border-none outline-none text-gray-700 dark:text-gray-200 cursor-pointer pr-8 appearance-none"
-                        >
-                            <option value="" class="bg-white dark:bg-gray-700">{{ `${columnTotals[col.id] || 0}%` }}</option>
-                            <option value="done" class="bg-white dark:bg-gray-700">✅ 100%</option>
-                            <option value="in_progress" class="bg-white dark:bg-gray-700">⏳ 1% – 99%</option>
-                            <option value="not_started" class="bg-white dark:bg-gray-700">⬜ 0%</option>
-                        </select>
-                        <button
-                            v-show="columnFilters[col.id]"
-                            @click="clearFilter(col.id)"
-                            class="filter-clear-btn shadow-sm"
-                            :title="translate('Clear filter')"
-                        >✖</button>
-                    </div>
-                </div>
-
-                <div v-else-if="col.type === 'answer'" class="relative w-full h-full flex items-center">
-                    <div class="relative flex-1 w-full bg-white dark:bg-gray-700 sm:bg-transparent sm:dark:bg-transparent border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none overflow-hidden">
-                        <div v-if="getAnswerColumnStats(col).isGraded && getAnswerColumnStats(col).total > 0"
-                            class="absolute left-0 top-0 h-full transition-all duration-500 ease-out opacity-20 dark:opacity-30 pointer-events-none"
-                            :class="getAnswerColumnStats(col).pct >= 60 ? 'bg-emerald-500' : 'bg-rose-500'"
-                            :style="{ width: getAnswerColumnStats(col).pct + '%' }">
-                        </div>
-                        <select
-                            v-model="columnFilters[col.id]"
-                            class="relative w-full text-sm px-2 py-2 bg-transparent border-none outline-none text-gray-700 dark:text-gray-200 cursor-pointer pr-8 appearance-none"
-                        >
-                            <option value="" class="bg-white dark:bg-gray-700">
-                                {{ getAnswerColumnStats(col).isGraded
-                                    ? `✅ ${getAnswerColumnStats(col).correct}/${getAnswerColumnStats(col).total} (${getAnswerColumnStats(col).pct}%)`
-                                    : `✏️ ${getAnswerColumnStats(col).answered}/${getAnswerColumnStats(col).total}` }}
-                            </option>
-                            <option value="correct" class="bg-white dark:bg-gray-700">✅ {{ translate('Correct') }}</option>
-                            <option value="wrong" class="bg-white dark:bg-gray-700">❌ {{ translate('Wrong') }}</option>
-                            <option value="unanswered" class="bg-white dark:bg-gray-700">⬜ {{ translate('Unanswered') }}</option>
-                        </select>
-                        <button
-                            v-show="columnFilters[col.id]"
-                            @click="clearFilter(col.id)"
-                            class="filter-clear-btn shadow-sm"
-                            :title="translate('Clear filter')"
-                        >✖</button>
-                    </div>
-                </div>
-
-                <div v-else-if="isNumericType(col.type) || col.type === 'checkbox'" class="relative text-gray-800 dark:text-gray-200 font-semibold">
-                    <template v-if="col.type === 'checkbox'">
-                        <span class="text-sm font-medium" :class="getCheckboxProgressClass(columnTotals[col.id])">{{ columnTotals[col.id] || '0 / 0' }}</span>
-                    </template>
-                    <template v-else>
-                        <span class="text-lg font-bold text-blue-700 dark:text-blue-400">
-                            {{ activeFilterCol === col.id ? draftFilterText : (columnFilters[col.id] || (isChartPrivacyMode ? '***' : formatNumber(columnTotals[col.id]))) }}
-                        </span>
-                    </template>
-                </div>
-            </div>
-        </div>
-
-        <div v-if="!isPrinting" class="flex items-center justify-center gap-1.5 bottom-0 right-0 border-gray-300 dark:border-gray-600 px-2 sm:px-3 min-h-[38px] bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700 shrink-0 w-full sm:flex-1"
-            :style="{'--col-width': colWidths[columns.length + 1] ? colWidths[columns.length + 1] + 'px' : 'auto'}">
-            <button
-                v-if="filteredRows.length > 0"
-                type="button"
-                @click.stop="pickRandomRow"
-                class="flex items-center justify-center gap-1 text-sm sm:text-xs font-bold text-amber-700 hover:text-amber-800 dark:text-amber-300 dark:hover:text-amber-200 transition-colors px-3 py-2 sm:py-1.5 bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 rounded-md border border-amber-200 dark:border-amber-800 shadow-sm active:scale-95 flex-1 sm:flex-initial"
-                :data-tooltip="translate('Random Pick')"
-                :title="translate('Random Pick')"
-            ><span :class="isRandomPicking ? 'inline-block animate-spin' : 'inline-block'">🎲</span></button>
-            <button
-                v-show="isAnyFilterActive || randomPickWinnerId !== null"
-                type="button"
-                @click.stop="clearAllFilters"
-                class="flex items-center justify-center gap-1 text-sm sm:text-xs font-bold text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 transition-colors px-3 py-2 sm:py-1.5 bg-red-100 hover:bg-red-200 dark:bg-red-900/40 dark:hover:bg-red-900/60 rounded-md border border-red-200 dark:border-red-800 shadow-sm active:scale-95 flex-1 sm:flex-initial"
-                :data-tooltip="translate('Clear All Filters')"
-                :title="translate('Clear All Filters')"
-            >✖</button>
-        </div>
-    </div>
-
-    <div v-if="!isPrinting" class="flex flex-col sm:flex-row w-full mt-1 sm:mt-0">
-        <div class="sm:border border-gray-100 sm:border-gray-300 dark:border-gray-600 p-0 bg-white sm:bg-gray-100 dark:bg-gray-800 flex-1 relative min-w-0">
-            <div class="flex w-full h-full relative">
-                <input
-                    type="text"
-                    enterkeyhint="search"
-                    v-model="columnFilters['note']"
-                    :placeholder="'🔍 ' + translate('Note') + translate('Filter...')"
-                    class="w-full h-full min-h-[40px] px-3 sm:px-4 py-2 bg-white dark:bg-gray-700 sm:bg-transparent sm:dark:bg-transparent border border-gray-300 sm:border-transparent dark:border-gray-600 sm:dark:border-transparent rounded sm:rounded-none outline-none focus:border-indigo-500 focus:ring-1 sm:focus:ring-2 focus:ring-inset focus:ring-indigo-500 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 transition-colors shadow-inner sm:shadow-none pr-10"
-                >
-                <button
-                    v-show="columnFilters['note']"
-                    @click="columnFilters['note'] = ''"
-                    class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
-                    :title="translate('Clear filter')"
-                >✖</button>
-            </div>
-        </div>
-    </div>
+    <TableFilterFooter :ctx="tableFilterFooterCtx" />
 </div>
 
 <div v-if="isInitialDataLoaded && (!isPrinting || (isGlobalNotesOpen && globalNotes))" data-note-editor-scope="global" class="mt-2 print:mt-0">
@@ -2231,87 +1653,7 @@
             </div>
         </div>
     </div>
-    <div v-show="isGlobalNotesOpen || isPrinting" :class="!isPrinting ? 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-b-lg shadow-sm' : ''">
-        <div v-if="isPrinting" class="text-sm text-gray-700 dark:text-gray-200 break-words" v-html="renderNoteMarkdown(globalNotes)"></div>
-        <template v-else>
-            <div
-                v-if="!globalNotesFocused"
-                class="w-full rounded p-2 text-base cursor-text text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors break-words"
-                @click="startGlobalNoteEdit($event)"
-            >
-                <div v-if="String(globalNotes).trim()" v-html="renderNoteMarkdown(globalNotes)"></div>
-                <span v-else class="text-gray-400 dark:text-gray-500">{{ translate('Enter details here...') }}</span>
-            </div>
-            <div v-else-if="globalNotesUseMonaco" :class="globalNoteEditorExpanded ? 'fixed inset-0 z-50 flex flex-col bg-white dark:bg-gray-900 p-3 sm:p-4' : 'w-full p-2'">
-                <div class="flex flex-wrap gap-0.5 mb-1" @mousedown.prevent>
-                    <button
-                        v-for="b in mdToolbarButtons"
-                        :key="b.action"
-                        type="button"
-                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                        :title="b.label"
-                        @click="mdAction(b.action)"
-                    >{{ b.icon }}</button>
-                    <label
-                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer inline-flex items-center"
-                        title="Text color"
-                        @pointerdown="activeColorPicker = 'global'"
-                    >
-                        <span style="color:#e11d48; text-decoration: underline;">A</span>
-                        <input type="color" class="w-0 h-0 opacity-0" @input="mdAction('color', $event.target.value)" @change="onGlobalColorDone">
-                    </label>
-                    <button
-                        type="button"
-                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                        title="Remove text color"
-                        @click="mdAction('color', 'none')"
-                    ><span style="text-decoration: line-through;">A</span></button>
-                    <button
-                        type="button"
-                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                        title="Switch to plain text editor"
-                        @click="switchGlobalNoteToTextarea"
-                    >⇄</button>
-                    <button
-                        type="button"
-                        class="px-1.5 py-0.5 text-xs rounded border transition-colors ml-auto"
-                        :class="globalNoteEditorPreview ? 'border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-400' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'"
-                        title="Live preview"
-                        @click="toggleGlobalNoteEditorPreview"
-                    >👁</button>
-                    <button
-                        type="button"
-                        class="px-1.5 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                        :title="globalNoteEditorExpanded ? translate('Collapse') : translate('Expand')"
-                        @click="toggleGlobalNoteEditorExpand"
-                    >{{ globalNoteEditorExpanded ? '⤡' : '⤢' }}</button>
-                </div>
-                <div :class="[globalNoteEditorExpanded ? 'flex-1 min-h-0' : '', globalNoteEditorPreview ? (globalNoteEditorExpanded ? 'grid grid-cols-1 grid-rows-2 md:grid-cols-2 md:grid-rows-1 gap-2' : 'grid grid-cols-1 md:grid-cols-2 gap-2') : 'flex flex-col']">
-                    <div id="global-note-editor" :style="globalNoteEditorExpanded ? {} : { height: globalNoteEditorHeight + 'px' }" :class="globalNoteEditorExpanded ? 'flex-1 h-full min-h-0 w-full rounded border border-gray-300 dark:border-gray-600 overflow-hidden' : 'w-full rounded border border-gray-300 dark:border-gray-600 overflow-hidden'"></div>
-                    <div
-                        v-if="globalNoteEditorPreview"
-                        :style="globalNoteEditorExpanded ? {} : { minHeight: globalNoteEditorHeight + 'px', maxHeight: '480px' }"
-                        class="w-full h-full min-h-0 overflow-y-auto rounded border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 p-2 text-base text-gray-700 dark:text-gray-200 break-words"
-                        v-html="renderNoteMarkdown(globalNotes)"
-                    ></div>
-                </div>
-            </div>
-            <textarea
-                v-else
-                id="global-notes"
-                v-model="globalNotes"
-                rows="1"
-                class="w-full border-gray-300 dark:border-gray-600 rounded p-2 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 text-base bg-white dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 [field-sizing:content]"
-                :placeholder="translate('Enter details here...')"
-                @input="autoHeight($event.target)"
-                @change="onDataEdited('rows')"
-                @focus="globalNotesFocused = true"
-                @blur="onGlobalNotesBlur"
-                @keydown.escape="$event.target.blur()"
-                @click="speakFeedback($event.target.value)"
-            ></textarea>
-        </template>
-    </div>
+    <GlobalNotesPanel v-if="isGlobalNotesOpen || isPrinting" :ctx="globalNotesCtx" />
 </div>
 
 <div v-if="isInitialDataLoaded && !isPrinting" class="flex flex-col gap-2 mt-4 print:hidden">
@@ -2490,6 +1832,11 @@ const LotteryModal = defineAsyncComponent(() => import('./components/LotteryModa
 const ReplaceModal = defineAsyncComponent(() => import('./components/ReplaceModal.vue'))
 const GcalRecurringScopeModal = defineAsyncComponent(() => import('./components/GcalRecurringScopeModal.vue'))
 const TableViewModal = defineAsyncComponent(() => import('./components/TableViewModal.vue'))
+import TableFilterFooter from './components/TableFilterFooter.vue'
+const WorkspaceLockScreen = defineAsyncComponent(() => import('./components/WorkspaceLockScreen.vue'))
+const RowActionMenu = defineAsyncComponent(() => import('./components/RowActionMenu.vue'))
+const ScannerDrawer = defineAsyncComponent(() => import('./components/ScannerDrawer.vue'))
+const GlobalNotesPanel = defineAsyncComponent(() => import('./components/GlobalNotesPanel.vue'))
 const SummaryPanel = defineAsyncComponent(() => import('./components/SummaryPanel.vue'))
 const BudgetPanel = defineAsyncComponent(() => import('./components/BudgetPanel.vue'))
 const FeaturesPanel = defineAsyncComponent(() => import('./components/FeaturesPanel.vue'))
@@ -2570,7 +1917,7 @@ const loadHtml5Qrcode = () => {
 }
 
 export default {
-    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, LotteryModal, ReplaceModal, GcalRecurringScopeModal, TableViewModal, BookInfoModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, DailyAlmanacModal, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
+    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, LotteryModal, ReplaceModal, GcalRecurringScopeModal, TableViewModal, BookInfoModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, DailyAlmanacModal, TdxModal, TdxDepartureModal, WorkspaceLockScreen, RowActionMenu, ScannerDrawer, TableFilterFooter, GlobalNotesPanel, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
     directives: { barcode: barcodeDirective },
     setup() {
         const window = globalThis
@@ -20095,12 +19442,47 @@ export default {
             document.body.style.overflow = (overlayOpen || fs) ? 'hidden' : ''
         })
 
+        const rowActionMenuCtx = {
+            activeMenuRow, menuStyle, closeActionMenu, columns, selectActiveMenuRow, selectAllTableCells,
+            selectedBox, copySelectedCells, pasteIntoSelection, cutSelectedCells, handleDelete, openReplaceModal,
+            ExpandNote, addRow, copyRow, hasDateColumn, openRecurringModal, getRecurringLabel,
+            pushRowToCalendar, shareRow, removeRow
+        }
+
+        const scannerDrawerCtx = {
+            closeScanner, isScannerOpen, scanModeOptions, selectedScanMode, triggerQRFileUpload, openScanner,
+            debugImageUrl, isAutoScanEnabled, scanningTarget, qrImportStatus, captureForOCR, isProcessing,
+            isZoomSupported, maxZoom, currentZoom, minZoom, isTorchSupported, toggleTorch, isTorchOn
+        }
+
+        const tableFilterFooterCtx = {
+            colWidths, filteredRows, columns, isColumnHidden, isCalcType, isPrinting, getCalcFormulaText,
+            isNumericType, isChartPrivacyMode, getDisplayColumnTotal, dateRangeOpenState, toggleDateFilter,
+            dateRangeFilters, updateDateRange, formatColNumber, clearDateRange, menuStyle, filterMatchMode,
+            columnFilters, openGlobalMenu, scanningTarget, clearFilter, columnTotals, getCheckboxProgressPercent,
+            getProgressBarColor, moodOptions, formatTimerMs, getAnswerColumnStats, getCheckboxProgressClass,
+            activeFilterCol, draftFilterText, formatNumber, pickRandomRow, isRandomPicking, isAnyFilterActive,
+            randomPickWinnerId, clearAllFilters
+        }
+
+        const globalNotesCtx = {
+            isPrinting, renderNoteMarkdown, globalNotes, globalNotesFocused, startGlobalNoteEdit,
+            globalNotesUseMonaco, globalNoteEditorExpanded, mdToolbarButtons, mdAction, activeColorPicker,
+            onGlobalColorDone, switchGlobalNoteToTextarea, globalNoteEditorPreview,
+            toggleGlobalNoteEditorPreview, toggleGlobalNoteEditorExpand, globalNoteEditorHeight,
+            autoHeight, onDataEdited, onGlobalNotesBlur, speakFeedback
+        }
+
         return {
             summaryCtx,
             budgetCtx,
             featuresCtx,
             settingsCtx,
             tdxCtx,
+            rowActionMenuCtx,
+            scannerDrawerCtx,
+            tableFilterFooterCtx,
+            globalNotesCtx,
             isBudgetOpen,
             toggleBudget,
             categoryBudgets,
