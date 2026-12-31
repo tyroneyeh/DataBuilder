@@ -426,7 +426,7 @@
                                     type="button"
                                     @click="fetchGoogleCalendarList"
                                     :disabled="isGoogleCalendarListLoading"
-                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 transition-colors disabled:opacity-50"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
                                     :data-tooltip="translate('Load Google Calendars')"
                                 >{{ isGoogleCalendarListLoading ? '⏳' : '🔄' }}</button>
                                 <input
@@ -584,7 +584,7 @@
                             type="button"
                             @click="fetchCfAiModels"
                             :disabled="cfAiModelsLoading || !cfAccountId.trim() || !cfApiToken.trim()"
-                            class="px-2.5 py-2 shrink-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-900/30 dark:hover:text-orange-400 disabled:opacity-40 text-sm transition-colors"
+                            class="px-2.5 py-2 shrink-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 hover:bg-orange-50 dark:hover:bg-orange-900/30 disabled:opacity-40 text-sm transition-colors"
                             :title="translate('Refresh')"
                         ><span :class="cfAiModelsLoading ? 'animate-spin inline-block' : ''">🔄</span></button>
                         <datalist id="cf-ai-model-list">

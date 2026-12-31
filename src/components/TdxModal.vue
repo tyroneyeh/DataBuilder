@@ -13,7 +13,7 @@
                     v-if="['thsr', 'tra', 'air'].includes(tdxPicker.mode)"
                     type="button"
                     @click="openTdxBooking()"
-                    class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-900/30 dark:hover:text-amber-400 transition-colors"
+                    class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 hover:bg-amber-50 dark:hover:bg-amber-900/30 transition-colors"
                     :title="translate('Booking')"
                 >🎫</button>
                 <button
@@ -21,9 +21,7 @@
                     type="button"
                     @click="toggleTdxRouteMap"
                     class="w-7 h-7 rounded-full flex items-center justify-center text-xs transition-colors"
-                    :class="tdxMapOpen
-                        ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-300 dark:ring-emerald-700'
-                        : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-900/30 dark:hover:text-emerald-400'"
+                    :class="tdxMapOpen ? 'bg-emerald-100 dark:bg-emerald-900/50 ring-1 ring-emerald-300 dark:ring-emerald-700' : 'bg-gray-100 dark:bg-gray-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/30'"
                     :title="translate('Map')"
                 >🗺️</button>
                 <button
@@ -31,16 +29,14 @@
                     type="button"
                     @click="tdxEditMode ? cancelTdxEditMode() : startTdxEditMode()"
                     class="w-7 h-7 rounded-full flex items-center justify-center text-xs transition-colors"
-                    :class="tdxEditMode || tdxModal.isCustom
-                        ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 ring-1 ring-amber-300 dark:ring-amber-700'
-                        : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-900/30 dark:hover:text-amber-400'"
+                    :class="tdxEditMode || tdxModal.isCustom ? 'bg-amber-100 dark:bg-amber-900/50 ring-1 ring-amber-300 dark:ring-amber-700' : 'bg-gray-100 dark:bg-gray-700 hover:bg-amber-50 dark:hover:bg-amber-900/30'"
                     :title="translate('Edit timetable')"
                 >✏️</button>
                 <button
                     type="button"
                     @click="refreshTdxModal(true)"
                     :disabled="tdxModal.loading"
-                    class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400 transition-colors"
+                    class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 hover:bg-sky-50 dark:hover:bg-sky-900/30 transition-colors"
                     :title="translate('Refresh')"
                 ><span :class="tdxModal.loading ? 'animate-spin' : ''">🔄</span></button>
             </div>
@@ -144,8 +140,8 @@
                 >🚻 {{ translate('Amenities') }}</button>
             </div>
             <div v-if="tdxPicker.mode === 'thsr'" class="flex items-center gap-1.5">
-                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
-                <button type="button" @click="toggleTdxMapPick" class="tdx-icon-btn transition-colors" :class="tdxMapPickMode ? 'bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-300 ring-1 ring-sky-300 dark:ring-sky-700' : 'hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400'" :title="translate('Pick on map')">🧲</button>
+                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 dark:hover:bg-rose-900/30" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                <button type="button" @click="toggleTdxMapPick" class="tdx-icon-btn transition-colors" :class="tdxMapPickMode ? 'bg-sky-100 dark:bg-sky-900/50 ring-1 ring-sky-300 dark:ring-sky-700' : 'hover:bg-sky-50 dark:hover:bg-sky-900/30'" :title="translate('Pick on map')">🧲</button>
                 <select v-model="tdxPicker.thsrOrigin" class="flex-1 min-w-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
                     <option v-for="s in TDX_THSR_STATIONS" :key="'thsr-o-' + s.id" :value="isTdxZhLocale ? s.zh : s.en">{{ isTdxZhLocale ? s.zh : s.en }}</option>
                 </select>
@@ -156,8 +152,8 @@
                 <button type="button" @click="applyTdxPickerAndSearch" :disabled="tdxModal.loading" class="tdx-search-btn">🔍</button>
             </div>
             <div v-else-if="tdxPicker.mode === 'tra'" class="flex items-center gap-1.5">
-                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
-                <button type="button" @click="toggleTdxMapPick" class="tdx-icon-btn transition-colors" :class="tdxMapPickMode ? 'bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-300 ring-1 ring-sky-300 dark:ring-sky-700' : 'hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400'" :title="translate('Pick on map')">🧲</button>
+                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 dark:hover:bg-rose-900/30" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                <button type="button" @click="toggleTdxMapPick" class="tdx-icon-btn transition-colors" :class="tdxMapPickMode ? 'bg-sky-100 dark:bg-sky-900/50 ring-1 ring-sky-300 dark:ring-sky-700' : 'hover:bg-sky-50 dark:hover:bg-sky-900/30'" :title="translate('Pick on map')">🧲</button>
                 <div class="relative flex-1 min-w-0">
                     <input
                         v-model="tdxPicker.traOrigin"
@@ -235,8 +231,8 @@
             </div>
             <div v-else-if="tdxPicker.mode === 'mrt'" class="space-y-1.5">
                 <div class="flex items-center gap-1.5">
-                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
-                    <button type="button" @click="toggleTdxMapPick" class="tdx-icon-btn transition-colors" :class="tdxMapPickMode ? 'bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-300 ring-1 ring-sky-300 dark:ring-sky-700' : 'hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400'" :title="translate('Pick on map')">🧲</button>
+                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 dark:hover:bg-rose-900/30" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                    <button type="button" @click="toggleTdxMapPick" class="tdx-icon-btn transition-colors" :class="tdxMapPickMode ? 'bg-sky-100 dark:bg-sky-900/50 ring-1 ring-sky-300 dark:ring-sky-700' : 'hover:bg-sky-50 dark:hover:bg-sky-900/30'" :title="translate('Pick on map')">🧲</button>
                     <select v-model="tdxPicker.mrtSystem" class="flex-1 min-w-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
                         <option v-for="m in TDX_MRT_SYSTEMS" :key="'mrt-s-' + m.code" :value="m.code">{{ isTdxZhLocale ? m.zh : m.en }}</option>
                     </select>
@@ -259,8 +255,8 @@
             </div>
             <div v-else-if="tdxPicker.mode === 'bus'" class="space-y-1.5">
                 <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
-                    <button type="button" @click="toggleTdxMapPick" class="tdx-icon-btn transition-colors" :class="tdxMapPickMode ? 'bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-300 ring-1 ring-sky-300 dark:ring-sky-700' : 'hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400'" :title="translate('Pick on map')">🧲</button>
+                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 dark:hover:bg-rose-900/30" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                    <button type="button" @click="toggleTdxMapPick" class="tdx-icon-btn transition-colors" :class="tdxMapPickMode ? 'bg-sky-100 dark:bg-sky-900/50 ring-1 ring-sky-300 dark:ring-sky-700' : 'hover:bg-sky-50 dark:hover:bg-sky-900/30'" :title="translate('Pick on map')">🧲</button>
                     <select v-model="tdxPicker.busCity" class="w-24 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
                         <option v-for="c in TDX_BUS_CITIES" :key="'bus-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
                     </select>
@@ -290,8 +286,8 @@
                 </datalist>
             </div>
             <div v-else-if="tdxPicker.mode === 'air'" class="flex items-center gap-1.5">
-                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
-                <button type="button" @click="toggleTdxMapPick" class="tdx-icon-btn transition-colors" :class="tdxMapPickMode ? 'bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-300 ring-1 ring-sky-300 dark:ring-sky-700' : 'hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/30 dark:hover:text-sky-400'" :title="translate('Pick on map')">🧲</button>
+                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 dark:hover:bg-rose-900/30" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                <button type="button" @click="toggleTdxMapPick" class="tdx-icon-btn transition-colors" :class="tdxMapPickMode ? 'bg-sky-100 dark:bg-sky-900/50 ring-1 ring-sky-300 dark:ring-sky-700' : 'hover:bg-sky-50 dark:hover:bg-sky-900/30'" :title="translate('Pick on map')">🧲</button>
                 <div class="relative flex-1 min-w-0">
                     <input v-model="tdxPicker.airAirport" list="tdx-air-airport-list" type="text" :placeholder="translate('From')" @keydown.enter.prevent="applyTdxPickerAndSearch" class="tdx-input">
                     <button v-if="tdxPicker.airAirport" type="button" @click="tdxPicker.airAirport = ''" class="tdx-clear-btn">✖</button>
@@ -323,7 +319,7 @@
             </div>
             <div v-else-if="tdxPicker.mode === 'amenity'" class="space-y-1.5">
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 dark:hover:bg-rose-900/30" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                     <div class="flex shrink-0 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-md">
                         <button type="button" @click="tdxPicker.amenityScope = 'toilet'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.amenityScope === 'toilet' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">🚻 {{ translate('Restrooms') }}</button>
                         <button type="button" @click="tdxPicker.amenityScope = 'water'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.amenityScope === 'water' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">💧 {{ translate('Water Dispenser') }}</button>
@@ -340,7 +336,7 @@
             </div>
             <div v-else-if="tdxPicker.mode === 'road'" class="space-y-1.5">
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 dark:hover:bg-rose-900/30" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                     <div class="flex shrink-0 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-md">
                         <button type="button" @click="tdxPicker.roadScope = 'freeway'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.roadScope === 'freeway' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('Freeway') }}</button>
                         <button type="button" @click="tdxPicker.roadScope = 'highway'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.roadScope === 'highway' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('Highway') }}</button>
@@ -358,7 +354,7 @@
             </div>
             <div v-else-if="tdxPicker.mode === 'tourism'" class="space-y-1.5">
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 dark:hover:bg-rose-900/30" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                     <div class="flex shrink-0 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-md">
                         <button type="button" @click="tdxPicker.tourismScope = 'attraction'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.tourismScope === 'attraction' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">🏞️ {{ translate('Attractions') }}</button>
                         <button type="button" @click="tdxPicker.tourismScope = 'restaurant'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.tourismScope === 'restaurant' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">🍽️ {{ translate('Dining') }}</button>
@@ -376,7 +372,7 @@
             </div>
             <div v-else-if="tdxPicker.mode === 'ev'" class="space-y-1.5">
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 dark:hover:bg-rose-900/30" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                     <div class="flex shrink-0 bg-gray-200/80 dark:bg-gray-800 p-0.5 rounded-md">
                         <button type="button" @click="tdxPicker.evScope = 'city'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.evScope === 'city' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('City') }}</button>
                         <button type="button" @click="tdxPicker.evScope = 'freeway'" class="px-1.5 py-0.5 text-[11px] font-bold rounded transition-all" :class="tdxPicker.evScope === 'freeway' ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-gray-500 dark:text-gray-400'">{{ translate('Freeway') }}</button>
@@ -394,7 +390,7 @@
             </div>
             <div v-else-if="tdxPicker.mode === 'parking'" class="space-y-1.5">
                 <div class="flex items-center gap-1.5">
-                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                    <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 dark:hover:bg-rose-900/30" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                     <select v-model="tdxPicker.parkingCity" class="w-24 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
                         <option v-for="c in TDX_BUS_CITIES.filter(x => x.code !== 'InterCity' && x.code !== 'TaiwanTrip')" :key="'park-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
                     </select>
@@ -410,7 +406,7 @@
                 </div>
             </div>
             <div v-else class="flex items-center gap-1.5">
-                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
+                <button type="button" @click="locateNearestTdxOrigin" :disabled="tdxLocating" class="tdx-icon-btn hover:bg-rose-50 dark:hover:bg-rose-900/30" :title="translate('Nearest station')"><span :class="tdxLocating ? 'animate-spin' : ''">{{ tdxLocating ? '⏳' : '📍' }}</span></button>
                 <select v-model="tdxPicker.bikeCity" class="w-28 shrink-0 text-xs px-2 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-sky-500">
                     <option v-for="c in TDX_BUS_CITIES.filter(x => x.code !== 'InterCity' && x.code !== 'TaiwanTrip')" :key="'bike-c-' + c.code" :value="c.code">{{ isTdxZhLocale ? c.zh : c.en }}</option>
                 </select>
@@ -503,10 +499,8 @@
                         v-if="['thsr', 'tra', 'mrt', 'bus', 'air'].includes(tdxPicker.mode)"
                         type="button"
                         @click="toggleTdxMapPick"
-                        class="px-1.5 py-0.5 rounded font-bold transition-colors"
-                        :class="tdxMapPickMode
-                            ? 'bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 ring-1 ring-sky-300 dark:ring-sky-700'
-                            : 'bg-gray-200/80 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600'"
+                        class="px-1.5 py-0.5 rounded transition-colors"
+                        :class="tdxMapPickMode ? 'bg-sky-100 dark:bg-sky-900/50 ring-1 ring-sky-300 dark:ring-sky-700' : 'bg-gray-200/80 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600'"
                         :title="translate('Pick on map')"
                     >🧲</button>
                     <button

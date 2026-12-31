@@ -32,7 +32,7 @@
                     type="button"
                     @click.stop="requestGeoLocation"
                     :disabled="geoLoading"
-                    class="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100/80 hover:bg-amber-200/80 dark:bg-amber-900/40 dark:hover:bg-amber-800/60 text-amber-800 dark:text-amber-200 transition-colors shrink-0"
+                    class="ml-auto px-1.5 py-0.5 rounded text-[10px] bg-amber-100/80 hover:bg-amber-200/80 dark:bg-amber-900/40 dark:hover:bg-amber-800/60 transition-colors shrink-0"
                     :title="translate('Use current location')"
                 >{{ geoLoading ? '⏳' : '📍' }}</button>
             </div>
@@ -275,7 +275,7 @@
                         type="button"
                         @click.stop="requestGeoLocation"
                         :disabled="geoLoading"
-                        class="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 hover:bg-amber-100 dark:bg-amber-900/40 dark:hover:bg-amber-800/60 text-amber-800 dark:text-amber-200 border border-amber-200/60 dark:border-amber-800/40 transition-colors shrink-0"
+                        class="ml-auto px-1.5 py-0.5 rounded text-[10px] bg-amber-50 hover:bg-amber-100 dark:bg-amber-900/40 dark:hover:bg-amber-800/60 border border-amber-200/60 dark:border-amber-800/40 transition-colors shrink-0"
                         :title="translate('Use current location')"
                     >{{ geoLoading ? '⏳' : '📍' }}</button>
                 </div>

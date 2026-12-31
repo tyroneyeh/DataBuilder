@@ -157,14 +157,14 @@
                 type="button"
                 @click.stop="isCollapseFutureEnabled = !isCollapseFutureEnabled"
                 class="w-8 h-8 flex items-center justify-center rounded-full transition-all text-base"
-                :class="isCollapseFutureEnabled ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600'"
+                :class="isCollapseFutureEnabled ? 'bg-indigo-100 dark:bg-indigo-900/50' : 'bg-gray-50 dark:bg-gray-700 hover:bg-indigo-50 dark:hover:bg-gray-600'"
                 :data-tooltip="isCollapseFutureEnabled ? translate('Show future dates') : translate('Hide future dates')"
             >{{ isCollapseFutureEnabled ? '📵' : '📅' }}</button>
             <button
                 type="button"
                 @click.stop="toggleChartPrivacy"
                 class="w-8 h-8 flex items-center justify-center rounded-full transition-all text-base"
-                :class="isChartPrivacyMode ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600'"
+                :class="isChartPrivacyMode ? 'bg-indigo-100 dark:bg-indigo-900/50' : 'bg-gray-50 dark:bg-gray-700 hover:bg-indigo-50 dark:hover:bg-gray-600'"
                 :data-tooltip="isChartPrivacyMode ? translate('Show chart amounts') : translate('Hide chart amounts')"
             >{{ isChartPrivacyMode ? '🙈' : '👁️' }}</button>
             <div class="panel-chevron">
@@ -190,17 +190,14 @@
             v-if="columns.length > 0 && !isCurrentWorkspaceLocked"
             type="button"
             @click.stop="openReplaceModal()"
-            class="px-2 py-0.5 rounded-full text-xs font-bold transition-colors leading-none outline-none shrink-0 bg-gray-100 text-gray-600 hover:bg-sky-50 hover:text-sky-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-sky-900/40 dark:hover:text-sky-300"
+            class="pr-4 rounded-full transition-colors leading-none outline-none shrink-0"
             :data-tooltip="translate('Find & Replace') + ' (Ctrl+H)'"
         >🔎</button>
         <button
             v-if="columns.length > 0 && !isCurrentWorkspaceLocked"
             type="button"
             @click.stop="isTableViewModalOpen = true"
-            class="sm:hidden relative px-2 py-0.5 rounded-full text-xs font-bold transition-colors leading-none outline-none shrink-0"
-            :class="hasActiveTableViewFilter
-                ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300'
-                : 'bg-gray-100 text-gray-600 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-gray-700 dark:text-gray-300'"
+            class="sm:hidden relative pr-4 rounded-full transition-colors leading-none outline-none shrink-0"
             :data-tooltip="translate('Table Display & Sort')"
         >⇅<span v-if="hasActiveTableViewFilter" class="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-indigo-500"></span></button>
         <div class="panel-chevron">
@@ -269,14 +266,14 @@
                             type="button"
                             @pointerdown.stop
                             @click.stop="refreshStockColumn(col)"
-                            class="shrink-0 ml-0.5 text-xs text-emerald-500 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 transition-colors"
+                            class="shrink-0 ml-0.5 text-xs transition-colors"
                             :data-tooltip="translate('Refresh stock prices')"
                         >{{ stockLoading ? '⏳' : '🔄' }}</button>
                         <button v-else-if="!isPrinting && col.type === 'translate' && !isBrowserTranslatorSupported && canGoogleSheetsTranslate"
                             type="button"
                             @pointerdown.stop
                             @click.stop="translateViaGoogleSheets(col, { forceAll: true, interactive: true })"
-                            class="shrink-0 ml-0.5 text-xs text-indigo-500 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
+                            class="shrink-0 ml-0.5 text-xs transition-colors"
                             :data-tooltip="translate('Translate via Google Sheets')"
                         >{{ isSheetsTranslating ? '⏳' : '🔄' }}</button>
                         <template v-else-if="!isPrinting && col.type === 'ai'">
@@ -284,14 +281,14 @@
                                 type="button"
                                 @pointerdown.stop
                                 @click.stop="openAiPromptModal(col)"
-                                class="shrink-0 ml-0.5 text-xs text-purple-500 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 transition-colors"
+                                class="shrink-0 ml-0.5 text-xs transition-colors"
                                 :data-tooltip="translate('Edit AI prompt')"
                             >✏️</button>
                             <button
                                 type="button"
                                 @pointerdown.stop
                                 @click.stop="runAiColumn(col, { force: true, interactive: true })"
-                                class="shrink-0 ml-0.5 text-xs text-purple-500 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 transition-colors"
+                                class="shrink-0 ml-0.5 text-xs transition-colors"
                                 :data-tooltip="translate('Run AI')"
                             >{{ aiRunningColumns[col.id] ? '⏳' : '🔄' }}</button>
                         </template>
@@ -299,7 +296,7 @@
                             type="button"
                             @pointerdown.stop
                             @click.stop="refreshWeatherColumn(col, { force: true, interactive: true })"
-                            class="shrink-0 ml-0.5 text-xs text-sky-500 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300 transition-colors"
+                            class="shrink-0 ml-0.5 text-xs transition-colors"
                             :data-tooltip="translate('Fetch weather')"
                         >{{ weatherRunningColumns[col.id] ? '⏳' : '🔄' }}</button>
                         <template v-else-if="!isPrinting && col.type === 'answer'">
@@ -307,7 +304,7 @@
                                 type="button"
                                 @pointerdown.stop
                                 @click.stop="toggleAnswerExamReveal(col.id)"
-                                class="shrink-0 ml-0.5 text-xs px-1.5 py-0.5 rounded bg-fuchsia-100 hover:bg-fuchsia-200 dark:bg-fuchsia-900/40 dark:hover:bg-fuchsia-800/60 text-fuchsia-700 dark:text-fuchsia-300 font-semibold transition-colors"
+                                class="shrink-0 ml-0.5 text-xs px-1.5 py-0.5 rounded bg-fuchsia-100 hover:bg-fuchsia-200 dark:bg-fuchsia-900/40 dark:hover:bg-fuchsia-800/60 transition-colors"
                                 :data-tooltip="answerExamRevealed[col.id] ? translate('Hide Answers') : translate('Submit & Grade')"
                             >{{ answerExamRevealed[col.id] ? '🙈' : '📝' }}</button>
                             <button type="button"
@@ -320,7 +317,7 @@
                                 type="button"
                                 @pointerdown.stop
                                 @click.stop="openAnswerWorkspace(col)"
-                                class="shrink-0 ml-0.5 text-xs text-fuchsia-500 hover:text-fuchsia-700 dark:text-fuchsia-400 dark:hover:text-fuchsia-300 transition-colors"
+                                class="shrink-0 ml-0.5 text-xs transition-colors"
                                 :data-tooltip="`${translate('Open Answer Workspace')}: ${col.answerWorkspace}`"
                             >📂</button>
                         </template>
@@ -328,7 +325,7 @@
                             type="button"
                             @pointerdown.stop
                             @click.stop="openLookupWorkspace(col)"
-                            class="shrink-0 ml-0.5 text-xs text-orange-500 hover:text-orange-700 dark:text-orange-400 dark:hover:text-orange-300 transition-colors"
+                            class="shrink-0 ml-0.5 text-xs transition-colors"
                             :data-tooltip="`${translate('Open Lookup Workspace')}: ${col.lookupWorkspace}`"
                         >📂</button>
                         <template v-else-if="!isPrinting && col.type === 'timer'">
@@ -384,9 +381,6 @@
                             @pointerdown.stop
                             @click.stop="openLotteryModal(col, null, lotteryCheckByCol[col.id] ? 'check' : 'draws')"
                             class="shrink-0 ml-0.5 text-xs leading-none transition-colors"
-                            :class="lotteryCheckByCol[col.id]
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300'"
                             :data-tooltip="translate('Taiwan Lottery')"
                         >🎱</button>
                     </div>
@@ -438,13 +432,13 @@
                         type="button"
                         @pointerdown.stop
                         @click.stop="openRecurringModal(row)"
-                        class="ml-1 text-xs text-emerald-600 dark:text-emerald-400 hover:scale-110 transition-transform"
+                        class="ml-1 text-xs hover:scale-110 transition-transform"
                         :data-tooltip="getRecurringTooltip(row)">🔁</button>
                     <button v-else-if="!isPrinting && row.recurringEventId"
                         type="button"
                         @pointerdown.stop
                         @click.stop="openGcalRecurringScopeModal(row)"
-                        class="ml-1 text-xs text-sky-600 dark:text-sky-400 hover:scale-110 transition-transform"
+                        class="ml-1 text-xs hover:scale-110 transition-transform"
                         :data-tooltip="translate('Recurring Google Calendar event')">🔁</button>
                 </td>
 
@@ -530,7 +524,7 @@
                                     type="button"
                                     @click.stop="handleTranslateCellClick(row, col)"
                                     class="absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded transition-opacity text-xs cursor-pointer"
-                                    :class="translatePendingGesture[`${row.id}-${col.id}`] || !row[col.id] ? 'opacity-100 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40' : 'opacity-40 sm:opacity-0 group-hover/cell:opacity-100 focus:opacity-100 text-indigo-500 hover:bg-indigo-100 dark:hover:bg-indigo-800/50'"
+                                    :class="translatePendingGesture[`${row.id}-${col.id}`] || !row[col.id] ? 'opacity-100 hover:bg-amber-100 dark:hover:bg-amber-900/40' : 'opacity-40 sm:opacity-0 group-hover/cell:opacity-100 focus:opacity-100 hover:bg-indigo-100 dark:hover:bg-indigo-800/50'"
                                     :data-tooltip="!isBrowserTranslatorSupported && canGoogleSheetsTranslate ? translate('Translate via Google Sheets') : translate('Click to translate')"
                                 >🌐</button>
                                 <button
@@ -576,7 +570,7 @@
                                     type="button"
                                     @click.stop="handleAiCellClick(row, col)"
                                     class="absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded transition-opacity text-xs cursor-pointer"
-                                    :class="translatePendingGesture[`${row.id}-${col.id}`] || !row[col.id] || /^=AI\(/i.test(String(row[col.id])) ? 'opacity-100 text-purple-600 dark:text-purple-400 hover:bg-purple-100 dark:hover:bg-purple-900/40' : 'opacity-40 sm:opacity-0 group-hover/cell:opacity-100 focus:opacity-100 text-purple-500 hover:bg-purple-100 dark:hover:bg-purple-800/50'"
+                                    :class="translatePendingGesture[`${row.id}-${col.id}`] || !row[col.id] || /^=AI\(/i.test(String(row[col.id])) ? 'opacity-100 hover:bg-purple-100 dark:hover:bg-purple-900/40' : 'opacity-40 sm:opacity-0 group-hover/cell:opacity-100 focus:opacity-100 hover:bg-purple-100 dark:hover:bg-purple-800/50'"
                                     :data-tooltip="translate('Run AI')"
                                 >✨</button>
                                 <button
@@ -689,7 +683,7 @@
                                     tabindex="-1"
                                     @click.stop="detectLocationForCell(row, col)"
                                     class="absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded transition-opacity text-xs cursor-pointer"
-                                    :class="!row[col.id] ? 'opacity-100 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40' : 'opacity-50 sm:opacity-0 group-hover/cell:opacity-100 focus:opacity-100 text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/40'"
+                                    :class="!row[col.id] ? 'opacity-100 hover:bg-rose-100 dark:hover:bg-rose-900/40' : 'opacity-50 sm:opacity-0 group-hover/cell:opacity-100 focus:opacity-100 hover:bg-rose-100 dark:hover:bg-rose-900/40'"
                                     :data-tooltip="translate('Get current location')"
                                 >📍</button>
                             </template>
@@ -722,7 +716,7 @@
                                     tabindex="-1"
                                     @click.stop="fetchWeatherForCell(row, col, { force: true, interactive: true })"
                                     class="absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded transition-opacity text-xs cursor-pointer"
-                                    :class="!row[col.id] ? 'opacity-100 text-sky-600 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-900/40' : 'opacity-50 sm:opacity-0 group-hover/cell:opacity-100 focus:opacity-100 text-sky-500 hover:bg-sky-100 dark:hover:bg-sky-900/40'"
+                                    :class="!row[col.id] ? 'opacity-100 hover:bg-sky-100 dark:hover:bg-sky-900/40' : 'opacity-50 sm:opacity-0 group-hover/cell:opacity-100 focus:opacity-100 hover:bg-sky-100 dark:hover:bg-sky-900/40'"
                                     :data-tooltip="translate('Fetch weather')"
                                 >🌤️</button>
                             </template>
@@ -844,7 +838,7 @@
                                 tabindex="-1"
                                 @click.stop="fetchLatestLotteryForRow(row, col)"
                                 :disabled="lotteryFetchingCell === `${row.id}-${col.id}`"
-                                class="shrink-0 w-6 h-6 rounded-md text-xs flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 sm:opacity-0 sm:group-hover/arr:opacity-100 sm:focus-within:opacity-100 transition-opacity disabled:opacity-60"
+                                class="shrink-0 w-6 h-6 rounded-md text-xs flex items-center justify-center hover:bg-emerald-100 dark:hover:bg-emerald-900/40 sm:opacity-0 sm:group-hover/arr:opacity-100 sm:focus-within:opacity-100 transition-opacity disabled:opacity-60"
                                 :data-tooltip="translate('Fetch Latest Draw')"
                             >{{ lotteryFetchingCell === `${row.id}-${col.id}` ? '⏳' : '🎱' }}</button>
                             <button
@@ -852,7 +846,7 @@
                                 type="button"
                                 tabindex="-1"
                                 @click.stop="generateLotteryForRow(row, col)"
-                                class="shrink-0 w-6 h-6 rounded-md text-xs flex items-center justify-center text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40 sm:opacity-0 sm:group-hover/arr:opacity-100 sm:focus-within:opacity-100 transition-opacity"
+                                class="shrink-0 w-6 h-6 rounded-md text-xs flex items-center justify-center hover:bg-amber-100 dark:hover:bg-amber-900/40 sm:opacity-0 sm:group-hover/arr:opacity-100 sm:focus-within:opacity-100 transition-opacity"
                                 :data-tooltip="translate('Random Pick')"
                             >🎲</button>
                         </template>
@@ -1364,7 +1358,7 @@
                                 type="button" tabindex="-1"
                                 @click.stop="openBookInfoModal(row, col)"
                                 class="shrink-0 flex items-center justify-center w-6 h-6 rounded transition-colors sm:absolute sm:top-1/2 sm:-translate-y-1/2 sm:right-0"
-                                :class="row[col.id] ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40' : 'text-gray-300 dark:text-gray-600'"
+                                :class="row[col.id] ? 'hover:bg-amber-100 dark:hover:bg-amber-900/40' : ''"
                                 :data-tooltip="translate('Book Info')"
                             >📖</button>
                             <div v-if="!isPrinting && col.type === 'number'" class="sm:absolute justify-center items-center opacity-100 sm:opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity shrink-0 flex z-10">
@@ -1412,13 +1406,13 @@
                         type="button"
                         @pointerdown.stop
                         @click.stop="openRecurringModal(row)"
-                        class="ml-1 text-xs text-emerald-600 dark:text-emerald-400 hover:scale-110 transition-transform"
+                        class="ml-1 text-xs hover:scale-110 transition-transform"
                         :data-tooltip="getRecurringTooltip(row)">🔁</button>
                     <button v-else-if="!isPrinting && row.recurringEventId"
                         type="button"
                         @pointerdown.stop
                         @click.stop="openGcalRecurringScopeModal(row)"
-                        class="ml-1 text-xs text-sky-600 dark:text-sky-400 hover:scale-110 transition-transform"
+                        class="ml-1 text-xs hover:scale-110 transition-transform"
                         :data-tooltip="translate('Recurring Google Calendar event')">🔁</button>
                 </td>
                 <td v-if="columns.length > 0" class="hidden print:table-cell left-0 z-10 print:static bg-blue-50/80 dark:bg-indigo-900/40 print:bg-transparent border sm:border print:border border-gray-300 dark:border-gray-700"><input type="text" v-model="row.label" @change="onDataEdited('rows')" @click="speakFeedback($event.target.value)" class="w-full min-w-0 text-right truncate bg-transparent outline-none focus:border-blue-500 p-2 text-base print:py-0 print:text-sm text-gray-800 dark:text-white dark:placeholder-gray-500"></td>
@@ -1562,7 +1556,7 @@
                         <button @click="addRow()" class="flex-1 h-full min-h-[50px] sm:min-h-[40px] text-left pl-4 focus:outline-none outline-none">
                             <span v-if="columns.length" class="text-base sm:text-sm text-gray-500 dark:text-gray-400 font-medium hover:text-gray-700 dark:hover:text-gray-200 transition-colors">← {{ translate('Click to add a row') }}</span>
                         </button>
-                        <button type="button" @click.stop="pasteRowFromClipboard" class="px-3 h-full min-h-[50px] sm:min-h-[40px] text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-colors shrink-0 flex items-center justify-center focus:outline-none outline-none" :data-tooltip="translate('Paste to add a row')">📋</button>
+                        <button type="button" @click.stop="pasteRowFromClipboard" class="px-3 h-full min-h-[50px] sm:min-h-[40px] hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-colors shrink-0 flex items-center justify-center focus:outline-none outline-none" :data-tooltip="translate('Paste to add a row')">📋</button>
                     </div>
                 </td>
             </tr>

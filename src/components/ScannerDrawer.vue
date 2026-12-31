@@ -32,11 +32,11 @@
             <div class="flex flex-col gap-3 mt-3 *:py-3.5 *:rounded-xl *:font-bold *:active:scale-95 *:transition-all *:flex *:items-center *:justify-center *:gap-2 *:focus:outline-none">
                 <button
                     @click="triggerQRFileUpload"
-                    class="flex-1 bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-200 dark:hover:bg-gray-600"
+                    class="flex-1 bg-gray-100 dark:bg-gray-700 shadow-sm hover:bg-gray-200 dark:hover:bg-gray-600"
                 >🖼️</button>
                 <button
                     @click="openScanner"
-                    class="flex-[2] bg-indigo-600 text-white shadow-md hover:bg-indigo-700 hover:shadow-lg"
+                    class="flex-[2] bg-indigo-600 shadow-md hover:bg-indigo-700 hover:shadow-lg"
                 >🚀</button>
             </div>
         </div>
@@ -64,7 +64,7 @@
                     📷 {{ translate('Point camera at a TY-DB share QR code') }}
                 </template>
             </span>
-            <button type="button" @click="triggerQRFileUpload" class="shrink-0 px-2 py-1 rounded-lg bg-white dark:bg-gray-800 border border-indigo-200 dark:border-indigo-700 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-800/60 transition-colors" :title="translate('Scan from image')">🖼️</button>
+            <button type="button" @click="triggerQRFileUpload" class="shrink-0 px-2 py-1 rounded-lg bg-white dark:bg-gray-800 border border-indigo-200 dark:border-indigo-700 text-xs hover:bg-indigo-100 dark:hover:bg-indigo-800/60 transition-colors" :title="translate('Scan from image')">🖼️</button>
         </div>
         <div v-show="isScannerOpen" class="relative w-full rounded-xl overflow-hidden bg-black shadow-inner border border-gray-200 dark:border-gray-700 mt-2" :class="scanningTarget?.mode === 'qrImport' ? 'h-[50vh]' : 'h-[30vh]'">
             <div class="absolute top-1/2 left-0 w-full transform -translate-y-1/2">

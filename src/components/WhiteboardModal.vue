@@ -29,10 +29,8 @@
                         <button
                             type="button"
                             @click="activeTool = 'select'; shapeMenuOpen = false; brushMenuOpen = false"
-                            class="px-2 py-1 rounded-md font-medium transition-all"
-                            :class="activeTool === 'select'
-                                ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
-                                : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
+                            class="px-2 py-1 rounded-md transition-all"
+                            :class="activeTool === 'select' ? 'bg-white dark:bg-gray-600 shadow-xs' : ''"
                             :title="translate('Select')"
                         >👆</button>
                         <div class="relative">
@@ -121,7 +119,7 @@
                         <button
                             type="button"
                             @click="triggerImagePicker"
-                            class="px-2 py-1 rounded-md font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-all"
+                            class="px-2 py-1 rounded-md transition-all"
                             :title="translate('Photo')"
                         >🖼️</button>
                     </div>
@@ -182,7 +180,7 @@
                         v-if="selectedId"
                         type="button"
                         @click="duplicateSelected"
-                        class="px-2 py-1 text-xs font-medium rounded border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 transition-colors"
+                        class="px-2 py-1 text-xs rounded border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-900/30 hover:bg-sky-100 dark:hover:bg-sky-900/50 transition-colors"
                         :title="translate('Duplicate')"
                     >📋</button>
                     <button
@@ -222,19 +220,15 @@
                         type="button"
                         @click="clearBoard"
                         :disabled="!items.length"
-                        class="px-2 py-1 text-xs font-medium rounded border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 disabled:opacity-40 transition-colors"
+                        class="px-2 py-1 text-xs rounded border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/30 hover:bg-rose-100 dark:hover:bg-rose-900/50 disabled:opacity-40 transition-colors"
                         :title="translate('Clear')"
                     >🗑️</button>
                     <div class="relative">
                         <button
                             type="button"
                             @click.stop="exportMenuOpen = !exportMenuOpen; shapeMenuOpen = false; toolbarMenuOpen = false"
-                            class="px-2 py-1 text-xs font-bold rounded border transition-colors"
-                            :class="pngCopied
-                                ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
-                                : (exportMenuOpen
-                                    ? 'border-sky-400 bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300'
-                                    : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600')"
+                            class="px-2 py-1 text-xs rounded border transition-colors"
+                            :class="pngCopied ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-900/40' : (exportMenuOpen ? 'border-sky-400 bg-sky-50 dark:bg-sky-900/40' : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600')"
                             title="PNG"
                         >{{ pngCopied ? '✅' : '💾' }}</button>
                         <div
@@ -273,10 +267,8 @@
                         <button
                             type="button"
                             @click="activeTool = 'select'; shapeMenuOpen = false; brushMenuOpen = false; toolbarMenuOpen = false"
-                            class="px-2 py-1 rounded-md font-medium transition-all"
-                            :class="activeTool === 'select'
-                                ? 'bg-white dark:bg-gray-600 text-sky-600 dark:text-sky-300 shadow-xs'
-                                : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
+                            class="px-2 py-1 rounded-md transition-all"
+                            :class="activeTool === 'select' ? 'bg-white dark:bg-gray-600 shadow-xs' : ''"
                             :title="translate('Select')"
                         >👆</button>
                         <div class="relative">
@@ -365,7 +357,7 @@
                         <button
                             type="button"
                             @click="toolbarMenuOpen = false; triggerImagePicker()"
-                            class="px-2 py-1 rounded-md font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-all"
+                            class="px-2 py-1 rounded-md transition-all"
                             :title="translate('Photo')"
                         >🖼️</button>
                     </div>

@@ -379,7 +379,7 @@
                 v-if="filteredRows.length > 0"
                 type="button"
                 @click.stop="pickRandomRow"
-                class="flex items-center justify-center gap-1 text-sm sm:text-xs font-bold text-amber-700 hover:text-amber-800 dark:text-amber-300 dark:hover:text-amber-200 transition-colors px-3 py-2 sm:py-1.5 bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 rounded-md border border-amber-200 dark:border-amber-800 shadow-sm active:scale-95 flex-1 sm:flex-initial"
+                class="flex items-center justify-center gap-1 text-sm sm:text-xs transition-colors px-3 py-2 sm:py-1.5 bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 rounded-md border border-amber-200 dark:border-amber-800 shadow-sm active:scale-95 flex-1 sm:flex-initial"
                 :data-tooltip="translate('Random Pick')"
                 :title="translate('Random Pick')"
             ><span :class="isRandomPicking ? 'inline-block animate-spin' : 'inline-block'">🎲</span></button>

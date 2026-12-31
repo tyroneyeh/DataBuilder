@@ -50,14 +50,14 @@
                 type="button"
                 @click.stop="isCollapseFutureEnabled = !isCollapseFutureEnabled"
                 class="w-8 h-8 flex items-center justify-center rounded-full transition-all text-base"
-                :class="isCollapseFutureEnabled ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600'"
+                :class="isCollapseFutureEnabled ? 'bg-indigo-100 dark:bg-indigo-900/50' : 'bg-gray-50 dark:bg-gray-700 hover:bg-indigo-50 dark:hover:bg-gray-600'"
                 :data-tooltip="isCollapseFutureEnabled ? translate('Show future dates') : translate('Hide future dates')"
             >{{ isCollapseFutureEnabled ? '📵' : '📅' }}</button>
             <button v-if="!isPrinting"
                 type="button"
                 @click.stop="toggleChartPrivacy"
                 class="w-8 h-8 flex items-center justify-center rounded-full transition-all text-base"
-                :class="isChartPrivacyMode ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600'"
+                :class="isChartPrivacyMode ? 'bg-indigo-100 dark:bg-indigo-900/50' : 'bg-gray-50 dark:bg-gray-700 hover:bg-indigo-50 dark:hover:bg-gray-600'"
                 :data-tooltip="isChartPrivacyMode ? translate('Show chart amounts') : translate('Hide chart amounts')"
             >{{ isChartPrivacyMode ? '🙈' : '👁️' }}</button>
             <div class="panel-chevron">

@@ -28,7 +28,7 @@
                 type="button"
                 @click="toggleStandbyMap"
                 class="w-9 h-9 rounded-full flex items-center justify-center text-sm transition-colors"
-                :class="mapOpen ? 'bg-sky-500/25 text-sky-300 hover:bg-sky-500/35' : 'text-gray-400 hover:text-white hover:bg-white/10'"
+                :class="mapOpen ? 'bg-sky-500/25 hover:bg-sky-500/35' : 'hover:bg-white/10'"
                 :title="translate('Route map')"
                 :data-tooltip="translate('Route map')"
             >🗺️</button>
@@ -59,7 +59,7 @@
                 type="button"
                 :disabled="modal.loading"
                 @click="$emit('refresh')"
-                class="w-9 h-9 rounded-full flex items-center justify-center text-sm text-gray-400 hover:text-white hover:bg-white/10 disabled:opacity-50 transition-colors"
+                class="w-9 h-9 rounded-full flex items-center justify-center text-sm hover:bg-white/10 disabled:opacity-50 transition-colors"
                 :title="translate('Refresh')"
                 :data-tooltip="translate('Refresh')"
             ><span :class="modal.loading ? 'inline-block animate-spin' : ''">🔄</span></button>
@@ -67,7 +67,7 @@
                 type="button"
                 @click="standbyLocked = !standbyLocked"
                 class="w-9 h-9 rounded-full flex items-center justify-center text-sm transition-colors"
-                :class="standbyLocked ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30' : 'text-gray-400 hover:text-white hover:bg-white/10'"
+                :class="standbyLocked ? 'bg-amber-500/20 hover:bg-amber-500/30' : 'hover:bg-white/10'"
                 :title="standbyLocked ? translate('Unlock standby') : translate('Lock standby')"
                 :data-tooltip="standbyLocked ? translate('Unlock standby') : translate('Lock standby')"
             >{{ standbyLocked ? '🔒' : '🔓' }}</button>
@@ -241,14 +241,14 @@
                     v-if="livePrimaryVehicle"
                     type="button"
                     @click="focusLiveVehicleOnMap"
-                    class="w-7 h-7 rounded-lg flex items-center justify-center bg-gray-800 hover:bg-gray-700 text-gray-200 transition-colors"
+                    class="w-7 h-7 rounded-lg flex items-center justify-center bg-gray-800 hover:bg-gray-700 transition-colors"
                     :title="translate('Center on train')"
                 >🎯</button>
                 <button
                     type="button"
                     :disabled="mapLoading"
                     @click="refreshStandbyMap(false)"
-                    class="w-7 h-7 rounded-lg flex items-center justify-center bg-gray-800 hover:bg-gray-700 text-gray-200 disabled:opacity-50 transition-colors"
+                    class="w-7 h-7 rounded-lg flex items-center justify-center bg-gray-800 hover:bg-gray-700 disabled:opacity-50 transition-colors"
                     :title="translate('Refresh')"
                 ><span :class="mapLoading ? 'inline-block animate-spin' : ''">🔄</span></button>
                 <button

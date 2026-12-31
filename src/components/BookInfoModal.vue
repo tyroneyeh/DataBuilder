@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between px-4 pt-4 pb-2">
             <h3 class="text-sm font-bold text-gray-900 dark:text-white truncate">📖 {{ modal.isbn }}</h3>
             <div class="flex items-center gap-1 shrink-0">
-                <button v-if="modal.info" type="button" @click="$emit('speak')" class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600" :title="translate('Read aloud')">🔊</button>
+                <button v-if="modal.info" type="button" @click="$emit('speak')" class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600" :title="translate('Read aloud')">🔊</button>
                 <button type="button" @click="$emit('close')" class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600">✕</button>
             </div>
         </div>
