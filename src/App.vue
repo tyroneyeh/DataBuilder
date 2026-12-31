@@ -2340,39 +2340,7 @@
 </template>
 <OnboardingTour v-if="onboardingTour.isOpen" :tour="onboardingTour" :steps="onboardingTourSteps" :is-printing="isPrinting" @close="closeOnboardingTour" @prev="prevOnboardingStep" @next="nextOnboardingStep" />
 <SamplePickerModal v-if="samplePickerModal.isOpen" :modal="samplePickerModal" :lang="currentLanguage" @confirm="confirmSamplePicker" @skip="skipSamplePicker" />
-<div v-if="gcalRecurringScopeModal.isOpen"
-    class="fixed inset-0 bg-black/50 z-[115] flex items-center justify-center p-4"
-    @click.self="gcalRecurringScopeModal.isOpen = false">
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-sm p-5">
-        <h3 class="text-base font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-            <span>🔁</span>
-            <span>{{ translate('Recurring Google Calendar event') }}</span>
-        </h3>
-        <div v-if="gcalRecurringScopeModal.title" class="mt-1.5 text-sm font-semibold text-sky-700 dark:text-sky-300 truncate">
-            {{ gcalRecurringScopeModal.title }}
-        </div>
-        <p class="text-xs text-gray-500 dark:text-gray-300 mt-2 leading-relaxed">
-            {{ translate('Choose whether to apply your edits to this occurrence only or all events in this recurring series ({count} local rows).').replace('{count}', String(gcalRecurringScopeModal.count)) }}
-        </p>
-        <div class="mt-4 flex flex-col gap-2">
-            <button
-                type="button"
-                @click="applyGcalRecurringScope('single')"
-                class="w-full px-3 py-2 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white transition-colors"
-            >📌 {{ translate('This event only') }}</button>
-            <button
-                type="button"
-                @click="applyGcalRecurringScope('series')"
-                class="w-full px-3 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
-            >🔁 {{ translate('All events in series') }}</button>
-            <button
-                type="button"
-                @click="gcalRecurringScopeModal.isOpen = false"
-                class="w-full px-3 py-2 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 transition-colors"
-            >{{ translate('Cancel') }}</button>
-        </div>
-    </div>
-</div>
+<GcalRecurringScopeModal v-if="gcalRecurringScopeModal.isOpen" :modal="gcalRecurringScopeModal" @apply="applyGcalRecurringScope" @close="gcalRecurringScopeModal.isOpen = false" />
 <DailyAlmanacModal v-if="dailyAlmanacModal.isOpen" :modal="dailyAlmanacModal" :daily-enabled="showDailyAlmanac" @update:daily-enabled="showDailyAlmanac = $event" @close="closeDailyAlmanacModal" @select-date="selectDailyAlmanacDate" />
 <ConfirmModal v-if="confirmModal.isOpen" ref="confirmModalRef" :modal="confirmModal" @ok="onConfirmOk" @cancel="onConfirmCancel" />
 <WorkspaceModal v-if="workspaceModal.isOpen" ref="workspaceModalRef" :modal="workspaceModal" @submit="submitWorkspaceModal" @close="closeWorkspaceModal" />
@@ -2381,83 +2349,7 @@
 <CellTextModal v-if="cellTextModal.isOpen" ref="cellTextModalRef" :modal="cellTextModal" :row-index="cellTextModalRowIndex" :photos="cellTextModalPhotos" :answer-eval="cellTextModalAnswerEval" :timer-info="cellTextModalTimerInfo" :speaking="isCellTextSpeaking" :can-navigate="canNavigateCellTextModal" :auto-read="columnReadAloud.active" @save="saveCellTextModal" @close="closeCellTextModal" @navigate="navigateCellTextModal" @speak="speakCellTextModal" @copy="copyCellTextModal" @view-photo="viewPhoto" @unlock-password="unlockModalPassword" @toggle-auto-read="onToggleColumnReadAloud" @toggle-read-both="toggleCellTextModalReadBoth" @select-answer="selectCellTextModalAnswer" :typing-rate="voiceSettings.rate" :speech-progress="cellTextSpeechProgress" />
 <CalculatorModal v-if="calculatorModal.isOpen" :modal="calculatorModal" @save="saveCalculatorModal" @close="closeCalculatorModal" />
 <LotteryModal v-if="lotteryModal.isOpen" :modal="lotteryModal" :rows="filteredRows" :active-check-draw="lotteryCheckByCol[lotteryModal.colId] || null" @close="closeLotteryModal" @fill-row="fillRowFromLottery" @import-draws="importLotteryDraws" @apply-check="applyLotteryCheck" />
-<div v-if="isTableViewModalOpen"
-    class="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
-    @click.self="isTableViewModalOpen = false">
-    <div class="bg-white dark:bg-gray-800 rounded-t-2xl sm:rounded-xl shadow-2xl w-full sm:max-w-sm max-h-[85vh] flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
-        <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-100 dark:border-gray-700 shrink-0">
-            <h3 class="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-                <span>⋯</span>
-                <span>{{ translate('Table Display & Sort') }}</span>
-            </h3>
-            <button type="button" @click="isTableViewModalOpen = false"
-                class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600 shrink-0">✕</button>
-        </div>
-        <div class="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-4">
-            <div class="space-y-1.5">
-                <div class="text-xs font-bold text-gray-600 dark:text-gray-300">{{ translate('Sort By') }}</div>
-                <div class="flex items-center gap-1.5">
-                    <select v-model="tableSort.colId"
-                        class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-xs text-gray-800 dark:text-gray-100 outline-none focus:border-indigo-500">
-                        <option value="">{{ translate('Default Order') }}</option>
-                        <option v-for="col in columns" :key="'sort-' + col.id" :value="col.id">{{ col.label }}</option>
-                    </select>
-                    <button type="button" :disabled="!tableSort.colId"
-                        @click="tableSort.dir = 'asc'"
-                        class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors disabled:opacity-40"
-                        :class="tableSort.colId && tableSort.dir === 'asc'
-                            ? 'bg-indigo-500 text-white border-indigo-500'
-                            : 'bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'">
-                        ↑ {{ translate('Ascending') }}
-                    </button>
-                    <button type="button" :disabled="!tableSort.colId"
-                        @click="tableSort.dir = 'desc'"
-                        class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors disabled:opacity-40"
-                        :class="tableSort.colId && tableSort.dir === 'desc'
-                            ? 'bg-indigo-500 text-white border-indigo-500'
-                            : 'bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'">
-                        ↓ {{ translate('Descending') }}
-                    </button>
-                </div>
-            </div>
-            <div class="space-y-1.5">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-gray-600 dark:text-gray-300">
-                        {{ translate('Visible Columns') }} ({{ columns.length - hiddenColumnIds.length }}/{{ columns.length }})
-                    </span>
-                    <button v-if="hiddenColumnIds.length > 0" type="button" @click="showAllColumns"
-                        class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
-                        {{ translate('Show All') }}
-                    </button>
-                </div>
-                <div class="space-y-1 max-h-56 overflow-y-auto pr-0.5">
-                    <label v-for="col in columns" :key="'vis-' + col.id"
-                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-gray-100 dark:border-gray-700/80 hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer select-none">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <input type="checkbox"
-                                :checked="!isColumnHidden(col.id)"
-                                @change="toggleColumnVisibility(col.id)"
-                                class="w-4 h-4 rounded accent-indigo-500 cursor-pointer shrink-0">
-                            <span class="text-xs font-medium text-gray-800 dark:text-gray-100 truncate">{{ col.label }}</span>
-                        </div>
-                        <span class="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">{{ col.type }}</span>
-                    </label>
-                </div>
-            </div>
-        </div>
-        <div class="px-4 py-2.5 border-t border-gray-100 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/30 flex items-center justify-between gap-2 shrink-0">
-            <button v-if="hasActiveTableViewFilter" type="button" @click="resetTableViewSettings"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
-                {{ translate('Reset') }}
-            </button>
-            <span v-else></span>
-            <button type="button" @click="isTableViewModalOpen = false"
-                class="px-4 py-1.5 rounded-lg text-xs font-bold bg-indigo-500 hover:bg-indigo-600 text-white active:scale-95 transition-all">
-                {{ translate('Done') }}
-            </button>
-        </div>
-    </div>
-</div>
+<TableViewModal v-if="isTableViewModalOpen" :is-open="isTableViewModalOpen" :columns="columns" :hidden-column-ids="hiddenColumnIds" :table-sort="tableSort" :has-active-filter="hasActiveTableViewFilter" @close="isTableViewModalOpen = false" @toggle-column="toggleColumnVisibility" @show-all="showAllColumns" @reset="resetTableViewSettings" />
 <ReplaceModal v-if="replaceModal.isOpen" :modal="replaceModal" :has-selection="Boolean(selectedBox)" :match-stats="replaceMatchStats" :active-index="replaceActiveIndex" @close="closeReplaceModal" @step="stepReplaceMatch" @replace-one="executeReplaceCurrent" @replace="executeReplaceAll" />
 <BookInfoModal v-if="bookInfoModal.isOpen" :modal="bookInfoModal" @close="closeBookInfoModal" @pick="selectBookResult" @load-more="loadMoreBookResults" @fill="fillBookInfoToCell" @speak="speakBookInfo" @back="backBookInfoResults" />
 <LocationPickerModal v-if="locationPickerModal.isOpen" :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" @search="searchLocationPlaces(false)" @load-more="searchLocationPlaces(true)" />
@@ -2596,6 +2488,8 @@ const TdxModal = defineAsyncComponent(() => import('./components/TdxModal.vue'))
 const TdxDepartureModal = defineAsyncComponent(() => import('./components/TdxDepartureModal.vue'))
 const LotteryModal = defineAsyncComponent(() => import('./components/LotteryModal.vue'))
 const ReplaceModal = defineAsyncComponent(() => import('./components/ReplaceModal.vue'))
+const GcalRecurringScopeModal = defineAsyncComponent(() => import('./components/GcalRecurringScopeModal.vue'))
+const TableViewModal = defineAsyncComponent(() => import('./components/TableViewModal.vue'))
 const SummaryPanel = defineAsyncComponent(() => import('./components/SummaryPanel.vue'))
 const BudgetPanel = defineAsyncComponent(() => import('./components/BudgetPanel.vue'))
 const FeaturesPanel = defineAsyncComponent(() => import('./components/FeaturesPanel.vue'))
@@ -2676,7 +2570,7 @@ const loadHtml5Qrcode = () => {
 }
 
 export default {
-    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, LotteryModal, ReplaceModal, BookInfoModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, DailyAlmanacModal, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
+    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, LotteryModal, ReplaceModal, GcalRecurringScopeModal, TableViewModal, BookInfoModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, DailyAlmanacModal, TdxModal, TdxDepartureModal, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
     directives: { barcode: barcodeDirective },
     setup() {
         const window = globalThis
