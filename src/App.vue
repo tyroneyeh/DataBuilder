@@ -470,7 +470,12 @@
                     @touchstart="handleCellTouchStart(windowStart + index, colIndex, $event)"
                     v-bind="getSelectionStyles(windowStart + index, colIndex)"
                     class="cursor-cell group/cell border-b sm:border print:border border-gray-100 sm:border-gray-300 dark:border-gray-700 px-4 sm:px-0 bg-white dark:bg-gray-800 print:bg-transparent group-hover:bg-gray-50 dark:group-hover:bg-gray-700/50 print:group-hover:bg-transparent transition-colors flex items-center justify-between sm:table-cell print:table-cell last:border-b-0 sm:last:border-b print:last:border-b"
-                    :class="col.type === 'answer' ? 'sm:w-px sm:max-w-[160px]' : ''">
+                    :class="[
+                        col.type === 'answer' ? 'sm:w-px sm:max-w-[160px]' : '',
+                        activeReplaceCell && activeReplaceCell.rowId === row.id && activeReplaceCell.colId === col.id
+                            ? 'ring-2 ring-inset ring-sky-500 !bg-sky-50 dark:!bg-sky-900/40'
+                            : ''
+                    ]">
 
                     <label v-if="!isPrinting"
                         @click.stop="handleMobileLabelClick($event, row, col)"
@@ -2453,7 +2458,7 @@
         </div>
     </div>
 </div>
-<ReplaceModal v-if="replaceModal.isOpen" :modal="replaceModal" :has-selection="Boolean(selectedBox)" :match-stats="replaceMatchStats" @close="closeReplaceModal" @replace="executeReplaceAll" />
+<ReplaceModal v-if="replaceModal.isOpen" :modal="replaceModal" :has-selection="Boolean(selectedBox)" :match-stats="replaceMatchStats" :active-index="replaceActiveIndex" @close="closeReplaceModal" @step="stepReplaceMatch" @replace-one="executeReplaceCurrent" @replace="executeReplaceAll" />
 <BookInfoModal v-if="bookInfoModal.isOpen" :modal="bookInfoModal" @close="closeBookInfoModal" @pick="selectBookResult" @load-more="loadMoreBookResults" @fill="fillBookInfoToCell" @speak="speakBookInfo" @back="backBookInfoResults" />
 <LocationPickerModal v-if="locationPickerModal.isOpen" :modal="locationPickerModal" @apply="applyPickedLocation" @close="closeLocationPickerModal" @search="searchLocationPlaces(false)" @load-more="searchLocationPlaces(true)" />
 <WhiteboardModal
@@ -4436,15 +4441,18 @@ export default {
             return { minRow: 0, maxRow: rowsList.length - 1, minCol: 0, maxCol: colsList.length - 1 }
         }
 
+        const replaceActiveIndex = ref(0)
+        const activeReplaceCell = ref(null)
+
         const replaceMatchStats = computed(() => {
-            if (!replaceModal.value.isOpen || !replaceModal.value.find) return { count: 0, error: '' }
+            if (!replaceModal.value.isOpen || !replaceModal.value.find) return { list: [], count: 0, error: '' }
             const { regex, error } = buildReplaceMatcher()
-            if (error || !regex) return { count: 0, error }
+            if (error || !regex) return { list: [], count: 0, error }
             const bounds = getReplaceTargetBounds()
-            if (!bounds) return { count: 0, error: '' }
+            if (!bounds) return { list: [], count: 0, error: '' }
             const rowsList = filteredRows.value
             const colsList = columns.value
-            let count = 0
+            const list = []
             for (let r = bounds.minRow; r <= bounds.maxRow; r++) {
                 const row = rowsList[r]
                 if (!row) continue
@@ -4454,15 +4462,70 @@ export default {
                     const val = row[col.id]
                     if (col.type === 'tags' || col.type === 'array') {
                         const arr = Array.isArray(val) ? val : []
-                        if (arr.some(item => { regex.lastIndex = 0; return regex.test(String(item ?? '')) })) count++
+                        if (arr.some(item => { regex.lastIndex = 0; return regex.test(String(item ?? '')) })) {
+                            list.push({ rowIndex: r, colIndex: c, rowId: row.id, colId: col.id })
+                        }
                     } else if (val !== null && val !== undefined && String(val) !== '') {
                         regex.lastIndex = 0
-                        if (regex.test(String(val))) count++
+                        if (regex.test(String(val))) {
+                            list.push({ rowIndex: r, colIndex: c, rowId: row.id, colId: col.id })
+                        }
                     }
                 }
             }
-            return { count, error: '' }
+            return { list, count: list.length, error: '' }
         })
+
+        const jumpToReplaceMatch = async (match) => {
+            if (!match) {
+                activeReplaceCell.value = null
+                return
+            }
+            activeReplaceCell.value = { rowId: match.rowId, colId: match.colId }
+            await jumpTableToRow(match.rowId)
+            await nextTick()
+            const td = tableContainer.value?.querySelector(`td[data-row-index="${match.rowIndex}"][data-col-index="${match.colIndex}"]`)
+            if (td) {
+                td.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' })
+            }
+        }
+
+        const stepReplaceMatch = (delta = 1) => {
+            const list = replaceMatchStats.value.list
+            if (!list.length) {
+                replaceActiveIndex.value = 0
+                activeReplaceCell.value = null
+                return
+            }
+            const next = ((replaceActiveIndex.value + delta) % list.length + list.length) % list.length
+            replaceActiveIndex.value = next
+            jumpToReplaceMatch(list[next])
+        }
+
+        watch(
+            () => [
+                replaceModal.value.isOpen,
+                replaceModal.value.find,
+                replaceModal.value.scope,
+                replaceModal.value.caseSensitive,
+                replaceModal.value.wholeCell,
+                replaceModal.value.useRegex
+            ],
+            ([open]) => {
+                if (!open) {
+                    activeReplaceCell.value = null
+                    replaceActiveIndex.value = 0
+                    return
+                }
+                const list = replaceMatchStats.value.list
+                replaceActiveIndex.value = 0
+                if (list.length) {
+                    jumpToReplaceMatch(list[0])
+                } else {
+                    activeReplaceCell.value = null
+                }
+            }
+        )
 
         const openReplaceModal = (preferredScope = null) => {
             if (isCurrentWorkspaceLocked.value) return
@@ -4475,6 +4538,63 @@ export default {
 
         const closeReplaceModal = () => {
             replaceModal.value.isOpen = false
+            activeReplaceCell.value = null
+        }
+
+        const replaceSingleMatchCell = (row, col, regex, rep) => {
+            if (!row || !col) return false
+            const val = row[col.id]
+            if (col.type === 'tags' || col.type === 'array') {
+                const arr = Array.isArray(val) ? val : []
+                let itemChanged = false
+                const nextArr = arr.map(item => {
+                    const s = String(item ?? '')
+                    regex.lastIndex = 0
+                    const next = s.replace(regex, rep)
+                    if (next !== s) itemChanged = true
+                    return next
+                }).filter(s => s.trim() !== '')
+                if (itemChanged) {
+                    row[col.id] = col.type === 'array' ? normalizeArrayValue(nextArr, col) : nextArr
+                    return true
+                }
+                return false
+            }
+            if (val !== null && val !== undefined && String(val) !== '') {
+                const s = String(val)
+                regex.lastIndex = 0
+                const next = s.replace(regex, rep)
+                if (next !== s) {
+                    row[col.id] = next
+                    return true
+                }
+            }
+            return false
+        }
+
+        const executeReplaceCurrent = () => {
+            const { regex, error } = buildReplaceMatcher()
+            if (error || !regex) return
+            const list = replaceMatchStats.value.list
+            if (!list.length) return
+            const idx = Math.min(replaceActiveIndex.value, list.length - 1)
+            const match = list[idx]
+            const row = filteredRows.value[match.rowIndex]
+            const col = columns.value[match.colIndex]
+            if (replaceSingleMatchCell(row, col, regex, replaceModal.value.replace)) {
+                onDataEdited('rows')
+                nextTick(() => {
+                    const nextList = replaceMatchStats.value.list
+                    if (!nextList.length) {
+                        replaceActiveIndex.value = 0
+                        activeReplaceCell.value = null
+                        return
+                    }
+                    const nextIdx = idx % nextList.length
+                    replaceActiveIndex.value = nextIdx
+                    jumpToReplaceMatch(nextList[nextIdx])
+                })
+            }
         }
 
         const executeReplaceAll = () => {
@@ -4492,30 +4612,7 @@ export default {
                 for (let c = bounds.minCol; c <= bounds.maxCol; c++) {
                     const col = colsList[c]
                     if (!col || isCalcType(col.type) || NON_REPLACEABLE_COL_TYPES.has(col.type)) continue
-                    const val = row[col.id]
-                    if (col.type === 'tags' || col.type === 'array') {
-                        const arr = Array.isArray(val) ? val : []
-                        let itemChanged = false
-                        const nextArr = arr.map(item => {
-                            const s = String(item ?? '')
-                            regex.lastIndex = 0
-                            const next = s.replace(regex, rep)
-                            if (next !== s) itemChanged = true
-                            return next
-                        }).filter(s => s.trim() !== '')
-                        if (itemChanged) {
-                            row[col.id] = col.type === 'array' ? normalizeArrayValue(nextArr, col) : nextArr
-                            changedCells++
-                        }
-                    } else if (val !== null && val !== undefined && String(val) !== '') {
-                        const s = String(val)
-                        regex.lastIndex = 0
-                        const next = s.replace(regex, rep)
-                        if (next !== s) {
-                            row[col.id] = next
-                            changedCells++
-                        }
-                    }
+                    if (replaceSingleMatchCell(row, col, regex, rep)) changedCells++
                 }
             }
             if (changedCells > 0) {
@@ -20277,8 +20374,12 @@ export default {
             isTableViewModalOpen,
             replaceModal,
             replaceMatchStats,
+            replaceActiveIndex,
+            activeReplaceCell,
+            stepReplaceMatch,
             openReplaceModal,
             closeReplaceModal,
+            executeReplaceCurrent,
             executeReplaceAll,
             hiddenColumnIds,
             tableSort,
