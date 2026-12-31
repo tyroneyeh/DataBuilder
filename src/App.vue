@@ -328,6 +328,16 @@
                             class="shrink-0 ml-0.5 text-xs transition-colors"
                             :data-tooltip="`${translate('Open Lookup Workspace')}: ${col.lookupWorkspace}`"
                         >📂</button>
+                        <template v-else-if="!isPrinting && col.type === 'location'">
+                            <button
+                                type="button"
+                                @pointerdown.stop
+                                @click.stop="refreshUserGeoPosition()"
+                                class="shrink-0 ml-0.5 text-xs transition-colors"
+                                :class="isRefreshingUserGeo ? 'animate-pulse text-rose-500' : 'text-rose-500/80 hover:text-rose-600 dark:text-rose-400'"
+                                :data-tooltip="translate('Update current location')"
+                            >🧭</button>
+                        </template>
                         <template v-else-if="!isPrinting && col.type === 'timer'">
                             <button
                                 type="button"
@@ -648,7 +658,7 @@
                     <div v-else-if="col.type === 'location'"
                         class="relative flex-1 min-w-0 sm:w-full sm:min-h-[32px] print:w-full rounded bg-rose-50/40 dark:bg-rose-900/20 print:bg-transparent min-h-[40px] flex items-center justify-end sm:justify-start print:justify-start">
                         <span v-if="isPrinting" class="w-full text-right sm:text-left text-gray-800 text-sm whitespace-pre-wrap print:!text-center">
-                            {{ row[col.id] || '' }}
+                            {{ row[col.id] || '' }}<span v-if="getLocationDistanceLabel(row, col)" class="ml-1 text-xs text-gray-500">({{ getLocationDistanceLabel(row, col) }})</span>
                         </span>
                         <template v-else>
                             <span v-if="locatingCells[`${row.id}-${col.id}`]" class="w-full px-2 py-2 sm:py-1 text-right sm:text-left text-xs text-rose-500 dark:text-rose-400 animate-pulse">⏳ {{ translate('Locating...') }}</span>
@@ -657,18 +667,22 @@
                                     :ref="(el) => { if (el) inputRefs[`${row.id}-${col.id}`] = el; else delete inputRefs[`${row.id}-${col.id}`] }"
                                     v-model="row[col.id]"
                                     type="text"
-                                    :data-tooltip="row[col.id] || ''"
+                                    :data-tooltip="row[col.id] ? (getLocationDistanceLabel(row, col) ? `${row[col.id]} · ${getLocationDistanceLabel(row, col)}` : row[col.id]) : ''"
                                     :placeholder="translate('Location') + '...'"
-                                    class="w-full sm:w-auto sm:absolute sm:inset-y-0 sm:left-0 min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-rose-700 dark:text-rose-300 dark:placeholder-rose-400/50 placeholder-rose-400/60 truncate transition-[right] duration-150"
+                                    class="peer w-full sm:w-auto sm:absolute sm:inset-y-0 sm:left-0 min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-rose-700 dark:text-rose-300 dark:placeholder-rose-400/50 placeholder-rose-400/60 truncate transition-[right] duration-150"
                                     :class="getSafeMapUrl(row[col.id])
-                                        ? 'pr-12 sm:pr-2 sm:right-0 sm:group-hover/cell:right-12 sm:focus:right-12'
-                                        : (row[col.id] ? 'pr-7 sm:pr-2 sm:right-0 sm:group-hover/cell:right-7 sm:focus:right-7' : 'pr-7 sm:pr-2 sm:right-7')"
+                                        ? (getLocationDistanceLabel(row, col) ? 'pr-24 sm:pr-2 sm:right-14 sm:group-hover/cell:right-12 sm:focus:right-12' : 'pr-12 sm:pr-2 sm:right-0 sm:group-hover/cell:right-12 sm:focus:right-12')
+                                        : (row[col.id] ? (getLocationDistanceLabel(row, col) ? 'pr-20 sm:pr-2 sm:right-14 sm:group-hover/cell:right-7 sm:focus:right-7' : 'pr-7 sm:pr-2 sm:right-0 sm:group-hover/cell:right-7 sm:focus:right-7') : 'pr-7 sm:pr-2 sm:right-7')"
                                     @paste="handlePaste($event, windowStart + index, col.id)"
                                     @focus="openGlobalMenu($event, row, col)"
                                     @click.stop="enterInput(row, col, $event)"
                                     @blur="saveInput(row, col)"
                                     @keydown="focusNextInput($event, row.id, col.id)"
                                 >
+                                <span
+                                    v-if="getLocationDistanceLabel(row, col)"
+                                    class="pointer-events-none absolute right-12 sm:right-1.5 top-1/2 -translate-y-1/2 sm:group-hover/cell:opacity-0 sm:peer-focus:opacity-0 transition-opacity text-[10px] font-mono tabular-nums font-semibold px-1.5 py-0.5 rounded-full bg-rose-100/90 text-rose-700 dark:bg-rose-900/50 dark:text-rose-200 border border-rose-200/70 dark:border-rose-700/60 whitespace-nowrap"
+                                >{{ getLocationDistanceLabel(row, col) }}</span>
                                 <a v-if="getSafeMapUrl(row[col.id])"
                                     :href="getSafeMapUrl(row[col.id])"
                                     target="_blank"
@@ -1838,7 +1852,7 @@ const SettingsPanel = defineAsyncComponent(() => import('./components/SettingsPa
 import { loadScript, currentLanguage, loadLocale, translate, debounce, SimpleDB, defaultColors, getAttachmentIcon, formatAttachmentSize, downloadAttachment, normalizeChoiceKey, parseAnswerChoiceMatch } from './utils.js'
 import { barcodeDirective, loadQRCode } from './barcode.js'
 import { calculateInlineMath } from './modules/calcExpr.js'
-import { fetchOpenMeteoWeatherCell } from './modules/weather.js'
+import { fetchOpenMeteoWeatherCell, getSavedWeatherGeo, saveWeatherGeo } from './modules/weather.js'
 import { fetchTwYearHolidays, getCachedTwYearHolidays, isTwOfficeHoliday, parseHolidayWorkspaceData, resolveDayHolidays, buildTwHolidayImportRows } from './tw-holidays.js'
 import {
     translateTargetLangOptions,
@@ -6782,6 +6796,141 @@ export default {
         }
         const locationCoordsCache = new Map()
         const geocodeTextCache = new Map()
+        const LOC_GEOCODE_STORAGE_KEY = 'ty_loc_geocode_cache'
+        const persistedGeocodeCache = (() => {
+            try {
+                const raw = JSON.parse(localStorage.getItem(LOC_GEOCODE_STORAGE_KEY) || '{}')
+                return raw && typeof raw === 'object' ? raw : {}
+            } catch {
+                return {}
+            }
+        })()
+        const savePersistedGeocode = (text, lat, lng) => {
+            const key = String(text || '').trim().toLowerCase()
+            if (!key || !Number.isFinite(lat) || !Number.isFinite(lng)) return
+            persistedGeocodeCache[key] = { lat, lng }
+            const keys = Object.keys(persistedGeocodeCache)
+            if (keys.length > 300) {
+                for (let i = 0; i < keys.length - 300; i++) delete persistedGeocodeCache[keys[i]]
+            }
+            try { localStorage.setItem(LOC_GEOCODE_STORAGE_KEY, JSON.stringify(persistedGeocodeCache)) } catch {}
+            locationCoordsVersion.value += 1
+        }
+        const userGeoPos = ref(getSavedWeatherGeo())
+        const isRefreshingUserGeo = ref(false)
+        const locationCoordsVersion = ref(0)
+        const failedDistanceGeocodeKeys = new Set()
+        const pendingDistanceGeocodeQueue = []
+        const queuedDistanceGeocodeKeys = new Set()
+        let isDrainingDistanceGeocode = false
+        const parseLatLngFromText = (text) => {
+            const m = String(text || '').match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/)
+            if (!m) return null
+            const lat = Number(m[1]), lng = Number(m[2])
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null
+            return { lat, lng }
+        }
+        const haversineKm = (lat1, lng1, lat2, lng2) => {
+            const toRad = (deg) => (deg * Math.PI) / 180
+            const dLat = toRad(lat2 - lat1)
+            const dLng = toRad(lng2 - lng1)
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
+            return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+        }
+        const formatGeoDistance = (km) => {
+            if (!Number.isFinite(km) || km < 0) return ''
+            if (km < 1) return `${Math.round(km * 1000)} m`
+            if (km < 100) return `${km.toFixed(1)} km`
+            return `${Math.round(km)} km`
+        }
+        const drainDistanceGeocodeQueue = async () => {
+            if (isDrainingDistanceGeocode) return
+            isDrainingDistanceGeocode = true
+            try {
+                while (pendingDistanceGeocodeQueue.length > 0 && isOnline.value) {
+                    const text = pendingDistanceGeocodeQueue.shift()
+                    const key = text.toLowerCase()
+                    queuedDistanceGeocodeKeys.delete(key)
+                    if (persistedGeocodeCache[key] || failedDistanceGeocodeKeys.has(key)) continue
+                    const coords = await geocodeLocationText(text)
+                    if (coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lng)) {
+                        savePersistedGeocode(text, coords.lat, coords.lng)
+                    } else {
+                        failedDistanceGeocodeKeys.add(key)
+                    }
+                    if (pendingDistanceGeocodeQueue.length > 0) {
+                        await new Promise(r => setTimeout(r, 1100))
+                    }
+                }
+            } finally {
+                isDrainingDistanceGeocode = false
+            }
+        }
+        const scheduleDistanceGeocode = (text) => {
+            const trimmed = String(text || '').trim()
+            if (!trimmed || !isOnline.value) return
+            const key = trimmed.toLowerCase()
+            if (persistedGeocodeCache[key] || failedDistanceGeocodeKeys.has(key) || queuedDistanceGeocodeKeys.has(key)) return
+            if (pendingDistanceGeocodeQueue.length >= 40) return
+            queuedDistanceGeocodeKeys.add(key)
+            pendingDistanceGeocodeQueue.push(trimmed)
+            drainDistanceGeocodeQueue()
+        }
+        const getLocationDistanceLabel = (row, col) => {
+            locationCoordsVersion.value
+            const pos = userGeoPos.value
+            if (!pos || !Number.isFinite(pos.lat) || !Number.isFinite(pos.lng)) return ''
+            const raw = String(row?.[col?.id] ?? '').trim()
+            if (!raw) return ''
+            let coords = parseLatLngFromText(raw)
+            if (!coords) {
+                const cached = locationCoordsCache.get(`${currentStorageKey.value}:${row.id}-${col.id}`)
+                if (cached && cached.text === raw && Number.isFinite(cached.lat) && Number.isFinite(cached.lng)) {
+                    coords = cached
+                }
+            }
+            if (!coords) {
+                const saved = persistedGeocodeCache[raw.toLowerCase()]
+                if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lng)) {
+                    coords = saved
+                }
+            }
+            if (!coords) {
+                scheduleDistanceGeocode(raw)
+                return ''
+            }
+            return formatGeoDistance(haversineKm(pos.lat, pos.lng, coords.lat, coords.lng))
+        }
+        const refreshUserGeoPosition = async ({ silent = false } = {}) => {
+            if (isRefreshingUserGeo.value) return
+            isRefreshingUserGeo.value = true
+            try {
+                const { lat, lng } = await getCurrentPositionCoords()
+                userGeoPos.value = { lat, lng }
+                saveWeatherGeo(lat, lng)
+                window.dispatchEvent(new CustomEvent('ty-almanac-geo-updated'))
+            } catch (err) {
+                if (!silent) showConfirm('❌ ' + translate('Failed to get current location.'), 1)
+            } finally {
+                isRefreshingUserGeo.value = false
+            }
+        }
+        let hasAutoRefreshedUserGeo = false
+        watch(columns, (cols) => {
+            if (hasAutoRefreshedUserGeo || !cols.some(c => c.type === 'location')) return
+            if (navigator?.permissions?.query) {
+                navigator.permissions.query({ name: 'geolocation' }).then((status) => {
+                    if (status?.state === 'granted' && !hasAutoRefreshedUserGeo) {
+                        hasAutoRefreshedUserGeo = true
+                        refreshUserGeoPosition({ silent: true })
+                    }
+                }).catch(() => {})
+            }
+        }, { immediate: true })
+        window.addEventListener('ty-almanac-geo-updated', () => {
+            const saved = getSavedWeatherGeo()
+            if (saved) userGeoPos.value = saved
+        })
         const activeWeatherColumnRuns = new Set()
         const closeLocationPickerModal = () => {
             locationPickerModal.value.isOpen = false
@@ -6826,6 +6975,7 @@ export default {
                             lng: pickedLng,
                             text: finalVal
                         })
+                        savePersistedGeocode(finalVal, pickedLat, pickedLng)
                     }
                     onDataEdited('rows')
                     if (Number.isFinite(pickedLat) && Number.isFinite(pickedLng)) {
@@ -6844,10 +6994,13 @@ export default {
             locatingCells.value = { ...locatingCells.value, [cellKey]: true }
             try {
                 const { lat, lng } = await getCurrentPositionCoords()
+                userGeoPos.value = { lat, lng }
+                saveWeatherGeo(lat, lng)
                 const coordsText = `${lat.toFixed(6)}, ${lng.toFixed(6)}`
                 if (!isOnline.value) {
                     row[col.id] = coordsText
                     locationCoordsCache.set(`${currentStorageKey.value}:${cellKey}`, { lat, lng, text: coordsText })
+                    savePersistedGeocode(coordsText, lat, lng)
                     onDataEdited('rows')
                     return
                 }
@@ -20083,6 +20236,9 @@ export default {
             locationPickerModal,
             getSafeMapUrl,
             detectLocationForCell,
+            getLocationDistanceLabel,
+            refreshUserGeoPosition,
+            isRefreshingUserGeo,
             closeLocationPickerModal,
             applyPickedLocation,
             searchLocationPlaces,
