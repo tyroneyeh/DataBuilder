@@ -14842,6 +14842,7 @@ export default {
         }
         let dailyAlmanacChecking = false
         const maybeShowDailyAlmanac = async () => {
+            if (globalThis.navigator?.webdriver) return
             if (dailyAlmanacChecking || dailyAlmanacModal.value.isOpen) return
             if (!showDailyAlmanac.value || !isInitialDataLoaded.value || isPrinting.value || isCurrentWorkspaceLocked.value) return
             if (onboardingTour.isOpen || samplePickerModal.value.isOpen) return
