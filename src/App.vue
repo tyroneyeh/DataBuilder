@@ -67,16 +67,6 @@
             <button
                 v-if="columns.length > 0 && !isCurrentWorkspaceLocked"
                 type="button"
-                @click="isTableViewModalOpen = true"
-                class="sm:hidden relative px-2.5 rounded transition-colors leading-none outline-none shrink-0"
-                :class="hasActiveTableViewFilter
-                    ? 'text-indigo-600 dark:text-indigo-400'
-                    : 'text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400'"
-                :data-tooltip="translate('Table Display & Sort')"
-            >⇅<span v-if="hasActiveTableViewFilter" class="absolute top-0 right-1 w-1.5 h-1.5 rounded-full bg-indigo-500"></span></button>
-            <button
-                v-if="columns.length > 0 && !isCurrentWorkspaceLocked"
-                type="button"
                 @click="pasteRowFromClipboard"
                 class="text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 active:bg-indigo-100 dark:active:bg-gray-700 px-2.5 sm:py-2 rounded transition-colors leading-none outline-none shrink-0"
                 :data-tooltip="translate('Paste to add a row')"
@@ -208,8 +198,20 @@
             {{ isAnyFilterActive ? `${filteredRows.length} / ${rows.length}` : filteredRows.length }} {{ translate('Items') }}
         </span>
     </div>
-    <div class="panel-chevron">
-        <span class="transform transition-transform duration-300" :class="isTableOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+    <div class="flex items-center gap-1.5 shrink-0">
+        <button
+            v-if="columns.length > 0 && !isCurrentWorkspaceLocked"
+            type="button"
+            @click.stop="isTableViewModalOpen = true"
+            class="sm:hidden relative px-2 py-0.5 rounded-full text-xs font-bold transition-colors leading-none outline-none shrink-0"
+            :class="hasActiveTableViewFilter
+                ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300'
+                : 'bg-gray-100 text-gray-600 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-gray-700 dark:text-gray-300'"
+            :data-tooltip="translate('Table Display & Sort')"
+        >⇅<span v-if="hasActiveTableViewFilter" class="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-indigo-500"></span></button>
+        <div class="panel-chevron">
+            <span class="transform transition-transform duration-300" :class="isTableOpen ? 'rotate-180' : 'rotate-0'">▼</span>
+        </div>
     </div>
 </div>
 
