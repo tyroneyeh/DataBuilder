@@ -7,7 +7,7 @@
         style="-webkit-tap-highlight-color: transparent"
     ></div>
     <div
-        class="absolute right-1 w-[180px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-xl rounded-md z-[99] flex flex-col overflow-hidden transform origin-top-right [&>button]:px-3 [&>button]:py-3 sm:[&>button]:py-2 [&>button]:text-base sm:[&>button]:text-sm [&>button]:text-left [&>button]:flex [&>button]:items-center [&>button]:transition-colors"
+        class="absolute right-1 w-[228px] max-w-[calc(100vw-1rem)] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-xl rounded-md z-[99] flex flex-col overflow-hidden transform origin-top-right [&>button]:px-3 [&>button]:py-3 sm:[&>button]:py-2 [&>button]:text-base sm:[&>button]:text-sm [&>button]:text-left [&>button]:flex [&>button]:items-center [&>button]:transition-colors"
     >
         <div v-if="columns.length > 0" class="grid grid-cols-2 gap-1 p-1.5 border-b border-gray-200 dark:border-gray-700 [&>button]:px-2 [&>button]:py-2 sm:[&>button]:py-1.5 [&>button]:rounded [&>button]:text-sm sm:[&>button]:text-xs [&>button]:font-medium [&>button]:flex [&>button]:items-center [&>button]:justify-center [&>button]:gap-1 [&>button]:transition-colors">
             <button type="button" @click="selectActiveMenuRow()" class="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-300 dark:hover:bg-indigo-900/50">↔️ {{ translate('Select row') }}</button>
