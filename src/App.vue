@@ -1854,13 +1854,15 @@
         <div class="text-sm font-bold mt-1">{{ tooltipState.text }}</div>
     </div>
 </div>
-<ShareModal v-if="shareModal.isOpen" :modal="shareModal" :settings="shareSettings" :can-web-share="canWebShare" :can-web-share-files="canWebShareFiles" :has-date-column="hasDateColumn" @close="closeShareModal" @copy-link="copyShareLink" @copy-photo="copySharePhoto" @share="shareToPlatform" @toggle-total-period="toggleShareModalTotalPeriod" @view-photo="viewPhoto" @chunk-step="stepShareChunk" @auto-start="startShareChunkAutoPlay" @auto-stop="stopShareChunkAutoPlay" />
+<ShareModal v-if="shareModal.isOpen" :modal="shareModal" :settings="shareSettings" :can-web-share="canWebShare" :can-web-share-files="canWebShareFiles" :has-date-column="hasDateColumn" @close="closeShareModal" @copy-link="copyShareLink" @copy-photo="copySharePhoto" @share="shareToPlatform" @toggle-total-period="toggleShareModalTotalPeriod" @view-photo="viewPhoto" @chunk-step="stepShareChunk" @auto-start="startShareChunkAutoPlay" @auto-stop="stopShareChunkAutoPlay" @open-memory-video="openMemoryVideoModal()" />
+<MemoryVideoModal v-if="memoryVideoModal.isOpen" :is-open="memoryVideoModal.isOpen" :title="memoryVideoModal.title" :slides="memoryVideoModal.slides" @close="memoryVideoModal.isOpen = false" />
 </template>
 
 <script>
 import { ref, reactive, shallowRef, triggerRef, computed, watch, nextTick, markRaw, toRaw, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 const WhiteboardModal = defineAsyncComponent(() => import('./components/WhiteboardModal.vue'))
 const ConfirmModal = defineAsyncComponent(() => import('./components/ConfirmModal.vue'))
+const MemoryVideoModal = defineAsyncComponent(() => import('./components/MemoryVideoModal.vue'))
 const WorkspaceModal = defineAsyncComponent(() => import('./components/WorkspaceModal.vue'))
 const RecurringModal = defineAsyncComponent(() => import('./components/RecurringModal.vue'))
 const AiPromptModal = defineAsyncComponent(() => import('./components/AiPromptModal.vue'))
@@ -1967,7 +1969,7 @@ const loadHtml5Qrcode = () => {
 }
 
 export default {
-    components: { WhiteboardModal, ConfirmModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, LotteryModal, ReplaceModal, GcalRecurringScopeModal, TableViewModal, BookInfoModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, DailyAlmanacModal, TdxModal, TdxDepartureModal, WorkspaceLockScreen, RowActionMenu, ScannerDrawer, TableFilterFooter, GlobalNotesPanel, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
+    components: { WhiteboardModal, ConfirmModal, MemoryVideoModal, WorkspaceModal, RecurringModal, AiPromptModal, CellTextModal, CalculatorModal, LotteryModal, ReplaceModal, GcalRecurringScopeModal, TableViewModal, BookInfoModal, LocationPickerModal, MoodPicker, PhotoViewer, AttachmentViewer, AttachmentListModal, ShareModal, OnboardingTour, SamplePickerModal, DailyAlmanacModal, TdxModal, TdxDepartureModal, WorkspaceLockScreen, RowActionMenu, ScannerDrawer, TableFilterFooter, GlobalNotesPanel, SummaryPanel, BudgetPanel, FeaturesPanel, SettingsPanel },
     directives: { barcode: barcodeDirective },
     setup() {
         const window = globalThis
@@ -19694,9 +19696,46 @@ export default {
             toggleBudget, translate
         }
 
+        const memoryVideoModal = ref({ isOpen: false, title: '', slides: [] })
+        const hasWorkspacePhotos = computed(() => {
+            const photoCols = columns.value.filter(c => c.type === 'photo')
+            if (!photoCols.length) return false
+            return filteredRows.value.some(row => photoCols.some(col => Array.isArray(row?.[col.id]) && row[col.id].length > 0))
+        })
+        const openMemoryVideoModal = () => {
+            const photoCols = columns.value.filter(c => c.type === 'photo')
+            if (!photoCols.length) return
+            const dateCol = columns.value.find(c => c.type === 'date')
+            const locCol = columns.value.find(c => c.type === 'location')
+            const captionCol = columns.value.find(c => ['text', 'category'].includes(c.type))
+            const slides = []
+            filteredRows.value.forEach(row => {
+                const date = dateCol && row[dateCol.id] ? String(row[dateCol.id]).trim() : ''
+                const location = locCol && row[locCol.id] ? String(row[locCol.id]).trim() : ''
+                const caption = (captionCol && row[captionCol.id] ? String(row[captionCol.id]).trim() : '') || (row.note ? String(row.note).trim() : '')
+                photoCols.forEach(col => {
+                    const list = Array.isArray(row[col.id]) ? row[col.id] : []
+                    list.forEach(src => {
+                        if (src && typeof src === 'string') {
+                            slides.push({ src, date, location, caption })
+                        }
+                    })
+                })
+            })
+            if (!slides.length) {
+                showConfirm(translate('No photos to generate video.'), 1)
+                return
+            }
+            memoryVideoModal.value = {
+                isOpen: true,
+                title: workspaceTitle.value || currentStorageKey.value || translate('Memory Video'),
+                slides
+            }
+        }
+
         const featuresCtx = {
             areAllExpanded, backupToGist, clearStorage, copyQuickAddLink, downloadFile, exportCsv, 
-            exportIncludeAttachments, exportIncludePhotos, exportJson, exportToGoogleSheets, generateShareLink, openQrImportScanner, 
+            exportIncludeAttachments, exportIncludePhotos, exportJson, exportToGoogleSheets, generateShareLink, hasWorkspacePhotos, openMemoryVideoModal, openQrImportScanner, 
             gistId, githubToken, handleFileUpload, hasMediaToExport, importFromGoogleSheets, isFeaturesOpen, 
             isFullscreen, isOnline, isProcessing, isStandalone, mergeDuplicates, outputToScreen, 
             restoreFromGist, rows, sheetImportUrl, toggleAllNotes, toggleFullscreen, translate, 
@@ -20306,6 +20345,9 @@ export default {
             stepShareChunk,
             startShareChunkAutoPlay,
             stopShareChunkAutoPlay,
+            memoryVideoModal,
+            hasWorkspacePhotos,
+            openMemoryVideoModal,
             shareModal,
             canWebShare,
             canWebShareFiles,

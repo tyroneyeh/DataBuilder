@@ -62,7 +62,7 @@
             </button>
         </div>
         <div v-if="modal.photos?.length" class="w-full mb-3 p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700">
-            <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center justify-between gap-2 mb-2">
                 <label v-if="canWebShareFiles" class="flex items-center gap-2 text-xs font-bold text-gray-700 dark:text-gray-300 cursor-pointer select-none">
                     <input type="checkbox" v-model="modal.includePhotos" class="w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer">
                     <span>📷 {{ translate('Include photos') }} ({{ modal.photos.length }})</span>
@@ -70,6 +70,11 @@
                 <span v-else class="text-xs font-bold text-gray-700 dark:text-gray-300 select-none">
                     📷 {{ translate('Photo') }} ({{ modal.photos.length }})
                 </span>
+                <button
+                    type="button"
+                    @click="$emit('openMemoryVideo')"
+                    class="px-2 py-1 rounded-lg text-[11px] font-bold text-white bg-gradient-to-r from-rose-500 to-indigo-600 hover:from-rose-600 hover:to-indigo-700 active:scale-95 transition-all shadow-xs whitespace-nowrap"
+                >🎬 {{ translate('Memory Video') }}</button>
             </div>
             <div class="flex items-center gap-2 overflow-x-auto pb-0.5">
                 <div v-for="(photoSrc, pIdx) in modal.photos" :key="pIdx" class="relative shrink-0 group/sharephoto">
@@ -175,7 +180,7 @@ export default {
         canWebShareFiles: { type: Boolean, default: false },
         hasDateColumn: { type: Boolean, default: false }
     },
-    emits: ['close', 'copyLink', 'copyPhoto', 'share', 'toggleTotalPeriod', 'viewPhoto', 'chunkStep', 'autoStart', 'autoStop'],
+    emits: ['close', 'copyLink', 'copyPhoto', 'share', 'toggleTotalPeriod', 'viewPhoto', 'chunkStep', 'autoStart', 'autoStop', 'openMemoryVideo'],
     setup(props, { emit }) {
         const copyLink = (includeSummary) => emit('copyLink', includeSummary)
         const copyPhoto = (photoDataUrl, index) => emit('copyPhoto', photoDataUrl, index)
