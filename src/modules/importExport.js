@@ -71,6 +71,8 @@ export function createImportExportModule(ctx) {
         })
     }
 
+    const getLocalTodayStr = () => new Date().toLocaleDateString('sv')
+
     const downloadFile = async (fileContent) => {
         await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)))
         if (hasPhotosToExport()) {
@@ -88,7 +90,7 @@ export function createImportExportModule(ctx) {
         const url = URL.createObjectURL(blob)
         const link = document.createElement("a")
         link.href = url
-        const nowDate = new Date().toISOString().slice(0, 10)
+        const nowDate = getLocalTodayStr()
         link.download = `${currentStorageKey.value}_${nowDate}.${outputType.value}`
         link.style.visibility = 'hidden'
         document.body.appendChild(link)
@@ -129,7 +131,7 @@ export function createImportExportModule(ctx) {
         link.remove()
         setTimeout(() => URL.revokeObjectURL(url), 1000)
     }
-    const exportDataFileName = () => `${sanitizeExportFileName(currentStorageKey.value)}_${new Date().toISOString().slice(0, 10)}.${outputType.value}`
+    const exportDataFileName = () => `${sanitizeExportFileName(currentStorageKey.value)}_${getLocalTodayStr()}.${outputType.value}`
     const addPhotosToZip = (zip) => {
         if (!exportIncludePhotos.value) return
         const folder = zip.folder('photos')
