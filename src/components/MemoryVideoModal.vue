@@ -9,7 +9,7 @@
                     <span class="text-lg">🎬</span>
                     <h3 class="text-base font-extrabold text-gray-800 dark:text-white truncate">{{ translate('Memory Video') }}</h3>
                     <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300 tabular-nums shrink-0">
-                        {{ slides.length }} {{ translate('Photo') }}
+                        {{ activeSlides.length }} {{ translate('Photo') }}
                     </span>
                 </div>
                 <button
@@ -44,6 +44,33 @@
 
                 <div v-if="isPlaying || isExporting" class="w-full h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
                     <div class="h-full bg-indigo-500 transition-[width] duration-100" :style="{ width: (isExporting ? exportProgress : previewProgress) + '%' }"></div>
+                </div>
+
+                <div v-if="showScopeToggle" class="flex items-center gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 text-xs font-semibold">
+                    <button
+                        type="button"
+                        :disabled="isExporting || !slides.length"
+                        @click="scopeMode = 'filtered'"
+                        class="flex-1 py-1.5 px-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                        :class="scopeMode === 'filtered'
+                            ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                            : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
+                    >
+                        <span>🔍 {{ translate('Filtered Only') }}</span>
+                        <span class="tabular-nums opacity-80">({{ slides.length }})</span>
+                    </button>
+                    <button
+                        type="button"
+                        :disabled="isExporting"
+                        @click="scopeMode = 'all'"
+                        class="flex-1 py-1.5 px-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                        :class="scopeMode === 'all'
+                            ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                            : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
+                    >
+                        <span>🖼️ {{ translate('All Photos') }}</span>
+                        <span class="tabular-nums opacity-80">({{ allSlides.length }})</span>
+                    </button>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
@@ -299,6 +326,8 @@ export default {
         isOpen: { type: Boolean, default: false },
         title: { type: String, default: '' },
         slides: { type: Array, default: () => [] },
+        allSlides: { type: Array, default: () => [] },
+        isFiltered: { type: Boolean, default: false },
         availableColumns: { type: Array, default: () => [] },
         defaultSelectedColIds: { type: Array, default: () => [] }
     },
@@ -312,6 +341,7 @@ export default {
         const aspectRatio = ref('9:16')
         const secondsPerSlide = ref(3)
         const musicStyle = ref('warm')
+        const scopeMode = ref('filtered')
         const selectedColIds = ref([...props.defaultSelectedColIds])
         const isPlaying = ref(false)
         const isExporting = ref(false)
@@ -328,7 +358,15 @@ export default {
         let stopMusicFn = null
         let activeRecorder = null
         let exportCancelled = false
+        let loadSeq = 0
 
+        const showScopeToggle = computed(() => props.isFiltered && props.allSlides.length > 0)
+        const activeSlides = computed(() => {
+            if (showScopeToggle.value && (scopeMode.value === 'all' || !props.slides.length)) {
+                return props.allSlides
+            }
+            return props.slides
+        })
         const aspectStyle = computed(() => aspectRatio.value.replace(':', ' / '))
         const effectiveSlideSec = computed(() => {
             const n = Number(secondsPerSlide.value)
@@ -341,8 +379,8 @@ export default {
             return INTRO_SEC + count * effectiveSlideSec.value - Math.max(0, count - 1) * effectiveFadeSec.value + OUTRO_SEC
         })
         const dateRangeLabel = computed(() => {
-            const dates = props.slides.map(s => s.date).filter(Boolean).sort()
-            if (!dates.length) return `${props.slides.length} ${translate('Photo')}`
+            const dates = activeSlides.value.map(s => s.date).filter(Boolean).sort()
+            if (!dates.length) return `${activeSlides.value.length} ${translate('Photo')}`
             const first = dates[0]
             const last = dates[dates.length - 1]
             return first === last ? first : `${first} ~ ${last}`
@@ -553,12 +591,15 @@ export default {
         }
 
         const loadAllSlides = async () => {
+            const seq = ++loadSeq
             errorMsg.value = ''
             const list = []
-            for (const s of props.slides) {
+            for (const s of activeSlides.value) {
                 const img = await loadImage(s.src)
+                if (seq !== loadSeq) return
                 if (img) list.push({ img, slide: s })
             }
+            if (seq !== loadSeq) return
             loadedImages.value = list
             await nextTick()
             if (list.length) renderFrameAt(0.9)
@@ -770,6 +811,7 @@ export default {
         watch(() => props.isOpen, (open) => {
             if (open) {
                 videoTitle.value = props.title || ''
+                scopeMode.value = props.slides.length > 0 ? 'filtered' : 'all'
                 selectedColIds.value = [...props.defaultSelectedColIds]
                 clearVideoResult()
                 loadAllSlides()
@@ -778,6 +820,13 @@ export default {
                 cleanupPlayback()
             }
         }, { immediate: true })
+
+        watch(scopeMode, () => {
+            if (!props.isOpen || isExporting.value) return
+            cleanupPlayback()
+            clearVideoResult()
+            loadAllSlides()
+        })
 
         watch([aspectRatio, videoTitle, selectedColIds], () => {
             if (props.isOpen && !isPlaying.value && !isExporting.value && loadedImages.value.length) {
@@ -804,6 +853,9 @@ export default {
             aspectStyle,
             secondsPerSlide,
             musicStyle,
+            scopeMode,
+            showScopeToggle,
+            activeSlides,
             selectedColIds,
             toggleOverlayColumn,
             toggleAllOverlayColumns,

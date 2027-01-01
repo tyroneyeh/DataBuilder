@@ -1855,7 +1855,7 @@
     </div>
 </div>
 <ShareModal v-if="shareModal.isOpen" :modal="shareModal" :settings="shareSettings" :can-web-share="canWebShare" :can-web-share-files="canWebShareFiles" :has-date-column="hasDateColumn" @close="closeShareModal" @copy-link="copyShareLink" @copy-photo="copySharePhoto" @share="shareToPlatform" @toggle-total-period="toggleShareModalTotalPeriod" @view-photo="viewPhoto" @chunk-step="stepShareChunk" @auto-start="startShareChunkAutoPlay" @auto-stop="stopShareChunkAutoPlay" @open-memory-video="openMemoryVideoModal()" />
-<MemoryVideoModal v-if="memoryVideoModal.isOpen" :is-open="memoryVideoModal.isOpen" :title="memoryVideoModal.title" :slides="memoryVideoModal.slides" :available-columns="memoryVideoModal.availableColumns" :default-selected-col-ids="memoryVideoModal.defaultSelectedColIds" @close="memoryVideoModal.isOpen = false" />
+<MemoryVideoModal v-if="memoryVideoModal.isOpen" :is-open="memoryVideoModal.isOpen" :title="memoryVideoModal.title" :slides="memoryVideoModal.slides" :all-slides="memoryVideoModal.allSlides" :is-filtered="memoryVideoModal.isFiltered" :available-columns="memoryVideoModal.availableColumns" :default-selected-col-ids="memoryVideoModal.defaultSelectedColIds" @close="memoryVideoModal.isOpen = false" />
 </template>
 
 <script>
@@ -19696,11 +19696,11 @@ export default {
             toggleBudget, translate
         }
 
-        const memoryVideoModal = ref({ isOpen: false, title: '', slides: [], availableColumns: [], defaultSelectedColIds: [] })
+        const memoryVideoModal = ref({ isOpen: false, title: '', slides: [], allSlides: [], isFiltered: false, availableColumns: [], defaultSelectedColIds: [] })
         const hasWorkspacePhotos = computed(() => {
             const photoCols = columns.value.filter(c => c.type === 'photo')
             if (!photoCols.length) return false
-            return filteredRows.value.some(row => photoCols.some(col => Array.isArray(row?.[col.id]) && row[col.id].length > 0))
+            return rows.value.some(row => photoCols.some(col => Array.isArray(row?.[col.id]) && row[col.id].length > 0))
         })
         const formatRowColForMemorySlide = (row, col) => {
             if (!row || !col) return ''
@@ -19744,31 +19744,36 @@ export default {
             const locCol = columns.value.find(c => c.type === 'location')
             const captionCol = columns.value.find(c => ['text', 'category'].includes(c.type))
             let hasAnyNote = false
-            const slides = []
-            filteredRows.value.forEach(row => {
-                const hasRowPhoto = photoCols.some(col => Array.isArray(row[col.id]) && row[col.id].some(src => src && typeof src === 'string'))
-                if (!hasRowPhoto) return
-                const date = dateCol && row[dateCol.id] ? String(row[dateCol.id]).trim() : ''
-                const location = locCol && row[locCol.id] ? String(row[locCol.id]).trim() : ''
-                const noteText = row.note ? String(row.note).trim() : ''
-                if (noteText) hasAnyNote = true
-                const fields = {}
-                displayCols.forEach(col => {
-                    const val = formatRowColForMemorySlide(row, col)
-                    if (val) fields[col.id] = val
-                })
-                if (noteText) fields.__note__ = noteText
-                const caption = (captionCol && fields[captionCol.id]) || noteText
-                photoCols.forEach(col => {
-                    const list = Array.isArray(row[col.id]) ? row[col.id] : []
-                    list.forEach(src => {
-                        if (src && typeof src === 'string') {
-                            slides.push({ src, date, location, caption, fields })
-                        }
+            const collectSlides = (targetRows) => {
+                const list = []
+                targetRows.forEach(row => {
+                    const hasRowPhoto = photoCols.some(col => Array.isArray(row[col.id]) && row[col.id].some(src => src && typeof src === 'string'))
+                    if (!hasRowPhoto) return
+                    const date = dateCol && row[dateCol.id] ? String(row[dateCol.id]).trim() : ''
+                    const location = locCol && row[locCol.id] ? String(row[locCol.id]).trim() : ''
+                    const noteText = row.note ? String(row.note).trim() : ''
+                    if (noteText) hasAnyNote = true
+                    const fields = {}
+                    displayCols.forEach(col => {
+                        const val = formatRowColForMemorySlide(row, col)
+                        if (val) fields[col.id] = val
+                    })
+                    if (noteText) fields.__note__ = noteText
+                    const caption = (captionCol && fields[captionCol.id]) || noteText
+                    photoCols.forEach(col => {
+                        const imgs = Array.isArray(row[col.id]) ? row[col.id] : []
+                        imgs.forEach(src => {
+                            if (src && typeof src === 'string') {
+                                list.push({ src, date, location, caption, fields })
+                            }
+                        })
                     })
                 })
-            })
-            if (!slides.length) {
+                return list
+            }
+            const filteredSlides = collectSlides(filteredRows.value)
+            const allSlides = isAnyFilterActive.value ? collectSlides(rows.value) : filteredSlides
+            if (!allSlides.length) {
                 showConfirm(translate('No photos to generate video.'), 1)
                 return
             }
@@ -19782,7 +19787,9 @@ export default {
             memoryVideoModal.value = {
                 isOpen: true,
                 title: workspaceTitle.value || currentStorageKey.value || translate('Memory Video'),
-                slides,
+                slides: filteredSlides,
+                allSlides,
+                isFiltered: Boolean(isAnyFilterActive.value),
                 availableColumns,
                 defaultSelectedColIds
             }
