@@ -15166,6 +15166,9 @@ export default {
             const yearsInData = new Set()
             const monthsInData = new Set()
             const yearValueMap = new Map()
+            const yearSignedMap = new Map()
+            const yearIncomeMap = new Map()
+            const yearExpenseMap = new Map()
             const monthValueMap = new Map()
             const monthSignedMap = new Map()
             const monthIncomeMap = new Map()
@@ -15200,6 +15203,11 @@ export default {
                             yearsInData.add(y)
                             monthsInData.add(m)
                             yearValueMap.set(y, (yearValueMap.get(y) || 0) + absValue)
+                            yearSignedMap.set(y, (yearSignedMap.get(y) || 0) + rawNum)
+                            if (isDualMode) {
+                                if (isIncome) yearIncomeMap.set(y, (yearIncomeMap.get(y) || 0) + rawNum)
+                                else yearExpenseMap.set(y, (yearExpenseMap.get(y) || 0) + rawNum)
+                            }
                             if (!hasActiveYearFilter || activeYearSet.has(y)) {
                                 monthValueMap.set(m, (monthValueMap.get(m) || 0) + absValue)
                                 monthSignedMap.set(m, (monthSignedMap.get(m) || 0) + rawNum)
@@ -15222,8 +15230,12 @@ export default {
             const roundValue = v => Math.round(v * 100) / 100
             yearFilters.value = sortedYears.map(y => {
                 const existing = prevYears.find(f => f.year === y)
-                const value = roundValue(yearValueMap.get(y) || 0)
-                return { year: y, active: existing ? existing.active : true, value, isSum: useSum, heat: heatLevel(value, minYearValue, maxYearValue) }
+                const absVal = roundValue(yearValueMap.get(y) || 0)
+                const value = useSum ? roundValue(yearSignedMap.get(y) || 0) : absVal
+                const income = roundValue(yearIncomeMap.get(y) || 0)
+                const expense = roundValue(yearExpenseMap.get(y) || 0)
+                const net = roundValue(income - expense)
+                return { year: y, active: existing ? existing.active : true, value, isSum: useSum, isDualMode, income, expense, net, heat: heatLevel(absVal, minYearValue, maxYearValue) }
             })
             monthFilters.value = Array.from(monthsInData).sort((a, b) => a - b).map(m => {
                 const existing = prevMonths.find(f => f.month === m)

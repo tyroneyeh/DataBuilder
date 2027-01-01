@@ -77,11 +77,25 @@
                     <button
                         v-for="y in yearFilters" :key="y.year"
                         @click.stop="toggleFilter('year', y.year)"
-                        :title="y.isSum ? `${y.year}: ${formatNumber(y.value)}` : `${y.year}: ${translate('{count} items').replace('{count}', formatNumber(y.value))}`"
-                        class="px-2 py-1 text-xs font-bold rounded-full transition-all duration-200 border select-none active:scale-95"
+                        :title="y.isSum
+                            ? (y.isDualMode
+                                ? `${y.year}: ${isChartPrivacyMode ? '***' : `${translate('Income')} +${formatNumber(y.income)} / ${translate('Expense')} -${formatNumber(y.expense)}`}`
+                                : `${y.year}: ${isChartPrivacyMode ? '***' : formatNumber(y.value)}`)
+                            : `${y.year}: ${translate('{count} items').replace('{count}', formatNumber(y.value))}`"
+                        class="px-2 py-1 text-xs font-bold rounded-xl transition-all duration-200 border select-none active:scale-95 inline-flex flex-col items-center justify-center leading-tight"
                         :class="y.active ? yearHeatClasses[y.heat] + ' shadow-sm' : 'bg-white text-gray-400 border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 opacity-50 grayscale'"
                     >
-                        {{ y.year }}
+                        <span>{{ y.year }}</span>
+                        <span
+                            v-if="!isChartPrivacyMode && y.isSum && (y.isDualMode ? (y.income > 0 || y.expense > 0) : y.value !== 0)"
+                            class="text-[10px] font-semibold opacity-85 tabular-nums leading-none mt-0.5"
+                        >
+                            {{ y.isDualMode
+                                ? (y.income > 0 && y.expense > 0
+                                    ? `${y.net > 0 ? '+' : ''}${formatNumber(y.net) || '0'}`
+                                    : (y.income > 0 ? `+${formatNumber(y.income)}` : `-${formatNumber(y.expense)}`))
+                                : formatNumber(y.value) }}
+                        </span>
                     </button>
                 </div>
                 <div v-if="hasDateColumn" class="flex flex-wrap gap-1.5 items-center justify-center pr-2">
