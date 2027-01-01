@@ -1089,34 +1089,58 @@
 
                     <div v-else-if="col.type === 'whiteboard'" class="flex items-center justify-end sm:justify-center print:justify-start flex-1 min-w-0 sm:w-full gap-1.5 px-1.5 py-1">
                         <template v-if="isPrinting">
-                            <img
-                                v-if="getWhiteboardPreview(row[col.id])"
-                                :src="getWhiteboardPreview(row[col.id])"
-                                alt="Whiteboard"
-                                class="max-h-16 max-w-[120px] rounded border border-gray-200 object-contain"
-                            >
+                            <div class="flex items-center gap-1 flex-wrap">
+                                <img
+                                    v-for="(wbSrc, wbIdx) in getWhiteboardPreviews(row[col.id]).filter(Boolean)"
+                                    :key="'pwb-' + wbIdx"
+                                    :src="wbSrc"
+                                    alt="Whiteboard"
+                                    class="max-h-16 max-w-[120px] rounded border border-gray-200 object-contain"
+                                >
+                            </div>
+                        </template>
+                        <template v-else-if="getWhiteboardPreviews(row[col.id]).length">
+                            <div class="flex items-center gap-1 overflow-x-auto max-w-full py-0.5">
+                                <button
+                                    v-for="(wbSrc, wbIdx) in getWhiteboardPreviews(row[col.id])"
+                                    :key="'wb-' + wbIdx"
+                                    type="button"
+                                    tabindex="-1"
+                                    @click.stop="openWhiteboardModal(row, col, wbIdx, false)"
+                                    class="relative shrink-0 p-0.5 rounded-md hover:ring-2 hover:ring-sky-400 transition-all active:scale-95"
+                                    :data-tooltip="`${wbIdx + 1}/${getWhiteboardPreviews(row[col.id]).length} ${translate('Whiteboard')}`"
+                                >
+                                    <img
+                                        v-if="wbSrc"
+                                        :src="wbSrc"
+                                        alt="Whiteboard"
+                                        class="h-10 w-16 rounded border border-gray-200 dark:border-gray-600 object-contain bg-white shadow-xs"
+                                    >
+                                    <span v-else class="h-10 w-12 rounded border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 flex items-center justify-center text-sm">🎨</span>
+                                    <span
+                                        v-if="getWhiteboardPreviews(row[col.id]).length > 1"
+                                        class="absolute bottom-1 right-1 px-1 rounded bg-black/60 text-white text-[9px] font-bold leading-tight tabular-nums pointer-events-none"
+                                    >{{ wbIdx + 1 }}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    tabindex="-1"
+                                    @click.stop="openWhiteboardModal(row, col, 0, true)"
+                                    class="shrink-0 h-10 w-7 flex items-center justify-center rounded-md border border-dashed border-sky-300 dark:border-sky-600 bg-sky-50/70 hover:bg-sky-100 dark:bg-sky-900/20 dark:hover:bg-sky-900/40 text-sky-600 dark:text-sky-300 font-bold text-sm transition-colors active:scale-95"
+                                    :data-tooltip="translate('Add Page')"
+                                >＋</button>
+                            </div>
                         </template>
                         <button
                             v-else
                             type="button"
                             tabindex="-1"
-                            @click.stop="openWhiteboardModal(row, col)"
-                            class="group inline-flex items-center gap-1.5 rounded-md transition-all active:scale-95"
-                            :class="getWhiteboardPreview(row[col.id])
-                                ? 'p-0.5 hover:ring-2 hover:ring-sky-400'
-                                : 'px-2 py-1 text-xs font-medium border bg-gray-50 hover:bg-sky-50 text-gray-600 hover:text-sky-600 border-gray-200 dark:bg-gray-700 dark:hover:bg-sky-900/30 dark:text-gray-300 dark:border-gray-600'"
+                            @click.stop="openWhiteboardModal(row, col, 0, false)"
+                            class="group inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium rounded-md border bg-gray-50 hover:bg-sky-50 text-gray-600 hover:text-sky-600 border-gray-200 dark:bg-gray-700 dark:hover:bg-sky-900/30 dark:text-gray-300 dark:border-gray-600 transition-all active:scale-95"
                             :data-tooltip="translate('Whiteboard')"
                         >
-                            <img
-                                v-if="getWhiteboardPreview(row[col.id])"
-                                :src="getWhiteboardPreview(row[col.id])"
-                                alt="Whiteboard"
-                                class="h-10 w-16 rounded border border-gray-200 dark:border-gray-600 object-contain bg-white shadow-xs"
-                            >
-                            <template v-else>
-                                <span>🎨</span>
-                                <span class="hidden sm:inline">{{ translate('Whiteboard') }}</span>
-                            </template>
+                            <span>🎨</span>
+                            <span class="hidden sm:inline">{{ translate('Whiteboard') }}</span>
                         </button>
                     </div>
 
@@ -1749,6 +1773,8 @@
     v-if="whiteboardModal.isOpen"
     :model-value="whiteboardModal.value"
     :title="whiteboardModal.title"
+    :initial-page="whiteboardModal.initialPage"
+    :start-new-page="whiteboardModal.startNewPage"
     :translate="translate"
     @save="saveWhiteboardModal"
     @close="closeWhiteboardModal"
@@ -6735,25 +6761,36 @@ export default {
             rowId: null,
             colId: '',
             title: '',
-            value: ''
+            value: '',
+            initialPage: 0,
+            startNewPage: false
         })
-        const getWhiteboardPreview = (val) => {
-            if (!val || typeof val !== 'string') return ''
+        const getWhiteboardPreviews = (val) => {
+            if (!val || typeof val !== 'string') return []
             try {
                 const parsed = JSON.parse(val)
+                if (Array.isArray(parsed?.pages) && parsed.pages.length > 0) {
+                    return parsed.pages.map(p => (typeof p?.preview === 'string' && p.preview.startsWith('data:image/') ? p.preview : ''))
+                }
                 if (typeof parsed?.preview === 'string' && parsed.preview.startsWith('data:image/')) {
-                    return parsed.preview
+                    return [parsed.preview]
+                }
+                if (Array.isArray(parsed?.items) && (parsed.items.length > 0 || (parsed.bg && parsed.bg !== 'white'))) {
+                    return ['']
                 }
             } catch {}
-            return ''
+            return []
         }
-        const openWhiteboardModal = (row, col) => {
+        const getWhiteboardPreview = (val) => getWhiteboardPreviews(val)[0] || ''
+        const openWhiteboardModal = (row, col, initialPage = 0, startNewPage = false) => {
             whiteboardModal.value = {
                 isOpen: true,
                 rowId: row.id,
                 colId: col.id,
                 title: col.label || translate('Whiteboard'),
-                value: typeof row[col.id] === 'string' ? row[col.id] : ''
+                value: typeof row[col.id] === 'string' ? row[col.id] : '',
+                initialPage: Number(initialPage) || 0,
+                startNewPage: Boolean(startNewPage)
             }
         }
         const closeWhiteboardModal = () => {
@@ -20479,6 +20516,7 @@ export default {
             openTdxBooking,
             whiteboardModal,
             getWhiteboardPreview,
+            getWhiteboardPreviews,
             openWhiteboardModal,
             closeWhiteboardModal,
             saveWhiteboardModal,

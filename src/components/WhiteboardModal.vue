@@ -9,9 +9,9 @@
         >
             <!-- Header & Toolbar -->
             <div ref="headerRef" class="relative flex items-center justify-between gap-2 px-3 py-2 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/90 shrink-0 text-xs">
-                <div ref="headerTitleRef" class="flex items-center gap-1.5 min-w-0 shrink-0">
+                <div ref="headerTitleRef" class="flex items-center gap-1.5 min-w-0 shrink-0" :title="title || translate('Whiteboard')">
                     <span class="text-base">🎨</span>
-                    <h3 class="text-sm font-bold text-gray-900 dark:text-white truncate max-w-[96px] sm:max-w-[150px]">{{ title || translate('Whiteboard') }}</h3>
+                    <h3 class="hidden sm:block text-sm font-bold text-gray-900 dark:text-white truncate max-w-[150px]">{{ title || translate('Whiteboard') }}</h3>
                 </div>
 
                 <input
@@ -608,21 +608,56 @@
             </div>
 
             <!-- Footer -->
-            <div class="flex items-center justify-between gap-2 px-3 py-2 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/90 shrink-0">
-                <div class="flex items-center gap-2 min-w-0">
-                    <div class="flex items-center gap-1">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/90 shrink-0">
+                <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                    <div class="flex items-center gap-1 overflow-x-auto">
                         <button
                             v-for="b in backgrounds"
                             :key="b.id"
                             type="button"
+                            :title="translate(b.label)"
                             @click="setBg(b.id)"
-                            class="px-2 py-1 rounded border text-[11px] font-medium transition-colors"
+                            class="px-2 py-1 rounded border text-[11px] font-medium transition-colors shrink-0"
                             :class="bgMode === b.id
                                 ? 'border-sky-500 bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300'
                                 : 'border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'"
                         >{{ b.icon }}</button>
                     </div>
-                    <span class="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums truncate">
+                    <div class="flex items-center gap-0.5 px-1 py-0.5 rounded-md border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700/70 text-[11px] shrink-0">
+                        <button
+                            v-if="pages.length > 1"
+                            type="button"
+                            :disabled="currentPageIndex <= 0"
+                            @click="switchPage(currentPageIndex - 1)"
+                            :title="translate('Prev')"
+                            class="px-1.5 py-0.5 rounded text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600 disabled:opacity-35 transition-colors"
+                        >◀</button>
+                        <span class="px-1 font-bold text-gray-700 dark:text-gray-200 tabular-nums select-none">
+                            {{ currentPageIndex + 1 }} / {{ pages.length }}
+                        </span>
+                        <button
+                            v-if="pages.length > 1"
+                            type="button"
+                            :disabled="currentPageIndex >= pages.length - 1"
+                            @click="switchPage(currentPageIndex + 1)"
+                            :title="translate('Next')"
+                            class="px-1.5 py-0.5 rounded text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600 disabled:opacity-35 transition-colors"
+                        >▶</button>
+                        <button
+                            type="button"
+                            @click="addNewPage"
+                            :title="translate('Add Page')"
+                            class="px-1.5 py-0.5 rounded font-bold text-sky-600 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-900/40 transition-colors"
+                        >＋</button>
+                        <button
+                            v-if="pages.length > 1"
+                            type="button"
+                            @click="deleteCurrentPage"
+                            :title="translate('Delete Page')"
+                            class="px-1 py-0.5 rounded text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/40 transition-colors"
+                        >🗑️</button>
+                    </div>
+                    <span class="hidden sm:inline text-[11px] text-gray-500 dark:text-gray-400 tabular-nums truncate">
                         {{ items.length }} {{ translate('items') }}
                     </span>
                 </div>
@@ -667,6 +702,8 @@ const LOGICAL_HEIGHT = 800
 const props = defineProps({
     modelValue: { type: String, default: '' },
     title: { type: String, default: '' },
+    initialPage: { type: Number, default: 0 },
+    startNewPage: { type: Boolean, default: false },
     translate: { type: Function, default: (s) => s }
 })
 
@@ -751,10 +788,16 @@ const OPEN_PATH_SHAPES = new Set(['check', 'cross'])
 const palette = ['#111827', '#64748b', '#ef4444', '#f97316', '#eab308', '#10b981', '#2563eb', '#8b5cf6']
 const strokeWidths = [2, 4, 8, 16]
 const backgrounds = [
-    { id: 'white', icon: '⬜', color: '#ffffff' },
-    { id: 'grid', icon: '⊞', color: '#ffffff' },
-    { id: 'dark', icon: '⬛', color: '#1e293b' }
+    { id: 'white', icon: '⬜', label: 'White', color: '#ffffff' },
+    { id: 'lined', icon: '📝', label: 'Notebook', color: '#fffdf7' },
+    { id: 'grid', icon: '⊞', label: 'Grid', color: '#ffffff' },
+    { id: 'dots', icon: '⠿', label: 'Dot Grid', color: '#ffffff' },
+    { id: 'cornell', icon: '📑', label: 'Cornell Note', color: '#fffdf7' },
+    { id: 'chalkboard', icon: '🟩', label: 'Chalkboard', color: '#1b4332', isDark: true },
+    { id: 'dark', icon: '⬛', label: 'Dark', color: '#1e293b', isDark: true }
 ]
+const VALID_BG_IDS = new Set(backgrounds.map(b => b.id))
+const DARK_BG_IDS = new Set(backgrounds.filter(b => b.isDark).map(b => b.id))
 
 const containerRef = ref(null)
 const headerRef = ref(null)
@@ -857,21 +900,129 @@ let resizeObserver = null
 
 const logicalSize = ref({ w: LOGICAL_WIDTH, h: LOGICAL_HEIGHT })
 let hasSavedLogicalSize = false
+const pages = ref([])
+const currentPageIndex = ref(0)
+
+const normalizePage = (raw) => {
+    const hasCustomSize = Number(raw?.w) > 0 && Number(raw?.h) > 0
+    return {
+        w: hasCustomSize ? Number(raw.w) : LOGICAL_WIDTH,
+        h: hasCustomSize ? Number(raw.h) : LOGICAL_HEIGHT,
+        bg: VALID_BG_IDS.has(raw?.bg) ? raw.bg : 'white',
+        items: Array.isArray(raw?.items)
+            ? raw.items.map((it) => ({ ...it, id: it.id || `wb-${idCounter++}` }))
+            : [],
+        preview: typeof raw?.preview === 'string' && raw.preview.startsWith('data:image/') ? raw.preview : '',
+        hasCustomSize
+    }
+}
+
+const loadPageAt = (idx) => {
+    const clamped = Math.max(0, Math.min(pages.value.length - 1, idx))
+    const p = pages.value[clamped]
+    if (!p) return
+    currentPageIndex.value = clamped
+    selectedId.value = null
+    pendingText.value = null
+    bgMode.value = p.bg || 'white'
+    if (DARK_BG_IDS.has(bgMode.value) && strokeColor.value === '#111827') strokeColor.value = '#f8fafc'
+    if (!DARK_BG_IDS.has(bgMode.value) && strokeColor.value === '#f8fafc') strokeColor.value = '#111827'
+    items.value = JSON.parse(JSON.stringify(p.items || []))
+    items.value.forEach((it) => { if (it.kind === 'image' && it.src) ensureImageLoaded(it.src) })
+    logicalSize.value = { w: p.w || LOGICAL_WIDTH, h: p.h || LOGICAL_HEIGHT }
+    hasSavedLogicalSize = Boolean(p.hasCustomSize)
+    history.value = []
+    historyIndex.value = -1
+    pushHistory()
+    nextTick(() => updateStageSize())
+}
+
+const captureCurrentPreview = () => {
+    try {
+        const node = stageRef.value?.getNode?.()
+        if (!node) return ''
+        const targetRatio = Math.min(0.45, 240 / Math.max(1, stageSize.value.width))
+        let preview = node.toDataURL({ pixelRatio: targetRatio, mimeType: 'image/webp', quality: 0.72 })
+        if (!preview.startsWith('data:image/webp')) {
+            preview = node.toDataURL({ pixelRatio: targetRatio, mimeType: 'image/png' })
+        }
+        return preview
+    } catch {
+        return ''
+    }
+}
+
+const syncCurrentPageToPages = async (capturePreview = true) => {
+    if (pendingText.value?.value?.trim()) commitPendingText()
+    if (capturePreview) {
+        selectedId.value = null
+        await nextTick()
+        syncTransformer()
+    }
+    const existing = pages.value[currentPageIndex.value]
+    const preview = capturePreview ? captureCurrentPreview() : (existing?.preview || '')
+    pages.value[currentPageIndex.value] = {
+        w: canvasLogicalW.value,
+        h: canvasLogicalH.value,
+        bg: bgMode.value,
+        items: JSON.parse(JSON.stringify(items.value)),
+        preview,
+        hasCustomSize: true
+    }
+}
+
+const switchPage = async (idx) => {
+    if (idx === currentPageIndex.value || idx < 0 || idx >= pages.value.length) return
+    await syncCurrentPageToPages(true)
+    loadPageAt(idx)
+}
+
+const addNewPage = async () => {
+    await syncCurrentPageToPages(true)
+    pages.value.push({
+        w: LOGICAL_WIDTH,
+        h: LOGICAL_HEIGHT,
+        bg: bgMode.value,
+        items: [],
+        preview: '',
+        hasCustomSize: false
+    })
+    loadPageAt(pages.value.length - 1)
+}
+
+const deleteCurrentPage = () => {
+    if (pages.value.length <= 1) {
+        clearBoard()
+        return
+    }
+    pages.value.splice(currentPageIndex.value, 1)
+    loadPageAt(Math.min(currentPageIndex.value, pages.value.length - 1))
+}
 
 const parseInitialData = () => {
+    let loaded = []
     try {
         const parsed = props.modelValue ? JSON.parse(props.modelValue) : null
-        if (parsed && typeof parsed === 'object' && Array.isArray(parsed.items)) {
-            items.value = parsed.items.map((it) => ({ ...it, id: it.id || `wb-${idCounter++}` }))
-            items.value.forEach((it) => { if (it.kind === 'image' && it.src) ensureImageLoaded(it.src) })
-            if (['white', 'grid', 'dark'].includes(parsed.bg)) bgMode.value = parsed.bg
-            if (Number(parsed.w) > 0 && Number(parsed.h) > 0) {
-                logicalSize.value = { w: Number(parsed.w), h: Number(parsed.h) }
-                hasSavedLogicalSize = true
+        if (parsed && typeof parsed === 'object') {
+            if (Array.isArray(parsed.pages) && parsed.pages.length > 0) {
+                loaded = parsed.pages.map(normalizePage)
+            } else if (Array.isArray(parsed.items)) {
+                loaded = [normalizePage(parsed)]
             }
         }
     } catch {}
-    pushHistory()
+    if (!loaded.length) {
+        loaded = [normalizePage({})]
+    }
+    pages.value = loaded
+    if (props.startNewPage && loaded.some(p => p.items.length > 0 || p.bg !== 'white')) {
+        const lastBg = loaded[loaded.length - 1]?.bg || 'white'
+        pages.value.push(normalizePage({ bg: lastBg }))
+        loadPageAt(pages.value.length - 1)
+    } else {
+        const targetIdx = Math.max(0, Math.min(pages.value.length - 1, Number(props.initialPage) || 0))
+        loadPageAt(targetIdx)
+    }
 }
 
 const pushHistory = () => {
@@ -900,8 +1051,8 @@ const redo = () => restoreHistory(historyIndex.value + 1)
 
 const setBg = (id) => {
     bgMode.value = id
-    if (id === 'dark' && strokeColor.value === '#111827') strokeColor.value = '#f8fafc'
-    if (id !== 'dark' && strokeColor.value === '#f8fafc') strokeColor.value = '#111827'
+    if (DARK_BG_IDS.has(id) && strokeColor.value === '#111827') strokeColor.value = '#f8fafc'
+    if (!DARK_BG_IDS.has(id) && strokeColor.value === '#f8fafc') strokeColor.value = '#111827'
     pushHistory()
 }
 
@@ -1109,7 +1260,7 @@ const stageConfig = computed(() => ({
     scaleY: scale.value
 }))
 
-const bgColor = computed(() => (bgMode.value === 'dark' ? '#1e293b' : '#ffffff'))
+const bgColor = computed(() => backgrounds.find(b => b.id === bgMode.value)?.color || '#ffffff')
 
 const bgRectConfig = computed(() => ({
     x: 0,
@@ -1121,17 +1272,56 @@ const bgRectConfig = computed(() => ({
 }))
 
 const gridLines = computed(() => {
-    if (bgMode.value !== 'grid') return []
+    const mode = bgMode.value
     const lines = []
-    const step = 40
     const maxW = canvasLogicalW.value
     const maxH = canvasLogicalH.value
-    for (let x = step; x < maxW; x += step) {
-        lines.push({ points: [x, 0, x, maxH], stroke: '#e5e7eb', strokeWidth: 1, listening: false })
+
+    if (mode === 'grid') {
+        const step = 40
+        for (let x = step; x < maxW; x += step) {
+            lines.push({ points: [x, 0, x, maxH], stroke: '#e5e7eb', strokeWidth: 1, listening: false })
+        }
+        for (let y = step; y < maxH; y += step) {
+            lines.push({ points: [0, y, maxW, y], stroke: '#e5e7eb', strokeWidth: 1, listening: false })
+        }
+    } else if (mode === 'lined') {
+        const step = 36
+        const topY = 64
+        const marginX = 80
+        lines.push({ points: [0, topY, maxW, topY], stroke: '#93c5fd', strokeWidth: 1.5, listening: false })
+        for (let y = topY + step; y < maxH; y += step) {
+            lines.push({ points: [0, y, maxW, y], stroke: '#bfdbfe', strokeWidth: 1, listening: false })
+        }
+        lines.push({ points: [marginX, 0, marginX, maxH], stroke: '#fca5a5', strokeWidth: 1.5, listening: false })
+    } else if (mode === 'dots') {
+        const step = 32
+        for (let y = step; y < maxH; y += step) {
+            lines.push({
+                points: [step, y, maxW - step / 2, y],
+                stroke: '#94a3b8',
+                strokeWidth: 2.5,
+                lineCap: 'round',
+                dash: [0.1, step - 0.1],
+                listening: false
+            })
+        }
+    } else if (mode === 'cornell') {
+        const headerY = 96
+        const summaryY = Math.round(maxH * 0.8)
+        const cueX = Math.round(maxW * 0.28)
+        const step = 34
+        for (let y = headerY + step; y < summaryY - 8; y += step) {
+            lines.push({ points: [cueX, y, maxW, y], stroke: '#dbeafe', strokeWidth: 1, listening: false })
+        }
+        for (let y = summaryY + step; y < maxH - 8; y += step) {
+            lines.push({ points: [24, y, maxW - 24, y], stroke: '#dbeafe', strokeWidth: 1, listening: false })
+        }
+        lines.push({ points: [0, headerY, maxW, headerY], stroke: '#93c5fd', strokeWidth: 1.5, listening: false })
+        lines.push({ points: [0, summaryY, maxW, summaryY], stroke: '#93c5fd', strokeWidth: 1.5, listening: false })
+        lines.push({ points: [cueX, headerY, cueX, summaryY], stroke: '#fca5a5', strokeWidth: 1.5, listening: false })
     }
-    for (let y = step; y < maxH; y += step) {
-        lines.push({ points: [0, y, maxW, y], stroke: '#e5e7eb', strokeWidth: 1, listening: false })
-    }
+
     return lines
 })
 
@@ -2511,34 +2701,23 @@ const exportPng = async () => {
 }
 
 const saveBoard = async () => {
-    if (pendingText.value?.value?.trim()) commitPendingText()
-    selectedId.value = null
-    await nextTick()
-    syncTransformer()
-    if (!items.value.length && bgMode.value === 'white') {
+    await syncCurrentPageToPages(true)
+    const serializedPages = pages.value.map(({ hasCustomSize, ...rest }) => rest)
+    const hasAnyContent = serializedPages.some(p => p.items.length > 0 || p.bg !== 'white')
+    if (!hasAnyContent) {
         emit('save', '')
         return
     }
-    let preview = ''
-    try {
-        const node = stageRef.value?.getNode?.()
-        if (node) {
-            const targetRatio = Math.min(0.45, 240 / Math.max(1, stageSize.value.width))
-            preview = node.toDataURL({ pixelRatio: targetRatio, mimeType: 'image/webp', quality: 0.72 })
-            if (!preview.startsWith('data:image/webp')) {
-                preview = node.toDataURL({ pixelRatio: targetRatio, mimeType: 'image/png' })
-            }
-        }
-    } catch {}
-    const payload = JSON.stringify({
-        v: 1,
-        w: canvasLogicalW.value,
-        h: canvasLogicalH.value,
-        bg: bgMode.value,
-        items: items.value,
-        preview
-    })
-    emit('save', payload)
+    if (serializedPages.length === 1) {
+        emit('save', JSON.stringify({ v: 1, ...serializedPages[0] }))
+        return
+    }
+    const firstPreview = serializedPages.find(p => p.preview)?.preview || ''
+    emit('save', JSON.stringify({
+        v: 2,
+        pages: serializedPages,
+        preview: firstPreview
+    }))
 }
 
 const onKeyDown = (e) => {
