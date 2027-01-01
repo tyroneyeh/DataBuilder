@@ -144,21 +144,26 @@
                     </div>
 
                     <!-- Group 3: Stroke width -->
-                    <div v-if="toolbarFitLevel >= 3" class="flex items-center gap-1 bg-gray-100 dark:bg-gray-700/70 px-1.5 py-0.5 rounded-lg shrink-0">
-                        <button
-                            v-for="w in strokeWidths"
-                            :key="w"
-                            type="button"
-                            @click="strokeWidth = w"
-                            class="w-6 h-6 rounded flex items-center justify-center transition-colors"
-                            :class="strokeWidth === w ? 'bg-white dark:bg-gray-600 shadow-xs' : 'hover:bg-gray-200/70 dark:hover:bg-gray-600/50'"
-                            :title="`${w}px`"
-                        >
+                    <div v-if="toolbarFitLevel >= 3" class="flex items-center gap-1.5 bg-gray-100 dark:bg-gray-700/70 px-2 py-1 rounded-lg shrink-0" :title="`${strokeWidth}px`">
+                        <span class="w-4 h-4 flex items-center justify-center shrink-0">
                             <span
-                                class="rounded-full bg-gray-800 dark:bg-gray-100 block"
-                                :style="{ width: `${Math.min(14, Math.max(3, w))}px`, height: `${Math.min(14, Math.max(3, w))}px` }"
+                                class="rounded-full block transition-all"
+                                :style="{
+                                    width: `${Math.min(16, Math.max(2, strokeWidth))}px`,
+                                    height: `${Math.min(16, Math.max(2, strokeWidth))}px`,
+                                    backgroundColor: activeTool === 'eraser' ? '#94a3b8' : strokeColor
+                                }"
                             ></span>
-                        </button>
+                        </span>
+                        <input
+                            v-model.number="strokeWidth"
+                            type="range"
+                            min="1"
+                            max="32"
+                            step="1"
+                            class="w-20 accent-sky-600 cursor-pointer h-1.5"
+                        >
+                        <span class="text-[11px] font-mono tabular-nums text-gray-600 dark:text-gray-300 w-7 text-right select-none">{{ strokeWidth }}px</span>
                     </div>
 
                     <!-- Overflow trigger (...) -->
@@ -382,21 +387,26 @@
                     </div>
 
                     <!-- Overflow Group 3: Stroke width -->
-                    <div v-if="toolbarFitLevel < 3" class="flex items-center gap-1 bg-gray-100 dark:bg-gray-700/70 px-1.5 py-0.5 rounded-lg">
-                        <button
-                            v-for="w in strokeWidths"
-                            :key="'ovw-' + w"
-                            type="button"
-                            @click="strokeWidth = w"
-                            class="w-6 h-6 rounded flex items-center justify-center transition-colors"
-                            :class="strokeWidth === w ? 'bg-white dark:bg-gray-600 shadow-xs' : 'hover:bg-gray-200/70 dark:hover:bg-gray-600/50'"
-                            :title="`${w}px`"
-                        >
+                    <div v-if="toolbarFitLevel < 3" class="flex items-center gap-2 bg-gray-100 dark:bg-gray-700/70 px-2.5 py-1 rounded-lg flex-1 min-w-[160px]" :title="`${strokeWidth}px`">
+                        <span class="w-4 h-4 flex items-center justify-center shrink-0">
                             <span
-                                class="rounded-full bg-gray-800 dark:bg-gray-100 block"
-                                :style="{ width: `${Math.min(14, Math.max(3, w))}px`, height: `${Math.min(14, Math.max(3, w))}px` }"
+                                class="rounded-full block transition-all"
+                                :style="{
+                                    width: `${Math.min(16, Math.max(2, strokeWidth))}px`,
+                                    height: `${Math.min(16, Math.max(2, strokeWidth))}px`,
+                                    backgroundColor: activeTool === 'eraser' ? '#94a3b8' : strokeColor
+                                }"
                             ></span>
-                        </button>
+                        </span>
+                        <input
+                            v-model.number="strokeWidth"
+                            type="range"
+                            min="1"
+                            max="32"
+                            step="1"
+                            class="flex-1 min-w-[90px] accent-sky-600 cursor-pointer h-1.5"
+                        >
+                        <span class="text-[11px] font-mono tabular-nums text-gray-600 dark:text-gray-300 w-8 text-right select-none">{{ strokeWidth }}px</span>
                     </div>
                 </div>
             </div>
@@ -477,9 +487,11 @@
                 </div>
                 <div
                     class="w-full h-full overflow-hidden touch-none"
+                    :class="isPanMode && viewZoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''"
                     :style="{ width: `${stageSize.width}px`, height: `${stageSize.height}px` }"
                     @pointerdown.capture.passive="onRawPointerEvent"
                     @pointermove.capture.passive="onRawPointerEvent"
+                    @wheel="handleStageWheel"
                 >
                     <VStage
                         ref="stageRef"
@@ -614,6 +626,36 @@
                             />
                         </VLayer>
                     </VStage>
+                </div>
+
+                <!-- Floating Zoom Indicator (shown when zoomed in) -->
+                <div
+                    v-if="viewZoom > 1"
+                    class="absolute right-3 bottom-3 z-20 flex items-center gap-1 px-2 py-1 rounded-full bg-gray-900/80 text-white text-[11px] font-bold shadow-lg backdrop-blur-xs select-none"
+                >
+                    <button
+                        type="button"
+                        @click.stop="isPanMode = !isPanMode"
+                        class="w-6 h-6 flex items-center justify-center rounded-full transition-colors text-xs"
+                        :class="isPanMode ? 'bg-sky-500 text-white shadow-xs' : 'hover:bg-white/20'"
+                        :title="translate('Pan')"
+                    >✋</button>
+                    <button
+                        type="button"
+                        @click.stop="zoomByStep(-0.5)"
+                        class="w-5 h-5 flex items-center justify-center rounded-full hover:bg-white/20 transition-colors"
+                    >−</button>
+                    <button
+                        type="button"
+                        @click.stop="resetViewZoom"
+                        class="px-1.5 tabular-nums hover:text-sky-300 transition-colors"
+                        title="100%"
+                    >🔍 {{ Math.round(viewZoom * 100) }}%</button>
+                    <button
+                        type="button"
+                        @click.stop="zoomByStep(0.5)"
+                        class="w-5 h-5 flex items-center justify-center rounded-full hover:bg-white/20 transition-colors"
+                    >＋</button>
                 </div>
 
                 <!-- Inline Text Input Overlay -->
@@ -1206,6 +1248,11 @@ const strokeWidth = ref(4)
 const bgMode = ref('white')
 const isFullscreen = ref(false)
 const stageSize = ref({ width: 800, height: 533 })
+const viewZoom = ref(1)
+const viewPan = ref({ x: 0, y: 0 })
+const isPanMode = ref(false)
+let pinchState = null
+let panDragState = null
 const pendingText = ref(null)
 
 const items = ref([])
@@ -1256,13 +1303,32 @@ const loadPageAt = (idx) => {
     items.value.forEach((it) => { if (it.kind === 'image' && it.src) ensureImageLoaded(it.src) })
     logicalSize.value = { w: p.w || LOGICAL_WIDTH, h: p.h || LOGICAL_HEIGHT }
     hasSavedLogicalSize = Boolean(p.hasCustomSize)
+    viewZoom.value = 1
+    viewPan.value = { x: 0, y: 0 }
     history.value = []
     historyIndex.value = -1
     pushHistory()
     nextTick(() => updateStageSize())
 }
 
-const captureCurrentPreview = () => {
+const withUnzoomedStage = (fn) => {
+    const stage = stageRef.value?.getNode?.()
+    if (!stage || (viewZoom.value === 1 && viewPan.value.x === 0 && viewPan.value.y === 0)) return fn()
+    const prevX = stage.x()
+    const prevY = stage.y()
+    const prevSX = stage.scaleX()
+    const prevSY = stage.scaleY()
+    stage.position({ x: 0, y: 0 })
+    stage.scale({ x: scale.value, y: scale.value })
+    try {
+        return fn()
+    } finally {
+        stage.position({ x: prevX, y: prevY })
+        stage.scale({ x: prevSX, y: prevSY })
+    }
+}
+
+const captureCurrentPreview = () => withUnzoomedStage(() => {
     try {
         const node = stageRef.value?.getNode?.()
         if (!node) return ''
@@ -1275,7 +1341,7 @@ const captureCurrentPreview = () => {
     } catch {
         return ''
     }
-}
+})
 
 const syncCurrentPageToPages = async (capturePreview = true) => {
     if (pendingText.value?.value?.trim()) commitPendingText()
@@ -1578,11 +1644,60 @@ const scale = computed(() => {
 const canvasLogicalW = computed(() => Math.ceil(stageSize.value.width / Math.max(0.05, scale.value)))
 const canvasLogicalH = computed(() => Math.ceil(stageSize.value.height / Math.max(0.05, scale.value)))
 
+const clampPan = (x, y, z) => {
+    if (z <= 1) return { x: 0, y: 0 }
+    const minX = stageSize.value.width * (1 - z)
+    const minY = stageSize.value.height * (1 - z)
+    return {
+        x: Math.max(minX, Math.min(0, Math.round(x * 10) / 10)),
+        y: Math.max(minY, Math.min(0, Math.round(y * 10) / 10))
+    }
+}
+
+const resetViewZoom = () => {
+    viewZoom.value = 1
+    viewPan.value = { x: 0, y: 0 }
+    isPanMode.value = false
+    panDragState = null
+}
+
+const applyZoomAround = (nextZoom, centerX, centerY) => {
+    const z = Math.max(1, Math.min(5, Math.round(nextZoom * 100) / 100))
+    const oldZ = viewZoom.value || 1
+    const ratio = z / oldZ
+    const nx = centerX - (centerX - viewPan.value.x) * ratio
+    const ny = centerY - (centerY - viewPan.value.y) * ratio
+    viewZoom.value = z
+    viewPan.value = clampPan(nx, ny, z)
+    if (z <= 1) isPanMode.value = false
+}
+
+const zoomByStep = (delta) => {
+    applyZoomAround(viewZoom.value + delta, stageSize.value.width / 2, stageSize.value.height / 2)
+}
+
+const handleStageWheel = (evt) => {
+    if (!evt) return
+    if (evt.ctrlKey || evt.metaKey) {
+        evt.preventDefault()
+        const rect = evt.currentTarget?.getBoundingClientRect?.()
+        const cx = rect ? evt.clientX - rect.left : stageSize.value.width / 2
+        const cy = rect ? evt.clientY - rect.top : stageSize.value.height / 2
+        const factor = evt.deltaY < 0 ? 1.15 : 1 / 1.15
+        applyZoomAround(viewZoom.value * factor, cx, cy)
+    } else if (viewZoom.value > 1) {
+        evt.preventDefault()
+        viewPan.value = clampPan(viewPan.value.x - evt.deltaX, viewPan.value.y - evt.deltaY, viewZoom.value)
+    }
+}
+
 const stageConfig = computed(() => ({
     width: stageSize.value.width,
     height: stageSize.value.height,
-    scaleX: scale.value,
-    scaleY: scale.value
+    x: viewPan.value.x,
+    y: viewPan.value.y,
+    scaleX: scale.value * viewZoom.value,
+    scaleY: scale.value * viewZoom.value
 }))
 
 const bgColor = computed(() => backgrounds.find(b => b.id === bgMode.value)?.color || '#ffffff')
@@ -2089,10 +2204,10 @@ const getLogicalPointer = (e) => {
     if (!stage) return null
     const pos = stage.getPointerPosition()
     if (!pos) return null
-    const s = scale.value || 1
+    const s = (scale.value || 1) * viewZoom.value
     return {
-        x: Math.round((pos.x / s) * 10) / 10,
-        y: Math.round((pos.y / s) * 10) / 10,
+        x: Math.round(((pos.x - viewPan.value.x) / s) * 10) / 10,
+        y: Math.round(((pos.y - viewPan.value.y) / s) * 10) / 10,
         screenX: pos.x,
         screenY: pos.y
     }
@@ -2724,7 +2839,7 @@ const floodFillAtPoint = (pt) => {
     const pr = 1 / Math.max(0.05, scale.value || 1)
     let srcCanvas
     try {
-        srcCanvas = stage.toCanvas({ x: 0, y: 0, width: stageSize.value.width, height: stageSize.value.height, pixelRatio: pr })
+        srcCanvas = withUnzoomedStage(() => stage.toCanvas({ x: 0, y: 0, width: stageSize.value.width, height: stageSize.value.height, pixelRatio: pr }))
     } catch {
         return
     }
@@ -2853,7 +2968,7 @@ const startSmudgeAt = (pt) => {
     const pr = 1 / Math.max(0.05, scale.value || 1)
     let snap
     try {
-        snap = layer.toCanvas({ x: 0, y: 0, width: stageSize.value.width, height: stageSize.value.height, pixelRatio: pr })
+        snap = withUnzoomedStage(() => layer.toCanvas({ x: 0, y: 0, width: stageSize.value.width, height: stageSize.value.height, pixelRatio: pr }))
     } catch {
         return false
     }
@@ -2978,8 +3093,49 @@ const finishSmudge = () => {
     loadedImg.src = dataUrl
 }
 
+const beginPinch = (touches, stage) => {
+    clearHoldSnapTimer()
+    holdAnchor = null
+    isDrawing = false
+    draftItem.value = null
+    smudgeState = null
+    smudgePreviewCanvas.value = null
+    const rect = stage?.container?.()?.getBoundingClientRect?.() || { left: 0, top: 0 }
+    const x0 = touches[0].clientX - rect.left
+    const y0 = touches[0].clientY - rect.top
+    const x1 = touches[1].clientX - rect.left
+    const y1 = touches[1].clientY - rect.top
+    pinchState = {
+        startDist: Math.max(10, Math.hypot(x1 - x0, y1 - y0)),
+        startMidX: (x0 + x1) * 0.5,
+        startMidY: (y0 + y1) * 0.5,
+        startZoom: viewZoom.value,
+        startPan: { ...viewPan.value },
+        rect
+    }
+}
+
 const handlePointerDown = (e) => {
     if (bgMenuOpen.value) bgMenuOpen.value = false
+    const touches = e?.evt?.touches
+    if (touches && touches.length >= 2) {
+        if (e?.evt?.cancelable) e.evt.preventDefault()
+        beginPinch(touches, e?.target?.getStage?.())
+        return
+    }
+    if (pinchState) return
+    if (isPanMode.value && viewZoom.value > 1) {
+        const src = touches?.[0] || e?.evt
+        if (src) {
+            if (e?.evt?.cancelable) e.evt.preventDefault()
+            panDragState = {
+                startX: src.clientX,
+                startY: src.clientY,
+                startPan: { ...viewPan.value }
+            }
+        }
+        return
+    }
     if (e?.evt?.button && e.evt.button !== 0) return
     shapeMenuOpen.value = false
     toolbarMenuOpen.value = false
@@ -3075,6 +3231,40 @@ const handlePointerDown = (e) => {
 }
 
 const handlePointerMove = (e) => {
+    const touches = e?.evt?.touches
+    if (touches && touches.length >= 2) {
+        if (e?.evt?.cancelable) e.evt.preventDefault()
+        if (!pinchState) {
+            beginPinch(touches, e?.target?.getStage?.())
+            return
+        }
+        const rect = pinchState.rect
+        const x0 = touches[0].clientX - rect.left
+        const y0 = touches[0].clientY - rect.top
+        const x1 = touches[1].clientX - rect.left
+        const y1 = touches[1].clientY - rect.top
+        const dist = Math.max(10, Math.hypot(x1 - x0, y1 - y0))
+        const midX = (x0 + x1) * 0.5
+        const midY = (y0 + y1) * 0.5
+        const nextZ = Math.max(1, Math.min(5, Math.round((pinchState.startZoom * (dist / pinchState.startDist)) * 100) / 100))
+        const ratio = nextZ / pinchState.startZoom
+        const nx = midX - (pinchState.startMidX - pinchState.startPan.x) * ratio
+        const ny = midY - (pinchState.startMidY - pinchState.startPan.y) * ratio
+        viewZoom.value = nextZ
+        viewPan.value = clampPan(nx, ny, nextZ)
+        return
+    }
+    if (pinchState) return
+    if (panDragState) {
+        const src = touches?.[0] || e?.evt
+        if (src) {
+            if (e?.evt?.cancelable) e.evt.preventDefault()
+            const dx = src.clientX - panDragState.startX
+            const dy = src.clientY - panDragState.startY
+            viewPan.value = clampPan(panDragState.startPan.x + dx, panDragState.startPan.y + dy, viewZoom.value)
+        }
+        return
+    }
     if (!isDrawing) return
     if (smudgeState) {
         if (e?.evt?.cancelable) e.evt.preventDefault()
@@ -3131,9 +3321,20 @@ const handlePointerMove = (e) => {
     }
 }
 
-const handlePointerUp = () => {
+const handlePointerUp = (e) => {
     clearHoldSnapTimer()
     holdAnchor = null
+    if (pinchState) {
+        if (!e?.evt?.touches || e.evt.touches.length === 0) {
+            pinchState = null
+            if (viewZoom.value <= 1) isPanMode.value = false
+        }
+        return
+    }
+    if (panDragState) {
+        panDragState = null
+        return
+    }
     if (smudgeState) {
         isDrawing = false
         finishSmudge()
@@ -3322,7 +3523,7 @@ const copyPng = async () => {
     if (!node) return
     const makePngBlob = () => new Promise((resolve, reject) => {
         try {
-            const canvas = node.toCanvas({ pixelRatio: 2 })
+            const canvas = withUnzoomedStage(() => node.toCanvas({ pixelRatio: 2 }))
             canvas.toBlob((blob) => {
                 if (blob) resolve(blob)
                 else reject(new Error('Failed to encode PNG'))
@@ -3353,7 +3554,7 @@ const exportPng = async () => {
     syncTransformer()
     const node = stageRef.value?.getNode?.()
     if (!node) return
-    const url = node.toDataURL({ pixelRatio: 2, mimeType: 'image/png' })
+    const url = withUnzoomedStage(() => node.toDataURL({ pixelRatio: 2, mimeType: 'image/png' }))
     const a = document.createElement('a')
     a.href = url
     a.download = `${String(props.title || 'whiteboard').replace(/[^\w\u4e00-\u9fff-]+/g, '_')}.png`
