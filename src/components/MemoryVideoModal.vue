@@ -66,11 +66,18 @@
                     </label>
                     <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-800/80 border border-gray-200/80 dark:border-gray-700">
                         <span class="font-semibold text-gray-600 dark:text-gray-300 whitespace-nowrap">⏱️ {{ translate('Per Photo') }}</span>
-                        <select v-model.number="secondsPerSlide" :disabled="isExporting" class="bg-transparent outline-none text-gray-800 dark:text-white font-semibold cursor-pointer">
-                            <option :value="2" class="dark:bg-gray-800">2s</option>
-                            <option :value="3" class="dark:bg-gray-800">3s</option>
-                            <option :value="4" class="dark:bg-gray-800">4s</option>
-                        </select>
+                        <span class="inline-flex items-center gap-1">
+                            <input
+                                v-model.number="secondsPerSlide"
+                                type="number"
+                                min="0.5"
+                                max="30"
+                                step="0.5"
+                                :disabled="isExporting"
+                                class="w-14 text-right bg-transparent outline-none text-gray-800 dark:text-white font-semibold font-mono tabular-nums"
+                            >
+                            <span class="text-gray-500 dark:text-gray-400 font-semibold">s</span>
+                        </span>
                     </label>
                     <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-800/80 border border-gray-200/80 dark:border-gray-700">
                         <span class="font-semibold text-gray-600 dark:text-gray-300 whitespace-nowrap">🎵 {{ translate('Music') }}</span>
@@ -78,9 +85,31 @@
                             <option value="warm" class="dark:bg-gray-800">🎹 {{ translate('Warm Piano') }}</option>
                             <option value="dreamy" class="dark:bg-gray-800">🌙 {{ translate('Dreamy Pad') }}</option>
                             <option value="upbeat" class="dark:bg-gray-800">✨ {{ translate('Upbeat') }}</option>
+                            <option value="custom" class="dark:bg-gray-800">📁 {{ translate('Custom Audio') }}</option>
                             <option value="none" class="dark:bg-gray-800">🔇 {{ translate('Mute') }}</option>
                         </select>
                     </label>
+                </div>
+
+                <div v-if="musicStyle === 'custom'" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-900/25 border border-indigo-200/80 dark:border-indigo-800 text-xs">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <input ref="audioFileInputRef" type="file" accept="audio/*" class="hidden" @change="handleCustomAudioFile">
+                        <button
+                            type="button"
+                            :disabled="isExporting"
+                            @click="audioFileInputRef?.click()"
+                            class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0 transition-colors disabled:opacity-50"
+                        >📂 {{ translate('Choose Audio File') }}</button>
+                        <span class="truncate text-gray-700 dark:text-gray-200 font-medium">
+                            {{ customAudioName || translate('MP3 / M4A / WAV') }}
+                        </span>
+                    </div>
+                    <a
+                        href="https://pixabay.com/music/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap shrink-0"
+                    >Pixabay 免費音樂 ↗</a>
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300">
@@ -164,17 +193,31 @@ const loadImage = (src) => new Promise((resolve) => {
     img.src = src
 })
 
-const startAmbientMusic = (style, durationSec, destNode, audioCtx) => {
+const startAmbientMusic = (style, durationSec, destNode, audioCtx, customBuffer = null) => {
     if (!audioCtx || style === 'none') return () => {}
     const master = audioCtx.createGain()
     const now = audioCtx.currentTime
-    master.gain.setValueAtTime(0.0001, now)
-    master.gain.linearRampToValueAtTime(0.22, now + 1.0)
-    if (durationSec > 1.8) {
-        master.gain.setValueAtTime(0.22, now + Math.max(1.0, durationSec - 1.4))
-        master.gain.linearRampToValueAtTime(0.0001, now + durationSec)
+    const targetGain = style === 'custom' ? 0.85 : 0.65
+    master.gain.setValueAtTime(0.001, now)
+    master.gain.linearRampToValueAtTime(targetGain, now + 0.6)
+    if (durationSec > 1.6) {
+        master.gain.setValueAtTime(targetGain, now + Math.max(0.8, durationSec - 1.2))
+        master.gain.linearRampToValueAtTime(0.001, now + durationSec)
     }
     master.connect(destNode)
+
+    if (style === 'custom' && customBuffer) {
+        const src = audioCtx.createBufferSource()
+        src.buffer = customBuffer
+        src.loop = true
+        src.connect(master)
+        src.start(now)
+        src.stop(now + durationSec + 0.05)
+        return () => {
+            try { src.stop() } catch {}
+            try { master.disconnect() } catch {}
+        }
+    }
 
     const chords = style === 'upbeat'
         ? [[261.63, 329.63, 392.0, 523.25], [329.63, 392.0, 493.88, 659.25], [220.0, 261.63, 329.63, 440.0], [174.61, 220.0, 261.63, 349.23]]
@@ -195,8 +238,8 @@ const startAmbientMusic = (style, durationSec, destNode, audioCtx) => {
         osc.type = oscType
         osc.frequency.setValueAtTime(noteFreq, t)
         const noteDur = style === 'dreamy' ? stepSec * 1.9 : stepSec * 1.4
-        g.gain.setValueAtTime(0.0001, t)
-        g.gain.linearRampToValueAtTime(0.28, t + 0.06)
+        g.gain.setValueAtTime(0.001, t)
+        g.gain.linearRampToValueAtTime(0.55, t + 0.05)
         g.gain.exponentialRampToValueAtTime(0.001, t + noteDur)
         osc.connect(g)
         g.connect(master)
@@ -210,8 +253,8 @@ const startAmbientMusic = (style, durationSec, destNode, audioCtx) => {
             pad.type = 'sine'
             pad.frequency.setValueAtTime(chord[0] / 2, t)
             const padDur = stepSec * 4
-            pg.gain.setValueAtTime(0.0001, t)
-            pg.gain.linearRampToValueAtTime(0.2, t + 0.25)
+            pg.gain.setValueAtTime(0.001, t)
+            pg.gain.linearRampToValueAtTime(0.35, t + 0.2)
             pg.gain.exponentialRampToValueAtTime(0.001, t + padDur)
             pad.connect(pg)
             pg.connect(master)
@@ -239,6 +282,9 @@ export default {
     emits: ['close'],
     setup(props, { emit }) {
         const canvasRef = ref(null)
+        const audioFileInputRef = ref(null)
+        const customAudioName = ref('')
+        const customAudioData = shallowRef(null)
         const videoTitle = ref(props.title || '')
         const aspectRatio = ref('9:16')
         const secondsPerSlide = ref(3)
@@ -261,10 +307,15 @@ export default {
         let exportCancelled = false
 
         const aspectStyle = computed(() => aspectRatio.value.replace(':', ' / '))
+        const effectiveSlideSec = computed(() => {
+            const n = Number(secondsPerSlide.value)
+            return Number.isFinite(n) ? Math.max(0.5, Math.min(30, n)) : 3
+        })
+        const effectiveFadeSec = computed(() => Math.min(FADE_SEC, effectiveSlideSec.value * 0.4))
         const totalDurationSec = computed(() => {
             const count = loadedImages.value.length
             if (!count) return 0
-            return INTRO_SEC + count * secondsPerSlide.value - Math.max(0, count - 1) * FADE_SEC + OUTRO_SEC
+            return INTRO_SEC + count * effectiveSlideSec.value - Math.max(0, count - 1) * effectiveFadeSec.value + OUTRO_SEC
         })
         const dateRangeLabel = computed(() => {
             const dates = props.slides.map(s => s.date).filter(Boolean).sort()
@@ -386,8 +437,9 @@ export default {
             ctx.fillRect(0, 0, w, h)
 
             const total = totalDurationSec.value
-            const slideDur = secondsPerSlide.value
-            const step = Math.max(0.5, slideDur - FADE_SEC)
+            const slideDur = effectiveSlideSec.value
+            const fadeDur = effectiveFadeSec.value
+            const step = Math.max(0.25, slideDur - fadeDur)
 
             // Intro title card
             if (elapsedSec < INTRO_SEC) {
@@ -429,8 +481,8 @@ export default {
                     const localT = seqTime - start
                     const progress = Math.max(0, Math.min(1, localT / slideDur))
                     let alpha = 1
-                    if (localT < FADE_SEC) alpha = localT / FADE_SEC
-                    else if (localT > slideDur - FADE_SEC) alpha = (slideDur - localT) / FADE_SEC
+                    if (localT < fadeDur) alpha = localT / fadeDur
+                    else if (localT > slideDur - fadeDur) alpha = (slideDur - localT) / fadeDur
                     drawPhotoWithKenBurns(ctx, items[i].img, w, h, progress, i, alpha)
                     drawCaptionOverlay(ctx, items[i].slide, w, h, alpha)
                 }
@@ -465,7 +517,29 @@ export default {
             if (list.length) renderFrameAt(0.9)
         }
 
-        const togglePreview = () => {
+        const handleCustomAudioFile = async (e) => {
+            const file = e.target?.files?.[0]
+            if (!file) return
+            try {
+                customAudioData.value = await file.arrayBuffer()
+                customAudioName.value = file.name
+                clearVideoResult()
+            } catch {
+                errorMsg.value = translate('Failed to read audio file.')
+            }
+            if (e.target) e.target.value = ''
+        }
+
+        const decodeCustomAudio = async (audioCtx) => {
+            if (musicStyle.value !== 'custom' || !customAudioData.value || !audioCtx) return null
+            try {
+                return await audioCtx.decodeAudioData(customAudioData.value.slice(0))
+            } catch {
+                return null
+            }
+        }
+
+        const togglePreview = async () => {
             if (isPlaying.value) {
                 cleanupPlayback()
                 return
@@ -479,7 +553,11 @@ export default {
                 try {
                     const AudioCtx = window.AudioContext || window.webkitAudioContext
                     activeAudioCtx = new AudioCtx()
-                    stopMusicFn = startAmbientMusic(musicStyle.value, total, activeAudioCtx.destination, activeAudioCtx)
+                    if (activeAudioCtx.state === 'suspended') await activeAudioCtx.resume()
+                    const customBuf = await decodeCustomAudio(activeAudioCtx)
+                    if (musicStyle.value !== 'custom' || customBuf) {
+                        stopMusicFn = startAmbientMusic(musicStyle.value, total, activeAudioCtx.destination, activeAudioCtx, customBuf)
+                    }
                 } catch {}
             }
             const startMs = performance.now()
@@ -539,9 +617,13 @@ export default {
                 try {
                     const AudioCtx = window.AudioContext || window.webkitAudioContext
                     activeAudioCtx = new AudioCtx()
-                    const dest = activeAudioCtx.createMediaStreamDestination()
-                    stopMusicFn = startAmbientMusic(musicStyle.value, total, dest, activeAudioCtx)
-                    tracks.push(...dest.stream.getAudioTracks())
+                    if (activeAudioCtx.state === 'suspended') await activeAudioCtx.resume()
+                    const customBuf = await decodeCustomAudio(activeAudioCtx)
+                    if (musicStyle.value !== 'custom' || customBuf) {
+                        const dest = activeAudioCtx.createMediaStreamDestination()
+                        stopMusicFn = startAmbientMusic(musicStyle.value, total, dest, activeAudioCtx, customBuf)
+                        tracks.push(...dest.stream.getAudioTracks())
+                    }
                 } catch {}
             }
 
@@ -665,6 +747,9 @@ export default {
         return {
             translate,
             canvasRef,
+            audioFileInputRef,
+            customAudioName,
+            handleCustomAudioFile,
             videoTitle,
             aspectRatio,
             aspectStyle,
