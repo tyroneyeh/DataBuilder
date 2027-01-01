@@ -6820,7 +6820,11 @@ export default {
                 return
             }
             navigator.geolocation.getCurrentPosition(
-                (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+                (pos) => resolve({
+                    lat: pos.coords.latitude,
+                    lng: pos.coords.longitude,
+                    accuracy: Number.isFinite(pos.coords.accuracy) ? Math.round(pos.coords.accuracy) : null
+                }),
                 (err) => {
                     if (err?.code === 1) reject(new Error(translate('Location permission denied.')))
                     else if (err?.code === 3) reject(new Error(translate('Location request timed out.')))
@@ -7062,14 +7066,38 @@ export default {
             }
             return formatGeoDistance(haversineKm(pos.lat, pos.lng, coords.lat, coords.lng))
         }
+        const clearDistanceGeocodeCache = () => {
+            Object.keys(persistedGeocodeCache).forEach(k => delete persistedGeocodeCache[k])
+            geocodeTextCache.clear()
+            failedDistanceGeocodeKeys.clear()
+            queuedDistanceGeocodeKeys.clear()
+            pendingDistanceGeocodeQueue.length = 0
+            try { localStorage.removeItem(LOC_GEOCODE_STORAGE_KEY) } catch {}
+            locationCoordsVersion.value += 1
+        }
         const refreshUserGeoPosition = async ({ silent = false } = {}) => {
             if (isRefreshingUserGeo.value) return
             isRefreshingUserGeo.value = true
             try {
-                const { lat, lng } = await getCurrentPositionCoords()
-                userGeoPos.value = { lat, lng }
+                const { lat, lng, accuracy } = await getCurrentPositionCoords()
+                userGeoPos.value = { lat, lng, accuracy }
                 saveWeatherGeo(lat, lng)
                 window.dispatchEvent(new CustomEvent('ty-almanac-geo-updated'))
+                if (!silent) {
+                    clearDistanceGeocodeCache()
+                    let placeLabel = `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+                    try {
+                        const lang = encodeURIComponent(currentLanguage.value || 'zh-TW')
+                        const revUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=14&addressdetails=1&accept-language=${lang}`
+                        const rev = await fetchJsonWithTimeout(revUrl, {}, 3500)
+                        const addr = rev?.address || {}
+                        const area = [addr.city || addr.county || addr.state, addr.suburb || addr.town || addr.city_district || addr.district].filter(Boolean).join(' ')
+                        if (area) placeLabel = area
+                    } catch {}
+                    const accText = Number.isFinite(accuracy) ? ` (±${formatGeoDistance(accuracy / 1000)})` : ''
+                    const warnText = Number.isFinite(accuracy) && accuracy > 2000 ? `\n⚠️ ${translate('Low location accuracy (network/IP estimate).')}` : ''
+                    showConfirm(`📍 ${placeLabel}${accText}${warnText}`, 1)
+                }
             } catch (err) {
                 if (!silent) showConfirm('❌ ' + translate('Failed to get current location.'), 1)
             } finally {
@@ -7275,17 +7303,33 @@ export default {
             if (parenMatch) candidates.push(parenMatch[1].trim())
             candidates.push(text)
             const lang = encodeURIComponent(currentLanguage.value || 'zh-TW')
+            const pos = userGeoPos.value
+            const hasRefPos = Boolean(pos && Number.isFinite(pos.lat) && Number.isFinite(pos.lng))
+            const viewboxParam = hasRefPos
+                ? `&viewbox=${(pos.lng - 0.6).toFixed(4)},${(pos.lat + 0.6).toFixed(4)},${(pos.lng + 0.6).toFixed(4)},${(pos.lat - 0.6).toFixed(4)}&bounded=0`
+                : ''
             for (const q of [...new Set(candidates)]) {
                 try {
-                    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}&accept-language=${lang}`
+                    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}&accept-language=${lang}${viewboxParam}`
                     const data = await fetchJsonWithTimeout(url, {}, 8000)
                     if (Array.isArray(data) && data.length > 0) {
-                        const lat = Number(data[0].lat)
-                        const lng = Number(data[0].lon)
-                        if (Number.isFinite(lat) && Number.isFinite(lng)) {
-                            const coords = { lat, lng }
-                            geocodeTextCache.set(cacheKey, coords)
-                            return coords
+                        const valid = data
+                            .map(item => ({ lat: Number(item.lat), lng: Number(item.lon) }))
+                            .filter(c => Number.isFinite(c.lat) && Number.isFinite(c.lng))
+                        if (valid.length > 0) {
+                            let best = valid[0]
+                            if (hasRefPos && valid.length > 1) {
+                                let bestKm = haversineKm(pos.lat, pos.lng, best.lat, best.lng)
+                                for (let i = 1; i < valid.length; i++) {
+                                    const dKm = haversineKm(pos.lat, pos.lng, valid[i].lat, valid[i].lng)
+                                    if (dKm < bestKm) {
+                                        bestKm = dKm
+                                        best = valid[i]
+                                    }
+                                }
+                            }
+                            geocodeTextCache.set(cacheKey, best)
+                            return best
                         }
                     }
                 } catch (err) {
