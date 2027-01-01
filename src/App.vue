@@ -1855,7 +1855,7 @@
     </div>
 </div>
 <ShareModal v-if="shareModal.isOpen" :modal="shareModal" :settings="shareSettings" :can-web-share="canWebShare" :can-web-share-files="canWebShareFiles" :has-date-column="hasDateColumn" @close="closeShareModal" @copy-link="copyShareLink" @copy-photo="copySharePhoto" @share="shareToPlatform" @toggle-total-period="toggleShareModalTotalPeriod" @view-photo="viewPhoto" @chunk-step="stepShareChunk" @auto-start="startShareChunkAutoPlay" @auto-stop="stopShareChunkAutoPlay" @open-memory-video="openMemoryVideoModal()" />
-<MemoryVideoModal v-if="memoryVideoModal.isOpen" :is-open="memoryVideoModal.isOpen" :title="memoryVideoModal.title" :slides="memoryVideoModal.slides" @close="memoryVideoModal.isOpen = false" />
+<MemoryVideoModal v-if="memoryVideoModal.isOpen" :is-open="memoryVideoModal.isOpen" :title="memoryVideoModal.title" :slides="memoryVideoModal.slides" :available-columns="memoryVideoModal.availableColumns" :default-selected-col-ids="memoryVideoModal.defaultSelectedColIds" @close="memoryVideoModal.isOpen = false" />
 </template>
 
 <script>
@@ -19696,28 +19696,74 @@ export default {
             toggleBudget, translate
         }
 
-        const memoryVideoModal = ref({ isOpen: false, title: '', slides: [] })
+        const memoryVideoModal = ref({ isOpen: false, title: '', slides: [], availableColumns: [], defaultSelectedColIds: [] })
         const hasWorkspacePhotos = computed(() => {
             const photoCols = columns.value.filter(c => c.type === 'photo')
             if (!photoCols.length) return false
             return filteredRows.value.some(row => photoCols.some(col => Array.isArray(row?.[col.id]) && row[col.id].length > 0))
         })
+        const formatRowColForMemorySlide = (row, col) => {
+            if (!row || !col) return ''
+            const raw = row[col.id]
+            if (isCalcType(col.type) || col.type === 'exchange' || col.type === 'stock') {
+                const txt = getCalcCellDisplay(row, col)
+                return txt && txt !== '0' ? String(txt) : ''
+            }
+            if (col.type === 'number') {
+                if (raw === null || raw === undefined || raw === '') return ''
+                return hasColDecimals(col) ? formatColNumber(col, raw) : toLocaleString(raw)
+            }
+            if (col.type === 'rating') {
+                const n = Math.min(5, Math.max(0, Math.round(Number(raw) || 0)))
+                return n > 0 ? '★'.repeat(n) : ''
+            }
+            if (col.type === 'progress') {
+                const p = clampProgress(raw)
+                return p > 0 ? `${p}%` : ''
+            }
+            if (col.type === 'mood') return getMoodDisplay(raw) || ''
+            if (col.type === 'checkbox') return raw ? `✓ ${col.label}` : ''
+            if (col.type === 'tags') return normalizeTags(raw).join(', ')
+            if (col.type === 'array') return normalizeArrayValue(raw, col).join(' ')
+            if (col.type === 'timer') {
+                const ms = getTimerElapsedMs(raw)
+                return ms > 0 ? formatTimerMs(ms) : ''
+            }
+            if (col.type === 'countdown') {
+                const ms = getCountdownRemainingMs(raw)
+                return ms > 0 ? formatTimerMs(ms) : ''
+            }
+            return raw != null ? String(raw).trim() : ''
+        }
         const openMemoryVideoModal = () => {
             const photoCols = columns.value.filter(c => c.type === 'photo')
             if (!photoCols.length) return
+            const excludedTypes = new Set(['photo', 'attachment', 'whiteboard', 'password', 'totp'])
+            const displayCols = columns.value.filter(c => !excludedTypes.has(c.type))
             const dateCol = columns.value.find(c => c.type === 'date')
             const locCol = columns.value.find(c => c.type === 'location')
             const captionCol = columns.value.find(c => ['text', 'category'].includes(c.type))
+            let hasAnyNote = false
             const slides = []
             filteredRows.value.forEach(row => {
+                const hasRowPhoto = photoCols.some(col => Array.isArray(row[col.id]) && row[col.id].some(src => src && typeof src === 'string'))
+                if (!hasRowPhoto) return
                 const date = dateCol && row[dateCol.id] ? String(row[dateCol.id]).trim() : ''
                 const location = locCol && row[locCol.id] ? String(row[locCol.id]).trim() : ''
-                const caption = (captionCol && row[captionCol.id] ? String(row[captionCol.id]).trim() : '') || (row.note ? String(row.note).trim() : '')
+                const noteText = row.note ? String(row.note).trim() : ''
+                if (noteText) hasAnyNote = true
+                const fields = {}
+                displayCols.forEach(col => {
+                    const val = formatRowColForMemorySlide(row, col)
+                    if (val) fields[col.id] = val
+                })
+                if (noteText) fields.__note__ = noteText
+                const caption = (captionCol && fields[captionCol.id]) || noteText
                 photoCols.forEach(col => {
                     const list = Array.isArray(row[col.id]) ? row[col.id] : []
                     list.forEach(src => {
                         if (src && typeof src === 'string') {
-                            slides.push({ src, date, location, caption })
+                            slides.push({ src, date, location, caption, fields })
                         }
                     })
                 })
@@ -19726,10 +19772,19 @@ export default {
                 showConfirm(translate('No photos to generate video.'), 1)
                 return
             }
+            const availableColumns = displayCols.map(c => ({ id: c.id, label: c.label }))
+            if (hasAnyNote) availableColumns.push({ id: '__note__', label: translate('Note') })
+            const defaultSelectedColIds = []
+            if (captionCol) defaultSelectedColIds.push(captionCol.id)
+            if (dateCol && !defaultSelectedColIds.includes(dateCol.id)) defaultSelectedColIds.push(dateCol.id)
+            if (locCol && !defaultSelectedColIds.includes(locCol.id)) defaultSelectedColIds.push(locCol.id)
+            if (!defaultSelectedColIds.length && availableColumns.length) defaultSelectedColIds.push(availableColumns[0].id)
             memoryVideoModal.value = {
                 isOpen: true,
                 title: workspaceTitle.value || currentStorageKey.value || translate('Memory Video'),
-                slides
+                slides,
+                availableColumns,
+                defaultSelectedColIds
             }
         }
 

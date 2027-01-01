@@ -112,14 +112,35 @@
                     >Pixabay 免費音樂 ↗</a>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300">
-                    <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                        <input type="checkbox" v-model="showCaptions" :disabled="isExporting" class="w-4 h-4 rounded text-indigo-600 border-gray-300 dark:border-gray-600">
-                        <span>💬 {{ translate('Show captions & dates') }}</span>
-                    </label>
-                    <span class="text-[11px] tabular-nums text-gray-400 dark:text-gray-500">
-                        {{ translate('Total') }} ~{{ totalDurationSec.toFixed(1) }}s
-                    </span>
+                <div class="space-y-1.5 text-xs text-gray-600 dark:text-gray-300">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="font-semibold text-gray-600 dark:text-gray-300">💬 {{ translate('Overlay Fields') }}</span>
+                        <div class="flex items-center gap-2">
+                            <button
+                                v-if="availableColumns.length"
+                                type="button"
+                                :disabled="isExporting"
+                                @click="toggleAllOverlayColumns"
+                                class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline disabled:opacity-40"
+                            >{{ selectedColIds.length === availableColumns.length ? translate('Clear') : translate('Select all') }}</button>
+                            <span class="text-[11px] tabular-nums text-gray-400 dark:text-gray-500">
+                                {{ translate('Total') }} ~{{ totalDurationSec.toFixed(1) }}s
+                            </span>
+                        </div>
+                    </div>
+                    <div v-if="availableColumns.length" class="flex flex-wrap gap-1.5">
+                        <button
+                            v-for="col in availableColumns"
+                            :key="col.id"
+                            type="button"
+                            :disabled="isExporting"
+                            @click="toggleOverlayColumn(col.id)"
+                            class="px-2 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-50"
+                            :class="selectedColIds.includes(col.id)
+                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                : 'bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-indigo-400'"
+                        >{{ selectedColIds.includes(col.id) ? '✓ ' : '' }}{{ col.label }}</button>
+                    </div>
                 </div>
 
                 <div v-if="errorMsg" class="text-xs text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 rounded-lg px-3 py-2">
@@ -277,7 +298,9 @@ export default {
     props: {
         isOpen: { type: Boolean, default: false },
         title: { type: String, default: '' },
-        slides: { type: Array, default: () => [] }
+        slides: { type: Array, default: () => [] },
+        availableColumns: { type: Array, default: () => [] },
+        defaultSelectedColIds: { type: Array, default: () => [] }
     },
     emits: ['close'],
     setup(props, { emit }) {
@@ -289,7 +312,7 @@ export default {
         const aspectRatio = ref('9:16')
         const secondsPerSlide = ref(3)
         const musicStyle = ref('warm')
-        const showCaptions = ref(true)
+        const selectedColIds = ref([...props.defaultSelectedColIds])
         const isPlaying = ref(false)
         const isExporting = ref(false)
         const previewProgress = ref(0)
@@ -386,13 +409,37 @@ export default {
             ctx.restore()
         }
 
+        const toggleOverlayColumn = (colId) => {
+            const idx = selectedColIds.value.indexOf(colId)
+            if (idx >= 0) {
+                selectedColIds.value = selectedColIds.value.filter(id => id !== colId)
+            } else {
+                selectedColIds.value = [...selectedColIds.value, colId]
+            }
+        }
+        const toggleAllOverlayColumns = () => {
+            if (selectedColIds.value.length === props.availableColumns.length) {
+                selectedColIds.value = []
+            } else {
+                selectedColIds.value = props.availableColumns.map(c => c.id)
+            }
+        }
+
         const drawCaptionOverlay = (ctx, slide, w, h, alpha) => {
-            if (!showCaptions.value || !slide || alpha <= 0.01) return
-            const lines = []
-            if (slide.caption) lines.push({ text: slide.caption, size: Math.round(w * 0.042), weight: '700', color: '#ffffff' })
-            const meta = [slide.date, slide.location].filter(Boolean).join(' · ')
-            if (meta) lines.push({ text: meta, size: Math.round(w * 0.028), weight: '500', color: 'rgba(255,255,255,0.85)' })
-            if (!lines.length) return
+            if (!selectedColIds.value.length || !slide || alpha <= 0.01) return
+            const orderedIds = props.availableColumns.length
+                ? props.availableColumns.map(c => c.id).filter(id => selectedColIds.value.includes(id))
+                : selectedColIds.value
+            const values = orderedIds
+                .map(id => String(slide.fields?.[id] ?? '').trim())
+                .filter(Boolean)
+            if (!values.length) return
+            const lines = [
+                { text: values[0], size: Math.round(w * 0.042), weight: '700', color: '#ffffff' }
+            ]
+            if (values.length > 1) {
+                lines.push({ text: values.slice(1).join(' · '), size: Math.round(w * 0.028), weight: '500', color: 'rgba(255,255,255,0.88)' })
+            }
 
             ctx.save()
             ctx.globalAlpha = Math.max(0, Math.min(1, alpha))
@@ -723,6 +770,7 @@ export default {
         watch(() => props.isOpen, (open) => {
             if (open) {
                 videoTitle.value = props.title || ''
+                selectedColIds.value = [...props.defaultSelectedColIds]
                 clearVideoResult()
                 loadAllSlides()
             } else {
@@ -731,12 +779,13 @@ export default {
             }
         }, { immediate: true })
 
-        watch([aspectRatio, videoTitle, showCaptions], () => {
+        watch([aspectRatio, videoTitle, selectedColIds], () => {
             if (props.isOpen && !isPlaying.value && !isExporting.value && loadedImages.value.length) {
                 clearVideoResult()
-                nextTick(() => renderFrameAt(0.9))
+                const sampleTime = selectedColIds.value.length ? INTRO_SEC + Math.min(0.8, effectiveSlideSec.value * 0.4) : 0.9
+                nextTick(() => renderFrameAt(sampleTime))
             }
-        })
+        }, { deep: true })
 
         onUnmounted(() => {
             exportCancelled = true
@@ -755,7 +804,9 @@ export default {
             aspectStyle,
             secondsPerSlide,
             musicStyle,
-            showCaptions,
+            selectedColIds,
+            toggleOverlayColumn,
+            toggleAllOverlayColumns,
             isPlaying,
             isExporting,
             previewProgress,
