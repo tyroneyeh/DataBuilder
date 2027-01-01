@@ -13,9 +13,11 @@ export function createImportExportModule(ctx) {
         currentStorageKey,
         db,
         decompressFromBase64,
+        exportFilteredOnly,
         exportIncludeAttachments,
         exportIncludePhotos,
         fileInput,
+        filteredRows,
         formatDate,
         formatTime,
         formatTimerMs,
@@ -34,6 +36,7 @@ export function createImportExportModule(ctx) {
         hasMediaToExport,
         hasNumberColumn,
         hasPhotosToExport,
+        isAnyFilterActive,
         isCalcType,
         isNumericType,
         isProcessing,
@@ -132,12 +135,14 @@ export function createImportExportModule(ctx) {
         setTimeout(() => URL.revokeObjectURL(url), 1000)
     }
     const exportDataFileName = () => `${sanitizeExportFileName(currentStorageKey.value)}_${getLocalTodayStr()}.${outputType.value}`
+    const getExportRows = () => (isAnyFilterActive?.value && exportFilteredOnly?.value ? filteredRows.value : rows.value)
     const addPhotosToZip = (zip) => {
         if (!exportIncludePhotos.value) return
         const folder = zip.folder('photos')
+        const targetRows = getExportRows()
         columns.value.forEach(col => {
             if (col.type !== 'photo') return
-            rows.value.forEach((row, rowIndex) => {
+            targetRows.forEach((row, rowIndex) => {
                 const list = Array.isArray(row[col.id]) ? row[col.id] : []
                 list.forEach((src, imgIndex) => {
                     const base64 = String(src || '').split(',')[1]
@@ -150,9 +155,10 @@ export function createImportExportModule(ctx) {
     const addAttachmentsToZip = (zip) => {
         if (!exportIncludeAttachments.value) return
         const folder = zip.folder('attachments')
+        const targetRows = getExportRows()
         columns.value.forEach(col => {
             if (col.type !== 'attachment') return
-            rows.value.forEach((row, rowIndex) => {
+            targetRows.forEach((row, rowIndex) => {
                 const list = Array.isArray(row[col.id]) ? row[col.id] : []
                 list.forEach((file, fileIndex) => {
                     const dataUrl = String(file?.data || '')
@@ -173,7 +179,7 @@ export function createImportExportModule(ctx) {
         return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })
     }
 
-    const getCleanData = (maskPasswords = false) => rows.value.map((row, rowIndex) => {
+    const getCleanData = (maskPasswords = false) => getExportRows().map((row, rowIndex) => {
         const cleanRow = {}
         columns.value.forEach(col => {
             if (col.type === 'password' || col.type === 'totp') {
@@ -271,7 +277,7 @@ export function createImportExportModule(ctx) {
         const headers = ['#', ...schemaHeaders, translate('Note')]
         csvContent += headers.map(escapeCsv).join(',') + '\n'
 
-        rows.value.forEach((row, idx) => {
+        getExportRows().forEach((row, idx) => {
             const rowData = [idx + 1]
             columns.value.forEach(col => {
                 if (col.type === 'password' || col.type === 'totp') {

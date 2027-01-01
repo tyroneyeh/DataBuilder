@@ -1854,7 +1854,7 @@
         <div class="text-sm font-bold mt-1">{{ tooltipState.text }}</div>
     </div>
 </div>
-<ShareModal v-if="shareModal.isOpen" :modal="shareModal" :settings="shareSettings" :can-web-share="canWebShare" :can-web-share-files="canWebShareFiles" :has-date-column="hasDateColumn" @close="closeShareModal" @copy-link="copyShareLink" @copy-photo="copySharePhoto" @share="shareToPlatform" @toggle-total-period="toggleShareModalTotalPeriod" @view-photo="viewPhoto" @chunk-step="stepShareChunk" @auto-start="startShareChunkAutoPlay" @auto-stop="stopShareChunkAutoPlay" @open-memory-video="openMemoryVideoModal()" />
+<ShareModal v-if="shareModal.isOpen" :modal="shareModal" :settings="shareSettings" :can-web-share="canWebShare" :can-web-share-files="canWebShareFiles" :has-date-column="hasDateColumn" @close="closeShareModal" @copy-link="copyShareLink" @copy-photo="copySharePhoto" @share="shareToPlatform" @toggle-total-period="toggleShareModalTotalPeriod" @view-photo="viewPhoto" @chunk-step="stepShareChunk" @auto-start="startShareChunkAutoPlay" @auto-stop="stopShareChunkAutoPlay" @open-memory-video="openMemoryVideoModal()" @toggle-scope="generateShareLink" />
 <MemoryVideoModal v-if="memoryVideoModal.isOpen" :is-open="memoryVideoModal.isOpen" :title="memoryVideoModal.title" :slides="memoryVideoModal.slides" :all-slides="memoryVideoModal.allSlides" :is-filtered="memoryVideoModal.isFiltered" :available-columns="memoryVideoModal.availableColumns" :default-selected-col-ids="memoryVideoModal.defaultSelectedColIds" @close="memoryVideoModal.isOpen = false" />
 </template>
 
@@ -3618,6 +3618,7 @@ export default {
         const outputToScreen = ref('')
         const exportIncludePhotos = ref(true)
         const exportIncludeAttachments = ref(true)
+        const exportFilteredOnly = ref(true)
         const outputType = ref('json')
         const fileInput = ref(null)
 
@@ -13561,7 +13562,10 @@ export default {
             closeActionMenu()
         }
 
-        const hasMediaData = (type) => columns.value.some(col => col.type === type && rows.value.some(row => Array.isArray(row[col.id]) && row[col.id].length > 0))
+        const hasMediaData = (type) => {
+            const targetRows = (isAnyFilterActive.value && exportFilteredOnly.value) ? filteredRows.value : rows.value
+            return columns.value.some(col => col.type === type && targetRows.some(row => Array.isArray(row[col.id]) && row[col.id].length > 0))
+        }
         const hasMediaToExport = () => hasMediaData('photo') || hasMediaData('attachment')
         const hasPhotosToExport = () => (exportIncludePhotos.value && hasMediaData('photo'))
 
@@ -13589,9 +13593,11 @@ export default {
                             currentStorageKey,
                             db,
                             decompressFromBase64,
+                            exportFilteredOnly,
                             exportIncludeAttachments,
                             exportIncludePhotos,
                             fileInput,
+                            filteredRows,
                             formatDate,
                             formatTime,
                             formatTimerMs,
@@ -13611,6 +13617,7 @@ export default {
                             hasMediaToExport,
                             hasNumberColumn,
                             hasPhotosToExport,
+                            isAnyFilterActive,
                             isCalcType,
                             isNumericType,
                             isProcessing,
@@ -13652,6 +13659,12 @@ export default {
         const downloadFile = callImportExport('downloadFile')
         const exportJson = callImportExport('exportJson')
         const exportCsv = callImportExport('exportCsv')
+
+        watch(exportFilteredOnly, () => {
+            if (!outputToScreen.value) return
+            if (outputType.value === 'json') exportJson()
+            else if (outputType.value === 'csv') exportCsv()
+        })
 
         const handleFileUpload = callImportExport('handleFileUpload')
         const backupToGist = callImportExport('backupToGist')
@@ -17120,16 +17133,19 @@ export default {
             })
         }
 
-        const generateShareLink = async () => {
+        const generateShareLink = async (filteredOnlyArg = null) => {
+            stopShareChunkAutoPlay()
             isProcessing.value = 1
             try {
                 const QRCode = await loadQRCode()
                 if (!QRCode || typeof QRCode.toDataURL !== 'function') throw new Error('QRCode library failed to load')
-                let link = ''
+                const isFiltered = Boolean(isAnyFilterActive.value)
+                const useFiltered = Boolean(isFiltered && (typeof filteredOnlyArg === 'boolean' ? filteredOnlyArg : exportFilteredOnly.value))
+                const targetRows = useFiltered ? filteredRows.value : rows.value
                 const photoCols = columns.value.filter(col => col.type === 'photo')
                 const collectedPhotos = []
                 if (photoCols.length > 0) {
-                    for (const row of rows.value) {
+                    for (const row of targetRows) {
                         for (const col of photoCols) {
                             if (Array.isArray(row[col.id])) {
                                 for (const src of row[col.id]) {
@@ -17147,7 +17163,7 @@ export default {
 
                 const QR_MAX_SINGLE_LEN = 800
                 const QR_CHUNK_SIZE = 750
-                const payload = { workspace: currentStorageKey.value, columns: toRaw(columns.value), rows: toRaw(rows.value), note: globalNotes.value, budgets: toRaw(categoryBudgets.value) }
+                const payload = { workspace: currentStorageKey.value, columns: toRaw(columns.value), rows: toRaw(targetRows), note: globalNotes.value, budgets: toRaw(categoryBudgets.value) }
                 const strippedColIds = new Set([...photoCols, ...columns.value.filter(c => c.type === 'attachment')].map(c => c.id))
                 if (strippedColIds.size > 0) {
                     payload.rows = payload.rows.map(r => {
@@ -17160,10 +17176,11 @@ export default {
                 const compressedBase64 = await compressToBase64(jsonString)
                 const encoded = encodeURIComponent(compressedBase64)
                 const baseOriginPath = `${window.location.origin}${window.location.pathname}`
+                const fullLink = `${baseOriginPath}#data:${encoded}`
                 let chunks = []
+                let qrTarget = fullLink
                 if (encoded.length <= QR_MAX_SINGLE_LEN) {
-                    link = `${baseOriginPath}#data:${encoded}`
-                    chunks = [link]
+                    chunks = [fullLink]
                 } else {
                     const sessionId = Math.random().toString(36).slice(2, 6)
                     const total = Math.ceil(encoded.length / QR_CHUNK_SIZE)
@@ -17171,19 +17188,23 @@ export default {
                         const slice = encoded.slice(i * QR_CHUNK_SIZE, (i + 1) * QR_CHUNK_SIZE)
                         chunks.push(`${baseOriginPath}#part:${sessionId}/${i + 1}/${total}:${slice}`)
                     }
-                    link = chunks[0]
+                    qrTarget = chunks[0]
                 }
 
                 const defaultPeriods = normalizeShareTotalPeriods(shareSettings.defaultTotalPeriods)
                 const monthlySummary = buildMonthlyTotalSummary(null, null, null, defaultPeriods)
                 const recordedDaysSummary = buildRecordedDaysSummary()
-                const qrDataUrl = await QRCode.toDataURL(link, { width: 480, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#3730A3', light: '#FFFFFF' } })
+                const qrDataUrl = await QRCode.toDataURL(qrTarget, { width: 480, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#3730A3', light: '#FFFFFF' } })
                 shareModal.value = {
                     isOpen: true,
                     qrUrl: qrDataUrl,
-                    link: link,
+                    link: fullLink,
                     chunks,
                     chunkIndex: 0,
+                    isFiltered,
+                    useFiltered,
+                    filteredCount: filteredRows.value.length,
+                    totalCount: rows.value.length,
                     text: workspaceTitle.value,
                     title: translate('Share Link & QRCode'),
                     desc: chunks.length > 1
@@ -17244,7 +17265,6 @@ export default {
                 const nextLink = chunks[nextIdx]
                 const nextQrUrl = await QRCode.toDataURL(nextLink, { width: 480, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#3730A3', light: '#FFFFFF' } })
                 shareModal.value.chunkIndex = nextIdx
-                shareModal.value.link = nextLink
                 shareModal.value.qrUrl = nextQrUrl
             } catch (e) {
                 showConfirm(translate('Failed to generate link.') + ': ' + (e?.message || String(e)), 1)
@@ -19797,7 +19817,7 @@ export default {
 
         const featuresCtx = {
             areAllExpanded, backupToGist, clearStorage, copyQuickAddLink, downloadFile, exportCsv, 
-            exportIncludeAttachments, exportIncludePhotos, exportJson, exportToGoogleSheets, generateShareLink, hasWorkspacePhotos, openMemoryVideoModal, openQrImportScanner, 
+            exportFilteredOnly, exportIncludeAttachments, exportIncludePhotos, exportJson, exportToGoogleSheets, filteredRows, generateShareLink, hasWorkspacePhotos, isAnyFilterActive, openMemoryVideoModal, openQrImportScanner, rows, 
             gistId, githubToken, handleFileUpload, hasMediaToExport, importFromGoogleSheets, isFeaturesOpen, 
             isFullscreen, isOnline, isProcessing, isStandalone, mergeDuplicates, outputToScreen, 
             restoreFromGist, rows, sheetImportUrl, toggleAllNotes, toggleFullscreen, translate, 
@@ -20164,6 +20184,7 @@ export default {
             outputType,
             exportIncludePhotos,
             exportIncludeAttachments,
+            exportFilteredOnly,
             hasPhotosToExport,
             hasMediaToExport,
             downloadFile,

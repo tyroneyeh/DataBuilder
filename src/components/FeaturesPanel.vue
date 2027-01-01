@@ -7,6 +7,10 @@
             </div>
         </div>
         <div v-if="isFeaturesOpen" class="mt-4">
+            <label v-if="isAnyFilterActive" class="inline-flex items-center gap-2 mb-3 px-3 py-1.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-700/60 text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer select-none">
+                <input type="checkbox" v-model="exportFilteredOnly" class="w-4 h-4 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                <span>🔍 {{ translate('Filtered Only') }} ({{ filteredRows.length }} / {{ rows.length }})</span>
+            </label>
             <div class="flex flex-wrap gap-3">
                 <input type="file" ref="fileInput" accept=".json,.csv,.zip" multiple class="hidden" @change="handleFileUpload">
 

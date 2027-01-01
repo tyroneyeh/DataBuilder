@@ -5,7 +5,32 @@
     <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-2 transform transition-all flex flex-col items-center relative border border-gray-200 dark:border-gray-700 max-h-[92vh] overflow-y-auto w-full max-w-md">
         <button @click="$emit('close')" class="absolute top-3 right-3 sm:top-4 sm:right-4 w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors focus:outline-none">✖</button>
         <h3 class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mb-2">🔗 {{ modal.title }}</h3>
-        <p class="text-sm text-gray-500 dark:text-gray-400 mb-6 text-center" v-html="modal.desc"></p>
+        <p class="text-sm text-gray-500 dark:text-gray-400 mb-4 text-center" v-html="modal.desc"></p>
+
+        <div v-if="modal.isFiltered" class="w-full mb-3 flex items-center gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-900/80 border border-gray-200 dark:border-gray-700 text-xs font-semibold">
+            <button
+                type="button"
+                @click="$emit('toggleScope', true)"
+                class="flex-1 py-1.5 px-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5"
+                :class="modal.useFiltered
+                    ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
+            >
+                <span>🔍 {{ translate('Filtered Only') }}</span>
+                <span class="tabular-nums opacity-80">({{ modal.filteredCount }})</span>
+            </button>
+            <button
+                type="button"
+                @click="$emit('toggleScope', false)"
+                class="flex-1 py-1.5 px-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5"
+                :class="!modal.useFiltered
+                    ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
+            >
+                <span>📋 {{ translate('All') }}</span>
+                <span class="tabular-nums opacity-80">({{ modal.totalCount }})</span>
+            </button>
+        </div>
 
         <div class="bg-white mb-4">
             <img :src="modal.qrUrl" alt="Share QR Code" class="w-[min(80vw,20rem)] h-[min(80vw,20rem)] pointer-events-none">
@@ -180,7 +205,7 @@ export default {
         canWebShareFiles: { type: Boolean, default: false },
         hasDateColumn: { type: Boolean, default: false }
     },
-    emits: ['close', 'copyLink', 'copyPhoto', 'share', 'toggleTotalPeriod', 'viewPhoto', 'chunkStep', 'autoStart', 'autoStop', 'openMemoryVideo'],
+    emits: ['close', 'copyLink', 'copyPhoto', 'share', 'toggleTotalPeriod', 'viewPhoto', 'chunkStep', 'autoStart', 'autoStop', 'openMemoryVideo', 'toggleScope'],
     setup(props, { emit }) {
         const copyLink = (includeSummary) => emit('copyLink', includeSummary)
         const copyPhoto = (photoDataUrl, index) => emit('copyPhoto', photoDataUrl, index)
