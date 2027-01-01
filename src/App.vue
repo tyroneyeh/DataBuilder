@@ -11447,6 +11447,7 @@ export default {
                     }
                 }
                 if (!loadedFromTemplates) {
+                    await loadLocale(currentLanguage.value)
                     const loadSample = isWebDriver || await showConfirm(translate('Load sample columns and data?'))
                     if (loadSample) {
                         columns.value = [
