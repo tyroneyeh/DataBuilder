@@ -5623,7 +5623,7 @@ export default {
         }
         const resolveSampleDateToken = (val) => {
             if (typeof val !== 'string') return val
-            const m = val.match(/^__TODAY_(?:([+-]d+)_)?_$/)
+            const m = val.match(/^__TODAY_(?:([+-]\d+)_)?_$/)
             if (!m) return val
             const offset = m[1] ? Number(m[1]) : 0
             const d = new Date()
