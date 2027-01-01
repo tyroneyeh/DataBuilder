@@ -502,7 +502,7 @@
                             />
                         </VLayer>
                         <!-- Drawing Layer -->
-                        <VLayer ref="drawLayerRef">
+                        <VLayer ref="drawLayerRef" :config="{ listening: activeTool === 'select' || activeTool === 'bucket' }">
                             <template v-for="item in renderedItems" :key="item.id">
                                 <VLine
                                     v-if="item.kind === 'line' || item.kind === 'eraser' || BRUSH_TOOL_IDS.has(item.kind)"
@@ -585,11 +585,33 @@
                                     @transformend="onShapeTransformEnd(item.id, $event)"
                                 />
                             </template>
+                            <VTransformer ref="transformerRef" :config="transformerConfig" />
+                        </VLayer>
+                        <!-- Dedicated Live Draft Layer (avoids redrawing finished strokes at 60fps) -->
+                        <VLayer ref="draftLayerRef" :config="{ listening: false }">
+                            <template v-if="renderedDraftItem">
+                                <VLine
+                                    v-if="renderedDraftItem.kind === 'line' || BRUSH_TOOL_IDS.has(renderedDraftItem.kind)"
+                                    :config="renderedDraftItem.config"
+                                />
+                                <VArrow
+                                    v-else-if="renderedDraftItem.kind === 'arrow' || renderedDraftItem.kind === 'doubleArrow'"
+                                    :config="renderedDraftItem.config"
+                                />
+                                <VRect v-else-if="renderedDraftItem.kind === 'rect'" :config="renderedDraftItem.config" />
+                                <VCircle v-else-if="renderedDraftItem.kind === 'circle'" :config="renderedDraftItem.config" />
+                                <VEllipse v-else-if="renderedDraftItem.kind === 'ellipse'" :config="renderedDraftItem.config" />
+                                <VRegularPolygon
+                                    v-else-if="renderedDraftItem.kind === 'triangle' || renderedDraftItem.kind === 'diamond' || renderedDraftItem.kind === 'pentagon' || renderedDraftItem.kind === 'hexagon'"
+                                    :config="renderedDraftItem.config"
+                                />
+                                <VStar v-else-if="renderedDraftItem.kind === 'star'" :config="renderedDraftItem.config" />
+                                <VPath v-else-if="SVG_PATH_SHAPES[renderedDraftItem.kind]" :config="renderedDraftItem.config" />
+                            </template>
                             <VImage
                                 v-if="smudgePreviewCanvas"
                                 :config="{ x: 0, y: 0, width: canvasLogicalW, height: canvasLogicalH, image: smudgePreviewCanvas, listening: false }"
                             />
-                            <VTransformer ref="transformerRef" :config="transformerConfig" />
                         </VLayer>
                     </VStage>
                 </div>
@@ -1100,6 +1122,7 @@ const headerTitleRef = ref(null)
 const headerActionsRef = ref(null)
 const stageRef = ref(null)
 const drawLayerRef = ref(null)
+const draftLayerRef = ref(null)
 const transformerRef = ref(null)
 const textInputRef = ref(null)
 const imageInputRef = ref(null)
@@ -1645,7 +1668,8 @@ const toKonvaItem = (it) => {
         rotation: it.rotation ?? 0,
         visible: !it.hidden,
         draggable: selectable,
-        listening: selectable || bucketListening
+        listening: selectable || bucketListening,
+        perfectDrawEnabled: false
     }
     if (it.kind === 'line' || it.kind === 'eraser' || BRUSH_TOOL_IDS.has(it.kind)) {
         const w = it.width || 4
@@ -1928,9 +1952,39 @@ const toKonvaItem = (it) => {
     return { id: it.id, kind: it.kind, config: {} }
 }
 
+let konvaItemCache = new WeakMap()
+let konvaCacheModeKey = ''
 const renderedItems = computed(() => {
-    const all = draftItem.value ? [...items.value, draftItem.value] : items.value
-    return all.map(toKonvaItem)
+    const modeKey = activeTool.value === 'select' ? 'select' : (activeTool.value === 'bucket' ? 'bucket' : 'draw')
+    if (modeKey !== konvaCacheModeKey) {
+        konvaItemCache = new WeakMap()
+        konvaCacheModeKey = modeKey
+    }
+    const list = items.value.map((it) => {
+        if (it.kind === 'image') {
+            const img = imageCache.value[it.src]
+            const cached = konvaItemCache.get(it)
+            if (cached && cached.config.image === img) return cached
+            const built = toKonvaItem(it)
+            konvaItemCache.set(it, built)
+            return built
+        }
+        let cached = konvaItemCache.get(it)
+        if (!cached) {
+            cached = toKonvaItem(it)
+            konvaItemCache.set(it, cached)
+        }
+        return cached
+    })
+    if (draftItem.value?.kind === 'eraser') {
+        list.push(toKonvaItem(draftItem.value))
+    }
+    return list
+})
+
+const renderedDraftItem = computed(() => {
+    if (!draftItem.value || draftItem.value.kind === 'eraser') return null
+    return toKonvaItem(draftItem.value)
 })
 
 let latestPointerMeta = { pressure: 0, pointerType: 'mouse', width: 0, height: 0, ts: 0 }
@@ -2882,7 +2936,7 @@ const moveSmudgeTo = (pt) => {
     st.maxX = Math.max(st.maxX, pt.x + st.R)
     st.maxY = Math.max(st.maxY, pt.y + st.R)
     st.lastPt = { x: pt.x, y: pt.y }
-    drawLayerRef.value?.getNode?.()?.batchDraw?.()
+    draftLayerRef.value?.getNode?.()?.batchDraw?.()
 }
 
 const finishSmudge = () => {
@@ -3048,6 +3102,12 @@ const handlePointerMove = (e) => {
         return
     }
     if (cur.kind === 'eraser' || BRUSH_TOOL_IDS.has(cur.kind)) {
+        const ptsLen = cur.points.length
+        if (ptsLen >= 2) {
+            const lastX = cur.points[ptsLen - 2]
+            const lastY = cur.points[ptsLen - 1]
+            if (Math.hypot(pt.x - lastX, pt.y - lastY) < 2.5) return
+        }
         const nextPressures = PRESSURE_BRUSH_IDS.has(cur.kind) && Array.isArray(cur.pressures)
             ? [...cur.pressures, computeNextPressure(e, pt)]
             : cur.pressures
