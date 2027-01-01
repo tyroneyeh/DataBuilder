@@ -77,7 +77,7 @@
                     </Teleport>
                 </div>
 
-                <div v-else-if="['text', 'category', 'url', 'tel', 'email', 'location', 'weather', 'tdx', 'tags', 'array', 'color', 'translate', 'ai', 'updatedAt', 'autonumber'].includes(col.type) && !isPrinting" class="relative flex">
+                <div v-else-if="['text', 'category', 'url', 'tel', 'email', 'location', 'weather', 'tdx', 'tags', 'array', 'random', 'color', 'translate', 'ai', 'updatedAt', 'autonumber'].includes(col.type) && !isPrinting" class="relative flex">
                     <input
                         type="text"
                         enterkeyhint="search"

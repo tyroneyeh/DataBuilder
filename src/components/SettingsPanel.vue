@@ -173,6 +173,58 @@
                             <span>{{ translate('Unique') }}</span>
                         </label>
                     </div>
+                    <div v-else-if="newColType === 'random'" class="w-full md:flex-[2] flex flex-wrap items-center gap-2 bg-violet-50 dark:bg-violet-900/25 px-2.5 py-1.5 rounded-md border border-violet-200 dark:border-violet-800 min-w-0">
+                        <label class="flex items-center gap-1 text-xs font-semibold text-violet-800 dark:text-violet-200">
+                            <span class="whitespace-nowrap">🎲 {{ translate('Mode') }}:</span>
+                            <select v-model="newRandomMode" class="border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-500 bg-white dark:bg-gray-700 dark:text-white text-xs">
+                                <option value="number">{{ translate('Number / Dice') }}</option>
+                                <option value="choice">{{ translate('Choice / Draw') }}</option>
+                                <option value="code">{{ translate('Random Code / PIN') }}</option>
+                                <option value="uuid">UUID</option>
+                            </select>
+                        </label>
+                        <template v-if="newRandomMode === 'number'">
+                            <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+                                <span>{{ translate('Min') }}</span>
+                                <input v-model.number="newRandomMin" type="number" class="w-16 border border-gray-300 dark:border-gray-600 px-1.5 py-1 rounded-md bg-white dark:bg-gray-700 dark:text-white text-xs font-mono text-center">
+                            </label>
+                            <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+                                <span>{{ translate('Max') }}</span>
+                                <input v-model.number="newRandomMax" type="number" class="w-16 border border-gray-300 dark:border-gray-600 px-1.5 py-1 rounded-md bg-white dark:bg-gray-700 dark:text-white text-xs font-mono text-center">
+                            </label>
+                            <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+                                <span>{{ translate('Decimals') }}</span>
+                                <input v-model.number="newRandomDecimals" type="number" min="0" max="4" class="w-12 border border-gray-300 dark:border-gray-600 px-1.5 py-1 rounded-md bg-white dark:bg-gray-700 dark:text-white text-xs font-mono text-center">
+                            </label>
+                            <button type="button" @click="newRandomMin = 1; newRandomMax = 6; newRandomDecimals = 0" class="px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-white dark:bg-gray-700 border border-violet-200 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-100">d6</button>
+                            <button type="button" @click="newRandomMin = 1; newRandomMax = 20; newRandomDecimals = 0" class="px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-white dark:bg-gray-700 border border-violet-200 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-100">d20</button>
+                            <button type="button" @click="newRandomMin = 1; newRandomMax = 100; newRandomDecimals = 0" class="px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-white dark:bg-gray-700 border border-violet-200 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-100">1~100</button>
+                        </template>
+                        <template v-else-if="newRandomMode === 'choice'">
+                            <input
+                                v-model="newRandomOptionsText"
+                                type="text"
+                                :placeholder="translate('Comma-separated options')"
+                                class="flex-1 min-w-[140px] border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-500 bg-white dark:bg-gray-700 dark:text-white text-xs"
+                            >
+                            <button type="button" @click="newRandomOptionsText = '正面, 反面'" class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-white dark:bg-gray-700 border border-violet-200 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-100">🪙</button>
+                            <button type="button" @click="newRandomOptionsText = '剪刀, 石頭, 布'" class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-white dark:bg-gray-700 border border-violet-200 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-100">✊</button>
+                            <button type="button" @click="newRandomOptionsText = '是, 否'" class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-white dark:bg-gray-700 border border-violet-200 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-100">✅</button>
+                        </template>
+                        <template v-else-if="newRandomMode === 'code'">
+                            <select v-model="newRandomCodeCharset" class="border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md bg-white dark:bg-gray-700 dark:text-white text-xs">
+                                <option value="alnum">{{ translate('Alphanumeric') }}</option>
+                                <option value="digits">{{ translate('Digits (PIN)') }}</option>
+                                <option value="hex">{{ translate('Hex') }}</option>
+                                <option value="alpha">{{ translate('Letters') }}</option>
+                            </select>
+                            <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+                                <span>{{ translate('Length') }}</span>
+                                <input v-model.number="newRandomCodeLength" type="number" min="1" max="64" class="w-14 border border-gray-300 dark:border-gray-600 px-1.5 py-1 rounded-md bg-white dark:bg-gray-700 dark:text-white text-xs font-mono text-center">
+                            </label>
+                        </template>
+                        <span v-else class="text-xs font-mono text-violet-600 dark:text-violet-300">xxxxxxxx-xxxx-4xxx-...</span>
+                    </div>
                     <div v-else-if="newColType === 'answer'" class="flex flex-wrap items-center gap-2 bg-fuchsia-50 dark:bg-fuchsia-900/25 px-2 py-1.5 rounded-md border border-fuchsia-200 dark:border-fuchsia-800 flex-[2.5] min-w-0">
                         <select v-model="newAnswerWorkspace" class="flex-1 min-w-[120px] border border-gray-300 dark:border-gray-600 px-2 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-fuchsia-500 bg-white dark:bg-gray-700 dark:text-white text-sm">
                             <option value="" disabled>{{ translate('Answer Workspace') }}</option>

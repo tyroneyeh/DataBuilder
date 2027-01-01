@@ -338,6 +338,15 @@
                                 :data-tooltip="translate('Update current location')"
                             >🧭</button>
                         </template>
+                        <template v-else-if="!isPrinting && col.type === 'random'">
+                            <button
+                                type="button"
+                                @pointerdown.stop
+                                @click.stop="rerollAllColumnRandom(col)"
+                                class="shrink-0 ml-0.5 text-xs transition-colors text-violet-500/80 hover:text-violet-600 dark:text-violet-400"
+                                :data-tooltip="translate('Reroll all')"
+                            >🎲</button>
+                        </template>
                         <template v-else-if="!isPrinting && col.type === 'timer'">
                             <button
                                 type="button"
@@ -801,6 +810,39 @@
                             <span class="text-xs font-bold tabular-nums w-9 text-right shrink-0" :class="clampProgress(row[col.id]) === 100 ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-600 dark:text-gray-300'">
                                 {{ clampProgress(row[col.id]) }}%
                             </span>
+                        </template>
+                    </div>
+                    <div v-else-if="col.type === 'random'"
+                        class="relative flex-1 min-w-0 sm:w-full sm:min-h-[32px] print:w-full rounded bg-violet-50/40 dark:bg-violet-900/20 print:bg-transparent min-h-[40px] flex items-center justify-end sm:justify-start print:justify-start">
+                        <span v-if="isPrinting" class="w-full text-right sm:text-left text-gray-800 text-sm whitespace-pre-wrap print:!text-center" :class="col.randomMode !== 'choice' ? 'font-mono tabular-nums' : ''">
+                            {{ row[col.id] ?? '' }}
+                        </span>
+                        <template v-else>
+                            <input
+                                :ref="(el) => { if (el) inputRefs[`${row.id}-${col.id}`] = el; else delete inputRefs[`${row.id}-${col.id}`] }"
+                                v-model="row[col.id]"
+                                type="text"
+                                :data-tooltip="row[col.id] ?? ''"
+                                :placeholder="translate('Random') + '...'"
+                                class="w-full sm:w-auto sm:absolute sm:inset-y-0 sm:left-0 min-w-0 text-right sm:text-left bg-transparent outline-none px-2 py-2 sm:py-1 text-base text-violet-700 dark:text-violet-300 dark:placeholder-violet-400/50 placeholder-violet-400/60 truncate transition-[right] duration-150"
+                                :class="[
+                                    col.randomMode !== 'choice' ? 'font-mono tabular-nums' : '',
+                                    row[col.id] ? 'pr-7 sm:pr-2 sm:right-0 sm:group-hover/cell:right-7 sm:focus:right-7' : 'pr-7 sm:pr-2 sm:right-7'
+                                ]"
+                                @paste="handlePaste($event, windowStart + index, col.id)"
+                                @focus="openGlobalMenu($event, row, col)"
+                                @click.stop="enterInput(row, col, $event)"
+                                @blur="saveInput(row, col)"
+                                @keydown="focusNextInput($event, row.id, col.id)"
+                            >
+                            <button
+                                type="button"
+                                tabindex="-1"
+                                @click.stop="rerollRandomCell(row, col)"
+                                class="absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded transition-opacity text-xs cursor-pointer"
+                                :class="!row[col.id] ? 'opacity-100 hover:bg-violet-100 dark:hover:bg-violet-900/40' : 'opacity-50 sm:opacity-0 group-hover/cell:opacity-100 focus:opacity-100 hover:bg-violet-100 dark:hover:bg-violet-900/40'"
+                                :data-tooltip="translate('Reroll')"
+                            >🎲</button>
                         </template>
                     </div>
                     <div v-else-if="col.type === 'array'" class="group/arr flex flex-wrap items-center justify-end sm:justify-start print:justify-start flex-1 min-w-0 sm:w-full gap-1 px-1.5 py-1 min-h-[36px]">
@@ -2586,6 +2628,13 @@ export default {
         const newArrayLotteryMax = ref(49)
         const newArrayLotteryCount = ref(6)
         const newArrayLotterySpecialMax = ref(0)
+        const newRandomMode = ref('number')
+        const newRandomMin = ref(1)
+        const newRandomMax = ref(6)
+        const newRandomDecimals = ref(0)
+        const newRandomOptionsText = ref('正面, 反面')
+        const newRandomCodeCharset = ref('alnum')
+        const newRandomCodeLength = ref(8)
         const newAutoNumPrefix = ref('')
         const newAutoNumStart = ref(1)
         const newAutoNumPad = ref(0)
@@ -4090,6 +4139,77 @@ export default {
             }
             return out
         }
+        const cryptoRandomFloat = () => {
+            if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+                const buf = new Uint32Array(1)
+                crypto.getRandomValues(buf)
+                return buf[0] / 4294967296
+            }
+            return Math.random()
+        }
+        const cryptoRandomInt = (min, max) => {
+            const lo = Math.min(min, max)
+            const hi = Math.max(min, max)
+            const span = hi - lo + 1
+            if (span <= 1) return lo
+            return lo + Math.floor(cryptoRandomFloat() * span)
+        }
+        const generateRandomValueForCol = (col) => {
+            const mode = col?.randomMode || 'number'
+            if (mode === 'uuid') {
+                if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+                    return crypto.randomUUID()
+                }
+                return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+                    const r = cryptoRandomInt(0, 15)
+                    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
+                })
+            }
+            if (mode === 'code') {
+                const charsetMap = {
+                    alnum: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',
+                    digits: '0123456789',
+                    hex: '0123456789abcdef',
+                    alpha: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+                }
+                const chars = charsetMap[col?.randomCodeCharset] || charsetMap.alnum
+                const len = Math.max(1, Math.min(64, Math.floor(Number(col?.randomCodeLength) || 8)))
+                let out = ''
+                for (let i = 0; i < len; i++) {
+                    out += chars[cryptoRandomInt(0, chars.length - 1)]
+                }
+                return out
+            }
+            if (mode === 'choice') {
+                const opts = Array.isArray(col?.randomOptions)
+                    ? col.randomOptions.map(s => String(s).trim()).filter(Boolean)
+                    : String(col?.randomOptions || '').split(/[,，、\n]+/).map(s => s.trim()).filter(Boolean)
+                const pool = opts.length ? opts : ['正面', '反面']
+                return pool[cryptoRandomInt(0, pool.length - 1)]
+            }
+            const min = Number.isFinite(Number(col?.randomMin)) ? Number(col.randomMin) : 1
+            const max = Number.isFinite(Number(col?.randomMax)) ? Number(col.randomMax) : 6
+            const lo = Math.min(min, max)
+            const hi = Math.max(min, max)
+            const dec = Math.max(0, Math.min(4, Math.floor(Number(col?.randomDecimals) || 0)))
+            if (dec === 0) {
+                return String(cryptoRandomInt(Math.ceil(lo), Math.floor(hi)))
+            }
+            const val = lo + cryptoRandomFloat() * (hi - lo)
+            return val.toFixed(dec)
+        }
+        const rerollRandomCell = (row, col) => {
+            if (!row || !col) return
+            row[col.id] = generateRandomValueForCol(col)
+            onDataEdited('rows')
+        }
+        const rerollAllColumnRandom = (col) => {
+            if (!col || !filteredRows.value.length) return
+            filteredRows.value.forEach(row => {
+                row[col.id] = generateRandomValueForCol(col)
+            })
+            onDataEdited('rows')
+        }
         const generateLotteryForRow = (row, col) => {
             const preset = col?.arrayLotteryPreset
             if (!preset) return
@@ -4464,6 +4584,7 @@ export default {
                 {value: 'progress', label: translate('Progress')},
                 {value: 'tags', label: translate('Tags')},
                 {value: 'array', label: translate('Array')},
+                {value: 'random', label: translate('Random')},
                 {value: 'color', label: translate('Color')},
                 {value: 'barcode', label: translate('Barcode')},
                 {value: 'answer', label: translate('Quiz Answer')},
@@ -11629,6 +11750,23 @@ export default {
                     delete existingCol.arrayLotteryCount
                     delete existingCol.arrayLotterySpecialMax
                 }
+                if (newColType.value === 'random') {
+                    existingCol.randomMode = newRandomMode.value || 'number'
+                    existingCol.randomMin = Number.isFinite(Number(newRandomMin.value)) ? Number(newRandomMin.value) : 1
+                    existingCol.randomMax = Number.isFinite(Number(newRandomMax.value)) ? Number(newRandomMax.value) : 6
+                    existingCol.randomDecimals = Math.max(0, Math.min(4, Math.floor(Number(newRandomDecimals.value) || 0)))
+                    existingCol.randomOptions = String(newRandomOptionsText.value || '').split(/[,，、\n]+/).map(s => s.trim()).filter(Boolean)
+                    existingCol.randomCodeCharset = newRandomCodeCharset.value || 'alnum'
+                    existingCol.randomCodeLength = Math.max(1, Math.min(64, Math.floor(Number(newRandomCodeLength.value) || 8)))
+                } else {
+                    delete existingCol.randomMode
+                    delete existingCol.randomMin
+                    delete existingCol.randomMax
+                    delete existingCol.randomDecimals
+                    delete existingCol.randomOptions
+                    delete existingCol.randomCodeCharset
+                    delete existingCol.randomCodeLength
+                }
                 if (newColType.value === 'countdown') {
                     const defMs = parseTimerDurationMs(newCountdownDefault.value)
                     if (defMs > 0) existingCol.defaultCountdownMs = defMs
@@ -11816,6 +11954,18 @@ export default {
                     const spMax = Math.floor(Number(newArrayLotterySpecialMax.value) || 0)
                     if (spMax > 0) newColData.arrayLotterySpecialMax = spMax
                 }
+            } else if (newColType.value === 'random') {
+                newColData.randomMode = newRandomMode.value || 'number'
+                if (newColData.randomMode === 'number') {
+                    newColData.randomMin = Number.isFinite(Number(newRandomMin.value)) ? Number(newRandomMin.value) : 1
+                    newColData.randomMax = Number.isFinite(Number(newRandomMax.value)) ? Number(newRandomMax.value) : 6
+                    newColData.randomDecimals = Math.max(0, Math.min(4, Math.floor(Number(newRandomDecimals.value) || 0)))
+                } else if (newColData.randomMode === 'choice') {
+                    newColData.randomOptions = String(newRandomOptionsText.value || '').split(/[,，、\n]+/).map(s => s.trim()).filter(Boolean)
+                } else if (newColData.randomMode === 'code') {
+                    newColData.randomCodeCharset = newRandomCodeCharset.value || 'alnum'
+                    newColData.randomCodeLength = Math.max(1, Math.min(64, Math.floor(Number(newRandomCodeLength.value) || 8)))
+                }
             }
 
             if (newColType.value === 'translate' || newColType.value === 'ai' || newColType.value === 'exchange' || newColType.value === 'stock' || (newColType.value === 'weather' && newColData.sourceCol)) {
@@ -11835,6 +11985,7 @@ export default {
                     if (newColType.value === 'number') row[newColId] = null
                     else if (newColType.value === 'checkbox') row[newColId] = false
                     else if (newColType.value === 'photo' || newColType.value === 'tags' || newColType.value === 'array' || newColType.value === 'attachment') row[newColId] = []
+                    else if (newColType.value === 'random') row[newColId] = generateRandomValueForCol(newColData)
                     else if (newColType.value === 'rating' || newColType.value === 'progress') row[newColId] = 0
                     else if (newColType.value === 'timer') row[newColId] = createEmptyTimer()
                     else if (newColType.value === 'countdown') row[newColId] = createEmptyCountdown(newColData.defaultCountdownMs || 0)
@@ -12335,6 +12486,7 @@ export default {
                 else if (col.type === 'time') newRow[col.id] = blankDateTime ? '' : (col.timeFormat === 'HH:mm:ss' ? currentTimeWithSeconds : currentTime)
                 else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
                 else if (col.type === 'autonumber') newRow[col.id] = getNextAutoNumber(col)
+                else if (col.type === 'random') newRow[col.id] = generateRandomValueForCol(col)
                 else if (col.type === 'photo' || col.type === 'tags' || col.type === 'array' || col.type === 'attachment') newRow[col.id] = []
                 else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                 else if (col.type === 'timer') newRow[col.id] = createEmptyTimer()
@@ -12584,6 +12736,7 @@ export default {
                     else if (col.type === 'time') newRow[col.id] = col.timeFormat === 'HH:mm:ss' ? currentTimeWithSeconds : currentTime
                     else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
                     else if (col.type === 'autonumber') newRow[col.id] = getNextAutoNumber(col, newRowsToInsert)
+                    else if (col.type === 'random') newRow[col.id] = generateRandomValueForCol(col)
                     else if (col.type === 'photo' || col.type === 'tags' || col.type === 'array' || col.type === 'attachment') newRow[col.id] = []
                     else if (col.type === 'rating' || col.type === 'progress') newRow[col.id] = 0
                     else if (col.type === 'color') newRow[col.id] = '#3b82f6'
@@ -18533,6 +18686,7 @@ export default {
                             else if (col.type === 'time') newRow[col.id] = col.timeFormat === 'HH:mm:ss' ? currentTimeWithSeconds : currentTime
                             else if (col.type === 'updatedAt') newRow[col.id] = nowDateTime
                             else if (col.type === 'autonumber') newRow[col.id] = getNextAutoNumber(col, newRows)
+                            else if (col.type === 'random') newRow[col.id] = generateRandomValueForCol(col)
                             else newRow[col.id] = ''
                         })
                         newRows.push(newRow)
@@ -19547,7 +19701,7 @@ export default {
             googleVisionKey, googleBooksKey, hasDateColumn, isAutoSyncEnabled, isCalcType, isCalendarPushEnabled, isDark, isGoogleCalendarListLoading,
             isGoogleCalendarOverlayEnabled, isGoogleCalendarSyncing, isGoogleCalendarWritable, isSheetSnapshotEnabled,
             fetchGoogleCalendarList, openGcalWorkspace, syncGoogleCalendarToWorkspace, 
-            isInsertBeforeFutureEnabled, isPrinting, isSettingsOpen, isVoiceEnabled, newArrayLotteryCount, newArrayLotteryMax, newArrayLotteryMin, newArrayLotteryPreset, newArrayLotterySpecialMax, newArraySort, newArrayUnique, newBarcodeFormat, newCountdownDefault, newTimeFormat, 
+            isInsertBeforeFutureEnabled, isPrinting, isSettingsOpen, isVoiceEnabled, newArrayLotteryCount, newArrayLotteryMax, newArrayLotteryMin, newArrayLotteryPreset, newArrayLotterySpecialMax, newArraySort, newArrayUnique, newBarcodeFormat, newCountdownDefault, newRandomCodeCharset, newRandomCodeLength, newRandomDecimals, newRandomMax, newRandomMin, newRandomMode, newRandomOptionsText, newTimeFormat, 
             newAnswerWorkspace, newAnswerColId, newAnswerKeyColId, newAnswerTargetKeyColId, newAnswerGradingMode,
             newAnswerInputStyle, newAnswerOptionsColId,
             answerWorkspaceCols, answerWorkspaceOptions, answerKeySourceColumns, createAnswerWorkspaceForCol,
@@ -19748,6 +19902,16 @@ export default {
             newArrayLotteryMax,
             newArrayLotteryCount,
             newArrayLotterySpecialMax,
+            newRandomMode,
+            newRandomMin,
+            newRandomMax,
+            newRandomDecimals,
+            newRandomOptionsText,
+            newRandomCodeCharset,
+            newRandomCodeLength,
+            generateRandomValueForCol,
+            rerollRandomCell,
+            rerollAllColumnRandom,
             arrayDrafts,
             isSpecialBallIndex,
             normalizeArrayValue,
