@@ -478,8 +478,8 @@
                 <div
                     class="w-full h-full overflow-hidden touch-none"
                     :style="{ width: `${stageSize.width}px`, height: `${stageSize.height}px` }"
-                    @pointerdown.passive="onRawPointerEvent"
-                    @pointermove.passive="onRawPointerEvent"
+                    @pointerdown.capture.passive="onRawPointerEvent"
+                    @pointermove.capture.passive="onRawPointerEvent"
                 >
                     <VStage
                         ref="stageRef"
@@ -614,20 +614,40 @@
             </div>
 
             <!-- Footer -->
-            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/90 shrink-0">
-                <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                    <div class="flex items-center gap-1 overflow-x-auto">
+            <div class="relative flex items-center justify-between gap-2 px-3 py-2 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/90 shrink-0">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <div class="relative shrink-0">
                         <button
-                            v-for="b in backgrounds"
-                            :key="b.id"
                             type="button"
-                            :title="translate(b.label)"
-                            @click="setBg(b.id)"
-                            class="px-2 py-1 rounded border text-[11px] font-medium transition-colors shrink-0"
-                            :class="bgMode === b.id
+                            :title="translate(activeBgDef.label)"
+                            @click.stop="bgMenuOpen = !bgMenuOpen"
+                            class="px-2 py-1 rounded-md border text-xs font-medium transition-colors flex items-center gap-1"
+                            :class="bgMenuOpen
                                 ? 'border-sky-500 bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300'
-                                : 'border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'"
-                        >{{ b.icon }}</button>
+                                : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600'"
+                        >
+                            <span>{{ activeBgDef.icon }}</span>
+                            <span class="text-[9px] opacity-70">▴</span>
+                        </button>
+                        <div
+                            v-if="bgMenuOpen"
+                            @click.stop
+                            class="absolute left-0 bottom-full mb-1.5 z-40 p-1.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-xl w-40 flex flex-col gap-0.5"
+                        >
+                            <button
+                                v-for="b in backgrounds"
+                                :key="b.id"
+                                type="button"
+                                @click="setBg(b.id); bgMenuOpen = false"
+                                class="w-full px-2 py-1.5 rounded-lg text-left text-xs font-medium flex items-center gap-2 transition-colors"
+                                :class="bgMode === b.id
+                                    ? 'bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 font-bold'
+                                    : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'"
+                            >
+                                <span class="text-sm leading-none">{{ b.icon }}</span>
+                                <span class="truncate">{{ translate(b.label) }}</span>
+                            </button>
+                        </div>
                     </div>
                     <div class="flex items-center gap-0.5 px-1 py-0.5 rounded-md border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700/70 text-[11px] shrink-0">
                         <button
@@ -1105,6 +1125,8 @@ const ensureImageLoaded = (src) => {
 const activeTool = ref('pen')
 const lastBrushTool = ref('pen')
 const brushMenuOpen = ref(false)
+const bgMenuOpen = ref(false)
+const activeBgDef = computed(() => backgrounds.find(b => b.id === bgMode.value) || backgrounds[0])
 const layerPanelOpen = ref(false)
 const lastShapeTool = ref('rect')
 const shapeMenuOpen = ref(false)
@@ -1901,16 +1923,24 @@ const renderedItems = computed(() => {
     return all.map(toKonvaItem)
 })
 
-let latestPointerMeta = { pressure: 0, pointerType: 'mouse', ts: 0 }
+let latestPointerMeta = { pressure: 0, pointerType: 'mouse', width: 0, height: 0, ts: 0 }
+let hwTouchPressureSupported = false
 let lastStrokeTime = 0
 let lastStrokePt = null
 let lastStrokePressure = 1
 
 const onRawPointerEvent = (evt) => {
     if (!evt) return
+    const p = typeof evt.pressure === 'number' ? evt.pressure : 0
+    const ptType = evt.pointerType || 'mouse'
+    if (ptType === 'touch' && p > 0 && p !== 0.5 && p !== 1) {
+        hwTouchPressureSupported = true
+    }
     latestPointerMeta = {
-        pressure: typeof evt.pressure === 'number' ? evt.pressure : 0,
-        pointerType: evt.pointerType || 'mouse',
+        pressure: p,
+        pointerType: ptType,
+        width: typeof evt.width === 'number' ? evt.width : 0,
+        height: typeof evt.height === 'number' ? evt.height : 0,
         ts: Date.now()
     }
 }
@@ -1919,14 +1949,29 @@ const readHardwarePressure = (e) => {
     const now = Date.now()
     const raw = e?.evt
     const touch = raw?.touches?.[0] || raw?.changedTouches?.[0]
-    if (latestPointerMeta.pointerType === 'pen' && now - latestPointerMeta.ts < 120 && latestPointerMeta.pressure > 0) {
-        return Math.max(0.25, Math.min(1.8, 0.25 + latestPointerMeta.pressure * 1.55))
+    const fresh = now - latestPointerMeta.ts < 140
+    if (fresh && latestPointerMeta.pointerType === 'pen' && latestPointerMeta.pressure > 0) {
+        return { value: Math.max(0.22, Math.min(1.9, 0.22 + latestPointerMeta.pressure * 1.68)), mode: 'hw' }
     }
-    if (touch && typeof touch.force === 'number' && touch.force > 0 && touch.force !== 0.5 && touch.force !== 1) {
-        return Math.max(0.3, Math.min(1.7, 0.3 + touch.force * 1.4))
+    if (touch && typeof touch.force === 'number' && touch.force > 0) {
+        if (touch.force !== 0.5 && touch.force !== 1) hwTouchPressureSupported = true
+        if (hwTouchPressureSupported) {
+            return { value: Math.max(0.25, Math.min(1.8, 0.25 + touch.force * 1.55)), mode: 'hw' }
+        }
     }
-    if (latestPointerMeta.pointerType === 'touch' && now - latestPointerMeta.ts < 120 && latestPointerMeta.pressure > 0 && latestPointerMeta.pressure !== 0.5 && latestPointerMeta.pressure !== 1) {
-        return Math.max(0.35, Math.min(1.65, 0.35 + latestPointerMeta.pressure * 1.3))
+    if (fresh && latestPointerMeta.pointerType === 'touch' && latestPointerMeta.pressure > 0 && hwTouchPressureSupported) {
+        return { value: Math.max(0.25, Math.min(1.8, 0.25 + latestPointerMeta.pressure * 1.55)), mode: 'hw' }
+    }
+    // Fallback for finger touch: contact area (radiusX/radiusY or PointerEvent width/height)
+    let diam = 0
+    if (touch && (touch.radiusX > 0 || touch.radiusY > 0)) {
+        diam = ((touch.radiusX || 0) + (touch.radiusY || 0))
+    } else if (fresh && latestPointerMeta.pointerType === 'touch' && (latestPointerMeta.width > 1 || latestPointerMeta.height > 1)) {
+        diam = (latestPointerMeta.width + latestPointerMeta.height) * 0.5
+    }
+    if (diam > 4) {
+        const areaNorm = Math.max(0, Math.min(1, (diam - 10) / 34))
+        return { value: 0.42 + areaNorm * 1.28, mode: 'area' }
     }
     return null
 }
@@ -1934,20 +1979,22 @@ const readHardwarePressure = (e) => {
 const computeNextPressure = (e, pt) => {
     const now = Date.now()
     const hw = readHardwarePressure(e)
-    let target = hw
-    if (target == null) {
-        if (!lastStrokePt) {
-            target = 0.85
-        } else {
-            const dist = Math.hypot(pt.x - lastStrokePt.x, pt.y - lastStrokePt.y)
-            const dt = Math.max(8, now - lastStrokeTime)
-            const speed = dist / dt
-            // Slow / heavy stroke -> thicker (up to 1.35); fast swipe -> thinner (down to 0.38)
-            const norm = Math.max(0, Math.min(1, (speed - 0.12) / 2.1))
-            target = 1.35 - norm * 0.97
-        }
+    let velTarget = 0.85
+    if (lastStrokePt) {
+        const dist = Math.hypot(pt.x - lastStrokePt.x, pt.y - lastStrokePt.y)
+        const dt = Math.max(8, now - lastStrokeTime)
+        const speed = dist / dt
+        // Slow / heavy stroke -> thicker (up to 1.5); fast swipe -> thinner (down to 0.3)
+        const norm = Math.max(0, Math.min(1, (speed - 0.1) / 2.0))
+        velTarget = 1.5 - norm * 1.2
     }
-    const smoothed = lastStrokePt ? (lastStrokePressure * 0.62 + target * 0.38) : target
+    let target = velTarget
+    if (hw?.mode === 'hw') {
+        target = hw.value
+    } else if (hw?.mode === 'area') {
+        target = hw.value * 0.65 + velTarget * 0.35
+    }
+    const smoothed = lastStrokePt ? (lastStrokePressure * 0.52 + target * 0.48) : target
     lastStrokeTime = now
     lastStrokePt = { x: pt.x, y: pt.y }
     lastStrokePressure = smoothed
@@ -2849,6 +2896,7 @@ const finishSmudge = () => {
 }
 
 const handlePointerDown = (e) => {
+    if (bgMenuOpen.value) bgMenuOpen.value = false
     if (e?.evt?.button && e.evt.button !== 0) return
     shapeMenuOpen.value = false
     toolbarMenuOpen.value = false
@@ -3271,8 +3319,9 @@ const onKeyDown = (e) => {
         e.preventDefault()
         moveLayer(selectedId.value, e.shiftKey ? 'bottom' : 'down')
     } else if (e.key === 'Escape') {
-        if (brushMenuOpen.value || shapeMenuOpen.value || exportMenuOpen.value || toolbarMenuOpen.value) {
+        if (brushMenuOpen.value || shapeMenuOpen.value || exportMenuOpen.value || toolbarMenuOpen.value || bgMenuOpen.value) {
             brushMenuOpen.value = false
+            bgMenuOpen.value = false
             shapeMenuOpen.value = false
             exportMenuOpen.value = false
             toolbarMenuOpen.value = false
