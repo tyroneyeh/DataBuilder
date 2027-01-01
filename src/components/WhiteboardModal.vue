@@ -836,14 +836,14 @@ const brushRand = (seed) => {
 }
 
 const pressureToAlpha = (kind, p) => {
-    const norm = Math.max(0, Math.min(1, (p - 0.25) / 1.45))
-    if (kind === 'pencil') return 0.18 + norm * 0.77
-    if (kind === 'brush') return 0.16 + norm * 0.68
-    if (kind === 'oil') return 0.32 + norm * 0.66
-    if (kind === 'crayon') return 0.2 + norm * 0.75
-    if (kind === 'marker') return 0.45 + norm * 0.5
-    if (kind === 'calligraphy') return 0.4 + norm * 0.6
-    return 0.42 + norm * 0.58
+    const norm = Math.max(0, Math.min(1, (p - 0.3) / 1.3))
+    if (kind === 'pencil') return 0.48 + norm * 0.47
+    if (kind === 'brush') return 0.42 + norm * 0.42
+    if (kind === 'oil') return 0.82 + norm * 0.16
+    if (kind === 'crayon') return 0.45 + norm * 0.5
+    if (kind === 'marker') return 0.85 + norm * 0.1
+    if (kind === 'calligraphy') return 0.92 + norm * 0.08
+    return 0.9 + norm * 0.1
 }
 
 const makeVariableWidthSceneFunc = (kind, color, w, pressures) => (ctx, shape) => {
@@ -2123,8 +2123,8 @@ const onRawPointerEvent = (evt) => {
     const w = typeof evt.width === 'number' ? evt.width : 0
     const h = typeof evt.height === 'number' ? evt.height : 0
     if (ptType === 'touch' && (w > 1 || h > 1)) {
-        const d = (w + h) * 0.5
-        if (d > 4) {
+        const d = Math.min(44, (w + h) * 0.5)
+        if (d >= 6) {
             if (d < touchDiamMin) touchDiamMin = d
             if (d > touchDiamMax) touchDiamMax = d
         }
@@ -2162,13 +2162,14 @@ const readHardwarePressure = (e) => {
     } else if (fresh && latestPointerMeta.pointerType === 'touch' && (latestPointerMeta.width > 1 || latestPointerMeta.height > 1)) {
         diam = (latestPointerMeta.width + latestPointerMeta.height) * 0.5
     }
-    if (diam > 4) {
-        if (diam < touchDiamMin) touchDiamMin = diam
-        if (diam > touchDiamMax) touchDiamMax = diam
+    if (diam >= 6) {
+        const clampedD = Math.min(44, diam)
+        if (clampedD < touchDiamMin) touchDiamMin = clampedD
+        if (clampedD > touchDiamMax) touchDiamMax = clampedD
         const span = touchDiamMax - touchDiamMin
-        if (span >= 2.5) {
-            const areaNorm = Math.max(0, Math.min(1, (diam - touchDiamMin) / Math.max(6, span)))
-            return { value: 0.22 + areaNorm * 1.95, mode: 'area' }
+        if (span >= 3) {
+            const areaNorm = Math.max(0, Math.min(1, (clampedD - touchDiamMin) / Math.max(8, span)))
+            return { value: 0.4 + areaNorm * 1.65, mode: 'area' }
         }
     }
     return null
