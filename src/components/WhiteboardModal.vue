@@ -768,6 +768,17 @@ const brushRand = (seed) => {
     return s - Math.floor(s)
 }
 
+const pressureToAlpha = (kind, p) => {
+    const norm = Math.max(0, Math.min(1, (p - 0.25) / 1.45))
+    if (kind === 'pencil') return 0.18 + norm * 0.77
+    if (kind === 'brush') return 0.16 + norm * 0.68
+    if (kind === 'oil') return 0.32 + norm * 0.66
+    if (kind === 'crayon') return 0.2 + norm * 0.75
+    if (kind === 'marker') return 0.45 + norm * 0.5
+    if (kind === 'calligraphy') return 0.4 + norm * 0.6
+    return 0.42 + norm * 0.58
+}
+
 const makeVariableWidthSceneFunc = (kind, color, w, pressures) => (ctx, shape) => {
     const pts = shape.points()
     if (!pts || pts.length < 2) return
@@ -778,21 +789,17 @@ const makeVariableWidthSceneFunc = (kind, color, w, pressures) => (ctx, shape) =
     rawCtx.strokeStyle = color
     rawCtx.lineCap = kind === 'marker' ? 'square' : 'round'
     rawCtx.lineJoin = 'round'
-    if (kind === 'marker') {
-        rawCtx.globalAlpha = 0.9
-    } else if (kind === 'pencil') {
-        rawCtx.globalAlpha = 0.65
+    if (kind === 'pencil') {
         rawCtx.shadowColor = color
         rawCtx.shadowBlur = 1.5
     } else if (kind === 'brush') {
-        rawCtx.globalAlpha = 0.55
         rawCtx.shadowColor = color
         rawCtx.shadowBlur = Math.max(6, w * 1.3)
-    } else {
-        rawCtx.globalAlpha = 1
     }
     if (n === 1) {
-        rawCtx.lineWidth = Math.max(0.8, w * getP(0))
+        const p0 = getP(0)
+        rawCtx.globalAlpha = pressureToAlpha(kind, p0)
+        rawCtx.lineWidth = Math.max(0.6, w * p0)
         rawCtx.beginPath()
         rawCtx.moveTo(pts[0], pts[1])
         rawCtx.lineTo(pts[0] + 0.1, pts[1] + 0.1)
@@ -800,7 +807,8 @@ const makeVariableWidthSceneFunc = (kind, color, w, pressures) => (ctx, shape) =
     } else {
         for (let i = 0; i < n - 1; i++) {
             const p = (getP(i) + getP(i + 1)) * 0.5
-            rawCtx.lineWidth = Math.max(0.8, w * p)
+            rawCtx.globalAlpha = pressureToAlpha(kind, p)
+            rawCtx.lineWidth = Math.max(0.6, w * p)
             rawCtx.beginPath()
             rawCtx.moveTo(pts[i * 2], pts[i * 2 + 1])
             rawCtx.lineTo(pts[(i + 1) * 2], pts[(i + 1) * 2 + 1])
@@ -821,8 +829,9 @@ const makeCustomBrushSceneFunc = (kind, color, w, pressures = null) => (ctx, sha
 
     if (kind === 'oil') {
         const bw = Math.max(8, w * 2.2)
-        const tracePath = (offsetArr, widthScale) => {
+        const tracePath = (offsetArr, widthScale, baseAlpha) => {
             if (!hasVarP || n <= 1) {
+                rawCtx.globalAlpha = baseAlpha
                 rawCtx.lineWidth = Math.max(1, bw * widthScale)
                 rawCtx.beginPath()
                 for (let i = 0; i < n; i++) {
@@ -837,7 +846,8 @@ const makeCustomBrushSceneFunc = (kind, color, w, pressures = null) => (ctx, sha
             }
             for (let i = 0; i < n - 1; i++) {
                 const p = (getP(i) + getP(i + 1)) * 0.5
-                rawCtx.lineWidth = Math.max(1, bw * widthScale * p)
+                rawCtx.globalAlpha = Math.min(1, baseAlpha * (pressureToAlpha('oil', p) / 0.88))
+                rawCtx.lineWidth = Math.max(0.9, bw * widthScale * p)
                 rawCtx.beginPath()
                 rawCtx.moveTo(pts[i * 2] + (offsetArr ? offsetArr[i * 2] : 0), pts[i * 2 + 1] + (offsetArr ? offsetArr[i * 2 + 1] : 0))
                 rawCtx.lineTo(pts[(i + 1) * 2] + (offsetArr ? offsetArr[(i + 1) * 2] : 0), pts[(i + 1) * 2 + 1] + (offsetArr ? offsetArr[(i + 1) * 2 + 1] : 0))
@@ -859,8 +869,7 @@ const makeCustomBrushSceneFunc = (kind, color, w, pressures = null) => (ctx, sha
         rawCtx.lineJoin = 'round'
         // Base thick impasto coat
         rawCtx.strokeStyle = color
-        rawCtx.globalAlpha = 0.88
-        tracePath(null, 1)
+        tracePath(null, 1, 0.88)
         // Parallel bristle ridges with alternating light/dark oil pigment tints
         const strands = [
             { off: -0.36, delta: -28, alpha: 0.45, width: 0.18 },
@@ -877,8 +886,7 @@ const makeCustomBrushSceneFunc = (kind, color, w, pressures = null) => (ctx, sha
                 shifted[i * 2 + 1] = normals[i * 2 + 1] * dist
             }
             rawCtx.strokeStyle = adjustHexColor(color, st.delta)
-            rawCtx.globalAlpha = st.alpha
-            tracePath(shifted, st.width)
+            tracePath(shifted, st.width, st.alpha)
         }
         // Subtle wet highlight along upper-left edge
         for (let i = 0; i < n; i++) {
@@ -887,8 +895,7 @@ const makeCustomBrushSceneFunc = (kind, color, w, pressures = null) => (ctx, sha
             shifted[i * 2 + 1] = normals[i * 2 + 1] * hlDist
         }
         rawCtx.strokeStyle = adjustHexColor(color, 52)
-        rawCtx.globalAlpha = 0.24
-        tracePath(shifted, 0.11)
+        tracePath(shifted, 0.11, 0.24)
     } else if (kind === 'crayon') {
         const bw = Math.max(6, w * 1.8)
         const stepPx = Math.max(2, bw * 0.22)
@@ -907,7 +914,9 @@ const makeCustomBrushSceneFunc = (kind, color, w, pressures = null) => (ctx, sha
                 const t = s / steps
                 const cx = x0 + (x1 - x0) * t
                 const cy = y0 + (y1 - y0) * t
-                const segW = bw * (p0 + (p1 - p0) * t)
+                const segP = p0 + (p1 - p0) * t
+                const segW = bw * segP
+                const pAlpha = pressureToAlpha('crayon', segP)
                 const baseSeed = i * 97 + s * 13 + cx * 0.1 + cy * 0.1
                 for (let g = 0; g < grainsPerStep; g++) {
                     const r1 = brushRand(baseSeed + g * 3.1) - 0.5
@@ -916,7 +925,7 @@ const makeCustomBrushSceneFunc = (kind, color, w, pressures = null) => (ctx, sha
                     const gx = cx + r1 * segW
                     const gy = cy + r2 * segW
                     const size = 1.4 + r3 * Math.min(2.6, segW * 0.22)
-                    rawCtx.globalAlpha = 0.3 + r3 * 0.55
+                    rawCtx.globalAlpha = Math.min(1, pAlpha * (0.45 + r3 * 0.7))
                     rawCtx.fillRect(gx, gy, size, size)
                 }
             }
@@ -975,6 +984,7 @@ const makeCustomBrushSceneFunc = (kind, color, w, pressures = null) => (ctx, sha
                 const dy0 = dy * p0
                 const dx1 = dx * p1
                 const dy1 = dy * p1
+                rawCtx.globalAlpha = pressureToAlpha('calligraphy', (p0 + p1) * 0.5)
                 rawCtx.beginPath()
                 rawCtx.moveTo(x0 - dx0, y0 - dy0)
                 rawCtx.lineTo(x0 + dx0, y0 + dy0)
@@ -1925,6 +1935,8 @@ const renderedItems = computed(() => {
 
 let latestPointerMeta = { pressure: 0, pointerType: 'mouse', width: 0, height: 0, ts: 0 }
 let hwTouchPressureSupported = false
+let touchDiamMin = Infinity
+let touchDiamMax = 0
 let lastStrokeTime = 0
 let lastStrokePt = null
 let lastStrokePressure = 1
@@ -1936,11 +1948,20 @@ const onRawPointerEvent = (evt) => {
     if (ptType === 'touch' && p > 0 && p !== 0.5 && p !== 1) {
         hwTouchPressureSupported = true
     }
+    const w = typeof evt.width === 'number' ? evt.width : 0
+    const h = typeof evt.height === 'number' ? evt.height : 0
+    if (ptType === 'touch' && (w > 1 || h > 1)) {
+        const d = (w + h) * 0.5
+        if (d > 4) {
+            if (d < touchDiamMin) touchDiamMin = d
+            if (d > touchDiamMax) touchDiamMax = d
+        }
+    }
     latestPointerMeta = {
         pressure: p,
         pointerType: ptType,
-        width: typeof evt.width === 'number' ? evt.width : 0,
-        height: typeof evt.height === 'number' ? evt.height : 0,
+        width: w,
+        height: h,
         ts: Date.now()
     }
 }
@@ -1951,27 +1972,32 @@ const readHardwarePressure = (e) => {
     const touch = raw?.touches?.[0] || raw?.changedTouches?.[0]
     const fresh = now - latestPointerMeta.ts < 140
     if (fresh && latestPointerMeta.pointerType === 'pen' && latestPointerMeta.pressure > 0) {
-        return { value: Math.max(0.22, Math.min(1.9, 0.22 + latestPointerMeta.pressure * 1.68)), mode: 'hw' }
+        return { value: Math.max(0.18, Math.min(2.2, 0.18 + latestPointerMeta.pressure * 2.02)), mode: 'hw' }
     }
     if (touch && typeof touch.force === 'number' && touch.force > 0) {
         if (touch.force !== 0.5 && touch.force !== 1) hwTouchPressureSupported = true
         if (hwTouchPressureSupported) {
-            return { value: Math.max(0.25, Math.min(1.8, 0.25 + touch.force * 1.55)), mode: 'hw' }
+            return { value: Math.max(0.18, Math.min(2.2, 0.18 + touch.force * 2.02)), mode: 'hw' }
         }
     }
     if (fresh && latestPointerMeta.pointerType === 'touch' && latestPointerMeta.pressure > 0 && hwTouchPressureSupported) {
-        return { value: Math.max(0.25, Math.min(1.8, 0.25 + latestPointerMeta.pressure * 1.55)), mode: 'hw' }
+        return { value: Math.max(0.18, Math.min(2.2, 0.18 + latestPointerMeta.pressure * 2.02)), mode: 'hw' }
     }
-    // Fallback for finger touch: contact area (radiusX/radiusY or PointerEvent width/height)
+    // Only use finger contact area if the device actually reports varying contact diameters
     let diam = 0
     if (touch && (touch.radiusX > 0 || touch.radiusY > 0)) {
-        diam = ((touch.radiusX || 0) + (touch.radiusY || 0))
+        diam = (touch.radiusX || 0) + (touch.radiusY || 0)
     } else if (fresh && latestPointerMeta.pointerType === 'touch' && (latestPointerMeta.width > 1 || latestPointerMeta.height > 1)) {
         diam = (latestPointerMeta.width + latestPointerMeta.height) * 0.5
     }
     if (diam > 4) {
-        const areaNorm = Math.max(0, Math.min(1, (diam - 10) / 34))
-        return { value: 0.42 + areaNorm * 1.28, mode: 'area' }
+        if (diam < touchDiamMin) touchDiamMin = diam
+        if (diam > touchDiamMax) touchDiamMax = diam
+        const span = touchDiamMax - touchDiamMin
+        if (span >= 2.5) {
+            const areaNorm = Math.max(0, Math.min(1, (diam - touchDiamMin) / Math.max(6, span)))
+            return { value: 0.22 + areaNorm * 1.95, mode: 'area' }
+        }
     }
     return null
 }
@@ -1979,22 +2005,22 @@ const readHardwarePressure = (e) => {
 const computeNextPressure = (e, pt) => {
     const now = Date.now()
     const hw = readHardwarePressure(e)
-    let velTarget = 0.85
+    let velTarget = 0.9
     if (lastStrokePt) {
         const dist = Math.hypot(pt.x - lastStrokePt.x, pt.y - lastStrokePt.y)
         const dt = Math.max(8, now - lastStrokeTime)
         const speed = dist / dt
-        // Slow / heavy stroke -> thicker (up to 1.5); fast swipe -> thinner (down to 0.3)
-        const norm = Math.max(0, Math.min(1, (speed - 0.1) / 2.0))
-        velTarget = 1.5 - norm * 1.2
+        // Slow / heavy stroke -> bold (up to 2.0); fast light swipe -> fine (down to 0.22)
+        const norm = Math.max(0, Math.min(1, (speed - 0.08) / 1.75))
+        velTarget = 2.0 - norm * 1.78
     }
     let target = velTarget
     if (hw?.mode === 'hw') {
         target = hw.value
     } else if (hw?.mode === 'area') {
-        target = hw.value * 0.65 + velTarget * 0.35
+        target = hw.value * 0.72 + velTarget * 0.28
     }
-    const smoothed = lastStrokePt ? (lastStrokePressure * 0.52 + target * 0.48) : target
+    const smoothed = lastStrokePt ? (lastStrokePressure * 0.42 + target * 0.58) : target
     lastStrokeTime = now
     lastStrokePt = { x: pt.x, y: pt.y }
     lastStrokePressure = smoothed
