@@ -636,7 +636,10 @@
             </div>
 
             <!-- Footer -->
-            <div class="relative flex items-center justify-between gap-2 px-3 py-2 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/90 shrink-0">
+            <div
+                class="relative items-center justify-between gap-2 px-3 py-2 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/90 shrink-0"
+                :class="isFullscreen ? 'hidden sm:flex' : 'flex'"
+            >
                 <div class="flex items-center gap-1.5 min-w-0">
                     <div class="relative shrink-0">
                         <button
