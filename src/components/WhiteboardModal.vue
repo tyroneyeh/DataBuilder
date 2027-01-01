@@ -2455,9 +2455,9 @@ const recognizeStrokeShape = (item) => {
         }
 
         // Heart check: two upper lobes higher than center cleft + narrower bottom tip
-        if (aspect >= 0.5 && perimRatio < 1.25) {
-            let leftTopY = 1, rightTopY = 1
-            let midTopMinY = 1, hasMidTop = false
+        if (aspect >= 0.45 && perimRatio < 1.35) {
+            let leftTopY = 1, leftPeakX = 0.25
+            let rightTopY = 1, rightPeakX = 0.75
             let botMinX = 1, botMaxX = 0, hasBottom = false
             let topMinX = 1, topMaxX = 0
             for (const p of pts) {
@@ -2467,11 +2467,13 @@ const recognizeStrokeShape = (item) => {
                     if (nx < topMinX) topMinX = nx
                     if (nx > topMaxX) topMaxX = nx
                 }
-                if (nx >= 0.02 && nx <= 0.42 && ny < leftTopY) leftTopY = ny
-                if (nx >= 0.58 && nx <= 0.98 && ny < rightTopY) rightTopY = ny
-                if (nx >= 0.40 && nx <= 0.60 && ny <= 0.65) {
-                    hasMidTop = true
-                    if (ny < midTopMinY) midTopMinY = ny
+                if (nx <= 0.48 && ny < leftTopY) {
+                    leftTopY = ny
+                    leftPeakX = nx
+                }
+                if (nx >= 0.52 && ny < rightTopY) {
+                    rightTopY = ny
+                    rightPeakX = nx
                 }
                 if (ny >= 0.78) {
                     hasBottom = true
@@ -2479,11 +2481,26 @@ const recognizeStrokeShape = (item) => {
                     if (nx > botMaxX) botMaxX = nx
                 }
             }
-            const lobesHigh = leftTopY <= 0.32 && rightTopY <= 0.32
-            const hasCleft = hasMidTop && midTopMinY > leftTopY + 0.03 && midTopMinY > rightTopY + 0.03
+            // Find deepest dip along the upper contour strictly between the two lobe peaks
+            const cleftMinX = leftPeakX + 0.04
+            const cleftMaxX = rightPeakX - 0.04
+            let cleftY = 0
+            let hasMidTop = false
+            if (cleftMaxX > cleftMinX) {
+                for (const p of pts) {
+                    const nx = (p.x - minX) / bw
+                    const ny = (p.y - minY) / bh
+                    if (nx >= cleftMinX && nx <= cleftMaxX && ny <= 0.68) {
+                        hasMidTop = true
+                        if (ny > cleftY) cleftY = ny
+                    }
+                }
+            }
+            const lobesHigh = leftTopY <= 0.35 && rightTopY <= 0.35
+            const hasCleft = hasMidTop && cleftY >= leftTopY + 0.06 && cleftY >= rightTopY + 0.06
             const topSpan = topMaxX - topMinX
             const botSpan = botMaxX - botMinX
-            const narrowTip = hasBottom && botSpan <= 0.58 && botSpan < topSpan * 0.75 && botMinX >= 0.15 && botMaxX <= 0.85
+            const narrowTip = hasBottom && botSpan <= 0.68 && botSpan < topSpan * 0.85 && botMinX >= 0.12 && botMaxX <= 0.88
             if (lobesHigh && hasCleft && narrowTip) {
                 return {
                     id: item.id,
