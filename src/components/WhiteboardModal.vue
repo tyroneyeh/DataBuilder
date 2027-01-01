@@ -478,6 +478,8 @@
                 <div
                     class="w-full h-full overflow-hidden touch-none"
                     :style="{ width: `${stageSize.width}px`, height: `${stageSize.height}px` }"
+                    @pointerdown.passive="onRawPointerEvent"
+                    @pointermove.passive="onRawPointerEvent"
                 >
                     <VStage
                         ref="stageRef"
@@ -583,6 +585,10 @@
                                     @transformend="onShapeTransformEnd(item.id, $event)"
                                 />
                             </template>
+                            <VImage
+                                v-if="smudgePreviewCanvas"
+                                :config="{ x: 0, y: 0, width: canvasLogicalW, height: canvasLogicalH, image: smudgePreviewCanvas, listening: false }"
+                            />
                             <VTransformer ref="transformerRef" :config="transformerConfig" />
                         </VLayer>
                     </VStage>
@@ -715,14 +721,273 @@ const brushTools = [
     { id: 'highlighter', icon: '🖍️', label: 'Highlighter' },
     { id: 'pencil', icon: '✎', label: 'Pencil' },
     { id: 'brush', icon: '🖌️', label: 'Watercolor' },
+    { id: 'oil', icon: '🎨', label: 'Oil Paint' },
+    { id: 'crayon', icon: '🖍', label: 'Crayon' },
+    { id: 'spray', icon: '💨', label: 'Spray' },
+    { id: 'calligraphy', icon: '✒️', label: 'Calligraphy' },
     { id: 'neon', icon: '✨', label: 'Neon' },
     { id: 'dashed', icon: '┄', label: 'Dashed Pen' },
     { id: 'dotted', icon: '⋯', label: 'Dotted Pen' }
 ]
 const BRUSH_TOOL_IDS = new Set(brushTools.map(b => b.id))
+const CUSTOM_BRUSH_IDS = new Set(['oil', 'crayon', 'spray', 'calligraphy'])
+const PRESSURE_BRUSH_IDS = new Set(['pen', 'marker', 'pencil', 'brush', 'oil', 'crayon', 'calligraphy'])
+
+const adjustHexColor = (hex, delta) => {
+    const clean = String(hex || '#111827').replace('#', '')
+    if (clean.length !== 6) return hex || '#111827'
+    const clamp = (n) => Math.max(0, Math.min(255, n))
+    const r = clamp(parseInt(clean.slice(0, 2), 16) + delta)
+    const g = clamp(parseInt(clean.slice(2, 4), 16) + delta)
+    const b = clamp(parseInt(clean.slice(4, 6), 16) + delta)
+    return `rgb(${r},${g},${b})`
+}
+
+const brushRand = (seed) => {
+    const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453
+    return s - Math.floor(s)
+}
+
+const makeVariableWidthSceneFunc = (kind, color, w, pressures) => (ctx, shape) => {
+    const pts = shape.points()
+    if (!pts || pts.length < 2) return
+    const rawCtx = ctx._context || ctx
+    const n = pts.length / 2
+    const getP = (i) => (pressures && pressures[i] != null ? pressures[i] : 1)
+    rawCtx.save()
+    rawCtx.strokeStyle = color
+    rawCtx.lineCap = kind === 'marker' ? 'square' : 'round'
+    rawCtx.lineJoin = 'round'
+    if (kind === 'marker') {
+        rawCtx.globalAlpha = 0.9
+    } else if (kind === 'pencil') {
+        rawCtx.globalAlpha = 0.65
+        rawCtx.shadowColor = color
+        rawCtx.shadowBlur = 1.5
+    } else if (kind === 'brush') {
+        rawCtx.globalAlpha = 0.55
+        rawCtx.shadowColor = color
+        rawCtx.shadowBlur = Math.max(6, w * 1.3)
+    } else {
+        rawCtx.globalAlpha = 1
+    }
+    if (n === 1) {
+        rawCtx.lineWidth = Math.max(0.8, w * getP(0))
+        rawCtx.beginPath()
+        rawCtx.moveTo(pts[0], pts[1])
+        rawCtx.lineTo(pts[0] + 0.1, pts[1] + 0.1)
+        rawCtx.stroke()
+    } else {
+        for (let i = 0; i < n - 1; i++) {
+            const p = (getP(i) + getP(i + 1)) * 0.5
+            rawCtx.lineWidth = Math.max(0.8, w * p)
+            rawCtx.beginPath()
+            rawCtx.moveTo(pts[i * 2], pts[i * 2 + 1])
+            rawCtx.lineTo(pts[(i + 1) * 2], pts[(i + 1) * 2 + 1])
+            rawCtx.stroke()
+        }
+    }
+    rawCtx.restore()
+}
+
+const makeCustomBrushSceneFunc = (kind, color, w, pressures = null) => (ctx, shape) => {
+    const pts = shape.points()
+    if (!pts || pts.length < 2) return
+    const rawCtx = ctx._context || ctx
+    const n = pts.length / 2
+    const getP = (i) => (pressures && pressures[i] != null ? pressures[i] : 1)
+    const hasVarP = Boolean(pressures && pressures.length >= 2)
+    rawCtx.save()
+
+    if (kind === 'oil') {
+        const bw = Math.max(8, w * 2.2)
+        const tracePath = (offsetArr, widthScale) => {
+            if (!hasVarP || n <= 1) {
+                rawCtx.lineWidth = Math.max(1, bw * widthScale)
+                rawCtx.beginPath()
+                for (let i = 0; i < n; i++) {
+                    const x = pts[i * 2] + (offsetArr ? offsetArr[i * 2] : 0)
+                    const y = pts[i * 2 + 1] + (offsetArr ? offsetArr[i * 2 + 1] : 0)
+                    if (i === 0) rawCtx.moveTo(x, y)
+                    else rawCtx.lineTo(x, y)
+                }
+                if (n === 1) rawCtx.lineTo(pts[0] + 0.1, pts[1] + 0.1)
+                rawCtx.stroke()
+                return
+            }
+            for (let i = 0; i < n - 1; i++) {
+                const p = (getP(i) + getP(i + 1)) * 0.5
+                rawCtx.lineWidth = Math.max(1, bw * widthScale * p)
+                rawCtx.beginPath()
+                rawCtx.moveTo(pts[i * 2] + (offsetArr ? offsetArr[i * 2] : 0), pts[i * 2 + 1] + (offsetArr ? offsetArr[i * 2 + 1] : 0))
+                rawCtx.lineTo(pts[(i + 1) * 2] + (offsetArr ? offsetArr[(i + 1) * 2] : 0), pts[(i + 1) * 2 + 1] + (offsetArr ? offsetArr[(i + 1) * 2 + 1] : 0))
+                rawCtx.stroke()
+            }
+        }
+        // Compute per-vertex unit normals for parallel bristles
+        const normals = new Float32Array(n * 2)
+        for (let i = 0; i < n; i++) {
+            const i0 = Math.max(0, i - 1)
+            const i1 = Math.min(n - 1, i + 1)
+            let dx = pts[i1 * 2] - pts[i0 * 2]
+            let dy = pts[i1 * 2 + 1] - pts[i0 * 2 + 1]
+            const len = Math.hypot(dx, dy) || 1
+            normals[i * 2] = -dy / len
+            normals[i * 2 + 1] = dx / len
+        }
+        rawCtx.lineCap = 'round'
+        rawCtx.lineJoin = 'round'
+        // Base thick impasto coat
+        rawCtx.strokeStyle = color
+        rawCtx.globalAlpha = 0.88
+        tracePath(null, 1)
+        // Parallel bristle ridges with alternating light/dark oil pigment tints
+        const strands = [
+            { off: -0.36, delta: -28, alpha: 0.45, width: 0.18 },
+            { off: -0.18, delta: 24, alpha: 0.42, width: 0.16 },
+            { off: 0.02, delta: -16, alpha: 0.38, width: 0.15 },
+            { off: 0.2, delta: 32, alpha: 0.46, width: 0.16 },
+            { off: 0.36, delta: -22, alpha: 0.4, width: 0.14 }
+        ]
+        const shifted = new Float32Array(n * 2)
+        for (const st of strands) {
+            for (let i = 0; i < n; i++) {
+                const dist = st.off * bw * getP(i)
+                shifted[i * 2] = normals[i * 2] * dist
+                shifted[i * 2 + 1] = normals[i * 2 + 1] * dist
+            }
+            rawCtx.strokeStyle = adjustHexColor(color, st.delta)
+            rawCtx.globalAlpha = st.alpha
+            tracePath(shifted, st.width)
+        }
+        // Subtle wet highlight along upper-left edge
+        for (let i = 0; i < n; i++) {
+            const hlDist = -0.22 * bw * getP(i)
+            shifted[i * 2] = normals[i * 2] * hlDist
+            shifted[i * 2 + 1] = normals[i * 2 + 1] * hlDist
+        }
+        rawCtx.strokeStyle = adjustHexColor(color, 52)
+        rawCtx.globalAlpha = 0.24
+        tracePath(shifted, 0.11)
+    } else if (kind === 'crayon') {
+        const bw = Math.max(6, w * 1.8)
+        const stepPx = Math.max(2, bw * 0.22)
+        const grainsPerStep = Math.min(12, Math.max(6, Math.round(bw * 0.65)))
+        rawCtx.fillStyle = color
+        for (let i = 0; i < Math.max(1, n - 1); i++) {
+            const x0 = pts[i * 2]
+            const y0 = pts[i * 2 + 1]
+            const x1 = n > 1 ? pts[(i + 1) * 2] : x0 + 0.1
+            const y1 = n > 1 ? pts[(i + 1) * 2 + 1] : y0 + 0.1
+            const p0 = getP(i)
+            const p1 = n > 1 ? getP(i + 1) : p0
+            const dist = Math.hypot(x1 - x0, y1 - y0)
+            const steps = Math.max(1, Math.ceil(dist / stepPx))
+            for (let s = 0; s <= steps; s++) {
+                const t = s / steps
+                const cx = x0 + (x1 - x0) * t
+                const cy = y0 + (y1 - y0) * t
+                const segW = bw * (p0 + (p1 - p0) * t)
+                const baseSeed = i * 97 + s * 13 + cx * 0.1 + cy * 0.1
+                for (let g = 0; g < grainsPerStep; g++) {
+                    const r1 = brushRand(baseSeed + g * 3.1) - 0.5
+                    const r2 = brushRand(baseSeed + g * 7.3) - 0.5
+                    const r3 = brushRand(baseSeed + g * 11.7)
+                    const gx = cx + r1 * segW
+                    const gy = cy + r2 * segW
+                    const size = 1.4 + r3 * Math.min(2.6, segW * 0.22)
+                    rawCtx.globalAlpha = 0.3 + r3 * 0.55
+                    rawCtx.fillRect(gx, gy, size, size)
+                }
+            }
+        }
+    } else if (kind === 'spray') {
+        const radius = Math.max(10, w * 3.2)
+        const stepPx = Math.max(3, radius * 0.26)
+        const dotsPerStep = Math.min(24, Math.max(12, Math.round(radius * 0.8)))
+        rawCtx.fillStyle = color
+        for (let i = 0; i < Math.max(1, n - 1); i++) {
+            const x0 = pts[i * 2]
+            const y0 = pts[i * 2 + 1]
+            const x1 = n > 1 ? pts[(i + 1) * 2] : x0 + 0.1
+            const y1 = n > 1 ? pts[(i + 1) * 2 + 1] : y0 + 0.1
+            const dist = Math.hypot(x1 - x0, y1 - y0)
+            const steps = Math.max(1, Math.ceil(dist / stepPx))
+            for (let s = 0; s <= steps; s++) {
+                const t = s / steps
+                const cx = x0 + (x1 - x0) * t
+                const cy = y0 + (y1 - y0) * t
+                const baseSeed = i * 131 + s * 17 + cx * 0.07 + cy * 0.07
+                for (let d = 0; d < dotsPerStep; d++) {
+                    const ang = brushRand(baseSeed + d * 2.7) * Math.PI * 2
+                    const rad = radius * Math.pow(brushRand(baseSeed + d * 5.9), 1.55)
+                    const sz = 0.9 + brushRand(baseSeed + d * 9.3) * 1.3
+                    rawCtx.globalAlpha = 0.22 + (1 - rad / radius) * 0.48
+                    rawCtx.fillRect(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad, sz, sz)
+                }
+            }
+        }
+    } else if (kind === 'calligraphy') {
+        const nib = Math.max(4, w * 1.6)
+        const angle = -Math.PI / 4
+        const dx = Math.cos(angle) * nib
+        const dy = Math.sin(angle) * nib
+        rawCtx.fillStyle = color
+        rawCtx.strokeStyle = color
+        rawCtx.lineWidth = 1
+        rawCtx.globalAlpha = 0.95
+        if (n === 1) {
+            rawCtx.beginPath()
+            rawCtx.moveTo(pts[0] - dx, pts[1] - dy)
+            rawCtx.lineTo(pts[0] + dx, pts[1] + dy)
+            rawCtx.lineWidth = Math.max(2, w * 0.45)
+            rawCtx.lineCap = 'butt'
+            rawCtx.stroke()
+        } else {
+            for (let i = 0; i < n - 1; i++) {
+                const x0 = pts[i * 2]
+                const y0 = pts[i * 2 + 1]
+                const x1 = pts[(i + 1) * 2]
+                const y1 = pts[(i + 1) * 2 + 1]
+                const p0 = getP(i)
+                const p1 = getP(i + 1)
+                const dx0 = dx * p0
+                const dy0 = dy * p0
+                const dx1 = dx * p1
+                const dy1 = dy * p1
+                rawCtx.beginPath()
+                rawCtx.moveTo(x0 - dx0, y0 - dy0)
+                rawCtx.lineTo(x0 + dx0, y0 + dy0)
+                rawCtx.lineTo(x1 + dx1, y1 + dy1)
+                rawCtx.lineTo(x1 - dx1, y1 - dy1)
+                rawCtx.closePath()
+                rawCtx.fill()
+                rawCtx.stroke()
+            }
+        }
+    }
+
+    rawCtx.restore()
+}
+
+const makeCustomBrushHitFunc = (w) => (ctx, shape) => {
+    const pts = shape.points()
+    if (!pts || pts.length < 2) return
+    ctx.beginPath()
+    ctx.moveTo(pts[0], pts[1])
+    for (let i = 2; i < pts.length; i += 2) {
+        ctx.lineTo(pts[i], pts[i + 1])
+    }
+    if (pts.length === 2) ctx.lineTo(pts[0] + 0.1, pts[1] + 0.1)
+    ctx.setAttr('lineWidth', Math.max(20, w * 2.5))
+    ctx.setAttr('lineCap', 'round')
+    ctx.setAttr('lineJoin', 'round')
+    ctx.strokeShape(shape)
+}
 
 const tools = [
     { id: 'bucket', icon: '🪣', label: 'Fill Bucket' },
+    { id: 'smudge', icon: '☝️', label: 'Smudge' },
     { id: 'eraser', icon: '🧹', label: 'Eraser' },
     { id: 'line', icon: '╱', label: 'Line' },
     { id: 'arrow', icon: '↗', label: 'Arrow' },
@@ -890,6 +1155,8 @@ const history = ref([])
 const historyIndex = ref(-1)
 let isDrawing = false
 let draftItem = ref(null)
+const smudgePreviewCanvas = ref(null)
+let smudgeState = null
 let draftSnapped = false
 let holdSnapTimer = null
 let holdAnchor = null
@@ -1350,6 +1617,40 @@ const toKonvaItem = (it) => {
     }
     if (it.kind === 'line' || it.kind === 'eraser' || BRUSH_TOOL_IDS.has(it.kind)) {
         const w = it.width || 4
+        if (CUSTOM_BRUSH_IDS.has(it.kind)) {
+            return {
+                id: it.id,
+                kind: it.kind,
+                config: {
+                    ...common,
+                    x: it.x ?? 0,
+                    y: it.y ?? 0,
+                    points: it.points,
+                    stroke: it.color,
+                    strokeWidth: w,
+                    hitStrokeWidth: Math.max(20, w * 2.5),
+                    sceneFunc: makeCustomBrushSceneFunc(it.kind, it.color, w, it.pressures || null),
+                    hitFunc: makeCustomBrushHitFunc(w)
+                }
+            }
+        }
+        if (PRESSURE_BRUSH_IDS.has(it.kind) && Array.isArray(it.pressures) && it.pressures.length >= 2) {
+            return {
+                id: it.id,
+                kind: it.kind,
+                config: {
+                    ...common,
+                    x: it.x ?? 0,
+                    y: it.y ?? 0,
+                    points: it.points,
+                    stroke: it.color,
+                    strokeWidth: w,
+                    hitStrokeWidth: Math.max(18, w + 12),
+                    sceneFunc: makeVariableWidthSceneFunc(it.kind, it.color, w, it.pressures),
+                    hitFunc: makeCustomBrushHitFunc(w)
+                }
+            }
+        }
         let opacity = 1
         let lineCap = 'round'
         let dash = undefined
@@ -1599,6 +1900,59 @@ const renderedItems = computed(() => {
     const all = draftItem.value ? [...items.value, draftItem.value] : items.value
     return all.map(toKonvaItem)
 })
+
+let latestPointerMeta = { pressure: 0, pointerType: 'mouse', ts: 0 }
+let lastStrokeTime = 0
+let lastStrokePt = null
+let lastStrokePressure = 1
+
+const onRawPointerEvent = (evt) => {
+    if (!evt) return
+    latestPointerMeta = {
+        pressure: typeof evt.pressure === 'number' ? evt.pressure : 0,
+        pointerType: evt.pointerType || 'mouse',
+        ts: Date.now()
+    }
+}
+
+const readHardwarePressure = (e) => {
+    const now = Date.now()
+    const raw = e?.evt
+    const touch = raw?.touches?.[0] || raw?.changedTouches?.[0]
+    if (latestPointerMeta.pointerType === 'pen' && now - latestPointerMeta.ts < 120 && latestPointerMeta.pressure > 0) {
+        return Math.max(0.25, Math.min(1.8, 0.25 + latestPointerMeta.pressure * 1.55))
+    }
+    if (touch && typeof touch.force === 'number' && touch.force > 0 && touch.force !== 0.5 && touch.force !== 1) {
+        return Math.max(0.3, Math.min(1.7, 0.3 + touch.force * 1.4))
+    }
+    if (latestPointerMeta.pointerType === 'touch' && now - latestPointerMeta.ts < 120 && latestPointerMeta.pressure > 0 && latestPointerMeta.pressure !== 0.5 && latestPointerMeta.pressure !== 1) {
+        return Math.max(0.35, Math.min(1.65, 0.35 + latestPointerMeta.pressure * 1.3))
+    }
+    return null
+}
+
+const computeNextPressure = (e, pt) => {
+    const now = Date.now()
+    const hw = readHardwarePressure(e)
+    let target = hw
+    if (target == null) {
+        if (!lastStrokePt) {
+            target = 0.85
+        } else {
+            const dist = Math.hypot(pt.x - lastStrokePt.x, pt.y - lastStrokePt.y)
+            const dt = Math.max(8, now - lastStrokeTime)
+            const speed = dist / dt
+            // Slow / heavy stroke -> thicker (up to 1.35); fast swipe -> thinner (down to 0.38)
+            const norm = Math.max(0, Math.min(1, (speed - 0.12) / 2.1))
+            target = 1.35 - norm * 0.97
+        }
+    }
+    const smoothed = lastStrokePt ? (lastStrokePressure * 0.62 + target * 0.38) : target
+    lastStrokeTime = now
+    lastStrokePt = { x: pt.x, y: pt.y }
+    lastStrokePressure = smoothed
+    return Math.round(smoothed * 100) / 100
+}
 
 const getLogicalPointer = (e) => {
     const stage = e?.target?.getStage?.()
@@ -2361,6 +2715,139 @@ const floodFillAtPoint = (pt) => {
     loadedImg.src = dataUrl
 }
 
+const startSmudgeAt = (pt) => {
+    const layer = drawLayerRef.value?.getNode?.()
+    if (!layer) return false
+    const W = Math.max(1, Math.round(canvasLogicalW.value))
+    const H = Math.max(1, Math.round(canvasLogicalH.value))
+    const pr = 1 / Math.max(0.05, scale.value || 1)
+    let snap
+    try {
+        snap = layer.toCanvas({ x: 0, y: 0, width: stageSize.value.width, height: stageSize.value.height, pixelRatio: pr })
+    } catch {
+        return false
+    }
+    const workCanvas = document.createElement('canvas')
+    workCanvas.width = W
+    workCanvas.height = H
+    const workCtx = workCanvas.getContext('2d', { willReadFrequently: true })
+    if (!workCtx) return false
+    workCtx.drawImage(snap, 0, 0, W, H)
+
+    const resultCanvas = document.createElement('canvas')
+    resultCanvas.width = W
+    resultCanvas.height = H
+    const resultCtx = resultCanvas.getContext('2d')
+    if (!resultCtx) return false
+
+    const R = Math.max(10, Math.round(strokeWidth.value * 2.8))
+    const D = R * 2
+    const maskCanvas = document.createElement('canvas')
+    maskCanvas.width = D
+    maskCanvas.height = D
+    const maskCtx = maskCanvas.getContext('2d')
+    const grad = maskCtx.createRadialGradient(R, R, R * 0.12, R, R, R)
+    grad.addColorStop(0, 'rgba(0,0,0,1)')
+    grad.addColorStop(0.65, 'rgba(0,0,0,0.65)')
+    grad.addColorStop(1, 'rgba(0,0,0,0)')
+    maskCtx.fillStyle = grad
+    maskCtx.fillRect(0, 0, D, D)
+
+    const tipCanvas = document.createElement('canvas')
+    tipCanvas.width = D
+    tipCanvas.height = D
+    const tipCtx = tipCanvas.getContext('2d')
+
+    const sampleTip = (cx, cy) => {
+        tipCtx.globalCompositeOperation = 'source-over'
+        tipCtx.clearRect(0, 0, D, D)
+        tipCtx.drawImage(workCanvas, cx - R, cy - R, D, D, 0, 0, D, D)
+        tipCtx.globalCompositeOperation = 'destination-in'
+        tipCtx.drawImage(maskCanvas, 0, 0)
+        tipCtx.globalCompositeOperation = 'source-over'
+    }
+
+    sampleTip(pt.x, pt.y)
+    smudgeState = {
+        W, H, R, D,
+        workCanvas, workCtx,
+        resultCanvas, resultCtx,
+        tipCanvas, sampleTip,
+        lastPt: { x: pt.x, y: pt.y },
+        minX: pt.x - R, minY: pt.y - R,
+        maxX: pt.x + R, maxY: pt.y + R,
+        moved: false
+    }
+    smudgePreviewCanvas.value = resultCanvas
+    return true
+}
+
+const moveSmudgeTo = (pt) => {
+    const st = smudgeState
+    if (!st) return
+    const dx = pt.x - st.lastPt.x
+    const dy = pt.y - st.lastPt.y
+    const dist = Math.hypot(dx, dy)
+    if (dist < 1) return
+    st.moved = true
+    const stepPx = Math.max(1.5, st.R * 0.14)
+    const steps = Math.max(1, Math.ceil(dist / stepPx))
+    for (let i = 1; i <= steps; i++) {
+        const t = i / steps
+        const cx = st.lastPt.x + dx * t
+        const cy = st.lastPt.y + dy * t
+        st.resultCtx.globalAlpha = 0.72
+        st.resultCtx.drawImage(st.tipCanvas, cx - st.R, cy - st.R)
+        st.workCtx.globalAlpha = 0.65
+        st.workCtx.drawImage(st.tipCanvas, cx - st.R, cy - st.R)
+        st.sampleTip(cx, cy)
+    }
+    st.resultCtx.globalAlpha = 1
+    st.workCtx.globalAlpha = 1
+    st.minX = Math.min(st.minX, pt.x - st.R)
+    st.minY = Math.min(st.minY, pt.y - st.R)
+    st.maxX = Math.max(st.maxX, pt.x + st.R)
+    st.maxY = Math.max(st.maxY, pt.y + st.R)
+    st.lastPt = { x: pt.x, y: pt.y }
+    drawLayerRef.value?.getNode?.()?.batchDraw?.()
+}
+
+const finishSmudge = () => {
+    const st = smudgeState
+    smudgeState = null
+    if (!st || !st.moved) {
+        smudgePreviewCanvas.value = null
+        return
+    }
+    const bx = Math.max(0, Math.floor(st.minX) - 2)
+    const by = Math.max(0, Math.floor(st.minY) - 2)
+    const rx = Math.min(st.W, Math.ceil(st.maxX) + 2)
+    const ry = Math.min(st.H, Math.ceil(st.maxY) + 2)
+    const bw = Math.max(1, rx - bx)
+    const bh = Math.max(1, ry - by)
+    const outCanvas = document.createElement('canvas')
+    outCanvas.width = bw
+    outCanvas.height = bh
+    const octx = outCanvas.getContext('2d')
+    octx.drawImage(st.resultCanvas, bx, by, bw, bh, 0, 0, bw, bh)
+    let dataUrl = outCanvas.toDataURL('image/webp', 0.9)
+    if (!dataUrl.startsWith('data:image/webp')) {
+        dataUrl = outCanvas.toDataURL('image/png')
+    }
+    const id = `wb-${Date.now()}-${idCounter++}`
+    const loadedImg = new window.Image()
+    loadedImg.onload = () => {
+        imageCache.value = { ...imageCache.value, [dataUrl]: loadedImg }
+        items.value = [...items.value, { id, kind: 'image', src: dataUrl, x: bx, y: by, imgW: bw, imgH: bh, isSmudge: true }]
+        smudgePreviewCanvas.value = null
+        pushHistory()
+    }
+    loadedImg.onerror = () => {
+        smudgePreviewCanvas.value = null
+    }
+    loadedImg.src = dataUrl
+}
+
 const handlePointerDown = (e) => {
     if (e?.evt?.button && e.evt.button !== 0) return
     shapeMenuOpen.value = false
@@ -2395,6 +2882,15 @@ const handlePointerDown = (e) => {
         return
     }
 
+    if (activeTool.value === 'smudge') {
+        pendingText.value = null
+        selectedId.value = null
+        if (startSmudgeAt(pt)) {
+            isDrawing = true
+        }
+        return
+    }
+
     if (activeTool.value === 'text') {
         const containerRect = containerRef.value?.getBoundingClientRect()
         const stageRect = stageRef.value?.getNode?.()?.container?.()?.getBoundingClientRect()
@@ -2426,7 +2922,17 @@ const handlePointerDown = (e) => {
                     : (tool === 'eraser' ? Math.max(14, strokeWidth.value * 3.5) : strokeWidth.value))))
 
     if (tool === 'eraser' || BRUSH_TOOL_IDS.has(tool)) {
-        draftItem.value = { id, kind: tool, color: strokeColor.value, width, points: [pt.x, pt.y, pt.x + 0.1, pt.y + 0.1] }
+        lastStrokePt = null
+        lastStrokePressure = 0.85
+        const p0 = PRESSURE_BRUSH_IDS.has(tool) ? computeNextPressure(e, pt) : null
+        draftItem.value = {
+            id,
+            kind: tool,
+            color: strokeColor.value,
+            width,
+            points: [pt.x, pt.y, pt.x + 0.1, pt.y + 0.1],
+            ...(p0 != null ? { pressures: [p0, p0] } : {})
+        }
         if (BRUSH_TOOL_IDS.has(tool)) {
             scheduleHoldSnap(pt)
         }
@@ -2438,7 +2944,14 @@ const handlePointerDown = (e) => {
 }
 
 const handlePointerMove = (e) => {
-    if (!isDrawing || !draftItem.value) return
+    if (!isDrawing) return
+    if (smudgeState) {
+        if (e?.evt?.cancelable) e.evt.preventDefault()
+        const pt = getLogicalPointer(e)
+        if (pt) moveSmudgeTo(pt)
+        return
+    }
+    if (!draftItem.value) return
     if (e?.evt?.cancelable) e.evt.preventDefault()
     const pt = getLogicalPointer(e)
     if (!pt) return
@@ -2461,7 +2974,14 @@ const handlePointerMove = (e) => {
         return
     }
     if (cur.kind === 'eraser' || BRUSH_TOOL_IDS.has(cur.kind)) {
-        draftItem.value = { ...cur, points: [...cur.points, pt.x, pt.y] }
+        const nextPressures = PRESSURE_BRUSH_IDS.has(cur.kind) && Array.isArray(cur.pressures)
+            ? [...cur.pressures, computeNextPressure(e, pt)]
+            : cur.pressures
+        draftItem.value = {
+            ...cur,
+            points: [...cur.points, pt.x, pt.y],
+            ...(nextPressures ? { pressures: nextPressures } : {})
+        }
         if (BRUSH_TOOL_IDS.has(cur.kind)) {
             if (!holdAnchor || Math.hypot(pt.x - holdAnchor.x, pt.y - holdAnchor.y) > HOLD_MOVE_TOLERANCE) {
                 scheduleHoldSnap(pt)
@@ -2477,6 +2997,11 @@ const handlePointerMove = (e) => {
 const handlePointerUp = () => {
     clearHoldSnapTimer()
     holdAnchor = null
+    if (smudgeState) {
+        isDrawing = false
+        finishSmudge()
+        return
+    }
     if (!isDrawing || !draftItem.value) return
     isDrawing = false
     const wasSnapped = draftSnapped
