@@ -11,8 +11,8 @@
                 <select v-model="selectedGame" @change="fetchDraws"
                     class="text-xs font-semibold px-2 py-1 rounded-md border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 outline-none">
                     <option value="lotto649">{{ translate('Lotto 6/49') }}</option>
-                    <option value="superlotto">{{ translate('Super Lotto') }}</option>
-                    <option value="daily539">{{ translate('Daily 539') }}</option>
+                    <option value="superlotto">{{ translate('Super Lotto 6/38+1/8') }}</option>
+                    <option value="daily539">{{ translate('Daily 5/39') }}</option>
                 </select>
             </div>
             <button type="button" @click="$emit('close')"
