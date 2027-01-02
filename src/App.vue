@@ -395,13 +395,23 @@
                                 : 'text-gray-400 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400'"
                             :data-tooltip="areAllColumnCheckboxesChecked(col.id) ? translate('Uncheck all') : translate('Check all')"
                         >{{ areAllColumnCheckboxesChecked(col.id) ? '☑' : '☐' }}</button>
-                        <button v-else-if="!isPrinting && isTaiwanLotteryColumn(col)"
-                            type="button"
-                            @pointerdown.stop
-                            @click.stop="openLotteryModal(col, null, lotteryCheckByCol[col.id] ? 'check' : 'draws')"
-                            class="shrink-0 ml-0.5 text-xs leading-none transition-colors"
-                            :data-tooltip="translate('Taiwan Lottery')"
-                        >🎱</button>
+                        <template v-else-if="!isPrinting && isTaiwanLotteryColumn(col)">
+                            <button
+                                type="button"
+                                @pointerdown.stop
+                                @click.stop="openLotteryModal(col, null, lotteryCheckByCol[col.id] ? 'check' : 'draws')"
+                                class="shrink-0 ml-0.5 text-xs leading-none transition-colors"
+                                :data-tooltip="translate('Taiwan Lottery')"
+                            >🎱</button>
+                            <button
+                                type="button"
+                                @pointerdown.stop
+                                @click.stop="batchFillLotteryColumn(col)"
+                                :disabled="lotteryBatchFillingCol === col.id"
+                                class="shrink-0 ml-0.5 text-xs leading-none transition-colors disabled:opacity-60"
+                                :data-tooltip="translate('Fill empty lottery cells')"
+                            >{{ lotteryBatchFillingCol === col.id ? '⏳' : '⚡' }}</button>
+                        </template>
                     </div>
 
                     <button v-if="!isPrinting" type="button" @pointerdown.stop @click="removeColumn(col.id, index)" class="absolute top-1/2 -translate-y-1/2 right-0 text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 opacity-100 [@media(any-hover:hover)]:opacity-0 [@media(any-hover:hover)]:group-hover:opacity-100 transition-opacity p-1" :data-tooltip="translate('Remove column')">✖</button>
@@ -4278,6 +4288,7 @@ export default {
         })
         const lotteryCheckByCol = ref({})
         const lotteryFetchingCell = ref(null)
+        const lotteryBatchFillingCol = ref(null)
 
         const getRowDateForLottery = (row) => {
             if (!row) return ''
@@ -4366,6 +4377,84 @@ export default {
                 showConfirm('❌ ' + (err?.message || translate('Failed to fetch lottery results')), 1)
             } finally {
                 if (lotteryFetchingCell.value === cellKey) lotteryFetchingCell.value = null
+            }
+        }
+
+        const batchFillLotteryColumn = async (col) => {
+            if (!col || !isTaiwanLotteryColumn(col)) return
+            if (lotteryBatchFillingCol.value === col.id) return
+            const emptyRows = filteredRows.value.filter(r => normalizeArrayValue(r[col.id], col).length === 0)
+            if (!emptyRows.length) {
+                showConfirm(translate('No empty cells to fill.'), 1)
+                return
+            }
+            const game = ['lotto649', 'superlotto', 'daily539'].includes(col.arrayLotteryPreset)
+                ? col.arrayLotteryPreset
+                : 'lotto649'
+            const monthSet = new Set()
+            let hasDatelessRow = false
+            emptyRows.forEach(r => {
+                const d = getRowDateForLottery(r)
+                if (d) monthSet.add(d.slice(0, 7))
+                else hasDatelessRow = true
+            })
+            lotteryBatchFillingCol.value = col.id
+            try {
+                const drawByDate = new Map()
+                let latestDraw = null
+                const fetchMonthDraws = async (ym = null) => {
+                    const params = new URLSearchParams({ game, pageSize: '50' })
+                    if (ym) {
+                        params.set('month', ym)
+                        params.set('endMonth', ym)
+                    }
+                    const res = await fetch(`/api/lottery?${params.toString()}`)
+                    const data = await res.json()
+                    if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
+                    const draws = Array.isArray(data?.draws) ? data.draws : []
+                    draws.forEach(d => {
+                        if (d?.date && !drawByDate.has(d.date)) drawByDate.set(d.date, d)
+                    })
+                    if (!ym && draws[0] && !latestDraw) latestDraw = draws[0]
+                }
+                const months = [...monthSet].sort()
+                for (const ym of months) {
+                    await fetchMonthDraws(ym)
+                }
+                if (hasDatelessRow) {
+                    await fetchMonthDraws(null)
+                }
+                const dateCol = columns.value.find(c => c.type === 'date')
+                const periodCol = columns.value.find(c => c.type === 'text' && /期|period/i.test(c.label || ''))
+                let filled = 0
+                let noDraw = 0
+                emptyRows.forEach(row => {
+                    const targetDate = getRowDateForLottery(row)
+                    const picked = targetDate ? drawByDate.get(targetDate) : latestDraw
+                    if (!picked?.numbers?.length) {
+                        if (targetDate) noDraw += 1
+                        return
+                    }
+                    row[col.id] = normalizeArrayValue(picked.numbers, col)
+                    if (picked.date && dateCol && !String(row[dateCol.id] || '').trim()) {
+                        row[dateCol.id] = picked.date
+                    }
+                    if (picked.period && periodCol && !String(row[periodCol.id] || '').trim()) {
+                        row[periodCol.id] = picked.period
+                    }
+                    filled += 1
+                })
+                if (filled > 0) onDataEdited('rows')
+                if (filled > 0) {
+                    const extra = noDraw > 0 ? ` (${translate('{0} no draw', [noDraw])})` : ''
+                    showConfirm(`✅ ${translate('Filled {0} lottery rows', [filled])}${extra}`, 1)
+                } else {
+                    showConfirm(`⚠️ ${translate('No matching draws found')}`, 1)
+                }
+            } catch (err) {
+                showConfirm('❌ ' + (err?.message || translate('Failed to fetch lottery results')), 1)
+            } finally {
+                if (lotteryBatchFillingCol.value === col.id) lotteryBatchFillingCol.value = null
             }
         }
 
@@ -20205,6 +20294,8 @@ export default {
             openLotteryModal,
             closeLotteryModal,
             fetchLatestLotteryForRow,
+            batchFillLotteryColumn,
+            lotteryBatchFillingCol,
             fillRowFromLottery,
             importLotteryDraws,
             applyLotteryCheck,
