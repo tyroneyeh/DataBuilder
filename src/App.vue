@@ -4284,8 +4284,9 @@ export default {
             const dateCol = columns.value.find(c => c.type === 'date')
             if (!dateCol) return ''
             const raw = String(row[dateCol.id] || '').trim()
-            const m = raw.match(/^(\d{4}-\d{2}-\d{2})/)
-            return m ? m[1] : ''
+            const m = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/)
+            if (!m) return ''
+            return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
         }
 
         const openLotteryModal = (col, row = null, initialTab = 'draws') => {
@@ -4346,7 +4347,16 @@ export default {
                 const data = await res.json()
                 if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
                 const draws = Array.isArray(data?.draws) ? data.draws : []
-                const picked = (targetDate && draws.find(d => d.date === targetDate)) || draws[0]
+                if (targetDate) {
+                    const exact = draws.find(d => d.date === targetDate)
+                    if (!exact) {
+                        showConfirm(`⚠️ ${targetDate} ${translate('No draw on this date.')}`, 1)
+                        return
+                    }
+                    applyDrawToRow(row, col, exact)
+                    return
+                }
+                const picked = draws[0]
                 if (!picked) {
                     showConfirm(translate('No matching draws found'), 1)
                     return
@@ -4612,7 +4622,7 @@ export default {
                 {value: 'mood', label: translate('Mood')},
                 {value: 'progress', label: translate('Progress')},
                 {value: 'tags', label: translate('Tags')},
-                {value: 'array', label: translate('Array')},
+                {value: 'array', label: `${translate('Array')} (${translate('Lottery')})`, defaultLabel: translate('Array')},
                 {value: 'random', label: translate('Random')},
                 {value: 'color', label: translate('Color')},
                 {value: 'barcode', label: translate('Barcode')},
@@ -6308,7 +6318,7 @@ export default {
         })
         watch(newColType, (newVal) => {
             const matched = typeOptions.value.find(opt => opt.value === newVal)
-            if (matched) newColLabel.value = matched.label
+            if (matched) newColLabel.value = matched.defaultLabel || matched.label
             if (newVal === 'translate') {
                 const candidates = translatableColumns.value
                 if (!candidates.some(c => c.id === translateSourceCol.value)) {
