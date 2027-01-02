@@ -58,6 +58,13 @@
                 :data-tooltip="translate('Paste to add a row')"
             >📋</button>
             <button
+                v-if="columns.length > 0 && !isCurrentWorkspaceLocked"
+                type="button"
+                @click="openReplaceModal()"
+                class="text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 active:bg-indigo-100 dark:active:bg-gray-700 px-2.5 sm:py-2 rounded transition-colors leading-none outline-none shrink-0"
+                :data-tooltip="translate('Find & Replace') + ' (Ctrl+H)'"
+            >🔎</button>
+            <button
                 v-if="!isCurrentWorkspaceLocked"
                 type="button"
                 @click="addRow()"
@@ -186,13 +193,6 @@
             class="text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 active:bg-indigo-100 dark:active:bg-gray-700 px-2 py-1 rounded transition-colors font-bold leading-none outline-none shrink-0"
             :data-tooltip="translate('Redo') + ' (Ctrl+Shift+Z)'"
         >↪</button>
-        <button
-            v-if="columns.length > 0 && !isCurrentWorkspaceLocked"
-            type="button"
-            @click.stop="openReplaceModal()"
-            class="pr-4 rounded-full transition-colors leading-none outline-none shrink-0"
-            :data-tooltip="translate('Find & Replace') + ' (Ctrl+H)'"
-        >🔎</button>
         <button
             v-if="columns.length > 0 && !isCurrentWorkspaceLocked"
             type="button"
