@@ -87,8 +87,15 @@
         line-height: 1.2 !important;
     }
     .calendar-print-page.calendar-print-month .calendar-print-details > * {
-        padding: 1px 4px !important;
-        border-color: #d1d5db !important;
+        padding: 1px 2px !important;
+        border: none !important;
+        background: transparent !important;
+        align-items: baseline !important;
+        line-height: 1.25 !important;
+    }
+    .calendar-print-page.calendar-print-month .calendar-print-details > * > span {
+        font-size: inherit !important;
+        line-height: inherit !important;
     }
     .calendar-print-page.calendar-print-year {
         height: auto !important;
@@ -156,7 +163,14 @@
     }
     .calendar-print-page.calendar-print-year .calendar-print-year-details > * {
         padding: 0 2px !important;
-        border-color: #d1d5db !important;
+        border: none !important;
+        background: transparent !important;
+        align-items: baseline !important;
+        line-height: 1.25 !important;
+    }
+    .calendar-print-page.calendar-print-year .calendar-print-year-details > * > span {
+        font-size: inherit !important;
+        line-height: inherit !important;
     }
     html, body, #app {
         background-color: #ffffff !important;
@@ -201,9 +215,16 @@
         white-space: nowrap !important;
         word-break: normal !important;
     }
-    input, textarea, span, div {
+    input:not(.calendar-print-page *),
+    textarea:not(.calendar-print-page *),
+    span:not(.calendar-print-page *),
+    div:not(.calendar-print-page):not(.calendar-print-page *) {
         color: #000000 !important;
         -webkit-text-fill-color: #000000 !important;
+    }
+    .calendar-print-page,
+    .calendar-print-page * {
+        -webkit-text-fill-color: currentColor !important;
     }
     canvas {
         max-width: 100% !important;
