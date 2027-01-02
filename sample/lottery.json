@@ -1,0 +1,30 @@
+{
+    "workspace": "Lottery Tracker",
+    "workspaceZh": "樂透對獎紀錄",
+    "workspaceZhCn": "乐透对奖记录",
+    "openChart": true,
+    "columns": [
+        { "id": "col_1", "label": "Date", "labelZh": "日期", "labelZhCn": "日期", "type": "date" },
+        { "id": "col_2", "label": "Period", "labelZh": "期別", "labelZhCn": "期别", "type": "text" },
+        {
+            "id": "col_3",
+            "label": "Numbers",
+            "labelZh": "號碼",
+            "labelZhCn": "号码",
+            "type": "array",
+            "arrayLotteryPreset": "lotto649",
+            "arraySort": true,
+            "arrayUnique": true
+        },
+        { "id": "col_4", "label": "Amount", "labelZh": "金額", "labelZhCn": "金额", "type": "number" }
+    ],
+    "rows": [
+        { "id": "row_1", "col_1": "__TODAY_-10__", "col_2": "", "col_3": ["03", "11", "19", "27", "34", "42", "08"], "col_4": 50, "note": "", "isExpanded": false },
+        { "id": "row_2", "col_1": "__TODAY_-7__", "col_2": "", "col_3": ["05", "11", "22", "29", "38", "46", "14"], "col_4": 50, "note": "", "isExpanded": false },
+        { "id": "row_3", "col_1": "__TODAY_-3__", "col_2": "", "col_3": ["07", "15", "19", "31", "42", "48", "21"], "col_4": 100, "note": "", "isExpanded": false },
+        { "id": "row_4", "col_1": "__TODAY__", "col_2": "", "col_3": ["02", "11", "24", "34", "41", "49", "08"], "col_4": 50, "note": "", "isExpanded": false }
+    ],
+    "note": "- Click **🎱** in the column header to query official draws, batch import, or auto-check prizes.\n- Click **⚡** in the column header to batch-fill empty cells by date.\n- Click **🎲** in a cell to quick-pick random numbers.",
+    "noteZh": "- 點擊表頭 **🎱**：查詢歷史開獎、批次匯入與自動對獎（表格高亮中獎球）。\n- 點擊表頭 **⚡**：依日期欄位一鍵補齊所有空白列的開獎號碼。\n- 點擊儲存格 **🎲**：快速機選一組號碼。",
+    "noteZhCn": "- 点击表头 **🎱**：查询历史开奖、批量导入与自动对奖（表格高亮中奖球）。\n- 点击表头 **⚡**：依日期字段一键补齐所有空白行的开奖号码。\n- 点击单元格 **🎲**：快速机选一组号码。"
+}

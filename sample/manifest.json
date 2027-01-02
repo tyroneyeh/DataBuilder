@@ -64,5 +64,16 @@
         "descZh": "整合高鐵、台鐵即時時刻與倒數（TDX 交通欄位）",
         "descZhCn": "整合高铁、台铁实时时刻与倒计时（TDX 交通栏位）",
         "file": "commute.json"
+    },
+    {
+        "id": "lottery",
+        "icon": "🎱",
+        "name": "Lottery Tracker",
+        "nameZh": "樂透對獎紀錄",
+        "nameZhCn": "乐透对奖记录",
+        "desc": "Lotto 6/49 number tracking, official draw lookup, prize check & hot-number stats",
+        "descZh": "大樂透號碼紀錄、官方開獎查詢匯入、自動對獎與熱門號碼統計",
+        "descZhCn": "大乐透号码记录、官方开奖查询导入、自动对奖与热门号码统计",
+        "file": "lottery.json"
     }
 ]
