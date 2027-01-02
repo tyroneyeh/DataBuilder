@@ -1359,18 +1359,21 @@
                                     :inputmode="(isScannerOpen && 'none') || (col.type === 'number' && 'decimal') || (col.type === 'tel' && 'tel') || (col.type === 'email' && 'email') || (col.type === 'url' && 'url') || undefined"
                                     :autocomplete="['password', 'totp'].includes(col.type) ? 'new-password' : undefined"
                                     :spellcheck="['password', 'url', 'email', 'totp'].includes(col.type) ? false : undefined"
-                                    :data-tooltip="['password', 'totp'].includes(col.type) ? '' : (col.type === 'date' && row[col.id] ? `${row[col.id]}${getWeekdayStr(row[col.id])}${getRelativeDateStr(row[col.id], row) ? ' · ' + getRelativeDateStr(row[col.id], row) : ''}` : row[col.id])"
-                                    :placeholder="col.type === 'number' ? '0' : (col.type === 'book' ? translate('ISBN or title/author') : (col.type === 'totp' ? 'otpauth:// or base32 secret' : (col.type === 'url' ? 'https://...' : (col.type === 'email' ? 'name@example.com' : (col.type === 'tel' ? '0912-345-678' : '...')))))"
+                                    :data-tooltip="['password', 'totp'].includes(col.type) ? '' : (col.type === 'date' && row[col.id] ? `${row[col.id]}${getWeekdayStr(row[col.id])}${getRelativeDateStr(row[col.id], row) ? ' · ' + getRelativeDateStr(row[col.id], row) : ''}` : (col.type === 'song' && getSongMetaLabel(row[col.id]) ? getSongMetaLabel(row[col.id]) : row[col.id]))"
+                                    :placeholder="col.type === 'number' ? '0' : (col.type === 'book' ? translate('ISBN or title/author') : (col.type === 'song' ? translate('Song title / artist') : (col.type === 'totp' ? 'otpauth:// or base32 secret' : (col.type === 'url' ? 'https://...' : (col.type === 'email' ? 'name@example.com' : (col.type === 'tel' ? '0912-345-678' : '...'))))))"
                                     class="peer relative z-10 w-full text-right bg-transparent focus:border-blue-500 outline-none px-1 py-2 sm:py-0 text-base print:py-0 print:text-sm transition-[right] duration-150"
                                     :class="{
                                         'text-gray-700 dark:text-gray-300 cursor-pointer': ['date', 'time'].includes(col.type),
                                         'text-blue-700 dark:text-blue-400 font-medium': col.type === 'category',
                                         'text-indigo-600 dark:text-indigo-400 underline decoration-indigo-300 dark:decoration-indigo-700': col.type === 'url' && row[col.id],
                                         'border-gray-300 dark:border-gray-600 transition-colors text-transparent focus:text-gray-800 dark:focus:text-white caret-blue-500': col.type === 'number',
-                                        'min-w-0 sm:text-left print:text-left truncate text-gray-800 dark:text-white dark:placeholder-gray-500': col.type !== 'number',
+                                        'text-transparent dark:text-transparent focus:text-gray-800 dark:focus:text-white caret-blue-500': col.type === 'song' && Boolean(getSongMetaLabel(row[col.id])),
+                                        'min-w-0 sm:text-left print:text-left truncate text-gray-800 dark:text-white dark:placeholder-gray-500': col.type !== 'number' && !(col.type === 'song' && Boolean(getSongMetaLabel(row[col.id]))),
+                                        'min-w-0 sm:text-left print:text-left truncate dark:placeholder-gray-500': col.type === 'song' && Boolean(getSongMetaLabel(row[col.id])),
                                         'sm:absolute sm:inset-y-0 sm:left-0 sm:w-auto': !['date', 'time', 'number', 'totp'].includes(col.type),
-                                        'sm:right-0': !['date', 'time', 'number', 'totp', 'book'].includes(col.type) && !((col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id]))),
+                                        'sm:right-0': !['date', 'time', 'number', 'totp', 'book'].includes(col.type) && !((col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id])) || (col.type === 'song' && String(row[col.id] || '').trim())),
                                         'pr-6 sm:pr-1 sm:right-6': col.type === 'book' || (col.type === 'url' && getSafeUrl(row[col.id])) || (col.type === 'tel' && getSafeTel(row[col.id])) || (col.type === 'email' && getSafeEmail(row[col.id])),
+                                        'pr-[4.5rem] sm:pr-1 sm:right-[4.5rem]': col.type === 'song' && String(row[col.id] || '').trim(),
                                         'sm:group-hover/cell:right-11 sm:focus:right-11': col.type === 'password' || (isCellTextExpandable(col.type) && !['url', 'tel', 'email'].includes(col.type)),
                                         'sm:group-hover/cell:right-6 sm:focus:right-6': col.type === 'category',
                                         'sm:group-hover/cell:right-[4.5rem] sm:focus:right-[4.5rem]': col.type === 'url',
@@ -1386,6 +1389,11 @@
                                 >
                                 <span v-if="col.type === 'number'" class="absolute z-0 px-1 right-0 text-gray-800 dark:text-gray-200 pointer-events-none transition-opacity duration-150 peer-focus:opacity-0">
                                     {{ hasColDecimals(col) ? formatColNumber(col, row[col.id]) : toLocaleString(row[col.id]) }}
+                                </span>
+                                <span v-else-if="col.type === 'song' && getSongMetaLabel(row[col.id])"
+                                    class="absolute z-0 inset-y-0 left-0 right-[4.5rem] sm:right-[4.5rem] px-1 flex items-center justify-end sm:justify-start truncate text-base print:text-sm text-gray-800 dark:text-white pointer-events-none transition-opacity duration-150 peer-focus:opacity-0"
+                                >
+                                    <span class="truncate">{{ getSongMetaLabel(row[col.id]) }}</span>
                                 </span>
                                 <div v-if="col.type === 'totp'" class="shrink-0 z-20 flex flex-col items-end pointer-events-auto">
                                     <button type="button" tabindex="-1"
@@ -1427,7 +1435,59 @@
                                 class="sm:absolute sm:right-0 shrink-0 flex items-center justify-center p-1 text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 z-10"
                                 :data-tooltip="translate('Email')"
                             >✉️</a>
-                            <button v-if="!isPrinting && !['number', 'date', 'time', 'tel', 'email'].includes(col.type)"
+                            <div v-else-if="!isPrinting && col.type === 'song' && String(row[col.id] || '').trim()"
+                                class="sm:absolute sm:right-0.5 shrink-0 flex items-center gap-1 z-10"
+                            >
+                                <template v-if="getSongEmbedInfo(row[col.id])">
+                                    <button
+                                        type="button"
+                                        tabindex="-1"
+                                        @click.stop="openSongPlayer(row, col)"
+                                        class="h-5 px-2 rounded-full flex items-center justify-center gap-1 text-white text-[10px] font-bold leading-none shadow-xs transition-colors active:scale-95"
+                                        :class="getSongEmbedInfo(row[col.id]).colorClass"
+                                        :data-tooltip="getSongEmbedInfo(row[col.id]).label"
+                                    ><span>{{ getSongEmbedInfo(row[col.id]).icon }}</span><span>{{ translate('Play') }}</span></button>
+                                    <a
+                                        :href="getSongEmbedInfo(row[col.id]).originalUrl"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        tabindex="-1"
+                                        @click.stop
+                                        class="w-5 h-5 rounded-full flex items-center justify-center bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 text-[10px] leading-none transition-colors"
+                                        :data-tooltip="translate('Open Link')"
+                                    >↗</a>
+                                </template>
+                                <template v-else>
+                                    <a
+                                        :href="getSongYoutubeUrl(row[col.id])"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        tabindex="-1"
+                                        @click.stop
+                                        class="w-5 h-5 rounded-full flex items-center justify-center bg-red-500 hover:bg-red-600 text-white text-[10px] leading-none shadow-xs transition-colors"
+                                        data-tooltip="YouTube"
+                                    >▶</a>
+                                    <a
+                                        :href="getSongSpotifyUrl(row[col.id])"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        tabindex="-1"
+                                        @click.stop
+                                        class="w-5 h-5 rounded-full flex items-center justify-center bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] leading-none shadow-xs transition-colors"
+                                        data-tooltip="Spotify"
+                                    >♫</a>
+                                    <a
+                                        :href="getSongAppleMusicUrl(row[col.id])"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        tabindex="-1"
+                                        @click.stop
+                                        class="w-5 h-5 rounded-full flex items-center justify-center bg-pink-500 hover:bg-pink-600 text-white text-[11px] leading-none shadow-xs transition-colors"
+                                        data-tooltip="Apple Music"
+                                    >♪</a>
+                                </template>
+                            </div>
+                            <button v-if="!isPrinting && !['number', 'date', 'time', 'tel', 'email', 'song'].includes(col.type)"
                                 tabindex="-1"
                                 @click.stop="scanningTarget = { row, col }"
                                 class="sm:absolute opacity-100 sm:opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 transition-opacity shrink-0 flex z-10 [@media(pointer:coarse)_and_(orientation:landscape)]:hidden"
@@ -1892,6 +1952,65 @@
 </div>
 <ShareModal v-if="shareModal.isOpen" :modal="shareModal" :settings="shareSettings" :can-web-share="canWebShare" :can-web-share-files="canWebShareFiles" :has-date-column="hasDateColumn" @close="closeShareModal" @copy-link="copyShareLink" @copy-photo="copySharePhoto" @share="shareToPlatform" @toggle-total-period="toggleShareModalTotalPeriod" @view-photo="viewPhoto" @chunk-step="stepShareChunk" @auto-start="startShareChunkAutoPlay" @auto-stop="stopShareChunkAutoPlay" @open-memory-video="openMemoryVideoModal()" @toggle-scope="generateShareLink" />
 <MemoryVideoModal v-if="memoryVideoModal.isOpen" :is-open="memoryVideoModal.isOpen" :title="memoryVideoModal.title" :slides="memoryVideoModal.slides" :all-slides="memoryVideoModal.allSlides" :is-filtered="memoryVideoModal.isFiltered" :available-columns="memoryVideoModal.availableColumns" :default-selected-col-ids="memoryVideoModal.defaultSelectedColIds" @close="memoryVideoModal.isOpen = false" />
+
+<div v-if="songPlayer.isOpen && !isPrinting"
+    class="fixed bottom-0 inset-x-0 sm:bottom-3 sm:left-auto sm:right-3 z-[85] w-full sm:w-[380px] rounded-t-2xl sm:rounded-2xl overflow-hidden shadow-2xl border-t sm:border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 pb-[env(safe-area-inset-bottom)] sm:pb-0 print:hidden"
+>
+    <div class="flex items-center justify-between gap-1.5 px-3 py-2 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+        <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-5 h-5 rounded-full flex items-center justify-center text-white text-[11px] shrink-0" :class="songPlayer.colorClass">{{ songPlayer.icon }}</span>
+            <span class="text-xs font-bold text-gray-800 dark:text-gray-100 truncate">{{ songPlayer.title || songPlayer.label }}</span>
+        </div>
+        <div class="flex items-center gap-0.5 shrink-0">
+            <template v-if="songPlayer.queue.length > 1">
+                <button
+                    type="button"
+                    @click="stepSongPlayer(-1)"
+                    :disabled="songPlayer.index <= 0"
+                    class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-35 transition-colors"
+                    :title="translate('Prev')"
+                >⏮</button>
+                <span class="text-[11px] font-mono tabular-nums text-gray-500 dark:text-gray-400 px-0.5 select-none">{{ songPlayer.index + 1 }}/{{ songPlayer.queue.length }}</span>
+                <button
+                    type="button"
+                    @click="stepSongPlayer(1)"
+                    :disabled="songPlayer.index >= songPlayer.queue.length - 1"
+                    class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-35 transition-colors"
+                    :title="translate('Next')"
+                >⏭</button>
+            </template>
+            <a
+                :href="songPlayer.originalUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="w-6 h-6 rounded-full flex items-center justify-center text-xs text-gray-500 hover:text-indigo-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
+                :title="translate('Open Link')"
+            >↗</a>
+            <button
+                type="button"
+                @click="closeSongPlayer"
+                class="w-6 h-6 rounded-full flex items-center justify-center text-xs text-gray-500 hover:text-gray-800 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
+            >✖</button>
+        </div>
+    </div>
+    <div
+        class="relative w-full bg-black overflow-hidden"
+        :class="songPlayer.aspect ? 'h-0 pb-[56.25%]' : ''"
+        :style="songPlayer.aspect ? undefined : { height: `${songPlayer.height || 152}px` }"
+    >
+        <iframe
+            ref="songIframeRef"
+            :key="songPlayer.embedUrl"
+            :src="songPlayer.embedUrl"
+            @load="onSongIframeLoad"
+            width="100%"
+            height="100%"
+            class="absolute inset-0 w-full h-full border-0 block"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            allowfullscreen
+        ></iframe>
+    </div>
+</div>
 </template>
 
 <script>
@@ -4063,6 +4182,255 @@ export default {
             if (!val) return ''
             return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(val)}`
         }
+        const getSongYoutubeUrl = (raw) => {
+            const val = String(raw || '').trim()
+            if (!val) return ''
+            if (/^https?:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\//i.test(val)) return val
+            return `https://www.youtube.com/results?search_query=${encodeURIComponent(val)}`
+        }
+        const getSongSpotifyUrl = (raw) => {
+            const val = String(raw || '').trim()
+            if (!val) return ''
+            if (/^https?:\/\/open\.spotify\.com\//i.test(val)) return val
+            return `https://open.spotify.com/search/${encodeURIComponent(val)}`
+        }
+        const getSongAppleMusicUrl = (raw) => {
+            const val = String(raw || '').trim()
+            if (!val) return ''
+            if (/^https?:\/\/music\.apple\.com\//i.test(val)) return val
+            return `https://music.apple.com/search?term=${encodeURIComponent(val)}`
+        }
+        const getSongEmbedInfo = (raw) => {
+            const val = String(raw || '').trim()
+            if (!val || !/^https?:\/\//i.test(val)) return null
+            let u
+            try { u = new URL(val) } catch { return null }
+            const host = u.hostname.toLowerCase().replace(/^www\./, '')
+            if (host === 'youtu.be' || host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com') {
+                let videoId = ''
+                if (host === 'youtu.be') {
+                    videoId = u.pathname.split('/').filter(Boolean)[0] || ''
+                } else if (u.pathname === '/watch') {
+                    videoId = u.searchParams.get('v') || ''
+                } else {
+                    const m = u.pathname.match(/^\/(?:shorts|embed|live)\/([^/?#]+)/)
+                    if (m) videoId = m[1]
+                }
+                const listId = u.searchParams.get('list') || ''
+                const originParam = typeof window !== 'undefined' && window.location?.origin ? `&origin=${encodeURIComponent(window.location.origin)}` : ''
+                if (videoId && /^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+                    const listPart = listId ? `&list=${encodeURIComponent(listId)}` : ''
+                    return {
+                        platform: 'youtube',
+                        label: 'YouTube',
+                        icon: '▶',
+                        colorClass: 'bg-red-500 hover:bg-red-600',
+                        embedUrl: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&playsinline=1&enablejsapi=1${originParam}${listPart}`,
+                        originalUrl: val,
+                        aspect: '16 / 9'
+                    }
+                }
+                if (listId) {
+                    return {
+                        platform: 'youtube',
+                        label: 'YouTube',
+                        icon: '▶',
+                        colorClass: 'bg-red-500 hover:bg-red-600',
+                        embedUrl: `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(listId)}&autoplay=1&playsinline=1&enablejsapi=1${originParam}`,
+                        originalUrl: val,
+                        aspect: '16 / 9'
+                    }
+                }
+                return null
+            }
+            if (host === 'open.spotify.com') {
+                const m = u.pathname.match(/^\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode|show)\/([a-zA-Z0-9]+)/)
+                if (m) {
+                    const [, kind, id] = m
+                    return {
+                        platform: 'spotify',
+                        label: 'Spotify',
+                        icon: '♫',
+                        colorClass: 'bg-emerald-500 hover:bg-emerald-600',
+                        embedUrl: `https://open.spotify.com/embed/${kind}/${id}?utm_source=generator`,
+                        originalUrl: val,
+                        height: (kind === 'track' || kind === 'episode') ? 152 : 352
+                    }
+                }
+                return null
+            }
+            if (host === 'music.apple.com') {
+                const isSingle = /[?&]i=\d+/.test(u.search) || /\/song\//i.test(u.pathname)
+                return {
+                    platform: 'apple',
+                    label: 'Apple Music',
+                    icon: '♪',
+                    colorClass: 'bg-pink-500 hover:bg-pink-600',
+                    embedUrl: `https://embed.music.apple.com${u.pathname}${u.search}`,
+                    originalUrl: val,
+                    height: isSingle ? 175 : 420
+                }
+            }
+            return null
+        }
+        const SONG_META_STORAGE_KEY = 'ty_song_meta_cache'
+        const persistedSongMetaCache = (() => {
+            try {
+                const raw = JSON.parse(localStorage.getItem(SONG_META_STORAGE_KEY) || '{}')
+                return raw && typeof raw === 'object' ? raw : {}
+            } catch {
+                return {}
+            }
+        })()
+        const songMetaVersion = ref(0)
+        const pendingSongMetaUrls = new Set()
+        const failedSongMetaUrls = new Set()
+        const saveSongMeta = (url, meta) => {
+            if (!url || !meta?.title) return
+            persistedSongMetaCache[url] = { title: meta.title, author: meta.author || '' }
+            const keys = Object.keys(persistedSongMetaCache)
+            if (keys.length > 300) {
+                for (let i = 0; i < keys.length - 300; i++) delete persistedSongMetaCache[keys[i]]
+            }
+            try { localStorage.setItem(SONG_META_STORAGE_KEY, JSON.stringify(persistedSongMetaCache)) } catch {}
+            songMetaVersion.value += 1
+        }
+        const fetchSongMeta = async (url) => {
+            const cleanUrl = String(url || '').trim()
+            if (!cleanUrl || !isOnline.value || persistedSongMetaCache[cleanUrl] || pendingSongMetaUrls.has(cleanUrl) || failedSongMetaUrls.has(cleanUrl)) return
+            pendingSongMetaUrls.add(cleanUrl)
+            try {
+                const res = await fetch(`/api/oembed?url=${encodeURIComponent(cleanUrl)}`)
+                if (res.ok) {
+                    const data = await res.json()
+                    if (data?.title) {
+                        saveSongMeta(cleanUrl, data)
+                        if (songPlayer.value.isOpen && songPlayer.value.originalUrl === cleanUrl) {
+                            songPlayer.value.title = data.author && !data.title.includes(data.author) ? `${data.title} · ${data.author}` : data.title
+                        }
+                        return
+                    }
+                }
+                failedSongMetaUrls.add(cleanUrl)
+            } catch {
+                failedSongMetaUrls.add(cleanUrl)
+            } finally {
+                pendingSongMetaUrls.delete(cleanUrl)
+            }
+        }
+        const getSongMetaLabel = (raw) => {
+            songMetaVersion.value
+            const cleanUrl = String(raw || '').trim()
+            if (!cleanUrl || !getSongEmbedInfo(cleanUrl)) return ''
+            const cached = persistedSongMetaCache[cleanUrl]
+            if (cached?.title) {
+                return cached.author && !cached.title.includes(cached.author)
+                    ? `${cached.title} · ${cached.author}`
+                    : cached.title
+            }
+            fetchSongMeta(cleanUrl)
+            return ''
+        }
+        const songIframeRef = ref(null)
+        const songPlayer = ref({ isOpen: false, title: '', label: '', icon: '▶', colorClass: 'bg-red-500', platform: '', embedUrl: '', originalUrl: '', aspect: '', height: 152, queue: [], index: 0 })
+        let songLastEndedUrl = ''
+        let songSpotifySawProgress = false
+        const getSongTrackTitle = (row, col, fallbackLabel) => {
+            const metaLabel = getSongMetaLabel(row?.[col?.id])
+            if (metaLabel) return metaLabel
+            const textCol = columns.value.find(c => c.id !== col.id && ['text', 'category'].includes(c.type) && String(row?.[c.id] || '').trim())
+            return (textCol ? String(row[textCol.id]).trim() : '') || fallbackLabel
+        }
+        const loadSongQueueItem = (idx) => {
+            const q = songPlayer.value.queue
+            if (!Array.isArray(q) || idx < 0 || idx >= q.length) return
+            const item = q[idx]
+            songLastEndedUrl = ''
+            songSpotifySawProgress = false
+            songPlayer.value = {
+                ...songPlayer.value,
+                isOpen: true,
+                index: idx,
+                title: item.title,
+                ...item.info
+            }
+        }
+        const openSongPlayer = (row, col) => {
+            const info = getSongEmbedInfo(row?.[col?.id])
+            if (!info) return
+            const queue = []
+            let startIdx = 0
+            filteredRows.value.forEach(r => {
+                const rInfo = getSongEmbedInfo(r?.[col.id])
+                if (!rInfo) return
+                if (r.id === row.id) startIdx = queue.length
+                queue.push({ rowId: r.id, title: getSongTrackTitle(r, col, rInfo.label), info: rInfo })
+            })
+            if (!queue.length) {
+                queue.push({ rowId: row.id, title: getSongTrackTitle(row, col, info.label), info })
+                startIdx = 0
+            }
+            songLastEndedUrl = ''
+            songSpotifySawProgress = false
+            songPlayer.value = {
+                isOpen: true,
+                title: queue[startIdx].title,
+                ...queue[startIdx].info,
+                queue,
+                index: startIdx
+            }
+        }
+        const stepSongPlayer = (delta) => {
+            const nextIdx = songPlayer.value.index + delta
+            if (nextIdx < 0 || nextIdx >= songPlayer.value.queue.length) return
+            loadSongQueueItem(nextIdx)
+        }
+        const onSongIframeLoad = () => {
+            const win = songIframeRef.value?.contentWindow
+            if (!win || songPlayer.value.platform !== 'youtube') return
+            try {
+                win.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*')
+                win.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), '*')
+            } catch {}
+        }
+        const handleSongPlayerMessage = (e) => {
+            if (!songPlayer.value.isOpen || !songPlayer.value.embedUrl) return
+            const origin = String(e?.origin || '')
+            let data = e?.data
+            if (typeof data === 'string') {
+                try { data = JSON.parse(data) } catch { return }
+            }
+            if (!data || typeof data !== 'object') return
+            if (songPlayer.value.platform === 'youtube' && (origin.includes('youtube.com') || origin.includes('youtube-nocookie.com'))) {
+                const ended = (data.event === 'onStateChange' && data.info === 0) || (data.event === 'infoDelivery' && data.info?.playerState === 0)
+                if (ended && songLastEndedUrl !== songPlayer.value.embedUrl) {
+                    songLastEndedUrl = songPlayer.value.embedUrl
+                    if (songPlayer.value.index + 1 < songPlayer.value.queue.length) {
+                        stepSongPlayer(1)
+                    }
+                }
+            } else if (songPlayer.value.platform === 'spotify' && origin === 'https://open.spotify.com') {
+                if (data.type === 'playback_update' && data.payload) {
+                    const { position = 0, duration = 0, isPaused = false } = data.payload
+                    if (position > 1000) songSpotifySawProgress = true
+                    if (songSpotifySawProgress && duration > 0 && position >= duration - 1000 && isPaused && songLastEndedUrl !== songPlayer.value.embedUrl) {
+                        songLastEndedUrl = songPlayer.value.embedUrl
+                        if (songPlayer.value.index + 1 < songPlayer.value.queue.length) {
+                            stepSongPlayer(1)
+                        }
+                    }
+                }
+            }
+        }
+        if (typeof window !== 'undefined') {
+            window.addEventListener('message', handleSongPlayerMessage)
+        }
+        const closeSongPlayer = () => {
+            songPlayer.value.isOpen = false
+            songPlayer.value.embedUrl = ''
+            songPlayer.value.queue = []
+            songPlayer.value.index = 0
+        }
         const isValidHexColor = (val) => /^#[0-9a-fA-F]{6}$/.test(String(val || '').trim())
         const normalizeTags = (val) => {
             if (Array.isArray(val)) return val.map(v => String(v).trim()).filter(Boolean)
@@ -4703,6 +5071,7 @@ export default {
                 {value: 'tel', label: translate('Phone')},
                 {value: 'email', label: translate('Email')},
                 {value: 'book', label: translate('Book')},
+                {value: 'song', label: translate('Song')},
                 {value: 'location', label: translate('Location')},
                 {value: 'weather', label: translate('Weather')},
                 {value: 'tdx', label: translate('TDX Transit')},
@@ -16811,7 +17180,7 @@ export default {
             }
             clearRandomPickTimers()
 
-            const keyColTypes = new Set(['text', 'category', 'location', 'book', 'url', 'tel', 'email', 'tags', 'translate', 'ai', 'tdx', 'lookup', 'barcode'])
+            const keyColTypes = new Set(['text', 'category', 'location', 'book', 'song', 'url', 'tel', 'email', 'tags', 'translate', 'ai', 'tdx', 'lookup', 'barcode'])
             const keyCols = columns.value.filter(c => keyColTypes.has(c.type))
             const groupMap = new Map()
             for (const row of list) {
@@ -20862,6 +21231,17 @@ export default {
             getRowNumericValue,
             getCalcFormulaText,
             getSafeUrl,
+            getSongYoutubeUrl,
+            getSongSpotifyUrl,
+            getSongAppleMusicUrl,
+            getSongEmbedInfo,
+            getSongMetaLabel,
+            songIframeRef,
+            songPlayer,
+            openSongPlayer,
+            stepSongPlayer,
+            onSongIframeLoad,
+            closeSongPlayer,
             getSafeTel,
             getSafeEmail,
             isValidHexColor,
